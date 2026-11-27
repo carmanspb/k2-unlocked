@@ -2,6 +2,8 @@
 
 Scope and sources: [K2 Plus 1.1.8.0 baseline, E2–E5](README.md).
 
+This reference describes account-related behavior and generic field names only. Actual account values, bindings, pairing/QR codes, tokens, and account files must remain outside repository content, PRs, and artifacts under the [documentation privacy policy](../development/documentation-privacy.md).
+
 ## Account support and operating-system users
 
 The planned **Creality account support** toggle concerns the user's app/cloud connection and printer binding. It must not erase factory identity or imply a factory reset. Disabling compatibility and forgetting an account are separate actions.

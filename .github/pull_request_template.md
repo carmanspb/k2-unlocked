@@ -1,16 +1,36 @@
-## Change
+## Summary
 
-Describe the problem and resulting behavior.
+<!-- What did this PR change, and why was it needed? Remove unused prompts/rows. -->
+- **Problem:** [Brief description of the bug, bottleneck, or feature request]
+- **Solution:** [High-level summary of the completed approach]
+- **Related Issue:** Closes #[issue-number]
 
-## Validation
+## Key Changes
 
-List completed checks and material limitations. For hardware findings, include the model, firmware version, and evidence source without private device data.
+<!-- Describe the main updates in past tense; avoid line-by-line diff explanations. -->
+- Added/Updated [component/module] to handle [behavior]
+- Refactored [file/function] for [reason]
 
-## Review
+## Testing & Verification
 
-- [ ] Changes are scoped and relevant documentation is updated.
-- [ ] No credentials, device identities, backups, or raw private logs are included.
-- [ ] Required checks pass; unresolved limitations are stated.
-- [ ] Delayed agent reviews and bug reports were checked; findings were addressed, replied to individually, and addressed review threads resolved. Pending reviews or open findings are stated.
+<!-- Keep only applicable checks; check a box only after it passed. State relevant checks not run. -->
+- [ ] Unit tests added/updated and passed
+- [ ] Integration/E2E tests passed
+- [ ] Manual testing completed (steps below)
 
-Only @carmanspb performs the final review and merge. Agents leave the PR open.
+**Manual Test Steps:**
+1. Navigate to [page/endpoint]
+2. Perform [action]
+3. Verify [expected outcome]
+
+## Screenshots / Screen Recordings
+
+<!-- Required for UI/UX changes. Sanitize account/device data. Delete if not applicable. -->
+| Before | After |
+| :--- | :--- |
+| [Image/GIF] | [Image/GIF] |
+
+## Risks & Deployment Notes
+
+<!-- Mention material limitations, breaking changes, migrations, new environment variables, or rollback steps. Delete if not applicable. -->
+- [Describe risks, dependencies, or required deployment actions]

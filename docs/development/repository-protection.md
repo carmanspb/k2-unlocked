@@ -1,10 +1,10 @@
 # Repository protection
 
-Repository: `carmanspb/k2-unlocked`. Normal changes follow the [PR policy](pull-requests.md). Only the human owner updates `main`; the owner explicitly retains an administrator **Always bypass** for emergency direct changes, force pushes, or deletion. Agents may never exercise that bypass.
+Normal changes follow the [PR policy](pull-requests.md). Only the human repository owner updates `main`; the owner explicitly retains an administrator **Always bypass** for emergency direct changes, force pushes, or deletion. Agents may never exercise that bypass.
 
 ## Saved GitHub configuration
 
-On **2026-11-27**, the owner created [Main Protection, ID 28268905](https://github.com/carmanspb/k2-unlocked/settings/rules/28268905). GraphQL readback confirmed:
+On **2026-11-27**, the owner created the **Main Protection** ruleset. Locate it under the repository's **Settings → Rules → Rulesets**. GraphQL readback confirmed:
 
 | Setting | Saved value |
 | --- | --- |
@@ -17,7 +17,7 @@ On **2026-11-27**, the owner created [Main Protection, ID 28268905](https://gith
 | Dismiss stale approvals | Off; desired improvement: **On** |
 | Require resolved review threads | Off; desired improvement: **On** |
 
-Restrict updates reserves updates, including PR merges, for bypass actors. Only @carmanspb currently has repository access. Keep the owner as the sole administrator unless this policy is deliberately revised: granting another account administrator rights also grants this bypass. Opening, editing, or closing a PR does not itself need a bypass.
+Restrict updates reserves updates, including PR merges, for bypass actors. The repository owner was the only account with access at the time of verification. Keep the owner as the sole administrator unless this policy is deliberately revised: granting another account administrator rights also grants this bypass. Opening, editing, or closing a PR does not itself need a bypass.
 
 GitHub cannot distinguish the owner from an agent using the owner's credentials. The agent prohibition remains necessary even when GitHub enforcement is available. Auto-merge is disabled. `CODEOWNERS` records ownership but is not an independent approval gate. Approval count remains zero because GitHub disallows self-approval and agent-authored PRs currently use the owner's account; the owner reviews before normal merges.
 
@@ -31,14 +31,17 @@ REST ruleset access returned HTTP 403. GraphQL could read the saved ruleset, but
 
 [main-protection.json](../../.github/rulesets/main-protection.json) is the desired import/update payload. It preserves the owner's administrator Always bypass and existing four rules, and enables stale-approval dismissal and review-thread resolution. Those two changes are pending server-side application and validation. Add required CI checks when stable workflows exist; do not require nonexistent checks now.
 
-Once GitHub permits updates, inspect existing settings and update **28268905**, rather than POSTing another ruleset:
+Once GitHub permits updates, inspect existing settings and update the existing **Main Protection** ruleset rather than POSTing another one. Run these commands from the repository root. Confirm exactly one matching ruleset before the update; repository identity and ruleset ID are discovered at runtime:
 
 ```sh
+REPOSITORY=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+gh api "repos/${REPOSITORY}/rulesets" --jq '.[] | select(.name == "Main Protection") | {id, name, enforcement}'
+RULESET_ID=$(gh api "repos/${REPOSITORY}/rulesets" --jq '.[] | select(.name == "Main Protection") | .id')
 gh api --method PUT -H 'X-GitHub-Api-Version: 2026-03-10' \
-  repos/carmanspb/k2-unlocked/rulesets/28268905 \
+  "repos/${REPOSITORY}/rulesets/${RULESET_ID}" \
   --input .github/rulesets/main-protection.json
-gh api repos/carmanspb/k2-unlocked/rulesets/28268905
-gh api repos/carmanspb/k2-unlocked/rules/branches/main
+gh api "repos/${REPOSITORY}/rulesets/${RULESET_ID}"
+gh api "repos/${REPOSITORY}/rules/branches/main"
 ```
 
 ## Publication gate
