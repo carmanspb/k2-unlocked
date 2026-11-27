@@ -6,11 +6,35 @@ Normal changes to `main` go through a pull request. This applies to documentatio
 
 1. Read `AGENTS.md` and the relevant topic guide. Use a task branch such as `docs/stock-creality-reference` or `fix/<description>`.
 2. Make a scoped change. Update documentation and run checks appropriate to its impact. For documentation, check links, factual claims, whitespace, and the [privacy and portability policy](documentation-privacy.md), including staged files, examples, screenshots, and artifacts; firmware/hardware validation requirements will be documented separately.
-3. Open a PR against `main` with the concrete change, validation results, and remaining limitations. Request the owner's review.
+3. Open a PR against `main` using the format below. For stacked changes, target the dependency branch and identify the dependency under Limitations. Request the owner's review through GitHub's review controls when applicable, rather than adding handoff boilerplate to the description.
 4. Complete the review follow-up loop below, including reviews from other agents and bugs reported against the change.
 5. Leave the PR open for the owner. Agents must not merge, approve on the owner's behalf, enable auto-merge, push directly to `main`, force-push `main`, or bypass protection. Possession of owner credentials does not grant that authority.
 
 The owner reviews the final diff and validation before merging. Do not treat a general instruction to implement or publish a branch as permission to merge. Changes to this policy and repository protections also require owner review.
+
+## PR format
+
+Write the title and change summary so they can be reused in release notes. Describe the completed result, not an instruction or a work plan.
+
+**Title:** use a short past-tense verb plus the concrete outcome; aim for 72 characters or fewer. Examples:
+
+- `Fixed homing of missing axes before mesh calibration`
+- `Added documentation privacy and PR writing policies`
+- `Mapped protected identity storage and stock rollback files`
+
+Avoid imperative titles such as `Map ...` or `Add ...`, generic titles such as `Documentation updates`, and conversational or administrative wording. Name the final scope, including when that scope changed during development.
+
+**Description:** use these sections, with short paragraphs or parallel bullets:
+
+| Section | Include |
+| --- | --- |
+| Changes | What changed and why it matters, in past tense. Explain resulting behavior; mention a concrete before/after case when useful. |
+| Validation | Checks actually completed and their results. State relevant hardware/firmware scope for research or printer changes. A code review does not replace hardware validation. |
+| Limitations | Material remaining gaps, risks, compatibility/breaking changes, or PR dependencies. Omit the section if none apply. |
+
+Keep the description proportional to the change. Do not copy the investigation transcript, raw tool output, an internal checklist, or unrelated implementation details. Follow the documentation privacy policy.
+
+Do not append “Leave open for the owner's review and merge,” “Ready for owner review,” requests to merge, or equivalent boilerplate to PR descriptions, reviews, or comments. The owner-only merge rule belongs in policy and remains binding; it does not need to be repeated in each PR. Specific review-thread replies must still explain the fix and validation evidence for that finding.
 
 ## Review follow-up loop
 
