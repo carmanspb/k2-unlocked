@@ -1,38 +1,53 @@
 # Repository protection
 
-Target: private repository `carmanspb/k2-unlocked`, branch `main`. Policy: reviewed PRs; only the human @carmanspb merges. See the [PR policy](pull-requests.md).
+Repository: `carmanspb/k2-unlocked`. Normal changes follow the [PR policy](pull-requests.md). Only the human owner updates `main`; the owner explicitly retains an administrator **Always bypass** for emergency direct changes, force pushes, or deletion. Agents may never exercise that bypass.
 
-## Current status
+## Saved GitHub configuration
 
-On **2026-11-27**, both ruleset and branch-protection APIs returned HTTP 403: “Upgrade to GitHub Pro or make this repository public to enable this feature.” Keep the repository private. Enabling protection requires a supported plan; no ruleset has been installed or behavior-tested. Auto-merge is disabled and only @carmanspb currently has repository access.
+On **2026-11-27**, the owner created [Main Protection, ID 28268905](https://github.com/carmanspb/k2-unlocked/settings/rules/28268905). GraphQL readback confirmed:
 
-The JSON files below are reviewed configuration proposals, not evidence of active protection:
-
-| Configuration | Intended enforcement |
+| Setting | Saved value |
 | --- | --- |
-| [main-pull-requests.json](../../.github/rulesets/main-pull-requests.json) | Require PRs and resolved review threads; prohibit deletion and force pushes; no bypass actors |
-| [main-owner-updates.json](../../.github/rulesets/main-owner-updates.json) | Restrict updates to `main`; only user @carmanspb (ID `219259732`) can bypass this update restriction, and only through PRs |
+| State / target | Active / branch |
+| Branch selector | `~DEFAULT_BRANCH`, currently `main` |
+| Bypass | Repository administrator role (ID `5`), Always |
+| Rules | Restrict updates, restrict deletions, block force pushes, require PRs |
+| Allowed merge methods | Merge, squash, rebase |
+| Required approvals | `0`; code-owner and last-push approval requirements off |
+| Dismiss stale approvals | Off; desired improvement: **On** |
+| Require resolved review threads | Off; desired improvement: **On** |
 
-The rulesets are separate so the owner's update permission cannot bypass the universal PR/deletion/force-push rules. Review count is zero: GitHub does not permit self-approval, and PRs created through the owner's agent credentials must remain mergeable by the sole owner. The owner's manual final review and exclusive merge access are the approval boundary. `CODEOWNERS` records ownership; it is not presented as a required-review gate.
+Restrict updates reserves updates, including PR merges, for bypass actors. Only @carmanspb currently has repository access. Keep the owner as the sole administrator unless this policy is deliberately revised: granting another account administrator rights also grants this bypass. Opening, editing, or closing a PR does not itself need a bypass.
 
-GitHub cannot distinguish a human from automation using the same account. Agents must obey `AGENTS.md`; use separate, restricted automation credentials when available. Do not grant an app or bot bypass rights to `main`.
+GitHub cannot distinguish the owner from an agent using the owner's credentials. The agent prohibition remains necessary even when GitHub enforcement is available. Auto-merge is disabled. `CODEOWNERS` records ownership but is not an independent approval gate. Approval count remains zero because GitHub disallows self-approval and agent-authored PRs currently use the owner's account; the owner reviews before normal merges.
 
-## Activation after plan support is available
+## Private now, public later
 
-The owner or explicitly authorized administrator should inspect existing rulesets first and update matching rules rather than creating duplicates. The payloads follow the [GitHub REST ruleset schema](https://docs.github.com/en/rest/repos/rules#create-a-repository-ruleset), including the `User` bypass actor. GitHub server validation is still pending.
+The ruleset is **saved as Active**, but enforcement is unavailable for this private repository on the current plan. GitHub Free supports branch rulesets for public repositories; GitHub Pro also supports private ones. Publishing or upgrading makes an Active ruleset eligible for enforcement; a Disabled ruleset would remain disabled. Effective enforcement still needs verification.
 
-From the repository root, create each missing ruleset:
+REST ruleset access returned HTTP 403. GraphQL could read the saved ruleset, but both create and update mutations were rejected with the same plan restriction. **No requested server-side improvements were saved.** Do not mistake that limitation for absence of the owner's saved ruleset, or create a duplicate later.
+
+## Version-controlled desired configuration
+
+[main-protection.json](../../.github/rulesets/main-protection.json) is the desired import/update payload. It preserves the owner's administrator Always bypass and existing four rules, and enables stale-approval dismissal and review-thread resolution. Those two changes are pending server-side application and validation. Add required CI checks when stable workflows exist; do not require nonexistent checks now.
+
+Once GitHub permits updates, inspect existing settings and update **28268905**, rather than POSTing another ruleset:
 
 ```sh
-gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
-  repos/carmanspb/k2-unlocked/rulesets \
-  --input .github/rulesets/main-pull-requests.json
-gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
-  repos/carmanspb/k2-unlocked/rulesets \
-  --input .github/rulesets/main-owner-updates.json
+gh api --method PUT -H 'X-GitHub-Api-Version: 2026-03-10' \
+  repos/carmanspb/k2-unlocked/rulesets/28268905 \
+  --input .github/rulesets/main-protection.json
+gh api repos/carmanspb/k2-unlocked/rulesets/28268905
 gh api repos/carmanspb/k2-unlocked/rules/branches/main
 ```
 
-Before reporting enforcement complete, verify both active rulesets and exact bypass scope, blocked direct updates, blocked non-owner merges, permitted owner PR merges, and blocked force pushes/deletion. Use a temporary test branch with equivalent protection for destructive checks; never test by deleting or force-pushing `main`. Add required CI checks when stable workflows exist rather than requiring nonexistent checks now.
+## Publication gate
 
-Plan availability and PR-only bypass behavior are documented in [GitHub's ruleset guide](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+Before changing visibility or upgrading the plan, the owner must review the saved ruleset against the desired configuration and identify pending changes. Keep the repository private until the owner explicitly chooses publication. After the plan/visibility change:
+
+1. Confirm the intended default branch, Active status, all four rules, administrator bypass scope, and auto-merge disabled.
+2. Apply the pending improvements to the existing ruleset and save a fresh readback. Resolve any validation differences; do not report planned values as saved values.
+3. Confirm non-bypass users cannot directly update or merge into the protected branch, force-push it, or delete it. Confirm the human owner's intended PR merge and emergency bypass access. Use a temporary branch with equivalent protection for destructive tests; never delete or force-push `main` as a test.
+4. Record the effective enforcement result and remaining gaps here. Configured Active status alone is not evidence that these behavior checks passed.
+
+Sources: [GitHub ruleset availability and management](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository), [bypass configuration](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository), and [REST ruleset schema](https://docs.github.com/en/rest/repos/rules).

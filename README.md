@@ -4,4 +4,4 @@ Modern, community-developed software for Creality K2 printers, built around open
 
 This repository currently holds development documentation. A firmware distribution has not been released here.
 
-Start with the [documentation index](docs/README.md) and the [stock Creality reference](docs/stock-creality/README.md).
+Start with the [documentation index](docs/README.md) and the [Stock Creality firmware reference](docs/stock-creality/README.md).

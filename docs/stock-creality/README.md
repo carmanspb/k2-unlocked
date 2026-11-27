@@ -1,4 +1,4 @@
-# Stock Creality reference
+# Stock Creality firmware reference
 
 Verified **2026-11-27** on a **K2 Plus**, model **F008**, board **CR0CN240319C13**, structure revision **0**, using official firmware **1.1.8.0**. Base K2, K2 Pro, and other board revisions need separate validation.
 

@@ -14,9 +14,9 @@ Commit sanitized findings and source references. Keep printer images, raw logs, 
 
 Build, validation, and release-preparation guides will be added here as their workflows are established.
 
-## Creality specifics
+## Stock Creality firmware specifics
 
-- [Stock Creality overview](stock-creality/README.md): verified platform baseline, evidence, and open research.
+- [Stock Creality firmware overview](stock-creality/README.md): verified platform baseline, evidence, and open research.
 - [Updates and recovery](stock-creality/updates-and-recovery.md): official packages, A/B slots, shared overlay, and restoration.
 - [Identity and user data](stock-creality/identity-and-user-data.md): factory selectors, secure storage, calibration, and preservation.
 - [Creality account and services](stock-creality/account-and-services.md): optional app/cloud integration and service boundaries.
