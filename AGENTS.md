@@ -1,0 +1,20 @@
+# K2 Unlocked agent instructions
+
+## Basic rules
+
+- Work on a task branch and submit a pull request. Never commit or push to `main`, merge a PR, enable auto-merge, or bypass protections. **Only the human owner, @carmanspb, updates `main` through reviewed PRs**, even when an agent uses the owner's credentials.
+- Keep changes scoped; validate them with checks appropriate to the change. Report what was verified and what remains unknown.
+- Preserve printer identity, calibration, user data, and a recovery path. Live printer changes require task-specific user authorization; documentation work does not authorize deployment or flashing.
+- Keep device backups, credentials, serials, MAC addresses, and raw private logs outside Git.
+- Separate observed behavior, source inspection, and proposed behavior; record hardware/firmware scope and sources.
+
+## Routing
+
+| Task | Read first |
+| --- | --- |
+| Branches, commits, reviews, PRs | [PR policy](docs/development/pull-requests.md) |
+| GitHub protection setup | [Repository protection](docs/development/repository-protection.md) |
+| Documentation work | [Documentation index](docs/README.md) |
+| Stock updates, recovery, identity, account, camera | [Stock Creality index](docs/stock-creality/README.md), then its relevant topic |
+
+Add routes when implementation, validation, and release-preparation guides exist. Keep detailed procedures in those guides rather than expanding this file.

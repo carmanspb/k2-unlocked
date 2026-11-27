@@ -1,0 +1,16 @@
+# Printer backups, firmware images, credentials, and local investigation data
+/work/
+/backups/
+/private/
+*.img
+*.bin
+*.dump
+*.tar
+*.tar.gz
+*.zip
+*.log
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
