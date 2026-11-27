@@ -28,11 +28,15 @@ Avoid imperative titles such as `Map ...` or `Add ...`, generic titles such as `
 
 | Section | Include |
 | --- | --- |
-| Changes | What changed and why it matters, in past tense. Explain resulting behavior; mention a concrete before/after case when useful. |
-| Validation | Checks actually completed and their results. State relevant hardware/firmware scope for research or printer changes. A code review does not replace hardware validation. |
-| Limitations | Material remaining gaps, risks, compatibility/breaking changes, or PR dependencies. Omit the section if none apply. |
+| Summary | Brief Problem and Solution bullets. Explain why the change was needed and the completed approach. Include Related Issue only for a real issue; use `Closes #...` only when the PR actually resolves it. |
+| Key Changes | Main technical or documentation changes, in past tense. Describe component behavior and rationale, not a line-by-line diff. |
+| Testing & Verification | Applicable completed checks and results; unit, integration/E2E, and manual checks as relevant. Include reproducible manual steps for behavior changes and relevant hardware/firmware scope. A code review does not replace hardware validation. |
+| Screenshots / Screen Recordings | Required for UI/UX changes: sanitized before/after images or recordings. Remove for other changes. If capture is blocked, state the missing evidence and reason. |
+| Risks & Deployment Notes | Material gaps, compatibility/breaking changes, migrations, new environment variables, deployment/rollback requirements, or PR dependencies. Omit when none apply. |
 
-Keep the description proportional to the change. Do not copy the investigation transcript, raw tool output, an internal checklist, or unrelated implementation details. Follow the documentation privacy policy.
+Use the [PR template](../../.github/pull_request_template.md) as the baseline and remove inapplicable sections, testing rows, and placeholder prompts. Never invent issues, tests, or screenshots to fill the template. Mark a testing checkbox complete only when the check actually passed; disclose relevant checks that were not run. Documentation-only changes can report link, consistency, and privacy checks without unit/E2E rows or UI steps.
+
+Keep the description proportional to the change. Do not copy the investigation transcript, raw tool output, an internal workflow checklist, or unrelated implementation details. Follow the documentation privacy policy.
 
 Do not append “Leave open for the owner's review and merge,” “Ready for owner review,” requests to merge, or equivalent boilerplate to PR descriptions, reviews, or comments. The owner-only merge rule belongs in policy and remains binding; it does not need to be repeated in each PR. Specific review-thread replies must still explain the fix and validation evidence for that finding.
 
