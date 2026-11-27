@@ -7,11 +7,12 @@ Project documentation must be safe to publish and usable on another developer's 
 Do not include:
 
 - Personal names, email/contact information, personal account IDs, or account-specific context that is unnecessary to the project instructions.
+- Creality account usernames/emails, user IDs, account-to-printer bindings, profile data, pairing/QR codes, or login/session details. Financial, payment-card, banking, and credit-account information is also excluded.
 - Developer-PC absolute paths, home-directory names, local workspace names, private hostnames, printer LAN addresses, or local network details.
 - Passwords, API/access tokens, private/signing keys, cookies, authentication headers, pairing codes, account-binding data, private certificates, or other account-bound credential material. Do not include truncated or encoded copies either.
 - Actual printer serials, MAC addresses, unique device IDs, private calibration/configuration dumps, account files, or backups. Hashing a personal/device identifier does not automatically make it safe to publish.
 
-Document field names and preservation requirements without recording their real values. Never paste raw terminal output, environment dumps, or API responses into documentation or a PR. Extract only the required sanitized facts. Check screenshot content and metadata, including paths and account information in surrounding UI.
+Document field names and preservation requirements without recording their real values. Generic Creality configuration field names can be documented; a user's account file or its values cannot. Never paste raw terminal output, environment dumps, or API responses into documentation or a PR. Extract only the required sanitized facts. Check screenshot content and metadata, including paths, QR codes, and account information in surrounding UI. Audit repository material without collecting private account files just to prove that they were excluded.
 
 ## Use portable references
 
