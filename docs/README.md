@@ -20,5 +20,6 @@ Build, validation, and release-preparation guides will be added here as their wo
 - [Stock Creality firmware overview](stock-creality/README.md): verified platform baseline, evidence, and open research.
 - [Updates and recovery](stock-creality/updates-and-recovery.md): official packages, A/B slots, shared overlay, and restoration.
 - [Identity and user data](stock-creality/identity-and-user-data.md): factory selectors, secure storage, calibration, and preservation.
+- [Protected storage and rollback files](stock-creality/preservation-map.md): physical identity locations, persistent files, backup gaps, and restore requirements.
 - [Creality account and services](stock-creality/account-and-services.md): optional app/cloud integration and service boundaries.
 - [Camera](stock-creality/camera.md): capture ownership, local/cloud transport, and restart behavior.
