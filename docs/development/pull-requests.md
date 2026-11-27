@@ -38,6 +38,8 @@ Use the [PR template](../../.github/pull_request_template.md) as the baseline an
 
 Keep the description proportional to the change. Do not copy the investigation transcript, raw tool output, an internal workflow checklist, or unrelated implementation details. Follow the documentation privacy policy.
 
+Run the `humanizer` skill before publishing PR titles, descriptions, review replies, or documentation. Keep the required template structure and technical facts. Cut filler, vague claims, repeated points, and promotional language; name the actual change and evidence. If the skill is unavailable, apply these checks manually and do not claim it ran. Publish the final text, not the editing transcript.
+
 Do not append “Leave open for the owner's review and merge,” “Ready for owner review,” requests to merge, or equivalent boilerplate to PR descriptions, reviews, or comments. The owner-only merge rule belongs in policy and remains binding; it does not need to be repeated in each PR. Specific review-thread replies must still explain the fix and validation evidence for that finding.
 
 ## Review follow-up loop
