@@ -3,10 +3,11 @@
 ## Development policies
 
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
+- [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 
 Keep measured behavior separate from source inspection and proposed K2 Unlocked behavior. References must state hardware/firmware scope, observation date, evidence, and remaining questions. Revalidate version-dependent claims before implementation.
 
-Commit sanitized findings and source references. Keep printer images, raw logs, serials, MAC addresses, account configuration, credentials, and recovery archives outside Git, including while this repository is private.
+All documentation and supporting artifacts must follow the privacy and portability policy, including while this repository is private.
 
 ## Development guides
 

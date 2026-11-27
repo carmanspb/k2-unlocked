@@ -5,7 +5,7 @@ Normal changes to `main` go through a pull request. This applies to documentatio
 ## Contributors and agents
 
 1. Read `AGENTS.md` and the relevant topic guide. Use a task branch such as `docs/stock-creality-reference` or `fix/<description>`.
-2. Make a scoped change. Update documentation and run checks appropriate to its impact. For documentation, check links, factual claims, whitespace, and private-data exclusion; firmware/hardware validation requirements will be documented separately.
+2. Make a scoped change. Update documentation and run checks appropriate to its impact. For documentation, check links, factual claims, whitespace, and the [privacy and portability policy](documentation-privacy.md), including staged files, examples, screenshots, and artifacts; firmware/hardware validation requirements will be documented separately.
 3. Open a PR against `main` with the concrete change, validation results, and remaining limitations. Request the owner's review.
 4. Complete the review follow-up loop below, including reviews from other agents and bugs reported against the change.
 5. Leave the PR open for the owner. Agents must not merge, approve on the owner's behalf, enable auto-merge, push directly to `main`, force-push `main`, or bypass protection. Possession of owner credentials does not grant that authority.
@@ -25,6 +25,6 @@ Opening a PR or pushing a fix does not finish the task. Follow up on code review
 
 ## GitHub enforcement
 
-`CODEOWNERS` assigns all files to @carmanspb. It does not prevent direct pushes or independently enforce approval. Auto-merge is disabled in the repository.
+`CODEOWNERS` identifies the review owner for all files. It does not prevent direct pushes or independently enforce approval. Auto-merge is disabled in the repository.
 
 See [repository protection](repository-protection.md) for the saved Main Protection ruleset, pending improvements, and publication gate. Configured Active status and effective enforcement are separate; do not claim enforcement has been tested until it has been verified on a supported plan/visibility combination.
