@@ -1,0 +1,23 @@
+# Documentation
+
+## Development policies
+
+- [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
+
+Keep measured behavior separate from source inspection and proposed K2 Unlocked behavior. References must state hardware/firmware scope, observation date, evidence, and remaining questions. Revalidate version-dependent claims before implementation.
+
+Commit sanitized findings and source references. Keep printer images, raw logs, serials, MAC addresses, account configuration, credentials, and recovery archives outside Git, including while this repository is private.
+
+## Development guides
+
+- [Repository protection setup](development/repository-protection.md): current enforcement limitations, prepared GitHub rulesets, activation, and verification.
+
+Build, validation, and release-preparation guides will be added here as their workflows are established.
+
+## Stock Creality firmware specifics
+
+- [Stock Creality firmware overview](stock-creality/README.md): verified platform baseline, evidence, and open research.
+- [Updates and recovery](stock-creality/updates-and-recovery.md): official packages, A/B slots, shared overlay, and restoration.
+- [Identity and user data](stock-creality/identity-and-user-data.md): factory selectors, secure storage, calibration, and preservation.
+- [Creality account and services](stock-creality/account-and-services.md): optional app/cloud integration and service boundaries.
+- [Camera](stock-creality/camera.md): capture ownership, local/cloud transport, and restart behavior.
