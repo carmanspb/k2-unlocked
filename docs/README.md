@@ -2,18 +2,19 @@
 
 ## Development policies
 
+- [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
+- [Bug reports and issue routing](development/bug-reports.md): report contents, component ownership and issue transfers.
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
 - [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 
 Keep measured behavior separate from source inspection and proposed K2 Unlocked behavior. References must state hardware/firmware scope, observation date, evidence, and remaining questions. Revalidate version-dependent claims before implementation.
 
-All documentation and supporting artifacts must follow the privacy and portability policy, including while this repository is private.
+Document responsibilities, procedures and technical reference facts. Keep task reports, rollout snapshots and repository visibility inventories in issues, PRs or release records. All documentation and supporting artifacts must follow the privacy and portability policy.
 
 ## Development guides
 
-- [Repository protection setup](development/repository-protection.md): current enforcement limitations, prepared GitHub rulesets, activation, and verification.
-
-Build, validation, and release-preparation guides will be added here as their workflows are established.
+- [Repository layout and ownership](development/repository-layout.md): the 11 subprojects, shared boundaries and approved OTA flow.
+- [Repository protection setup](development/repository-protection.md): protection policy, version-controlled ruleset configuration and enforcement verification.
 
 ## Stock Creality firmware specifics
 
