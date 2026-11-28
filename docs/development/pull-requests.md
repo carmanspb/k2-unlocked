@@ -10,7 +10,7 @@ Normal changes to `main` go through a pull request. This applies to documentatio
 4. Complete the review follow-up loop below, including automated reviews and bugs reported against the change.
 5. Only the owner merges after reviewing the final diff and validation.
 
-The owner reviews the final diff and validation before merging. Do not treat a general instruction to implement or publish a branch as permission to merge. Changes to this policy and repository protections also require owner review.
+Changes to contribution policy and repository protections also require owner review.
 
 ## PR format
 
@@ -39,8 +39,6 @@ Use the [PR template](../../.github/pull_request_template.md) as the baseline an
 Keep the description proportional to the change. Do not copy the investigation transcript, raw tool output, an internal workflow checklist, or unrelated implementation details. Follow the documentation privacy policy.
 
 Keep prose concise, specific and factual. Cut filler, vague claims and repeated points while preserving the required format and technical evidence.
-
-Do not append “Leave open for the owner's review and merge,” “Ready for owner review,” requests to merge, or equivalent boilerplate to PR descriptions, reviews, or comments. The owner-only merge rule belongs in policy and remains binding; it does not need to be repeated in each PR. Specific review-thread replies must still explain the fix and validation evidence for that finding.
 
 ## Review follow-up loop
 
