@@ -1,5 +1,7 @@
 # Documentation
 
+Agent instructions start in [AGENTS.md](../AGENTS.md) and [.agents/](../.agents/README.md).
+
 ## Development policies
 
 - [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
@@ -15,7 +17,6 @@ Document responsibilities, procedures and technical reference facts. Keep task r
 
 - [Repository layout and ownership](development/repository-layout.md): the 11 subprojects, shared boundaries and approved OTA flow.
 - [Repository protection setup](development/repository-protection.md): protection policy, version-controlled ruleset configuration and enforcement verification.
-
 
 ## Stock Creality firmware specifics
 
