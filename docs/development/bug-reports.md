@@ -18,7 +18,7 @@ Use the [repository ownership map](repository-layout.md) before creating or fixi
 | Kernel, USB/driver, root filesystem or base-OS defect | `k2-unlocked-platform` |
 | Release assembly, pins, compatibility, installer, OTA, coordinated migration or recovery defect | `k2-unlocked` |
 
-A frontend displaying a backend error is not proof of a frontend bug. Compare the relevant API response or another client where practical. If ownership remains unclear or the tracker is inaccessible, use a distribution triage issue, state the uncertainty, and record the evidence. Do not send K2-specific defects directly upstream just because a component originated there; establish upstream reproduction first.
+A frontend displaying a backend error is not proof of a frontend bug. Compare the relevant API response or another client where practical. If ownership remains unclear or the tracker is inaccessible, use a distribution triage issue, state the uncertainty, and record the evidence. Route reports to the owner's K2 Unlocked forks, not the original upstream Klipper, Mainsail, Fluidd or other projects. Agents must not transfer or create upstream reports without the owner's explicit instruction, even when a bug reproduces upstream.
 
 For a defect spanning components, select a canonical root-cause owner and link independently actionable component tasks. Use a distribution tracking issue only when release/integration work is needed; do not mirror every component bug here.
 
