@@ -18,7 +18,7 @@ Use the [repository ownership map](repository-layout.md) before creating or fixi
 | Kernel, USB/driver, root filesystem or base-OS defect | `k2-unlocked-platform` |
 | Release assembly, pins, compatibility, installer, OTA, coordinated migration or recovery defect | `k2-unlocked` |
 
-A frontend displaying a backend error is not proof of a frontend bug. Compare the relevant API response or another client where practical. If ownership remains unclear or the tracker is inaccessible, use a distribution triage issue, state the uncertainty, and record the evidence. Route reports to the owner's K2 Unlocked forks, not the original upstream Klipper, Mainsail, Fluidd or other projects. Agents must not transfer or create upstream reports without the owner's explicit instruction, even when a bug reproduces upstream.
+A frontend displaying a backend error is not proof of a frontend bug. Compare the relevant API response or another client where practical. If ownership remains unclear or the tracker is inaccessible, use a distribution triage issue, state the uncertainty, and record the evidence. Route reports to the owner's K2 Unlocked forks, not the original upstream Klipper, Mainsail, Fluidd or other projects. Propose any upstream escalation to the owner separately.
 
 For a defect spanning components, select a canonical root-cause owner and link independently actionable component tasks. Use a distribution tracking issue only when release/integration work is needed; do not mirror every component bug here.
 
@@ -32,15 +32,15 @@ Apply the [privacy policy](documentation-privacy.md). Exclude account/device val
 
 ## Preserve the reporter's wording
 
-Agents must not rename an issue or edit its description, including headings, unless the issue was created by the owner or an agent. Transfer third-party reports as-is. Put triage notes, corrections, reproduction details and ownership explanations in comments; ask the reporter to update their report when needed. Transfer authorization does not authorize rewriting another person's issue.
+Preserve the reporter's title and description, including headings. Transfer third-party reports as-is. Put triage notes, corrections, reproduction details and ownership explanations in comments; ask the reporter to update their report when needed. Transfer authorization does not authorize rewriting another person's issue.
 
 ## Transfer a misfiled issue
 
-Agents using the owner's access are authorized to transfer a clearly misfiled issue between the owner's repositories without asking for each routine transfer. **Prefer GitHub's Transfer issue operation over closing and recreating it.** The original author and conversation stay attached; the old URL redirects. Moving the issue does not fix or close the bug.
+**Prefer GitHub's Transfer issue operation over closing and recreating it.** The original author and conversation stay attached; the old URL redirects. Moving the issue does not fix or close the bug.
 
 Before transferring:
 
-1. Confirm the responsible repository from evidence and read its `AGENTS.md`/contribution instructions. Verify the destination exists, accepts issues, and is not archived.
+1. Confirm the responsible repository from evidence and read its contribution instructions. Verify the destination exists, accepts issues, and is not archived.
 2. Confirm both repositories share an owner, the issue is open, and the acting account has the required access to both. Check visibility and reporter access; account ownership does not remove those constraints.
 3. Inspect the report, discussion and attachments for private content. Routine transfers must not broaden disclosure or unexpectedly remove the reporter's access. GitHub blocks private-to-public transfers. A public replacement requires owner approval of sanitized content; do not copy private material to work around the restriction.
 4. Transfer the existing issue, verify its destination/author/discussion, and update related references. Check labels, milestones and assignees; destination availability affects what is retained. Reply in the transferred issue with the ownership reason and destination, without claiming a fix.
@@ -53,4 +53,4 @@ The CLI supports `gh issue transfer <ISSUE_URL> <DESTINATION_OWNER/REPOSITORY>`.
 
 Read the target project's instructions and inspect its actual source before editing. A bug reported here does not authorize a workaround in this repository's bundled/generated copy of a component. Fix the owning source on a task branch; validate it with that component's checks and open its PR. Link the original issue and any distribution pin/integration follow-up. Do not deploy or switch a printer to an upstream branch as a shortcut.
 
-Reply to the specific bug/review comments with the fix and evidence. Follow the [delayed review loop](pull-requests.md#review-follow-up-loop). Resolve addressed review threads after validated fixes; close bug reports only when the fix is delivered through the project's normal issue/PR workflow, not merely because ownership was corrected. Only the human owner merges PRs.
+Reply to the specific bug/review comments with the fix and evidence. Follow the [review follow-up policy](pull-requests.md#review-follow-up-loop). Resolve addressed review threads after validated fixes; close bug reports only when the fix is delivered through the project's normal issue/PR workflow, not merely because ownership was corrected. Only the human owner merges PRs.

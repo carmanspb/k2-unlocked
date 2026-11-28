@@ -1,14 +1,14 @@
 # Pull request policy
 
-Normal changes to `main` go through a pull request. This applies to documentation, configuration, workflows, agent instructions, and code. The human owner retains an administrator Always bypass for emergency direct changes; agents may never use that exception.
+Normal changes to `main` go through a pull request. This applies to documentation, configuration, workflows, agent instructions, and code. The owner retains administrator Always bypass for emergency direct changes.
 
-## Contributors and agents
+## Contribution workflow
 
-1. Read `AGENTS.md` and the relevant topic guide. Use a task branch such as `docs/stock-creality-reference` or `fix/<description>`.
+1. Read the contribution guide and relevant topic documentation. Use a task branch such as `docs/stock-creality-reference` or `fix/<description>`.
 2. Make a scoped change. Update documentation and run checks appropriate to its impact. For documentation, check links, factual claims, whitespace, and the [privacy and portability policy](documentation-privacy.md), including staged files, examples, screenshots, and artifacts; firmware/hardware validation requirements will be documented separately.
-3. Open a PR against `main` using the format below. For stacked changes, target the dependency branch and identify the dependency under Limitations. Request the owner's review through GitHub's review controls when applicable, rather than adding handoff boilerplate to the description.
-4. Complete the review follow-up loop below, including reviews from other agents and bugs reported against the change.
-5. Leave the PR open for the owner. Agents must not merge, approve on the owner's behalf, enable auto-merge, push directly to `main`, force-push `main`, or bypass protection. Possession of owner credentials does not grant that authority.
+3. Open a PR against `main` using the format below. For stacked changes, target the dependency branch and identify the dependency under Risks & Deployment Notes. Request review through GitHub's review controls when applicable.
+4. Complete the review follow-up loop below, including automated reviews and bugs reported against the change.
+5. Only the owner merges after reviewing the final diff and validation.
 
 The owner reviews the final diff and validation before merging. Do not treat a general instruction to implement or publish a branch as permission to merge. Changes to this policy and repository protections also require owner review.
 
@@ -38,20 +38,15 @@ Use the [PR template](../../.github/pull_request_template.md) as the baseline an
 
 Keep the description proportional to the change. Do not copy the investigation transcript, raw tool output, an internal workflow checklist, or unrelated implementation details. Follow the documentation privacy policy.
 
-Run the `humanizer` skill before publishing PR titles, descriptions, review replies, or documentation. Keep the required template structure and technical facts. Cut filler, vague claims, repeated points, and promotional language; name the actual change and evidence. If the skill is unavailable, apply these checks manually and do not claim it ran. Publish the final text, not the editing transcript.
+Keep prose concise, specific and factual. Cut filler, vague claims and repeated points while preserving the required format and technical evidence.
 
 Do not append “Leave open for the owner's review and merge,” “Ready for owner review,” requests to merge, or equivalent boilerplate to PR descriptions, reviews, or comments. The owner-only merge rule belongs in policy and remains binding; it does not need to be repeated in each PR. Specific review-thread replies must still explain the fix and validation evidence for that finding.
 
 ## Review follow-up loop
 
-Opening a PR or pushing a fix does not finish the task. Follow up on code reviews from other agents, automated reviewers, and humans, including bug reports in inline comments, review summaries, PR comments, or linked issues.
+Review feedback from people and automated reviewers, including bug reports in inline threads, PR comments and linked issues. Evaluate findings against the code and evidence; fix valid problems, validate and push the changes.
 
-1. After opening a PR or pushing review fixes, allow **two minutes** for asynchronous reviewers to respond, then fetch the latest review submissions, inline threads, PR comments, relevant bug issues, and check results. Read their actual contents; a green check alone does not establish that review feedback is addressed.
-2. If a reviewer or relevant check is still running, recheck at roughly **two-minute intervals** during the active task. Use short waits. If no review arrives, report that explicitly; do not claim an automated review passed. Do not create a recurring automation for this follow-up.
-3. Evaluate each finding against the current code and evidence. Fix valid bugs and actionable comments on the PR branch. Add or run appropriate regression checks, update documentation where needed, and push the validated fix. Apply the same loop to bug-fix PRs and regressions reported after a fix.
-4. **Reply to the specific comment that raised the finding**, in its existing review thread, with the fix/commit and validation evidence. For an issue or PR-level bug comment, reply there with a clear reference to that report. A general PR summary does not replace these replies.
-5. **Resolve each addressed inline review thread after the fix is pushed and validated and the reply is posted.** Do not resolve first, silently dismiss a finding, or treat a stale/outdated marker as resolution. For a mistaken finding, explain the evidence in that same thread; resolve only when the concern is demonstrably addressed. Leave disputed, unverified, or blocked findings open and identify what is needed.
-6. Repeat after each review-fix push, since it can trigger another agent review. Before handoff, refresh feedback/checks once more and account for every finding: fixed and replied/resolved, or explicitly still open with a reason. Report checks or reviews that remain pending. Leave merging to the owner.
+Reply to each specific comment in its existing thread with the fix and validation evidence. Resolve addressed threads only after the fix is pushed, validated and explained. Keep disputed or unverified findings open with the reason. Refresh feedback and check results before requesting another review; report pending checks and material gaps. Only the owner merges.
 
 ## GitHub enforcement
 

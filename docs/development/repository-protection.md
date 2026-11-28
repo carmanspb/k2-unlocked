@@ -1,6 +1,6 @@
 # Repository protection
 
-Normal changes follow the [PR policy](pull-requests.md). Only the human repository owner updates `main`. The owner retains administrator **Always bypass** for emergency direct changes, force pushes or deletion. Agents may never exercise that bypass, including with owner credentials.
+Normal changes follow the [PR policy](pull-requests.md). Only the human repository owner updates `main`. The owner retains administrator **Always bypass** for emergency direct changes, force pushes or deletion.
 
 ## Protection configuration
 
@@ -12,7 +12,7 @@ Normal changes follow the [PR policy](pull-requests.md). Only the human reposito
 - Dismiss stale approvals and require resolved review threads.
 - Allow merge, squash and rebase; require zero approvals, with code-owner and last-push approval requirements disabled.
 
-Keep the owner as the sole administrator unless this policy is deliberately revised; granting administrator rights also grants bypass. Opening, editing or closing a PR does not itself need bypass. GitHub cannot distinguish the owner from an agent using the owner's credentials, so the agent prohibition remains binding regardless of enforcement.
+Keep the owner as the sole administrator unless this policy is deliberately revised; granting administrator rights also grants bypass. Opening, editing or closing a PR does not itself need bypass. Account credentials determine GitHub permissions; review access grants carefully.
 
 Disable auto-merge. `CODEOWNERS` records ownership but is not an independent approval gate. GitHub disallows self-approval; the human owner reviews before merging. Add required CI checks when stable workflows exist.
 

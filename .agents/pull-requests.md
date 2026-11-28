@@ -1,0 +1,17 @@
+# Agent PR workflow
+
+Follow the shared [PR policy](../docs/development/pull-requests.md) for branches, titles, descriptions and validation. Never merge, approve on the owner's behalf, enable auto-merge, update `main` or bypass protection, even with owner credentials. Only the human owner may merge or use administrator bypass.
+
+Run `humanizer` before publishing documentation, PR text or review replies. Keep the required format and technical facts; publish concise, specific final prose. If the skill is unavailable, apply its editing principles manually and do not claim it ran.
+
+## Review follow-up loop
+
+Opening a PR or pushing a fix does not finish the task. Follow up on code reviews from other agents, automated reviewers, and humans, including bug reports in inline comments, review summaries, PR comments, or linked issues.
+
+1. After opening a PR or pushing review fixes, allow **two minutes** for asynchronous reviewers to respond, then fetch the latest review submissions, inline threads, PR comments, relevant bug issues, and check results. Read their actual contents; a green check alone does not establish that review feedback is addressed.
+2. If a reviewer or relevant check is still running, recheck at roughly **two-minute intervals** during the active task. Use short waits. If no review arrives, report that explicitly; do not claim an automated review passed. Do not create a recurring automation for this follow-up.
+3. Evaluate each finding against the current code and evidence. Fix valid bugs and actionable comments on the PR branch. Add or run appropriate regression checks, update documentation where needed, and push the validated fix. Apply the same loop to bug-fix PRs and regressions reported after a fix.
+4. **Reply to the specific comment that raised the finding**, in its existing review thread, with the fix/commit and validation evidence. For an issue or PR-level bug comment, reply there with a clear reference to that report. A general PR summary does not replace these replies.
+5. **Resolve each addressed inline review thread after the fix is pushed and validated and the reply is posted.** Do not resolve first, silently dismiss a finding, or treat a stale/outdated marker as resolution. For a mistaken finding, explain the evidence in that same thread; resolve only when the concern is demonstrably addressed. Leave disputed, unverified, or blocked findings open and identify what is needed.
+6. Repeat after each review-fix push, since it can trigger another agent review. Before handoff, refresh feedback/checks once more and account for every finding: fixed and replied/resolved, or explicitly still open with a reason. Report checks or reviews that remain pending. Leave merging to the owner.
+

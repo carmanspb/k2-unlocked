@@ -1,11 +1,9 @@
 # Documentation
 
-Agent instructions start in [AGENTS.md](../AGENTS.md) and [.agents/](../.agents/README.md).
-
 ## Development policies
 
 - [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
-- [Bug reports and issue routing](development/bug-reports.md): report contents, component ownership, issue transfers and agent workflow.
+- [Bug reports and issue routing](development/bug-reports.md): report contents, component ownership and issue transfers.
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
 - [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 
