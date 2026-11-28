@@ -75,7 +75,8 @@ class PreparationTests(unittest.TestCase):
                      "dev/mmcblk0", "boot/identity", "etc/dropbear/new-key",
                      "etc/config/new-file", "usr/share/cert/new.pem",
                      "usr/share/app/.ssh/authorized_keys", "usr/share/app/wifi_mac",
-                     "usr/lib/app/session.key", "/usr/bin/app", "usr/../mnt/UDISK/x"]:
+                     "usr/lib/app/session.key", "etc/shadow.bak", "etc/config.old/settings",
+                     "usr/share/app/user_info.json.backup", "usr/lib/app/session.key.old", "/usr/bin/app", "usr/../mnt/UDISK/x"]:
             with self.subTest(name=name):
                 with self.assertRaises(ValueError):
                     MODULE.archive_path(name)

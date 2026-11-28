@@ -73,9 +73,11 @@ def archive_path(name):
     path = PurePosixPath(name).as_posix()
     require(path != ".", "Unexpected archive root entry")
     require(path.split("/")[0] in POLICY["allowed_roots"], f"Forbidden root: {path}")
-    require(not any(path == p or path.startswith(p + "/") for p in POLICY["protected_paths"]),
+    require(not any(path == p or any(path.startswith(p + suffix) for suffix in ("/", ".", "_", "-"))
+                    for p in POLICY["protected_paths"]),
             f"Protected path: {path}")
-    require(not any(p in POLICY["protected_names"] or p.endswith(".key")
+    require(not any(any(p == name or any(p.startswith(name + suffix) for suffix in (".", "_", "-"))
+                        for name in POLICY["protected_names"]) or ".key" in PurePosixPath(p).suffixes
                     or p.startswith("ssh_host_") for p in PurePosixPath(path).parts),
             f"Protected identity or credential filename: {path}")
     return path

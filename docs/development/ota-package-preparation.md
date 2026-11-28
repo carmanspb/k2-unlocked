@@ -63,7 +63,7 @@ Distribute generic configuration defaults under an application-owned path such a
 
 - Only `bin/`, `sbin/`, `lib/`, `usr/`, `etc/` and `opt/` are eligible roots. This excludes all package entries under `mnt/`, `overlay/`, `rom/`, `dev/`, `boot/`, `root/`, `home/`, `tmp/`, `run/`, `proc/`, `sys/` and `var/`, including newly named files beneath them.
 - Protected subtrees include `etc/config/`, `etc/wifi/`, `etc/dropbear/`, `etc/ssh/`, `etc/sysConfig/` and `usr/share/cert/`. Protected files include local authentication, machine identity and host/network records listed in the policy.
-- Reserved credential and factory-data names are rejected anywhere in an archive, including `.ssh`, cloud-account filenames, manufacturing records, serial/MAC field files, SSH host keys and files ending in `.key`.
+- Reserved credential and factory-data names are rejected anywhere in an archive, including `.ssh`, cloud-account filenames, manufacturing records, serial/MAC field files, SSH host keys and files with a `.key` suffix. Backup variants separated by `.`, `_` or `-` are blocked too; renaming a protected file to `.bak` does not make it distributable.
 - Private-key PEM content is rejected, as are `SAVE_CONFIG` blocks in `.cfg` templates. These checks supplement the [privacy policy](documentation-privacy.md); they cannot recognize every possible credential or personal value.
 - Absolute paths, traversal, links, extended metadata, special entries and privileged modes are rejected. Two artifacts cannot own the same file or replace another file's parent directory. Shared directory records are allowed.
 
