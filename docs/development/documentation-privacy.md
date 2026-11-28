@@ -1,6 +1,6 @@
 # Documentation privacy and portability
 
-Project documentation must be safe to publish and usable on another developer's machine. Apply this policy while the repository is private as well as public, including README files, agent instructions, contributing guides, examples, PR bodies/comments, screenshots, logs, build records, generated documentation, and release artifacts.
+Project documentation must be safe to publish and usable on another developer's machine. Apply this policy to README files, agent instructions, contributing guides, examples, PR bodies/comments, screenshots, logs, build records, generated documentation, and release artifacts.
 
 ## Exclude personal and account-bound data
 

@@ -1,6 +1,6 @@
 # Repository layout and ownership
 
-K2 Unlocked has 11 repositories with separate responsibilities. These are the agreed development boundaries, not a claim that every component already has a production package or release pipeline.
+K2 Unlocked separates distribution and component responsibilities across these repositories.
 
 | Repository | Owns |
 | --- | --- |
@@ -24,12 +24,6 @@ The platform produces the OS foundation. Components provide functionality and th
 - Give camera capture one owner. Interfaces and the bridge consume its streams/snapshots; a viewer defect can belong to an interface, while a failing shared producer belongs to camera.
 - Keep factory identity preservation and stock recovery independent of whether Creality account support is enabled.
 - Bring upstream changes into the relevant component, validate them, and release through K2 Unlocked's approved manifests. Installed printers must not automatically track upstream `main`, `master`, or `develop`.
-- Preserve upstream history, licensing and attribution. The Klipper, Moonraker, Fluidd and Mainsail repositories began as private upstream imports, not GitHub-network forks.
-
-## Current state and reporting
-
-As verified on 2026-11-27, all repositories exist and use `main` as their default branch. The touchscreen is public; the other repositories are private. Public availability is the intended direction, but visibility changes are separate owner decisions. Check current access rather than inferring that a missing page means a project does not exist.
-
-The existing OpenKlipper integration remains a transition/reference project, not an additional repository in this 11-project distribution split. Camera was created as a new repository; touchscreen and Cartographer were renamed from the earlier projects.
+- Preserve upstream history, licensing and attribution when importing component changes.
 
 Route issues by evidence about the responsible layer, not just the screen where an error appeared. See [bug reports and transfers](bug-reports.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).

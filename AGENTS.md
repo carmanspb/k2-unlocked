@@ -5,6 +5,7 @@
 - Work on a task branch and submit a PR. Never commit or push to `main`, merge PRs, enable auto-merge, or bypass protections. Only the human owner may update `main` or use administrator Always bypass, even when agents hold owner credentials.
 - Follow [issue routing](docs/development/bug-reports.md). Fix the owning repository; transfer misfiled issues only between the owner's forks, preserving authorship, discussion and privacy. Keep third-party titles/descriptions unchanged, including headings; clarify in comments.
 - Keep changes scoped; run appropriate checks and report results and gaps.
+- Keep guidance durable: document responsibilities and procedures, not repository visibility, rollout status or task reports.
 - Use past-tense PR titles and change summaries; follow the [PR format](docs/development/pull-requests.md#pr-format). Omit owner-review/merge boilerplate from PRs and comments.
 - Run `humanizer` on PR text and documentation; keep wording concise, specific, and factual.
 - After opening or updating a PR, follow the [review loop](docs/development/pull-requests.md#review-follow-up-loop). Address agent reviews and reported bugs; validate fixes, reply individually, and resolve addressed threads.
@@ -20,7 +21,7 @@
 | Component ownership and misplaced bugs | [Repository layout](docs/development/repository-layout.md), [issue routing](docs/development/bug-reports.md) |
 | Branches, commits, reviews, PRs | [PR policy](docs/development/pull-requests.md) |
 | GitHub protection setup | [Repository protection](docs/development/repository-protection.md) |
-| Preparing public visibility or changing GitHub plan | [Publication gate](docs/development/repository-protection.md#publication-gate) |
+| Verifying protection after settings changes | [Protection verification](docs/development/repository-protection.md#verification) |
 | Documentation work | [Documentation index](docs/README.md) |
 | Stock updates, recovery, identity, account, camera | [Stock Creality firmware index](docs/stock-creality/README.md), then its relevant topic |
 

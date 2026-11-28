@@ -57,4 +57,4 @@ Opening a PR or pushing a fix does not finish the task. Follow up on code review
 
 `CODEOWNERS` identifies the review owner for all files. It does not prevent direct pushes or independently enforce approval. Auto-merge is disabled in the repository.
 
-See [repository protection](repository-protection.md) for the saved Main Protection ruleset, pending improvements, and publication gate. Configured Active status and effective enforcement are separate; do not claim enforcement has been tested until it has been verified on a supported plan/visibility combination.
+See [repository protection](repository-protection.md) for the Main Protection configuration and verification procedure. Configured Active status and effective enforcement are separate; do not claim enforcement has been tested until it has been verified on a supported plan/visibility combination.
