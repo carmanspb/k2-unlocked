@@ -13,6 +13,8 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
+- [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
+
 - [Repository layout and ownership](development/repository-layout.md): the 11 subprojects, shared boundaries and approved OTA flow.
 - [Repository protection setup](development/repository-protection.md): protection policy, version-controlled ruleset configuration and enforcement verification.
 

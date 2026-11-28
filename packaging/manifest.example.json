@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "version": "0.1.0",
+  "target": {
+    "model": "F008",
+    "board": "CR0CN240319C13",
+    "structure_revision": "0"
+  },
+  "artifacts": [
+    {
+      "component": "platform",
+      "repository": "OWNER/k2-unlocked-platform",
+      "version": "0.1.0",
+      "kind": "kernel",
+      "filename": "platform-kernel",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "component": "platform",
+      "repository": "OWNER/k2-unlocked-platform",
+      "version": "0.1.0",
+      "kind": "rootfs-tree",
+      "filename": "platform-rootfs.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "component": "touchscreen",
+      "repository": "OWNER/k2-unlocked-touchscreen",
+      "version": "0.1.0",
+      "kind": "rootfs-tree",
+      "filename": "touchscreen-rootfs.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}
