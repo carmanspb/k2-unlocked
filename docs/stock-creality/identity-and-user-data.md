@@ -2,6 +2,8 @@
 
 Scope and sources: [K2 Plus 1.1.8.0 baseline, E2–E3](README.md).
 
+The [protected storage and rollback file map](preservation-map.md) records the physical identity store, persistent files, backup gaps, and remaining restore tests.
+
 ## Factory identity is an installation dependency
 
 `/usr/bin/get_sn_mac.sh` reads factory fields through `/usr/bin/keybox`. Stock configuration and MCU selection depend on model, board, and structure revision. The cloud camera startup requires a valid device serial. Preserve original values; never generate a new identity to make an installer pass.
@@ -18,7 +20,7 @@ Scope and sources: [K2 Plus 1.1.8.0 baseline, E2–E3](README.md).
 
 The MAC helper can fall back to `/mnt/UDISK/macaddr.txt`, then a generated value. A successful `get_sn_mac.sh mac` result alone therefore does not prove that the factory MAC exists in secure storage. Likewise, defaulted structure/serial values can conceal missing fields. A future identity validator must distinguish original storage from helper fallbacks.
 
-Keybox references Sunxi secure storage, `/dev/sst_storage`, and the eMMC device. **The complete storage map has not been established.** A partition named `private` is not evidence that all identity objects live there.
+Offline analysis and a read-only live comparison now locate the observed factory records in raw eMMC starting at **6 MiB**, with mirrored 4 KiB copies in 8 KiB slots. This is outside the named partitions and is covered by the existing prefix backup. The storage map also lists `key_burned_flag`, which must be preserved. See the linked map for offsets and evidence. Hardware-bound secrets, RPMB/OTP relationships, and a safe restore procedure remain unverified. A partition named `private` is not a complete identity backup.
 
 ## Preservation boundaries
 
@@ -42,4 +44,4 @@ The optional probe using shell selector `wifi_mac` was unsupported and did not e
 
 ## Required before a general installer
 
-Map identity storage and fallback behavior; record protected fields without exposing values; define consistent backups and restore validation; verify stock model recognition, network identity, account binding, and recovery on each supported board. Keep raw backups and credentials outside Git. Publish only sanitized evidence and hashes of distributable artifacts.
+Complete the backup gaps and same-board restore tests in the preservation map; finish hardware-bound storage and fallback validation; verify stock model recognition, network identity, account binding, and recovery on each supported board. Keep raw backups and credentials outside Git. Publish only sanitized evidence and hashes of distributable artifacts.

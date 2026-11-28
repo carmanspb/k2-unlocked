@@ -6,6 +6,7 @@ Verified **2026-11-27** on a **K2 Plus**, model **F008**, board **CR0CN240319C13
 | --- | --- |
 | [Updates and recovery](updates-and-recovery.md) | Package format, A/B behavior, shared overlay, installation and rollback requirements |
 | [Identity and user data](identity-and-user-data.md) | Factory selectors, secure storage, calibration, and backup boundaries |
+| [Protected storage and rollback files](preservation-map.md) | Physical identity locations, required files, backup coverage and remaining restore tests |
 | [Creality account and services](account-and-services.md) | Optional app/cloud support, service dependencies, and user-account distinctions |
 | [Camera](camera.md) | Stock capture/local/cloud paths, ownership, replacement, and restart boundaries |
 
@@ -27,4 +28,4 @@ The original OpenKlipper setup was then restored on A: Klipper ready, native tou
 
 ## Remaining research
 
-Map the actual secure-storage locations; establish minimum app/cloud dependencies; exercise camera and cloud traffic; test failure recovery and boot-success handling; validate additional K2 models. These are open development tasks, not completed compatibility guarantees.
+The factory-record area is now mapped for this reference platform; see the preservation map. Complete the protected-data backup and restore tests, map remaining hardware-bound storage, establish minimum app/cloud dependencies, exercise camera/cloud traffic, test failure recovery and boot-success handling, and validate additional K2 models. These are open development tasks, not completed compatibility guarantees.
