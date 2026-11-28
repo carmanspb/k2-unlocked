@@ -1,0 +1,103 @@
+# OTA package preparation
+
+OTA package preparation assembles approved component releases into an installable K2 Unlocked image. Publishing that image is a separate release operation. See the [repository ownership map](repository-layout.md) for component responsibilities.
+
+## Firmware ownership and inputs
+
+K2 Unlocked builds its own firmware. `k2-unlocked-platform` supplies the kernel and root filesystem; component repositories supply versioned application, service and configuration artifacts. Do not unpack an official Creality image as the build template or depend on a stock installation to supply missing runtime files.
+
+Reuse the Creality-compatible container and installation protocol where required by the hardware. An official Creality image is a separately verified recovery input, not an ingredient in the K2 Unlocked distribution.
+
+The distribution manifest selects an exact release and SHA-256 for every input. Download approved release assets before preparation; do not resolve `latest` or pull source branches during assembly. Verify publisher authenticity separately: a checksum only establishes agreement with the manifest. Preserve upstream attribution and include the required licenses with each component.
+
+## Preparation command
+
+Run from the repository root with Python 3.11 or newer:
+
+```sh
+python3 packaging/prepare_ota.py \
+  --manifest work/ota-manifest.json \
+  --artifacts-dir work/downloads \
+  --work-dir work/ota-package
+```
+
+The manifest format is illustrated in [manifest.example.json](../../packaging/manifest.example.json). Its filenames and zero hashes are placeholders; replace them with the approved release assets and their actual hashes. Hardware selectors describe a model, board and structure revision, never an individual printer.
+
+The command requires our platform's `kernel` and `rootfs-tree` inputs. Each additional component supplies one `rootfs-tree` artifact. These are gzip-compressed or uncompressed tar archives whose member paths are relative to the target root filesystem, such as `usr/share/k2-unlocked-touchscreen/`. No per-package destination override is accepted. Kernel input is an opaque platform artifact whose checksum is verified; this command does not establish that it can boot.
+
+Use regular files and directories without PAX metadata, sparse files, privileged modes, symbolic links, hard links or special files. Component archives must include complete runtime dependencies within their owned paths. Platform filesystem links and device nodes need an explicit, reviewed assembly mechanism rather than an archive exception that can redirect component writes. Each rootfs archive is limited to 100,000 entries and 512 MiB of declared file content.
+
+Preparation verifies and copies input artifacts into a temporary workspace, inspects their contents, then publishes the workspace only when every check passes. It refuses an existing destination. It produces:
+
+```text
+inputs/<component>/<artifact>   Verified copies of pinned inputs
+manifest.json                  Portable copy of the selected manifest
+protected-paths.json            Copy of the applied filesystem policy
+preparation.json               Validated path inventory and preparation stage
+rootfs/                        Empty assembly destination
+image/                         Empty image staging directory
+output/                        Empty package output directory
+```
+
+It does not unpack into `rootfs/`, generate SquashFS/cpio, authenticate publishers, execute package hooks, install firmware or publish a release. Its `inputs-validated` result must not be treated as a bootable or validated OTA image.
+
+## What must be preserved
+
+All absolute paths in this section are **printer filesystem paths**. The [protected storage map](../stock-creality/preservation-map.md) describes the underlying storage and dependencies.
+
+| Preserve | Package and installer rule |
+| --- | --- |
+| Factory serials, MAC addresses, manufacturing records and hardware-bound identity | Never distribute reference-printer values or write the factory record store, `private`, controller NVM, EEPROM, RPMB or OTP/eFuses as part of an ordinary OS update. |
+| Partition table, boot resources and redundant environment | Do not repartition or ship raw whole-disk/prefix images. Restrict boot-environment updates to reviewed slot/version keys; preserve identity-bearing entries. Bootloader changes require a separate compatibility and recovery plan. |
+| Creality account binding and user state | Preserve the complete `/mnt/UDISK/creality/userdata/` tree, including cloud, configuration and CFS/material state. Disabling the optional bridge does not authorize deleting these files. |
+| Calibration and printer configuration | Preserve `/mnt/UDISK/printer_data/config/`, other installed configuration trees, includes, `SAVE_CONFIG`, device mappings and service databases. Apply explicit schema migrations with a recoverable snapshot; do not replace them with build-machine copies. |
+| Network access and local authentication | Preserve writable Wi-Fi/network configuration, SSH identity, authorized keys and local credentials. Generate new per-device values on-device only where absent; never supply a reference printer's credentials. |
+| User files and shared filesystem state | Preserve `/mnt/UDISK`, `/overlay`, backups and application preferences. A/B OS slots share these; a slot switch does not undo changes to them. |
+| Previous working firmware combination | Retain a matching kernel/rootfs pair and compatible configuration/component versions. Host rollback does not reverse MCU, motor, CFS or other peripheral flashing. |
+
+Distribute generic configuration defaults under an application-owned path such as `/usr/share/k2-unlocked-config/`. Runtime configuration and generated device values stay separate. Generic credentials or device records must not be embedded in that defaults tree either.
+
+## Enforced filesystem boundaries
+
+[protected-paths.json](../../packaging/protected-paths.json) is the version-controlled policy used by the preparation script. Both platform rootfs-tree and component archives receive the same checks; changing the policy requires review.
+
+- Only `bin/`, `sbin/`, `lib/`, `usr/`, `etc/` and `opt/` are eligible roots. This excludes all package entries under `mnt/`, `overlay/`, `rom/`, `dev/`, `boot/`, `root/`, `home/`, `tmp/`, `run/`, `proc/`, `sys/` and `var/`, including newly named files beneath them.
+- Protected subtrees include `etc/config/`, `etc/wifi/`, `etc/dropbear/`, `etc/ssh/`, `etc/sysConfig/` and `usr/share/cert/`. Protected files include local authentication, machine identity and host/network records listed in the policy.
+- Reserved credential and factory-data names are rejected anywhere in an archive, including `.ssh`, cloud-account filenames, manufacturing records, serial/MAC field files, SSH host keys and files ending in `.key`.
+- Private-key PEM content is rejected, as are `SAVE_CONFIG` blocks in `.cfg` templates. These checks supplement the [privacy policy](documentation-privacy.md); they cannot recognize every possible credential or personal value.
+- Absolute paths, traversal, links, extended metadata, special entries and privileged modes are rejected. Two artifacts cannot own the same file or replace another file's parent directory. Shared directory records are allowed.
+
+Archive checks protect payload destinations. They do not prove that executable code or service startup scripts will preserve data at runtime. Review those side effects separately. Any later extraction/assembly stage must reverify hashes and apply the same policy to its actual writes, then audit the finished filesystem. Do not invoke a general-purpose extractor on unverified inputs or bypass policy to resolve a package conflict.
+
+## Assembly and image creation
+
+The complete package pipeline must:
+
+1. Verify approved artifact provenance, hashes, architecture, hardware selectors and component compatibility; run input preparation.
+2. Assemble our platform root filesystem and install the selected component trees with explicit file ownership. Generate reviewed platform links/device metadata and service integration. Keep user overrides outside replaceable defaults.
+3. Validate the complete staged tree against protected paths and privacy rules, including licenses, runtime dependencies, service ownership, footprint and partition-size limits.
+4. Build the root filesystem image and pair it with the selected platform kernel. Generate a model-specific `sw-description` that writes only the intended inactive kernel/rootfs pair and approved boot-selection metadata. Do not blindly copy a stock descriptor: it may invoke a bootloader handler.
+5. Create Creality-compatible integrity metadata and CRC cpio `.img`, with the required member ordering and naming. Authenticate the K2 Unlocked release separately from compatibility CRC/MD5 fields. Pin toolchain versions, timestamps and input hashes for reproducible builds.
+6. Reopen the finished image and verify its contents, partition targets, sizes and hashes. Installation, boot/readiness, interrupted-update and recovery validation follow before release publication.
+
+Kernel/rootfs, bootloader and controller firmware are distinct update domains. Do not introduce peripheral flashing through an ordinary component package or hidden startup hook.
+
+## Installation, updates and rollback
+
+**First installation over Creality:** the installer must work with the existing hardware layout and preserve protected storage. Establish the K2 Unlocked runtime from its complete platform image; snapshot any shared configuration before migration. Do not depend on leftover stock services or silently erase the shared overlay to get a clean boot.
+
+**K2 Unlocked automatic updates:** select only distribution-approved compatible versions. A single update coordinator handles staging, idle-state checks, activation and health checks for all interfaces. Full OS updates use the inactive slot. Partial component updates need versioned installations and their own recoverable activation; they must remain compatible with the retained OS/configuration combination. Keep the previous working release until success is confirmed.
+
+**Return to Creality:** use a verified official image matched to the hardware through the recovery path. Preserve identity and account state, disable only K2 Unlocked-owned hooks, and restore a compatible stock configuration without losing saved calibration. Do not infer an image's identity or trust from its filename or lower version number. Authenticate and validate recovery inputs before changing shared state; abort on backup/migration failure. Commit activation markers only after success and make retries recoverable.
+
+A/B slots provide space for a previous OS; they do not establish automatic fallback, preserve shared schemas or reverse peripheral updates by themselves. Define and validate those behaviors in the installer and update coordinator rather than treating the preparation result as a rollback guarantee.
+
+## Validation
+
+Run the preparation regression checks from the repository root:
+
+```sh
+python3 -m unittest discover -s packaging/tests -v
+```
+
+Use synthetic artifacts for these tests. Never copy account files, real calibration, factory records or recovery backups into test fixtures or build inputs.

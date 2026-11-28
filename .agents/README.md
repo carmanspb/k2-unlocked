@@ -22,6 +22,7 @@
 | Branches, commits, reviews, PRs | [Agent PR workflow](pull-requests.md), [shared PR policy](../docs/development/pull-requests.md) |
 | GitHub protection setup | [Repository protection](../docs/development/repository-protection.md) |
 | Verifying protection after settings changes | [Protection verification](../docs/development/repository-protection.md#verification) |
+| OTA package preparation | [Preparation guide](../docs/development/ota-package-preparation.md), [path policy](../packaging/protected-paths.json) |
 | Documentation work | [Documentation index](../docs/README.md) |
 | Stock updates, recovery, identity, account, camera | [Stock Creality firmware index](../docs/stock-creality/README.md), then its relevant topic |
 

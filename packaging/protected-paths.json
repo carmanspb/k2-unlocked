@@ -1,0 +1,41 @@
+{
+  "allowed_roots": [
+    "bin",
+    "sbin",
+    "lib",
+    "usr",
+    "etc",
+    "opt"
+  ],
+  "protected_paths": [
+    "etc/config",
+    "etc/wifi",
+    "etc/dropbear",
+    "etc/ssh",
+    "etc/shadow",
+    "etc/gshadow",
+    "etc/machine-id",
+    "etc/hostname",
+    "etc/hosts",
+    "etc/sysConfig",
+    "usr/share/cert"
+  ],
+  "protected_names": [
+    "authorized_keys",
+    "known_hosts",
+    "machine_production_info",
+    "user_info.json",
+    "iotprint_info.json",
+    "user_data_not_deleted.json",
+    "real_zmax.json",
+    "stepper_adjustment.json",
+    "id_rsa",
+    "id_ed25519",
+    "key_burned_flag",
+    "machine_sn",
+    ".ssh",
+    "sn",
+    "wifi_mac",
+    "bt_mac"
+  ]
+}
