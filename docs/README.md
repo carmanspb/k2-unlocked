@@ -2,6 +2,8 @@
 
 ## Development policies
 
+- [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
+- [Bug reports and issue routing](development/bug-reports.md): report contents, component ownership, issue transfers and agent workflow.
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
 - [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 
@@ -11,6 +13,7 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
+- [Repository layout and ownership](development/repository-layout.md): the 11 subprojects, shared boundaries and approved OTA flow.
 - [Repository protection setup](development/repository-protection.md): current enforcement limitations, prepared GitHub rulesets, activation, and verification.
 
 Build, validation, and release-preparation guides will be added here as their workflows are established.
