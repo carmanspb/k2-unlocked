@@ -3,7 +3,7 @@
 ## Basic rules
 
 - Work on a task branch and submit a PR. Never commit or push to `main`, merge PRs, enable auto-merge, or bypass protections. Only the human owner may update `main` or use administrator Always bypass, even when agents hold owner credentials.
-- Find the owning repository before fixing a bug; follow [issue routing](docs/development/bug-reports.md). Transfer clearly misfiled issues using the owner's access while preserving authorship, discussion and privacy.
+- Follow [issue routing](docs/development/bug-reports.md). Fix the owning repository; transfer misfiled issues with authorship, discussion and privacy preserved. Keep third-party titles/descriptions unchanged, including headings; clarify in comments.
 - Keep changes scoped; run appropriate checks and report results and gaps.
 - Use past-tense PR titles and change summaries; follow the [PR format](docs/development/pull-requests.md#pr-format). Omit owner-review/merge boilerplate from PRs and comments.
 - Run `humanizer` on PR text and documentation; keep wording concise, specific, and factual.

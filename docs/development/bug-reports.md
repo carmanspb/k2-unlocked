@@ -30,6 +30,10 @@ Include the owning component, affected release/component versions, relevant non-
 
 Apply the [privacy policy](documentation-privacy.md). Exclude account/device values, host addresses, local PC paths, secrets, pairing/QR codes and raw backups. Use safe placeholders and field names. Screenshots need the same review as text. Use existing labels where appropriate; missing labels do not justify guessing a diagnosis or duplicating the issue.
 
+## Preserve the reporter's wording
+
+Agents must not rename an issue or edit its description, including headings, unless the issue was created by the owner or an agent. Transfer third-party reports as-is. Put triage notes, corrections, reproduction details and ownership explanations in comments; ask the reporter to update their report when needed. Transfer authorization does not authorize rewriting another person's issue.
+
 ## Transfer a misfiled issue
 
 Agents using the owner's access are authorized to transfer a clearly misfiled issue between the owner's repositories without asking for each routine transfer. **Prefer GitHub's Transfer issue operation over closing and recreating it.** The original author and conversation stay attached; the old URL redirects. Moving the issue does not fix or close the bug.

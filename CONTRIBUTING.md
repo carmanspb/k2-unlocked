@@ -6,7 +6,7 @@ Start with the [repository layout](docs/development/repository-layout.md). Contr
 
 Search the owning repository for existing reports, then follow the [bug and issue-routing policy](docs/development/bug-reports.md). Report a Fluidd bug in `k2-unlocked-fluidd`, for example, rather than treating the distribution repository as a shared inbox. If the owner is unclear, open a triage report here with the evidence gathered so far.
 
-Agents may transfer clearly misfiled issues between the owner's repositories using the owner's access. Prefer GitHub's transfer operation so the author and discussion stay attached to the report. Confirm the destination and visibility first; the policy covers unsupported transfers and duplicate reports.
+Agents may transfer clearly misfiled issues between the owner's repositories using the owner's access. Prefer GitHub's transfer operation so the author and discussion stay attached to the report. Preserve third-party titles and descriptions, including headings; add clarifications in comments. Confirm the destination and visibility first; the policy covers unsupported transfers and duplicate reports.
 
 ## Changes and pull requests
 
