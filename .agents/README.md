@@ -18,11 +18,11 @@
 | Task | Read first |
 | --- | --- |
 | Contributing | [Contribution guide](../CONTRIBUTING.md) |
-| Component ownership and misplaced bugs | [Repository layout](../docs/development/repository-layout.md), [issue routing](../docs/development/bug-reports.md) |
+| Component ownership and misplaced bugs | [Agent issue handling](issues.md), [repository layout](../docs/development/repository-layout.md) |
 | Branches, commits, reviews, PRs | [Agent PR workflow](pull-requests.md), [shared PR policy](../docs/development/pull-requests.md) |
 | GitHub protection setup | [Repository protection](../docs/development/repository-protection.md) |
 | Verifying protection after settings changes | [Protection verification](../docs/development/repository-protection.md#verification) |
-| Documentation work | [Documentation index](../docs/README.md) |
+| Documentation work | [Audience and placement](documentation.md), [documentation index](../docs/README.md) |
 | Stock updates, recovery, identity, account, camera | [Stock Creality firmware index](../docs/stock-creality/README.md), then its relevant topic |
 
 Keep the root AGENTS.md as a short router. Store agent-specific instructions in .agents/ and shared contributor policies in docs/development/. Keep guidance focused on responsibilities and procedures.

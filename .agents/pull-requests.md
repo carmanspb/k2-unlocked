@@ -4,6 +4,10 @@ Follow the shared [PR policy](../docs/development/pull-requests.md) for branches
 
 Run `humanizer` before publishing documentation, PR text or review replies. Keep the required format and technical facts; publish concise, specific final prose. If the skill is unavailable, apply its editing principles manually and do not claim it ran.
 
+A request to implement a change or publish a branch is not permission to merge. Changes to agent guidance and protections follow the same PR workflow.
+
+Do not append “Leave open for the owner's review and merge,” “Ready for owner review,” requests to merge, or equivalent boilerplate to PR descriptions, reviews, or comments. The owner-only merge rule belongs in policy and remains binding; it does not need to be repeated in each PR. Specific review-thread replies must still explain the fix and validation evidence for that finding.
+
 ## Review follow-up loop
 
 Opening a PR or pushing a fix does not finish the task. Follow up on code reviews from other agents, automated reviewers, and humans, including bug reports in inline comments, review summaries, PR comments, or linked issues.
