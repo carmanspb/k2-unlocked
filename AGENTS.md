@@ -1,7 +1,18 @@
 # K2 Unlocked agent instructions
 
-Read [.agents/README.md](.agents/README.md) before working in this repository. It contains the agent rules and routes to contribution, review, privacy and technical guidance.
+These guidelines apply to the K2 Unlocked distribution and its components. The distribution assembles and releases the system. Use the [repository ownership map](docs/development/repository-layout.md) to identify where a change belongs. In a component checkout, also read that repository's `AGENTS.md` for local conventions and checks.
 
-All agent operating rules belong here or in `.agents/`; `docs/` and `CONTRIBUTING.md` address users and developers. Follow the [audience and placement rules](.agents/documentation.md).
+## Shared rules
 
-Keep this file as a short entry point. Put detailed agent instructions in `.agents/` and shared contributor policies in `docs/development/`. Do not add repository visibility snapshots, rollout status or task reports to guidance.
+Follow the [shared operating rules](.agents/README.md). The human owner merges changes. Live printer operations require task-specific authorization.
+
+## Where to look
+
+- **Bugs and improvements** · Follow the [agent issue workflow](.agents/issues.md). Track K2 Unlocked issues in this repository and implement changes in the repositories that own the behavior.
+- **Pull requests and reviews** · Follow the [contributor PR policy](docs/development/pull-requests.md) and the [agent PR workflow](.agents/pull-requests.md).
+- **Testing** · Follow the [shared testing guidelines](.agents/testing.md) and use the component's test commands.
+- **Logs, screenshots, and other evidence** · Follow the [privacy policy](docs/development/documentation-privacy.md).
+- **Documentation** · Follow the [audience and placement rules](.agents/documentation.md) and use the [documentation index](docs/README.md) to find the relevant topic.
+- **Repository protection** · Follow the [setup and verification guide](docs/development/repository-protection.md).
+- **OTA packaging** · Follow the [preparation guide](docs/development/ota-package-preparation.md) and [protected path policy](packaging/protected-paths.json).
+- **Stock firmware and recovery** · Start with the [stock firmware index](docs/stock-creality/README.md).

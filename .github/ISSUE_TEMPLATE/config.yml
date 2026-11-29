@@ -1,32 +1,5 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: Platform bugs
-    url: https://github.com/carmanspb/k2-unlocked-platform/issues
-    about: Kernel, drivers, OS and boot integration.
-  - name: Configuration and macro bugs
-    url: https://github.com/carmanspb/k2-unlocked-config/issues
-    about: Shared profiles, configuration fragments and macros.
-  - name: Klipper bugs
-    url: https://github.com/carmanspb/k2-unlocked-klipper/issues
-    about: Printer control, motion, motors, CFS and probing implementations.
-  - name: Moonraker bugs
-    url: https://github.com/carmanspb/k2-unlocked-moonraker/issues
-    about: Shared API and service-control integration.
-  - name: Fluidd bugs
-    url: https://github.com/carmanspb/k2-unlocked-fluidd/issues
-    about: Fluidd frontend behavior.
-  - name: Mainsail bugs
-    url: https://github.com/carmanspb/k2-unlocked-mainsail/issues
-    about: Mainsail frontend behavior.
-  - name: Touchscreen bugs
-    url: https://github.com/carmanspb/k2-unlocked-touchscreen/issues
-    about: Native touchscreen behavior and rendering.
-  - name: Camera bugs
-    url: https://github.com/carmanspb/k2-unlocked-camera/issues
-    about: Shared capture, streams and snapshots.
-  - name: Creality bridge bugs
-    url: https://github.com/carmanspb/k2-unlocked-creality-bridge/issues
-    about: Optional account/app/cloud integration.
-  - name: Cartographer bugs
-    url: https://github.com/carmanspb/k2-unlocked-cartographer/issues
-    about: Cartographer integration and calibration tooling.
+  - name: Discussion
+    url: https://github.com/carmanspb/k2-unlocked/discussions
+    about: Ask a question, get help with your setup, or discuss how you use K2 Unlocked.

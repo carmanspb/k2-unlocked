@@ -28,7 +28,7 @@ Avoid imperative titles such as `Map ...` or `Add ...`, generic titles such as `
 
 | Section | Include |
 | --- | --- |
-| Summary | Brief Problem and Solution bullets. Explain why the change was needed and the completed approach. Include Related Issue only for a real issue; use `Closes #...` only when the PR actually resolves it. |
+| Summary | Brief Problem and Solution bullets. Explain why the change was needed and the completed approach. Include Related Issue only for a real issue; use a plain issue reference so the maintainer can close the issue. |
 | Key Changes | Main technical or documentation changes, in past tense. Describe component behavior and rationale, not a line-by-line diff. |
 | Testing & Verification | Applicable completed checks and results; unit, integration/E2E, and manual checks as relevant. Include reproducible manual steps for behavior changes and relevant hardware/firmware scope. A code review does not replace hardware validation. |
 | Screenshots / Screen Recordings | Required for UI/UX changes: sanitized before/after images or recordings. Remove for other changes. If capture is blocked, state the missing evidence and reason. |

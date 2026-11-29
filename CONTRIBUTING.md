@@ -2,9 +2,9 @@
 
 Start with the [repository layout](docs/development/repository-layout.md). Contribute to the repository that owns the behavior; this repository assembles the distribution and its approved releases. Discuss substantial changes in an issue before implementation.
 
-## Bugs and issue ownership
+## Bugs, improvements, and discussions
 
-Search the owning repository for existing reports, then follow the [bug-reporting guide](docs/development/bug-reports.md). Report a Fluidd bug in `k2-unlocked-fluidd`, for example, rather than treating the distribution repository as a shared inbox. If the owner is unclear, open a triage report here with the evidence gathered so far.
+Use the main K2 Unlocked repository for [bug reports, improvement requests, and discussions](docs/development/bug-reports.md), including topics that span multiple components.
 
 ## Changes and pull requests
 

@@ -1,0 +1,40 @@
+name: Feature or improvement request
+description: Suggest a new capability or a change to how K2 Unlocked works.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [K2 Unlocked issues](https://github.com/carmanspb/k2-unlocked/issues?q=is%3Aissue) for similar requests. If one already exists, add your use case there.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem or limitation are you running into with K2 Unlocked?
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: How would you use it?
+      description: Walk through a specific example of what you'd like to do and how the improvement would fit into your workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: How would this benefit Creality printer users?
+      description: Explain who would benefit and what would become easier or more reliable.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Share any workarounds, affected printer models or components, related issues, or a possible approach.
+  - type: upload
+    id: attachments
+    attributes:
+      label: Attachments
+      description: Drop in a mockup or screenshot if it helps explain the request. Remove personal, device, and account details first.
+    validations:
+      required: false

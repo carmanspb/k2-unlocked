@@ -3,7 +3,7 @@
 <!-- What did this PR change, and why was it needed? Remove unused prompts/rows. -->
 - **Problem:** [Brief description of the bug, bottleneck, or feature request]
 - **Solution:** [High-level summary of the completed approach]
-- **Related Issue:** Closes #[issue-number]
+- **Related Issue:** #[issue-number]
 
 ## Key Changes
 

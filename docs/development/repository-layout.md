@@ -26,4 +26,4 @@ The platform produces the OS foundation. Components provide functionality and th
 - Bring upstream changes into the relevant component, validate them, and release through K2 Unlocked's approved manifests. Installed printers must not automatically track upstream `main`, `master`, or `develop`.
 - Preserve upstream history, licensing and attribution when importing component changes.
 
-Route issues by evidence about the responsible layer, not just the screen where an error appeared. See [bug-reporting guide](bug-reports.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
+Report K2 Unlocked issues in the [main repository](bug-reports.md). Use the ownership map to decide where the implementation changes belong.
