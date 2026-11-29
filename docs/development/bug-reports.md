@@ -1,31 +1,19 @@
-# Reporting bugs
+# Reporting bugs, suggesting improvements, and starting discussions
 
-Use the [repository ownership map](repository-layout.md) before opening a report. Search that repository's open and closed issues first. If a matching report exists, add your reproduction details there instead of opening a duplicate.
+Use the main [K2 Unlocked repository](https://github.com/carmanspb/k2-unlocked) even if you know the affected component or think several components are involved. Search existing issues and discussions, including closed issues, before posting. Add new details to a matching report or discussion when you find one.
 
-## Choose a repository
+## Bug report
 
-| Evidence | Route |
-| --- | --- |
-| Fluidd-only presentation or interaction failure | `k2-unlocked-fluidd` |
-| Mainsail-only failure | `k2-unlocked-mainsail` |
-| Native-screen interaction/rendering failure | `k2-unlocked-touchscreen` |
-| Shared Moonraker API/service-control failure | `k2-unlocked-moonraker` |
-| Motion, motor, CFS or core probing implementation failure | `k2-unlocked-klipper` |
-| Shared profile, macro or configuration-fragment defect | `k2-unlocked-config` |
-| Shared camera capture/stream/snapshot failure | `k2-unlocked-camera` |
-| Creality account/app adapter failure | `k2-unlocked-creality-bridge` |
-| Cartographer integration/calibration code defect | `k2-unlocked-cartographer` |
-| Kernel, USB/driver, root filesystem or base-OS defect | `k2-unlocked-platform` |
-| Release assembly, pins, compatibility, installer, OTA, coordinated migration or recovery defect | `k2-unlocked` |
+Choose **Bug report** in [New issue](https://github.com/carmanspb/k2-unlocked/issues/new/choose). Use a title that names the symptom and trigger, such as “Fluidd camera view froze after reconnect.”
 
-A frontend displaying a backend error is not proof of a frontend bug. Compare the relevant API response or another client where practical. If ownership remains unclear or the tracker is inaccessible, use a distribution triage issue, state the uncertainty, and record the evidence. Report K2 Unlocked defects in the corresponding K2 Unlocked repository.
+Include the K2 Unlocked release, printer model, CFS setup if applicable, what you expected, what happened, and steps to reproduce it. Name the affected component and version if you know them. You can attach a relevant screenshot, short recording, or redacted log excerpt. If it happens intermittently, describe the conditions and frequency. Include print or safety impact when relevant.
 
-For a defect spanning components, select a canonical root-cause owner and link independently actionable component tasks. Use a distribution tracking issue only when release/integration work is needed; do not mirror every component bug here.
+## Feature or improvement request
 
-## Create a useful report
+Choose **Feature or improvement request** in [New issue](https://github.com/carmanspb/k2-unlocked/issues/new/choose). Name the desired outcome in the title. State the problem, describe how you'd use the improvement in a real situation, and explain who would benefit and how. Add relevant workarounds, links, or a mockup if helpful.
 
-Use a specific title describing the failure and trigger, such as `Fluidd: camera view froze after reconnect`. Describe the observed failure rather than a proposed fix.
+## Discussion
 
-Include the owning component, affected release/component versions, relevant non-unique printer model/board/options, reproduction steps, expected and actual behavior, frequency, and a small sanitized evidence sample. State whether results came from code inspection, simulator/automated checks or a live printer. Explain safety/print impact when relevant. If you cannot reproduce it reliably, describe what you observed and what remains uncertain.
+Start a topic in [K2 Unlocked Discussions](https://github.com/carmanspb/k2-unlocked/discussions) for setup questions, ideas you want to explore, or experiences you want to share. Put the question or topic in the title. In the body, describe what you'd like help or feedback on, give enough context for others to respond, and include what you've already tried when relevant.
 
-Apply the [privacy policy](documentation-privacy.md). Exclude account/device values, host addresses, local PC paths, secrets, pairing/QR codes and raw backups. Use safe placeholders and field names. Screenshots need the same review as text. Include a small relevant excerpt rather than a full configuration or log.
+For any post or attachment, share only relevant, sanitized evidence. Remove personal data, account and device identifiers, addresses, local paths, and secrets. See the [privacy guide](documentation-privacy.md).

@@ -1,30 +1,15 @@
-# Agent issue handling
+# Working on K2 Unlocked issues
 
-Follow the [bug-reporting guide](../docs/development/bug-reports.md) and [repository map](../docs/development/repository-layout.md). Find the owning source repository before fixing a report.
+Use the main `k2-unlocked` tracker for K2 Unlocked bugs and improvements. Keep existing issues in place and preserve their titles and descriptions. For a K2 report filed in a component tracker, link an existing central issue or direct the reporter to the main tracker. Get explicit owner authorization before filing upstream.
 
-The owner authorizes routine transfers of clearly misfiled issues between their K2 Unlocked repositories using their access. Do not transfer or create reports in upstream projects without explicit owner instruction, even when a bug reproduces upstream. Check permissions, visibility and reporter access; never broaden disclosure or bypass GitHub restrictions.
+## Investigate and implement
 
-## Preserve the reporter's wording
+1. Search existing issues and PRs. For bugs, identify the affected release, hardware, and components, then establish expected behavior and reproduce the failure where possible. For improvements, establish the user's goal and expected outcome. Mark open questions.
+2. Use the [ownership map](../docs/development/repository-layout.md) and read the affected repositories' guidance. For cross-component work, identify changes per repository, compatible versions, behavior during a partial rollout, and any required merge or release order.
+3. Use a task branch per changed repository. Link each PR to the central issue with a plain reference. Include a distribution PR when pins, packaging, or integration change. Use the [PR workflow](pull-requests.md) and [testing guidelines](testing.md).
 
-For reports created by anyone other than the owner or an agent, never change the title or description, including headings. Transfer them as-is. Put triage notes, corrections, reproduction details and ownership explanations in comments; ask the reporter to update their report when needed. Transfer authorization does not authorize rewriting another person's issue.
+## Reply on the issue
 
-## Transfer a misfiled issue
+Group questions into one comment. Comment when you need information or a decision, or when a finding changes the scope or outcome. Keep routine progress, CI updates, and review replies in the relevant PRs.
 
-**Prefer GitHub's Transfer issue operation over closing and recreating it.** The original author and conversation stay attached; the old URL redirects. Moving the issue does not fix or close the bug.
-
-Before transferring:
-
-1. Confirm the responsible repository from evidence and read its contribution instructions. Verify the destination exists, accepts issues, and is not archived.
-2. Confirm both repositories share an owner, the issue is open, and the acting account has the required access to both. Check visibility and reporter access; account ownership does not remove those constraints.
-3. Inspect the report, discussion and attachments for private content. Routine transfers must not broaden disclosure or unexpectedly remove the reporter's access. GitHub blocks private-to-public transfers. A public replacement requires owner approval of sanitized content; do not copy private material to work around the restriction.
-4. Transfer the existing issue, verify its destination/author/discussion, and update related references. Check labels, milestones and assignees; destination availability affects what is retained. Reply in the transferred issue with the ownership reason and destination, without claiming a fix.
-
-If ownership is disputed, access is insufficient, visibility/access would change, or a canonical destination issue already exists, explain the situation in the existing report and link the appropriate tracker where disclosure permits. Do not silently close it. Use duplicate handling or an owner decision instead of deleting/recreating history.
-
-The CLI supports `gh issue transfer <ISSUE_URL> <DESTINATION_OWNER/REPOSITORY>`. Discover the actual owner/destination at runtime. GitHub documents the [transfer constraints and retained metadata](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository).
-
-## Fix in the owning repository
-
-Read the destination's AGENTS.md and applicable .agents/ guidance before editing. Read its source before choosing the fix. Fix the owning component rather than a bundled/generated copy in the distribution. Link component and distribution follow-ups when necessary. Apply the [agent review workflow](pull-requests.md) to bug fixes and reported regressions.
-
-Do not deploy or switch a printer to an upstream branch as a shortcut. Reply to the specific bug or review comment with the fix and evidence. Close reports only when the fix is delivered through the project's normal workflow, not because ownership changed. Only the human owner merges.
+After verification, post one fix summary. Link every contributing PR and explain what each changed. Say which PRs are open or merged and name the release containing the fix when available. Describe any material verification gap. Leave closure to the human maintainer and use plain references in PRs and commits to prevent automatic closure.

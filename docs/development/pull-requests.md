@@ -28,10 +28,10 @@ Avoid imperative titles such as `Map ...` or `Add ...`, generic titles such as `
 
 | Section | Include |
 | --- | --- |
-| Summary | Brief Problem and Solution bullets. Explain why the change was needed and the completed approach. Include Related Issue only for a real issue; use `Closes #...` only when the PR actually resolves it. |
+| Summary | Brief Problem and Solution bullets. Explain why the change was needed and the completed approach. Include Related Issue only for a real issue; use a plain issue reference so the maintainer can close the issue. |
 | Key Changes | Main technical or documentation changes, in past tense. Describe component behavior and rationale, not a line-by-line diff. |
 | Testing & Verification | Applicable completed checks and results; unit, integration/E2E, and manual checks as relevant. Include reproducible manual steps for behavior changes and relevant hardware/firmware scope. A code review does not replace hardware validation. |
-| Screenshots / Screen Recordings | Required for UI/UX changes: sanitized before/after images or recordings. Remove for other changes. If capture is blocked, state the missing evidence and reason. |
+| Screenshots / Screen Recordings | For UI/UX changes, include sanitized before/after images or recordings reviewers can access. If evidence is unavailable, omit this section and identify any material visual check still needed under Testing & Verification. |
 | Risks & Deployment Notes | Material gaps, compatibility/breaking changes, migrations, new environment variables, deployment/rollback requirements, or PR dependencies. Omit when none apply. |
 
 Use the [PR template](../../.github/pull_request_template.md) as the baseline and remove inapplicable sections, testing rows, and placeholder prompts. Never invent issues, tests, or screenshots to fill the template. Mark a testing checkbox complete only when the check actually passed; disclose relevant checks that were not run. Documentation-only changes can report link, consistency, and privacy checks without unit/E2E rows or UI steps.

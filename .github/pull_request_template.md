@@ -3,7 +3,7 @@
 <!-- What did this PR change, and why was it needed? Remove unused prompts/rows. -->
 - **Problem:** [Brief description of the bug, bottleneck, or feature request]
 - **Solution:** [High-level summary of the completed approach]
-- **Related Issue:** Closes #[issue-number]
+- **Related Issue:** #[issue-number]
 
 ## Key Changes
 
@@ -25,7 +25,7 @@
 
 ## Screenshots / Screen Recordings
 
-<!-- Required for UI/UX changes. Sanitize account/device data. Delete if not applicable. -->
+<!-- Include sanitized UI evidence that reviewers can open. If none is available, delete this section and list any material visual check still needed under Testing & Verification. -->
 | Before | After |
 | :--- | :--- |
 | [Image/GIF] | [Image/GIF] |

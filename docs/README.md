@@ -3,7 +3,7 @@
 ## Development policies
 
 - [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
-- [Reporting bugs](development/bug-reports.md): choosing a tracker, reproduction details and sanitized evidence.
+- [Bugs, improvements, and discussions](development/bug-reports.md): where to post and what to include.
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
 - [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 

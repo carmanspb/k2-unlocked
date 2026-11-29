@@ -1,61 +1,69 @@
-name: Distribution bug or ownership triage
-description: Report a distribution/integration defect or a bug whose component owner is unclear.
+name: Bug report
+description: Report something that did not work as expected in K2 Unlocked.
 body:
   - type: markdown
     attributes:
       value: |
-        File a known component bug in its repository (Fluidd, Moonraker, camera, etc.).
-        Use this form for distribution/integration defects or uncertain ownership.
-        See CONTRIBUTING.md and docs/development/bug-reports.md.
-        Remove personal data, account/device identifiers, secrets, host addresses and local PC paths.
+        Search [K2 Unlocked issues](https://github.com/carmanspb/k2-unlocked/issues?q=is%3Aissue) for an existing report. If you find one, add any new details there. It's fine if you don't know which component is responsible.
+  - type: input
+    id: release
+    attributes:
+      label: K2 Unlocked release
+      description: Enter the affected release or build. If you can't find it, enter Unknown.
+    validations:
+      required: true
   - type: dropdown
-    id: ownership
+    id: printer_model
     attributes:
-      label: Ownership
+      label: Printer model
+      description: If the model is unlisted, choose Other and name it under Additional details.
       options:
-        - Distribution, installation, OTA or recovery
-        - Integration across components
-        - Unclear ownership; needs triage
+        - K2
+        - K2 Pro
+        - K2 Plus
+        - Other
+        - Unknown
+        - No printer involved
     validations:
       required: true
-  - type: textarea
-    id: versions
+  - type: dropdown
+    id: cfs_setup
     attributes:
-      label: Release and affected components
-      description: Include versions and relevant non-unique printer model/board/options. Do not include serials, MACs or account details.
-    validations:
-      required: true
+      label: CFS setup
+      options:
+        - No CFS
+        - One CFS
+        - Multiple CFS
   - type: textarea
-    id: reproduction
+    id: actual
     attributes:
-      label: Reproduction steps
-      description: Give the trigger and steps, or state what prevented reproduction. Identify live-printer, simulator or code-inspection evidence.
+      label: What happened?
+      description: Describe what you saw and any impact on the print or printer.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
+      label: What did you expect to happen?
+      description: Describe what should have happened in the same situation.
     validations:
       required: true
   - type: textarea
-    id: actual
+    id: reproduction
     attributes:
-      label: Actual behavior and impact
-      description: Include frequency and safety/print impact where relevant.
+      label: How can we reproduce it?
+      description: List the steps and say how often it happens. If you can't reproduce it, describe what you were doing when it happened.
     validations:
       required: true
   - type: textarea
-    id: evidence
+    id: details
     attributes:
-      label: Sanitized evidence and related reports
-      description: Include only the relevant redacted excerpt or screenshot. Do not attach raw configurations, account files or backups.
-  - type: checkboxes
-    id: checks
+      label: Additional details
+      description: Include the affected component and version if known, any error messages, or a short redacted log excerpt.
+  - type: upload
+    id: attachments
     attributes:
-      label: Before submitting
-      options:
-        - label: I checked the owning component's tracker for an existing report.
-          required: true
-        - label: I removed personal, account/device, credential, network and developer-PC information from this report and its attachments.
-          required: true
+      label: Attachments
+      description: Drop in a relevant screenshot, short recording, or redacted log excerpt. Remove personal data, device identifiers, addresses, account details, and secrets. Leave raw backups and configuration dumps out.
+    validations:
+      required: false
