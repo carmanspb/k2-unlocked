@@ -14,7 +14,7 @@ These are separate paths with different lifecycle and identity dependencies:
 | `webrtc_local` | Started alongside main capture by `auto_uvc.sh`; local WebRTC path |
 | `/etc/init.d/webrtc` → `webrtc` | Separate transport process started with factory serial and selected environment |
 
-The stock-ready test observed main `cam_app` and `webrtc`. Source inspection establishes the `webrtc_local` launch path, but its playback was not tested in that experiment.
+The stock-ready test observed main `cam_app` and `webrtc`. Source inspection establishes the `webrtc_local` launch path, but its playback was not tested in that baseline validation.
 
 Stock cloud WebRTC startup rejects an empty/all-zero serial and derives its environment from `system_config.json` unless overridden. Stopping `/etc/init.d/webrtc` does not, by itself, release `cam_app` or remove the local path. Conversely, a healthy capture process does not prove cloud video works.
 
@@ -29,7 +29,7 @@ Stock nginx routes `/webcam/` through `/webcam4/` to local ports **8080–8083**
 
 Both modes disable the stock cloud `webrtc` service. The MJPEG path uses `/?action=stream` and `/?action=snapshot`; camera settings live in `printer_data_mainline/config/harkcam.cfg`. Source comments report device-release delays and USB video failures on rapid restarts. Treat those as existing implementation constraints to reproduce, not a newly measured performance result.
 
-## K2 Unlocked requirements and next checks
+## Integration and acceptance
 
 Give one service ownership of camera capture. Prevent hotplug, monitor, and cloud services from silently starting competing producers. Make camera restarts independent of Klipper, and wait for device release before reopening capture.
 

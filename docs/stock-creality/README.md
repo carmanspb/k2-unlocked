@@ -10,13 +10,11 @@ Verified **2026-11-27** on a **K2 Plus**, model **F008**, board **CR0CN240319C13
 | [Creality account and services](account-and-services.md) | Optional app/cloud support, service dependencies, and user-account distinctions |
 | [Camera](camera.md) | Stock capture/local/cloud paths, ownership, replacement, and restart boundaries |
 
-## Verified baseline
+## Baseline and validation scope
 
-Official 1.1.8.0 was installed into inactive B with the vendor updater. Archive/payload checks, on-printer transfer SHA-256, a vendor dry run, and independent hashes of the written kernel/rootfs passed. Stock booted from B and reached Klipper **ready**. Moonraker connected without failed components; all three MCUs connected, motor control reported ready, and the CFS reported connected, firmware **1.5.3**.
+The reference software uses Linux **5.4.61** and Klipper identifier **09faed31-dirty**. Moonraker reports API **1.0.5** and software version `?`; the API number does not identify an upstream Moonraker release. The connected CFS reported firmware **1.5.3**.
 
-Stock kernel: **5.4.61**. Stock Klipper identifier: **09faed31-dirty**. Moonraker reports API **1.0.5** and software version `?`; the API number does not identify an upstream Moonraker release.
-
-The original OpenKlipper setup was then restored on A: Klipper ready, native touchscreen connected, no failed Moonraker components, checked identity hashes unchanged, and OpenKlipper configuration hashes unchanged. Both slots now contain official 1.1.8.0 beneath the shared overlay. No motion, homing, heating, filament-change, or print test was run. Creality app/cloud operation and camera playback were not tested end to end.
+A controlled vendor update and stock/custom switch verified payload hashes, stock startup, MCU/CFS connectivity and preservation of the checked identity selectors and custom configuration. No motion, heating, printing, complete data-loss restore or end-to-end app/cloud acceptance was established by that validation. A working switch with shared data intact is not proof of recovery after data loss.
 
 ## Evidence and provenance
 
@@ -26,6 +24,6 @@ The original OpenKlipper setup was then restored on A: Klipper ready, native tou
 - **E4 — Manufacturer guidance:** [K2 series and CFS upgrade guide](https://www.creality.com/blog/k2-series-cfs-firmware-upgrade-guide), reviewed on the observation date. Instructions can change; consult the current guide before a user-facing procedure.
 - **E5 — Existing OpenKlipper implementation:** [source snapshot `7b69e0b`](https://github.com/carmanspb/K2-OpenKlipper/tree/7b69e0b3549fb7d6618f6e97256e639cb5726632), especially `install.sh`, `switch-to-stock.sh`, `harkcam/start.sh`, and `harkcam/harkcam.py`. This is implementation evidence, not proof that every feature was retested during E3.
 
-## Remaining research
+## Compatibility boundaries
 
-The factory-record area is now mapped for this reference platform; see the preservation map. Complete the protected-data backup and restore tests, map remaining hardware-bound storage, establish minimum app/cloud dependencies, exercise camera/cloud traffic, test failure recovery and boot-success handling, and validate additional K2 models. These are open development tasks, not completed compatibility guarantees.
+The preservation map identifies factory-record locations for the reference platform. Hardware-bound storage, complete same-board restoration, app/cloud dependencies, failure recovery and boot-success behavior require separate qualification. Results for this board do not establish support for other K2 models or revisions.

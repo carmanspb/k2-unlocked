@@ -20,7 +20,7 @@ The [protected storage and rollback file map](preservation-map.md) records the p
 
 The MAC helper can fall back to `/mnt/UDISK/macaddr.txt`, then a generated value. A successful `get_sn_mac.sh mac` result alone therefore does not prove that the factory MAC exists in secure storage. Likewise, defaulted structure/serial values can conceal missing fields. A future identity validator must distinguish original storage from helper fallbacks.
 
-Offline analysis and a read-only live comparison now locate the observed factory records in raw eMMC starting at **6 MiB**, with mirrored 4 KiB copies in 8 KiB slots. This is outside the named partitions and is covered by the existing prefix backup. The storage map also lists `key_burned_flag`, which must be preserved. See the linked map for offsets and evidence. Hardware-bound secrets, RPMB/OTP relationships, and a safe restore procedure remain unverified. A partition named `private` is not a complete identity backup.
+Offline analysis and a read-only live comparison locate factory records in raw eMMC starting at **6 MiB**, with mirrored 4 KiB copies in 8 KiB slots. This is outside the named partitions and must be included in a full pre-partition backup. The storage map also lists `key_burned_flag`, which must be preserved. See the linked map for offsets and evidence. Hardware-bound secrets, RPMB/OTP relationships, and a safe restore procedure remain unverified. A partition named `private` is not a complete identity backup.
 
 ## Preservation boundaries
 
@@ -34,13 +34,11 @@ Keep these data classes distinct:
 
 No distributable image should contain a reference printer's identity, account state, SSH keys, or calibration. Restoring another printer's raw `private`, environment, or userdata backup is not a migration strategy.
 
-E3 backed up both kernel/rootfs pairs, `env`, `env-redund`, `private`, `boot-resource`, `rootfs_data`, `rvA`, `rvB`, `rv_data`, configurations/installations, and the full **36 MiB before the first partition**. That bootloader-region length is specific to the measured partition layout. A mounted filesystem's raw image is not automatically a consistent or fully tested restore artifact; retain a configuration archive and plan quiesced/offline recovery.
+A complete preservation set includes both kernel/rootfs pairs, redundant environments, boot resources, platform firmware, overlays, user data and partition metadata. The reference layout has **36 MiB before the first partition**; discover the actual boundary on each device. A mounted filesystem's raw image is not automatically consistent: retain a configuration archive and use a quiesced or offline restore procedure.
 
-## What the test proved
+## Validation limits
 
-Available checked identity-selector hashes and OpenKlipper configuration hashes were unchanged after stock installation and restoration. The stock configuration retained its `SAVE_CONFIG` block. Identity/account storage was not intentionally erased or replaced.
-
-The optional probe using shell selector `wifi_mac` was unsupported and did not establish MAC preservation. No complete secure-storage restore, recovery after identity loss, account rebind, or indiscriminate userdata wipe was tested. Preserve original storage until its layout and restore procedure are understood.
+The controlled stock/custom switch preserved the checked identity-selector and custom-configuration hashes and retained the stock `SAVE_CONFIG` block. It did not test complete secure-storage restoration, recovery after identity loss, account rebind or userdata erasure. An unsupported `wifi_mac` shell selector is not evidence of MAC preservation; use the documented `mac` selector and distinguish factory data from fallbacks.
 
 ## Required before a general installer
 
