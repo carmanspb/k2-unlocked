@@ -13,7 +13,7 @@ mirror(item)  = primary(item) + 0x1000
 
 Each copy occupies 4 KiB. Slot 0 is the storage map. The binary accepts indices through 32; conservatively retaining slots 0–32 covers **`[0x600000, 0x642000)`**, 264 KiB. This is specific to the inspected implementation, not a universal K2 offset specification.
 
-The existing private eMMC-prefix backup contains a valid map CRC, matching primary/mirror copies for the populated records, and these registered object names: `sn`, `wifi_mac`, `model`, `board`, `pcba_test`, `struct_ver`, `key_burned_flag`, and `machine_sn`. The public model/board selectors match the reference hardware. A fresh **read-only** comparison confirmed the entire conservative identity range still matches the pre-install backup. No individual values or identity hashes were exported.
+Read-only validation found a valid map CRC and matching primary/mirror copies for the populated records. Registered object names include `sn`, `wifi_mac`, `model`, `board`, `pcba_test`, `struct_ver`, `key_burned_flag`, and `machine_sn`. A comparison across the controlled stock installation found the conservative identity range unchanged; individual values and identity hashes are excluded from this reference.
 
 This maps the observed factory records physically. It does **not** establish the meaning of every secure object, all hardware-bound secrets, or a safe write/repair procedure. Preserve `key_burned_flag`; it is not authorization to re-burn keys. `/dev/sst_storage` was absent on the live reference system despite being referenced by the binary. `/dev/mmcblk0rpmb` was present; its contents, provisioning, and relationship to identity were not inspected. Never initialize RPMB or program OTP/eFuses as part of OS installation.
 
@@ -22,10 +22,10 @@ This maps the observed factory records physically. It does **not** establish the
 | Storage | Preserve for | Required treatment |
 | --- | --- | --- |
 | Unpartitioned eMMC area before the first partition | Factory records, bootloader material, partition metadata and vendor copies | Discover actual partition boundaries; retain the complete area, not just named partitions. The reference prefix is 36 MiB and includes the 6 MiB identity store. Do not restore the entire prefix blindly. |
-| Primary and secondary GPT metadata | Disk geometry and partition recovery | Preserve both copies and entry arrays; validate layout/CRCs without publishing disk GUIDs. Both live GPT header CRCs passed. The secondary GPT at disk end is outside the prefix backup. |
+| Primary and secondary GPT metadata | Disk geometry and partition recovery | Preserve both copies and entry arrays; validate layout/CRCs without publishing disk GUIDs. The secondary GPT at disk end needs separate coverage from the pre-partition prefix. |
 | `env`, `env-redund` | Boot selection, version/update metadata, network identity copies | Back up both. Names such as `mac`, `wifi_mac`, `bt_mac`, and `board` occur here too; values are private. Restore only deliberately selected boot/update state. |
 | `boot-resource`, `bootA/B`, `rootfsA/B` | Known-good platform, boot resources and rollback slots | Retain matching kernel/rootfs pairs and a verified official package. These do not contain all shared state. |
-| `private` | Reserved/vendor state | Retain conservatively. The reference backup was zero-filled; the observed factory identity is elsewhere. This is not permission to erase the partition or generalize to other boards. |
+| `private` | Reserved/vendor state | Retain conservatively. The inspected partition was zero-filled; the mapped factory identity is elsewhere. This is not permission to erase the partition or generalize to other boards. |
 | `dsp0`, `rvA/B`, `rv_data` | Other platform firmware/state | Preserve until their exact role and update rules are established; names alone are insufficient evidence. |
 | `rootfs_data`, mounted at `/overlay` | Shared writable filesystem and service/configuration overrides | Preserve a consistent filesystem image plus a file-level configuration archive. Keep overlay whiteouts, opaque-directory semantics, ownership and extended attributes intact. A live raw copy is not a proven consistent restore image. |
 | `UDISK`, mounted at `/mnt/UDISK` | Creality account/user state, calibration, files and installed custom software | Preserve the required trees below as a coherent private backup. An official OTA package does not reconstruct this data. |
@@ -62,21 +62,19 @@ Main/nozzle controllers, RS-485 motors, CFS and camera hardware have firmware/st
 
 RAM paths, sockets, PID files and transient update markers must not be replayed as live state. Logs and media are optional recovery evidence, not a source of factory identity; handle them privately. Boot-update flags and auto-start hooks need explicit review rather than unconditional restoration.
 
-## Existing backup coverage and remaining gates
+## Backup completeness and restore acceptance
 
-The earlier verified backup covers the unpartitioned prefix, both boot/rootfs slots, redundant environments, `private`, `boot-resource`, `rvA/B`, `rv_data`, `rootfs_data`, and selected OpenKlipper/stock configuration trees. It contains the now-mapped factory records.
+A pre-partition prefix and selected configuration trees are not a complete rollback backup. Include both GPT copies, both boot/rootfs pairs, redundant environments, `private`, boot resources, `dsp0`, `rvA/B`, `rv_data`, the overlay and complete required user-data trees. Account state, manufacturing data, API databases and symlink targets need explicit coverage. Peripheral NVM/RPMB/OTP remain outside ordinary file backups.
 
-It is **not yet a complete rollback backup**: the file archive does not include the full Creality userdata/account tree, manufacturing-state file, full user storage, or stock API database; the selected partition set omitted `dsp0`; the prefix excludes the secondary GPT at disk end. Peripheral NVM/RPMB/OTP are not ordinary file backups. No account files were copied merely to investigate them.
+Before cleanup, repartitioning or installation:
 
-Before any cleanup/repartitioning or a general installer:
-
-1. Obtain a coherent, owner-controlled, off-device backup of all required storage classes, including the identified coverage gaps. Preserve permissions, links, transaction files and overlay metadata; verify it privately.
-2. Establish a safe same-board restore procedure and recovery route before writing identity/partition/bootloader areas. Never clone device identity or account state to another printer.
-3. Validate stock boot and model recognition, original network/SSH access, calibration loading, CFS, retained account binding and app/video behavior. Cloud-side binding and credential expiry can still require reauthentication.
-4. Test actual restore from the preservation set, not merely successful boot with the original shared data still present. The earlier stock/custom switch proved the latter, not recovery after data loss.
+1. Obtain a coherent, owner-controlled, off-device preservation set. Retain permissions, links, transaction files and overlay metadata; verify it privately.
+2. Establish a same-board restore procedure and recovery route before writing identity, partition or bootloader areas. Never clone identity or account state to another printer.
+3. Validate stock boot, model recognition, original network/SSH access, calibration, CFS, retained account binding and app/video behavior. Cloud-side binding or credential expiry can require reauthentication.
+4. Test restoration from the preservation set. Successful boot with the original shared data still present does not establish recovery after data loss.
 
 ## Evidence
 
-The [baseline's E1–E3](README.md#evidence-and-provenance) remain applicable. Additional evidence is read-only live metadata, a private comparison against the existing pre-install backup, and offline inspection of official 1.1.8.0 files. No flashing, resets, service restarts, identity writes, account rebinds or EEPROM/RPMB operations were performed for this map.
+The [baseline's E1–E3](README.md#evidence-and-provenance) remain applicable. Additional evidence is read-only live metadata, a same-device comparison against a pre-install preservation set, and offline inspection of official 1.1.8.0 files. No flashing, resets, service restarts, identity writes, account rebinds or EEPROM/RPMB operations were performed for this map.
 
 For reproducibility, the inspected official `keybox` SHA-256 is `587924ba1b08052de96706480fec3ea4b5c4bd06faeeb757fbd8f56bcf9a0942`. ARM disassembly at `0x11924–0x11940` computes the primary offset; `0x11b5c–0x11b80` computes the mirror offset. Stock source paths `klippy/extras/{z_align,z_tilt,homing,bl24c16f,virtual_sdcard}.py` establish the cited calibration/EEPROM uses. Binary filename references establish candidates, not proof of every credential's contents or lifetime.

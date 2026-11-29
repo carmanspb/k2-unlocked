@@ -2,7 +2,7 @@
 
 Modern, community-developed software for Creality K2 printers, built around open source components, our native touchscreen, and a reversible installation.
 
-This repository currently holds development documentation. A firmware distribution has not been released here.
+This repository contains the shared architecture, development guides and stock firmware reference. Component sources belong in the repositories listed in the repository layout.
 
 Start with the [documentation index](docs/README.md) and the [Stock Creality firmware reference](docs/stock-creality/README.md).
 
