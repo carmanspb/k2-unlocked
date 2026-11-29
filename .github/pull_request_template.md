@@ -25,7 +25,7 @@
 
 ## Screenshots / Screen Recordings
 
-<!-- Required for UI/UX changes. Sanitize account/device data. Delete if not applicable. -->
+<!-- Include sanitized UI evidence that reviewers can open. If none is available, delete this section and list any material visual check still needed under Testing & Verification. -->
 | Before | After |
 | :--- | :--- |
 | [Image/GIF] | [Image/GIF] |

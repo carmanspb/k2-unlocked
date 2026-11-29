@@ -18,7 +18,7 @@ Use `humanizer` for PR text and review replies where available. Keep the technic
 | Summary | State the problem and what this PR delivers. Use a plain issue reference. For linked PRs, identify this PR's part. |
 | Key Changes | Explain the behavior, interfaces, and decisions that matter to reviewers. |
 | Testing & Verification | List checks and results. Name any material gap and the check needed to close it. |
-| Screenshots / Screen Recordings | Show the affected UI with sanitized evidence. If capture is blocked, name the view or interaction still to verify. |
+| Screenshots / Screen Recordings | Embed sanitized before/after screenshots or link to recordings reviewers can open. Omit the section if there is no shareable evidence. Put any material visual check still needed under **Testing & Verification**. Keep private chat references and tool limitations out of the PR. |
 | Risks & Deployment Notes | Include consequences of this change that affect compatibility, rollout, or rollback, or require maintainer action. Name what is affected and what to do. Include a verification gap here only if it must be resolved before release. Omit the section when empty. |
 
 Keep unrelated findings and speculative risks out of the PR description.
