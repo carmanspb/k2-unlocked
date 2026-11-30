@@ -15,7 +15,7 @@ Use `humanizer` for PR text and review replies where available. Keep the technic
 | Section | Include |
 | --- | --- |
 | Title | Name the completed outcome in past tense and satisfy the repository's title checks. |
-| Summary | State the problem and what this PR delivers. Use a plain issue reference. For linked PRs, identify this PR's part. |
+| Summary | State the problem and what this PR delivers. If an issue exists, use a plain reference. For linked PRs, identify this PR's part. |
 | Key Changes | Explain the behavior, interfaces, and decisions that matter to reviewers. |
 | Testing & Verification | List checks and results. Name any material gap and the check needed to close it. |
 | Screenshots / Screen Recordings | Embed sanitized before/after screenshots or link to recordings reviewers can open. Omit the section if there is no shareable evidence. Put any material visual check still needed under **Testing & Verification**. Keep private chat references and tool limitations out of the PR. |
