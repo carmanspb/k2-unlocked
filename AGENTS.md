@@ -8,7 +8,7 @@ Follow the [shared operating rules](.agents/README.md). The human owner merges c
 
 ## Where to look
 
-- **Bugs and improvements** · Follow the [agent issue workflow](.agents/issues.md). Track K2 Unlocked issues in this repository and implement changes in the repositories that own the behavior.
+- **GitHub issues** · Follow the [agent issue workflow](.agents/issues.md) when the user provides a GitHub issue or asks you to work with the tracker. For direct requests in chat, start with the request and the repository. An issue search is optional unless the user asks for one.
 - **Pull requests and reviews** · Follow the [contributor PR policy](docs/development/pull-requests.md) and the [agent PR workflow](.agents/pull-requests.md).
 - **Testing** · Follow the [shared testing guidelines](.agents/testing.md) and use the component's test commands.
 - **Logs, screenshots, and other evidence** · Follow the [privacy policy](docs/development/documentation-privacy.md).
