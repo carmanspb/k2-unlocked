@@ -1,6 +1,6 @@
 # Agent PR workflow
 
-Follow the [contributor PR policy](../docs/development/pull-requests.md), including for documentation and agent guidance. Use the repository's PR base, template, and required checks. The distribution targets `main`. Only the human owner merges or bypasses protection. Keep writes on the task branch. Agents must never approve for the owner or enable auto-merge.
+Follow the [contributor PR policy](../docs/development/pull-requests.md), including for documentation and agent guidance. Use the [branch and PR naming convention](../docs/development/pull-requests.md#branch-and-pr-naming) and follow the target repository's PR base, template, and required checks. The distribution targets `main`. Only the human owner merges or bypasses protection. Keep writes on the task branch. Agents must never approve for the owner or enable auto-merge.
 
 ## Before publishing
 
@@ -14,7 +14,7 @@ Use `humanizer` for PR text and review replies where available. Keep the technic
 
 | Section | Include |
 | --- | --- |
-| Title | Name the completed outcome in past tense and satisfy the repository's title checks. |
+| Title | Use the category prefix and a past-tense outcome. Follow the target repository's title checks. |
 | Summary | State the problem and what this PR delivers. If an issue exists, use a plain reference. For linked PRs, identify this PR's part. |
 | Key Changes | Explain the behavior, interfaces, and decisions that matter to reviewers. |
 | Testing & Verification | List checks and results. Name any material gap and the check needed to close it. |
