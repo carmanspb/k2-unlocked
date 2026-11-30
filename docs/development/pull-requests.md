@@ -4,7 +4,7 @@ Normal changes to `main` go through a pull request. This applies to documentatio
 
 ## Contribution workflow
 
-1. Read the contribution guide and relevant topic documentation. Use a task branch such as `docs/stock-creality-reference` or `fix/<description>`.
+1. Read the contribution guide and relevant topic documentation. Use a [task branch](#branch-and-pr-naming).
 2. Make a scoped change. Update documentation and run checks appropriate to its impact. For documentation, check links, factual claims, whitespace, and the [privacy and portability policy](documentation-privacy.md), including staged files, examples, screenshots, and artifacts; firmware/hardware validation requirements will be documented separately.
 3. Open a PR against `main` using the format below. For stacked changes, target the dependency branch and identify the dependency under Risks & Deployment Notes. Request review through GitHub's review controls when applicable.
 4. Complete the review follow-up loop below, including automated reviews and bugs reported against the change.
@@ -12,17 +12,29 @@ Normal changes to `main` go through a pull request. This applies to documentatio
 
 Changes to contribution policy and repository protections also require owner review.
 
+## Branch and PR naming
+
+Choose the category that describes the main outcome. Use a lowercase, hyphenated branch description and a short, past-tense PR title after the prefix. Aim for 72 characters or fewer in the title. Use the category of the work for related documentation and tests.
+
+| Category | Use for | Branch example | PR title example |
+| --- | --- | --- | --- |
+| Repository | Repository setup, agent guidance, contributor workflows, templates, and CI administration | `repo/align-agent-guidance` | `Repository: Added shared agent guidance` |
+| Fix | Bugs and regressions | `fix/camera-reconnect` | `Fix: Restored camera preview after reconnect` |
+| Feature | New or improved user-facing behavior | `feat/cfs-slot-preview` | `Feature: Added a preview of the selected CFS slot` |
+| Maintenance | Dependency updates and internal changes that preserve behavior | `maint/update-camera-dependency` | `Maintenance: Updated the camera transport dependency` |
+
+If a fix has a GitHub issue, put its reference in the title and branch name:
+
+- Same repository: `Fix #42: Restored camera preview` and `fix/42-camera-reconnect`.
+- Another repository: `Fix k2-unlocked#42: Restored camera preview` and `fix/k2-unlocked-42-camera-reconnect`. Use the repository's GitHub name. Qualify the title reference with the owner if the issue is under a different owner.
+
+Use a plain issue link in the PR body if an issue exists. Use the basic fix format for work without an issue. Keep release versions out of task branch names and PR titles. Apply the naming rules to new branches without renaming branches used by existing PRs.
+
+If the target repository enforces a different title or branch syntax, follow its checks. Keep the full issue link in the PR body.
+
 ## PR format
 
-Write the title and change summary so they can be reused in release notes. Describe the completed result, not an instruction or a work plan.
-
-**Title:** use a short past-tense verb plus the concrete outcome; aim for 72 characters or fewer. Examples:
-
-- `Fixed homing of missing axes before mesh calibration`
-- `Added documentation privacy and PR writing policies`
-- `Mapped protected identity storage and stock rollback files`
-
-Avoid imperative titles such as `Map ...` or `Add ...`, generic titles such as `Documentation updates`, and conversational or administrative wording. Name the final scope, including when that scope changed during development.
+Write the title and change summary so they can be reused in release notes.
 
 **Description:** use these sections, with short paragraphs or parallel bullets:
 
