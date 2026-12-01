@@ -14,3 +14,8 @@ Find task-specific guidance in the [root AGENTS.md](../AGENTS.md).
 - In forks, keep generally useful fixes and their tests in self-contained commits apart from K2-specific integration, packaging, and release changes. Flag these commits to the owner. Prepare an upstream branch or draft an upstream PR only at the owner's explicit request. Follow upstream contribution rules and get explicit authorization before opening the PR.
 - Reuse `.gitignore` rules. Add narrow entries for recurring generated files. Keep required source and fixtures tracked. Keep credentials and private printer data out of the checkout. Inspect `git status --short` and `git diff --cached` before committing.
 - Follow the [privacy policy](../docs/development/documentation-privacy.md) when sharing evidence.
+
+## GitHub comments
+
+Start every GitHub comment or reply you post with 🤖 on its own line. Put
+commands such as `@codex review` on the next line. Leave PR descriptions unsigned.
