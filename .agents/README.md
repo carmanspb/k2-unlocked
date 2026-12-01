@@ -17,5 +17,6 @@ Find task-specific guidance in the [root AGENTS.md](../AGENTS.md).
 
 ## GitHub comments
 
-Start every GitHub comment or reply you post with 🤖 on its own line. Put
-commands such as `@codex review` on the next line. Leave PR descriptions unsigned.
+Start agent-authored GitHub comments and replies, including inline review
+replies, with 🤖 on its own line. Leave PR descriptions unsigned. Codex review
+requests are the exception. Post exactly `@codex review`.
