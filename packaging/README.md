@@ -44,5 +44,7 @@ It stops if an existing setting differs from the assembled default. When
 restaging an already verified trial, pass `--keep-existing-config` to retain
 its live settings and copy only missing files. The trial
 service copies depend on `k2-storage` and are generated from the Config inputs. The nginx trial configuration serves precompressed frontend assets
-to fit the fixed-size slot. The Klipper payload omits its documentation and
-examples. Use the Config and Moonraker revisions that disable those roots.
+to fit the fixed-size slot. The Klipper payload includes the host software, its bundled Cartographer
+runtime, the USB hub helper when present, and the license. MCU source, SDKs,
+build output, tests, documentation, and example profiles stay in the build
+tree. Use the Config and Moonraker revisions that disable those roots.
