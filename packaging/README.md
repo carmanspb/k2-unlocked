@@ -29,7 +29,8 @@ python3 packaging/assemble_developer_boot.py \
 
 The assembly needs `debugfs` and `e2fsck` from e2fsprogs. It adds
 files to a private copy of the base filesystem and rejects conflicts with
-existing files. It keeps the trial boot image and staging scripts, checks
+existing files. It applies the OTA protected-path and content checks to the
+overlay before modifying the filesystem. It keeps the trial boot image and staging scripts, checks
 filesystem geometry and integrity, and prints the manifest digest expected
 by the Platform stager. Use Platform's documented developer-boot workflow.
 

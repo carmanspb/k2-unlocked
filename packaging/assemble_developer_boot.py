@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 from pack_developer_boot import ROOTFS, pack
+from prepare_ota import archive_path, check_payload_content
 
 SAFE_PATH = re.compile(r'/[a-zA-Z0-9_./@+~-]+')
 
@@ -30,7 +31,8 @@ def overlay_image(image, overlay):
     """Add files without replacing base files or following image symlinks."""
     commands = []
     for host in sorted(overlay.rglob('*')):
-        target = '/' + host.relative_to(overlay).as_posix()
+        path = archive_path(host.relative_to(overlay).as_posix(), web_assets=True)
+        target = '/' + path
         if not SAFE_PATH.fullmatch(target):
             raise ValueError(f'Unsupported overlay path: {target}')
         mode = host.lstat().st_mode
@@ -41,9 +43,17 @@ def overlay_image(image, overlay):
             elif errors or not re.search(r'Type:\s+directory\b', output):
                 raise ValueError(f'Overlay directory conflicts with the base: {target}')
         elif stat.S_ISREG(mode):
+            if path in {'var', 'var/www'}:
+                raise ValueError(f'Expected overlay directory: {target}')
             # debugfs resolves the source relative to its own working directory.
             source = image.parent / 'payload' / str(len(commands))
-            shutil.copyfile(host, source)
+            with os.fdopen(os.open(host, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                    raise ValueError(f'Unsupported overlay file type: {target}')
+                with source.open('xb') as snapshot:
+                    shutil.copyfileobj(stream, snapshot)
+            with source.open('rb') as snapshot:
+                check_payload_content(snapshot, path, allow_reference_text=True)
             commands.append(f'write payload/{source.name} {target}')
             permissions = 0o755 if mode & 0o111 else 0o644
             commands.append(f'set_inode_field {target} mode 0{stat.S_IFREG | permissions:o}')

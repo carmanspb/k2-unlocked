@@ -21,7 +21,10 @@ class DeveloperBootTests(unittest.TestCase):
         self.image = self.root / 'base.ext4'
         with self.image.open('wb') as stream:
             stream.truncate(16 * 1024 * 1024)
-        subprocess.run(['mke2fs', '-q', '-t', 'ext4', '-F', str(self.image)], check=True)
+        base_tree = self.root / 'seed'
+        (base_tree / 'etc').mkdir(parents=True)
+        subprocess.run(['mke2fs', '-q', '-t', 'ext4', '-F', '-d', str(base_tree),
+                        str(self.image)], check=True)
         self.base = self.root / 'base.zip'
         self.output = self.root / 'output.zip'
         self.overlay = self.root / 'overlay'
@@ -71,8 +74,48 @@ class DeveloperBootTests(unittest.TestCase):
         self.assertEqual(result.stdout, 'firmware fixture\n')
 
     def test_refuses_base_directory_collision(self):
-        (self.overlay / 'lost+found').write_text('collision\n')
+        (self.overlay / 'etc').write_text('collision\n')
         result = self.assemble()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('already exists', result.stderr)
         self.assertFalse(self.output.exists())
+
+    def test_rejects_protected_paths_keys_and_saved_calibration(self):
+        cases = (
+            ('etc/ssh/ssh_host_ed25519_key', b'fixture', 'Protected path'),
+            ('var/www/fluidd/private.txt', b'-----BEGIN OPENSSH PRIVATE KEY-----',
+             'Private key content'),
+            ('usr/bin/fixture', b'\x7fELF\x00-----BEGIN PRIVATE KEY-----\nfixture',
+             'Private key content'),
+            ('etc/k2-unlocked/defaults/trial/printer.cfg',
+             b'#*# <---------- SAVE_CONFIG ---------->\n#*# z_offset = 0.5',
+             'Saved printer calibration'),
+        )
+        for name, data, error in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                overlay = Path(folder)
+                file = overlay / name
+                file.parent.mkdir(parents=True)
+                file.write_bytes(data)
+                original = self.overlay
+                self.overlay = overlay
+                try:
+                    result = self.assemble()
+                finally:
+                    self.overlay = original
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertFalse(self.output.exists())
+
+    def test_accepts_documented_save_config_command_and_web_assets(self):
+        config = self.overlay / 'etc/k2-unlocked/defaults/trial'
+        config.mkdir(parents=True)
+        (config / 'printer.cfg').write_text('# Run SAVE_CONFIG after calibration.\n')
+        program = self.overlay / 'usr/bin/fixture'
+        program.parent.mkdir(parents=True)
+        program.write_bytes(b'\x7fELF\x00-----BEGIN PRIVATE KEY-----\n\x00')
+        site = self.overlay / 'var/www/fluidd'
+        site.mkdir(parents=True)
+        (site / 'index.html').write_text('Fluidd fixture')
+        result = self.assemble()
+        self.assertEqual(result.returncode, 0, result.stderr)
