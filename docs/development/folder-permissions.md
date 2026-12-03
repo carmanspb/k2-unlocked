@@ -39,6 +39,12 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/system/platform/network`, `/mnt/UDISK/.k2-unlocked/system/platform/wifi`, `/mnt/UDISK/.k2-unlocked/system/platform/private` | `root:root` | `0700` | Root owns network provisioning and SSH credentials |
 | `/mnt/UDISK/.k2-unlocked/system/creality-bridge-state` | `creality-bridge:creality-bridge` | `0700` | Creality Bridge owns its credentials and saved state |
 
+During image assembly, add `klipper`, `moonraker`, `camera`, `touchscreen`
+and `creality-bridge` to the `k2-config` group. These accounts need group
+search permission on both shared configuration parents before they can
+open their component settings. Add `moonraker` to the `klipper` group for
+the Klipper socket and shared G-code access.
+
 ## Runtime storage
 
 | Directory | Owner and group | Mode | Access |
