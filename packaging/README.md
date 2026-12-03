@@ -11,7 +11,9 @@ The command prepares inputs; image creation, installation and release publicatio
 Prepare an application overlay from selected component build outputs. The
 Klipper input must contain `klippy/klippy.py` and an ARMv7 musl
 `klippy/chelper/c_helper.so` built from the same source, plus the bundled
-`lib/cartographer/` tree. The Moonraker input
+`lib/cartographer/`, `config/`, and `docs/` trees. If the exported Klipper
+artifact omits `klippy/.version`, pass its revision with `--klipper-version`.
+The Moonraker input
 must contain `moonraker/moonraker.py`. Supply the ARMv7 camera executable,
 the two production website directories, and a Config export containing
 `config/` and `init.d/`.
@@ -39,4 +41,5 @@ the UDISK config directory, installs missing settings, prepares service
 permissions and runtime paths, and starts the applications through OpenRC.
 It stops if an existing setting differs from the assembled default. The trial
 service copies depend on `k2-storage` and are generated from the Config inputs. The nginx trial configuration serves precompressed frontend assets
-to fit the fixed-size slot.
+to fit the fixed-size slot. The setup command expands the compressed Klipper
+examples and documentation in `/run` before starting Moonraker.

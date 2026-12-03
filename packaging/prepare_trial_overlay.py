@@ -6,6 +6,7 @@ import gzip
 from pathlib import Path
 import re
 import shutil
+import tarfile
 import tempfile
 
 
@@ -39,7 +40,23 @@ def prepare(args, root):
     ):
         if not (source / entry).is_file():
             raise ValueError(f'{name} payload must include {entry}')
-        shutil.copytree(source, applications / name)
+        if name == 'klipper':
+            shutil.copytree(source, applications / name,
+                            ignore=lambda directory, names: {'config', 'docs'} if Path(directory).resolve() == source.resolve() else set())
+        else:
+            shutil.copytree(source, applications / name)
+    with tarfile.open(applications / 'klipper-reference.tar.gz', 'w:gz') as archive:
+        for directory in ('config', 'docs'):
+            reference = args.klipper / directory
+            if not reference.is_dir():
+                raise ValueError(f'Klipper payload must include {directory}/ for Moonraker')
+            for path in [reference, *sorted(reference.rglob('*'))]:
+                if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                    raise ValueError(f'Unsupported Klipper reference file: {path}')
+                archive.add(path, arcname=path.relative_to(args.klipper), recursive=False)
+    if args.klipper_version:
+        (applications / 'klipper/klippy/.version').write_text(args.klipper_version + '\n')
+
     cartographer = args.klipper / 'lib/cartographer/cartographer/extra.py'
     if not cartographer.is_file() and not (cartographer.parent / 'extra/__init__.py').is_file():
         raise ValueError('Klipper payload must include the bundled lib/cartographer runtime')
@@ -99,6 +116,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('klipper', 'moonraker', 'camera', 'fluidd', 'mainsail', 'config', 'profile', 'output'):
         parser.add_argument(f'--{name}', type=Path, required=True)
+    parser.add_argument('--klipper-version', help='Source revision for exports without Git metadata')
     args = parser.parse_args()
     if args.output.exists():
         parser.error('The output directory already exists')
