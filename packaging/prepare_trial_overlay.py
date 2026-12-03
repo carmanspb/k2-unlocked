@@ -6,7 +6,6 @@ import gzip
 from pathlib import Path
 import re
 import shutil
-import tarfile
 import tempfile
 
 
@@ -45,15 +44,6 @@ def prepare(args, root):
                             ignore=lambda directory, names: {'config', 'docs'} if Path(directory).resolve() == source.resolve() else set())
         else:
             shutil.copytree(source, applications / name)
-    with tarfile.open(applications / 'klipper-reference.tar.gz', 'w:gz') as archive:
-        for directory in ('config', 'docs'):
-            reference = args.klipper / directory
-            if not reference.is_dir():
-                raise ValueError(f'Klipper payload must include {directory}/ for Moonraker')
-            for path in [reference, *sorted(reference.rglob('*'))]:
-                if path.is_symlink() or not (path.is_dir() or path.is_file()):
-                    raise ValueError(f'Unsupported Klipper reference file: {path}')
-                archive.add(path, arcname=path.relative_to(args.klipper), recursive=False)
     if args.klipper_version:
         (applications / 'klipper/klippy/.version').write_text(args.klipper_version + '\n')
 

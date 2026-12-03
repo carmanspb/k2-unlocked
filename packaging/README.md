@@ -11,7 +11,7 @@ The command prepares inputs; image creation, installation and release publicatio
 Prepare an application overlay from selected component build outputs. The
 Klipper input must contain `klippy/klippy.py` and an ARMv7 musl
 `klippy/chelper/c_helper.so` built from the same source, plus the bundled
-`lib/cartographer/`, `config/`, and `docs/` trees. If the exported Klipper
+`lib/cartographer/` tree. If the exported Klipper
 artifact omits `klippy/.version`, pass its revision with `--klipper-version`.
 The Moonraker input
 must contain `moonraker/moonraker.py`. Supply the ARMv7 camera executable,
@@ -39,7 +39,9 @@ The overlay contains the selected profile and component settings under
 `/usr/libexec/k2-unlocked/setup-developer-trial` over SSH as root. It checks
 the UDISK config directory, installs missing settings, prepares service
 permissions and runtime paths, and starts the applications through OpenRC.
-It stops if an existing setting differs from the assembled default. The trial
+It stops if an existing setting differs from the assembled default. When
+restaging an already verified trial, pass `--keep-existing-config` to retain
+its live settings and copy only missing files. The trial
 service copies depend on `k2-storage` and are generated from the Config inputs. The nginx trial configuration serves precompressed frontend assets
-to fit the fixed-size slot. The setup command expands the compressed Klipper
-examples and documentation in `/run` before starting Moonraker.
+to fit the fixed-size slot. The Klipper payload omits its documentation and
+examples. Use the Config and Moonraker revisions that disable those roots.

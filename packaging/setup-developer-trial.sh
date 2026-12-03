@@ -12,6 +12,13 @@ fail() {
     exit 1
 }
 
+keep_existing=0
+case "$#:${1-}" in
+    0:) ;;
+    1:--keep-existing-config) keep_existing=1 ;;
+    *) fail 'Usage: setup-developer-trial [--keep-existing-config]' ;;
+esac
+
 [ "$(id -u)" = 0 ] || fail 'Run as root on the assembled developer trial.'
 [ -f /etc/k2-unlocked/minimal-linux ] || fail 'Developer trial marker is missing.'
 rc-service k2-storage status >/dev/null && mountpoint -q /mnt/UDISK ||
@@ -24,8 +31,11 @@ rc-service k2-storage status >/dev/null && mountpoint -q /mnt/UDISK ||
 for source in "$defaults"/*; do
     target=$config/${source##*/}
     if [ -e "$target" ] || [ -L "$target" ]; then
-        [ -f "$target" ] && [ ! -L "$target" ] && cmp -s "$source" "$target" ||
+        [ -f "$target" ] && [ ! -L "$target" ] && [ -s "$target" ] ||
+            fail "Existing setting is not a nonempty regular file: $target"
+        if [ "$keep_existing" = 0 ] && ! cmp -s "$source" "$target"; then
             fail "Existing setting differs: $target"
+        fi
     fi
 done
 for source in "$defaults"/*; do
@@ -46,29 +56,6 @@ fi
 if [ ! -e "$data/misc" ] && [ ! -L "$data/misc" ]; then
     install -d -m 0750 -o moonraker -g moonraker "$data/misc"
 fi
-
-klipper=/usr/lib/k2-unlocked/klipper
-reference=/run/k2-unlocked/klipper-reference
-if [ ! -d "$reference" ]; then
-    mkdir -p "${reference%/*}"
-    staged=$(mktemp -d "${reference%/*}/.klipper-reference.XXXXXX")
-    trap 'rm -rf "$staged"' EXIT
-    tar -xzf "${klipper%/*}/klipper-reference.tar.gz" -C "$staged"
-    chmod 0755 "$staged"
-    mv "$staged" "$reference"
-    trap - EXIT
-fi
-for name in config docs; do
-    [ -d "$reference/$name" ] || fail "Missing Klipper reference: $name"
-    if [ -L "$klipper/$name" ]; then
-        [ "$(readlink "$klipper/$name")" = "$reference/$name" ] ||
-            fail "Unexpected Klipper reference link: $name"
-    elif [ ! -e "$klipper/$name" ]; then
-        ln -s "$reference/$name" "$klipper/$name"
-    else
-        fail "Existing path conflicts with Klipper reference: $name"
-    fi
-done
 
 install -d -m 0755 /var/log/nginx /var/lib/nginx/logs
 for service in k2-klipper k2-moonraker k2-camera nginx; do
