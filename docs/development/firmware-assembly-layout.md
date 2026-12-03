@@ -1,0 +1,360 @@
+# Firmware assembly layout
+
+This is the initial target layout for K2 Unlocked. All absolute paths below are
+on the printer. The selected firmware root filesystem contains Alpine, the
+applications and their dependencies. The matching kernel and model-specific
+device tree boot from the same slot's kernel partition. Kernel modules stay in
+the root filesystem under `/lib/modules/<kernel-release>/`. The board's factory
+identity and calibration stored outside the firmware slots are preserved in place.
+
+## Selected firmware filesystem
+
+```text
+/
+├── root/                            # Root's SSH home in this firmware slot
+│   ├── .profile
+│   ├── printer_data -> /mnt/UDISK/.k2-unlocked/printer_data
+│   ├── klipper -> /usr/lib/k2-unlocked/klipper
+│   ├── moonraker -> /usr/lib/k2-unlocked/moonraker
+│   ├── touchscreen -> /usr/lib/k2-unlocked/touchscreen
+│   ├── camera -> /usr/lib/k2-unlocked/camera
+│   ├── creality-bridge -> /usr/lib/k2-unlocked/creality-bridge
+│   ├── fluidd -> /var/www/fluidd
+│   └── mainsail -> /var/www/mainsail
+├── lib/modules/<kernel-release>/    # Modules that match the slot's kernel
+├── etc/
+│   ├── init.d/                      # OpenRC definitions
+│   │   ├── k2-storage
+│   │   ├── k2-ssh
+│   │   ├── k2-klipper
+│   │   ├── k2-moonraker
+│   │   ├── k2-touchscreen
+│   │   ├── k2-touchscreen-backend
+│   │   ├── k2-camera
+│   │   ├── k2-creality-bridge
+│   │   ├── nginx
+│   │   └── [packaged device, network, time and logging services]
+│   ├── conf.d/                      # Service launch settings
+│   ├── group                        # Service group membership set during assembly
+│   ├── nginx/                       # Web roots and API and camera proxy rules
+│   └── k2-unlocked/                 # Immutable defaults and image metadata
+├── usr/
+│   ├── bin/                         # Python, FFmpeg and administration tools
+│   ├── sbin/                        # Dropbear, nginx and system daemons
+│   ├── lib/
+│   │   ├── [packaged shared libraries]
+│   │   └── k2-unlocked/
+│   │       ├── klipper/
+│   │       ├── moonraker/
+│   │       ├── touchscreen/
+│   │       ├── camera/
+│   │       ├── creality-bridge/
+│   │       └── venvs/
+│   │           ├── klipper/         # Includes Cartographer requirements
+│   │           └── moonraker/
+│   └── libexec/k2-unlocked/
+│       ├── storage-activate
+│       ├── state-check
+│       ├── ssh-prepare
+│       └── service-control
+├── var/
+│   └── www/
+│       ├── fluidd/                  # Built website and its config.json
+│       └── mainsail/                # Built website and its config.json
+├── dev/                             # Runtime device nodes
+├── proc/                            # Kernel process information
+├── sys/                             # Kernel device interfaces
+└── mnt/UDISK/                       # Existing shared persistent partition
+```
+
+Assembly installs application runtimes under `/usr/lib/k2-unlocked/` and
+static websites under `/var/www/`. These files update and roll back with the
+firmware slot. OpenRC launches the applications from their installed paths,
+and nginx serves `/var/www/fluidd/` and `/var/www/mainsail/`.
+
+SSH lands in the firmware's `/root`. Assembly creates the shortcuts shown
+above for the applications it includes. OpenRC and nginx use the actual
+installation paths and the permissions of their service accounts. Root's
+password hash and Dropbear host key are initialized in protected UDISK storage
+on first boot. Each printer generates its own host key and starts with the
+predefined root password. Later boots and updates keep the saved key and any
+password change.
+Use `~/printer_data/` for files that must survive a firmware update.
+
+## Persistent storage
+
+```text
+/mnt/UDISK/
+├── printer_data/                    # Preserve existing Creality and user data
+│   ├── config/
+│   ├── database/
+│   ├── gcodes/                      # Shared G-code files
+│   ├── timelapse/                   # Shared finished timelapses
+│   ├── logs/
+│   ├── comms/
+│   ├── certs/
+│   └── [all other existing contents]
+├── [other existing Creality and user directories]
+└── .k2-unlocked/
+    ├── printer_data/
+    │   ├── config/
+    │   │   ├── printer.cfg           # Selected model and shared includes
+    │   │   ├── prtouch.cfg
+    │   │   ├── cfs.cfg
+    │   │   ├── macros.cfg
+    │   │   ├── printer-overrides.cfg
+    │   │   ├── dxc2.cfg
+    │   │   ├── micro-swiss-flowtech.cfg
+    │   │   ├── cartographer.cfg
+    │   │   ├── moonraker.conf
+    │   │   ├── native-screen.cfg
+    │   │   ├── native-screen-settings.json
+    │   │   ├── camera.json
+    │   │   ├── creality-bridge.json
+    │   │   ├── [additional local config files]
+    │   │   └── backups/             # Pre-update config archives
+    │   ├── database/moonraker-sql.db # Moonraker-owned state outside config/
+    │   ├── state/
+    │   │   └── filament_box.json    # Persistent filament box state
+    │   ├── gcodes -> /mnt/UDISK/printer_data/gcodes
+    │   ├── timelapse -> /mnt/UDISK/printer_data/timelapse
+    │   └── logs -> /var/log/k2-unlocked
+    ├── cache/
+    │   └── touchscreen/
+    │       └── thumbnails/          # Generated file-list and print previews
+    ├── scratch/
+    │   ├── nginx/                    # Upload and proxy buffer spill files
+    │   └── timelapse/                # Capture frames and intermediate renders
+    ├── update                     # Restricted update state
+    └── system/
+        ├── platform/
+        │   ├── hostname
+        │   ├── network/             # Interface settings
+        │   ├── wifi/                # Restricted Wi-Fi provisioning, when used
+        │   ├── web-current -> /var/www/fluidd or /var/www/mainsail
+        │   └── private/
+        │       ├── root-password.sha512
+        │       └── dropbear_ed25519_host_key
+        └── creality-bridge-state/  # Restricted Cloud credentials and state
+```
+
+Installation and provisioning preserve existing Creality and user directories,
+including the shared media directories and their contents. The existing developer layout links to those media directories.
+Verify that Moonraker exposes the shared files with the intended permissions.
+Use a targeted bind mount if a consumer requires a mounted directory.
+Keep the Creality configuration, database, certificates and stock overlay
+separate from the K2 Unlocked runtime. Follow the
+[OTA preservation rules](ota-package-preparation.md#what-must-be-preserved)
+for slot writes, provisioning and migrations.
+
+### Configuration paths
+
+| Component | Configuration |
+| --- | --- |
+| Klipper | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer.cfg` as the startup argument. |
+| Moonraker | Set the data directory with `-d /mnt/UDISK/.k2-unlocked/printer_data`. The service reads `config/moonraker.conf` there and can specify it explicitly with `-c`. |
+| Touchscreen | Read `native-screen.cfg` and `native-screen-settings.json` from `printer_data/config/`. |
+| Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
+| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/camera.json` to the service. |
+| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/creality-bridge.json` to the service. |
+
+Keep user-editable printer and service settings in this one configuration
+directory. Fluidd and Mainsail each keep their own `config.json` beside their
+website files. Their preferences stay in the browser.
+
+Over SSH, open `~/printer_data/config/`. In Fluidd or Mainsail, open the
+configuration file browser backed by Moonraker's `config` root. Verify that both
+interfaces can edit the documented file types and that Moonraker's file access
+keeps restricted storage outside the configuration browser.
+
+Use absolute paths in service launch settings. Ship working defaults in
+`/etc/k2-unlocked/defaults/` and seed missing files during provisioning while preserving
+existing settings. Keep Wi-Fi and SSH credentials and application-managed
+state in their dedicated storage paths.
+
+The planned Cloud registration flow uses a one-time key. The user places it in
+`cloud.registration_key` in `creality-bridge.json` and presses **Register**. On success, the bridge saves
+the issued credentials in its restricted state directory and removes the input
+key. Keep the key out of logs and config backup archives. Startup provisioning
+does not register the bridge. This workflow requires a future bridge change.
+
+## Runtime paths
+
+```text
+/run/k2-unlocked/                    # RAM-backed, recreated at boot
+├── storage/                         # Validated persistent-storage handoff
+├── klipper/
+│   └── klippy.sock                  # Klipper–Moonraker connection
+├── moonraker/
+│   └── moonraker.sock
+├── touchscreen/
+│   └── screen.sock                  # Local touchscreen frontend–backend connection
+├── [other service sockets and PID files]
+├── ssh/                             # Temporary SSH preparation files
+└── web/current -> /var/www/fluidd or /var/www/mainsail
+
+/var/log/k2-unlocked/                # Bounded RAM-backed logs
+├── klipper/klippy.log
+├── moonraker/moonraker.log
+├── touchscreen.log
+├── touchscreen-backend.log
+├── camera.log
+└── creality-bridge.log
+
+/tmp/                                # Bounded RAM-backed temporary files
+```
+
+On first boot, create the persistent `system/platform/web-current` symlink
+with `/var/www/fluidd` as its default target. Keep the existing symlink on
+an initialized printer, including during firmware updates.
+Before starting nginx, read the persistent link and create
+`/run/k2-unlocked/web/current` pointing directly to the selected web root.
+Accept only `/var/www/fluidd` or `/var/www/mainsail` and refresh the runtime
+link when the selection changes. nginx serves the runtime link on port 80.
+Ports 4408 and 4409 continue to serve the two fixed web roots.
+
+nginx puts request-body and proxy spill files in
+`/mnt/UDISK/.k2-unlocked/scratch/nginx/`. The timelapse service writes
+capture frames and intermediate renders under
+`/mnt/UDISK/.k2-unlocked/scratch/timelapse/`. Finished recordings go to
+the shared `/mnt/UDISK/printer_data/timelapse/` directory.
+Startup prepares the scratch directories after UDISK mounts, with write
+access for their respective service accounts. The services bound scratch
+use, clean up stale temporary files, and keep scratch outside the web file
+browsers and backups. Assembly verifies the upload path with a large file.
+
+Platform owns the top-level runtime and log directories. Klipper and
+Moonraker each get writable subdirectories for sockets and logs. Assembly
+adds the Moonraker account to the Klipper group in `/etc/group` so it can
+connect to `klippy.sock`. Startup uses the shipped group membership.
+The Moonraker service passes its own runtime socket path explicitly.
+OpenRC supervises the touchscreen frontend and backend as separate services.
+Enabling `k2-touchscreen` starts its backend dependency. Both use the
+`touchscreen` account and share its private runtime socket. The frontend uses
+the packaged launcher in managed mode. OpenRC passes
+`--config /mnt/UDISK/.k2-unlocked/printer_data/config/native-screen.cfg`
+to both processes. Managed startup uses that exact path and exits if the
+file cannot be loaded. The assembled touchscreen receives its live settings
+from UDISK and ships the generic defaults under `/etc/k2-unlocked/defaults/`.
+Klipper and Moonraker can start independently. Preferences are stored alongside the selected
+config. Provision framebuffer and input access for the touchscreen account.
+
+The K2 Unlocked touchscreen configuration sets
+`thumbnail_cache_dir = /mnt/UDISK/.k2-unlocked/cache/touchscreen/thumbnails`
+in the `[screen]` section of `native-screen.cfg`. Startup prepares this path
+after mounting UDISK and grants write access to the `touchscreen` account
+before the backend starts. Managed launches use this UDISK path as the
+default when the setting is absent.
+
+The cache holds up to 256 generated file-list and print-preview thumbnails.
+It persists across reboots and the backend regenerates entries on demand
+after a source change or cache eviction. It sits outside the configuration
+editor and configuration backup scope. Original G-code and source images
+remain in their existing locations.
+
+K2 Unlocked does not seed or require `cfs_startup_read`, `cfs_insertion_read`,
+or `cfs_auto_refill` in `native-screen-settings.json`. The native driver owns
+those settings. For OpenKlipper compatibility, the touchscreen can read
+existing values when supplied. Missing or empty values do not delay startup
+or opt into legacy RFID reading or auto refill.
+
+## Network ports
+
+### Printer listeners
+
+| Port | Protocol | Service or purpose | Access |
+| --- | --- | --- | --- |
+| 22 | TCP | Dropbear SSH | LAN |
+| 80 | TCP / HTTP | nginx serves the selected default Fluidd or Mainsail interface, API proxies and Creality Print HTTP routes | LAN |
+| 443 | TCP / HTTPS | Optional nginx HTTPS | LAN, when configured |
+| 4408 | TCP | Fluidd, available regardless of the default web interface | LAN |
+| 4409 | TCP | Mainsail, available regardless of the default web interface | LAN |
+| 7125 | TCP | Moonraker API | Loopback only |
+| 1984 | TCP | Camera API, snapshots and WebSocket signaling | Loopback only, proxied by nginx |
+| 5353 | UDP | Creality Print discovery | LAN, when enabled |
+| 9999 | TCP / WebSocket | Creality Print status and controls through the bridge | LAN, when enabled |
+| 8000 | TCP / HTTP | Creality Print camera signaling through the bridge | LAN, when enabled |
+| 8555–8558 | UDP | Camera WebRTC media | Reachable by viewers |
+| 8554 | TCP | Optional camera RTSP | Disabled by default |
+| 17128 | TCP | Creality app media downloads through the bridge | Selected interface, when enabled |
+| 8081 | TCP | Internal bridge HTTP listener behind nginx | Loopback only |
+
+### Outbound connections and DHCP
+
+| Destination or port flow | Protocol | Purpose |
+| --- | --- | --- |
+| 443 | TCP / HTTPS | Creality Cloud APIs |
+| 1883 | TCP / MQTT | Creality Cloud plaintext transport |
+| 8883 | TCP / MQTT over TLS | Alternative Creality Cloud transport. Live acceptance remains unverified. |
+| 53 | UDP / TCP | DNS resolution |
+| 123 | UDP | Network time synchronization |
+| 68 → 67 (request), 67 → 68 (reply) | UDP | DHCP client and server exchange |
+
+## Assembly and maintenance
+
+1. **Platform base build.** Install shared dependencies, platform helpers and
+   essential services. Reserve application directories for distribution assembly.
+2. **Distribution assembly.** Select the required runtime files from each
+   component release, install them with their dependencies and OpenRC
+   definitions, and stage generic printer defaults in the image. Keep the
+   source-to-destination rules in a separate definition per component. Use the
+   layout above to review installed paths and the
+   [repository ownership map](repository-layout.md) to find the upstream source.
+   The slot carries the application runtimes, matching kernel modules, web
+   clients, and dependencies needed for enabled features. Cartographer
+   temperature calibration and faulty-region mesh interpolation use SciPy.
+   Component definitions omit build-only files and unused bundled assets.
+   Verify the assembled root filesystem fits the slot with usable headroom.
+   Compare ext4 and SquashFS using the same assembled files when evaluating
+   compression. A read-only root filesystem depends on the writable paths
+   in the persistent and runtime layouts above.
+3. **First boot and later startups.** After mounting the existing UDISK
+   partition, K2 Unlocked creates `/mnt/UDISK/.k2-unlocked/` and any missing
+   directories on first boot. The installation image ships the mount point,
+   startup logic, and bundled defaults. Provision the model-specific settings
+   on first boot. On a normal restart, keep the live settings in place.
+   Finish provisioning before starting dependent services.
+
+Update the affected component definition and this guide when a change affects
+file placement or ownership, services, persistent paths, ports or network access.
+Keep individual release-asset file selections in the component definition.
+Review this guide when preparing each distribution release.
+
+### Firmware updates and rollback
+
+Before writing the K2 Unlocked slot from RAM maintenance, the updater creates and verifies a private
+archive of the live config files under `printer_data/config/backups/`. Users
+can access these archives from the web config browser. Exclude prior backup
+archives and any one-time registration key. Back up shared
+database state separately if the update will migrate it. Stop before writing
+the slot if a required backup fails. Bundled applications, Python environments,
+and the Fluidd and Mainsail websites and their `config.json` files update with
+the slot.
+
+At startup, mount UDISK and check the firmware identity and updater handoff
+before starting affected services. With a valid update handoff, deploy the
+incoming bundle's managed settings and leave unrelated files in place. A
+replacement `printer.cfg` starts from the selected model template. The user
+can recover compatible calibration from the archived config if needed.
+Record success after verification. If deployment fails, log the reason and
+keep affected services stopped.
+
+The Creality slot remains available as the fallback. To roll back K2 Unlocked,
+reinstall its previous verified image and restore the matching shared settings
+snapshot when needed.
+
+### Assembly checks
+
+SSH uses the slot's own `/root`. When migrating an installation with an
+older UDISK-backed home, preserve the files from that home and retain the
+existing password and host-key provisioning.
+
+Distribution assembly installs the shortcuts and web assets and sets the nginx
+web roots and web-selection targets. Camera and bridge launch settings use the
+shared configuration directory. Fill the bridge template's model, MAC,
+firmware version and LAN address from the printer before enabling it.
+The bridge listens on loopback port 8081 for HTTP behind nginx and uses
+the LAN address for discovery, status and camera signaling. It currently
+imports a separate TK file from the restricted bridge state directory. The inline key and post-registration cleanup require bridge support.
+Verify the installed paths, SSH login,
+service-account access, and shared media access during firmware assembly testing.
