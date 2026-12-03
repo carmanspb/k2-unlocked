@@ -190,10 +190,11 @@ does not register the bridge. This workflow requires a future bridge change.
 /var/log/k2-unlocked/                # Bounded RAM-backed logs
 ├── klipper/klippy.log
 ├── moonraker/moonraker.log
-├── touchscreen.log
-├── touchscreen-backend.log
-├── camera.log
-└── creality-bridge.log
+├── touchscreen/
+│   ├── touchscreen.log
+│   └── touchscreen-backend.log
+├── camera/camera.log
+└── creality-bridge/creality-bridge.log
 
 /tmp/                                # Bounded RAM-backed temporary files
 ```
@@ -217,8 +218,9 @@ access for their respective service accounts. The services bound scratch
 use, clean up stale temporary files, and keep scratch outside the web file
 browsers and backups. Assembly verifies the upload path with a large file.
 
-Platform owns the top-level runtime and log directories. Klipper and
-Moonraker each get writable subdirectories for sockets and logs. Assembly
+Platform owns the top-level runtime and log directories. Each service
+writes logs to the service-owned directory listed in the folder permissions
+reference. Klipper and Moonraker also own their socket directories. Assembly
 adds the Moonraker account to the Klipper group in `/etc/group` so it can
 connect to `klippy.sock`. Startup uses the shipped group membership.
 The Moonraker service passes its own runtime socket path explicitly.
