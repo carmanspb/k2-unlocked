@@ -98,21 +98,13 @@ Use `~/printer_data/` for files that must survive a firmware update.
 └── .k2-unlocked/
     ├── printer_data/
     │   ├── config/
-    │   │   ├── printer.cfg           # Selected model and shared includes
-    │   │   ├── prtouch.cfg
-    │   │   ├── cfs.cfg
-    │   │   ├── macros.cfg
-    │   │   ├── printer-overrides.cfg
-    │   │   ├── dxc2.cfg
-    │   │   ├── micro-swiss-flowtech.cfg
-    │   │   ├── cartographer.cfg
-    │   │   ├── moonraker.conf
-    │   │   ├── native-screen.cfg
-    │   │   ├── native-screen-settings.json
-    │   │   ├── camera.json
-    │   │   ├── creality-bridge.json
-    │   │   ├── [additional local config files]
-    │   │   └── backups/             # Pre-update config archives
+    │   │   ├── printer/
+    │   │   │   ├── klipper/         # printer.cfg, shared includes and local overrides
+    │   │   │   ├── moonraker/       # moonraker.conf
+    │   │   │   ├── touchscreen/    # native-screen.cfg and saved screen settings
+    │   │   │   ├── camera/          # camera.json
+    │   │   │   └── creality-bridge/ # creality-bridge.json
+    │   │   └── backups/              # Pre-update config archives
     │   ├── database/moonraker-sql.db # Moonraker-owned state outside config/
     │   ├── state/
     │   │   └── filament_box.json    # Persistent filament box state
@@ -151,15 +143,18 @@ for slot writes, provisioning and migrations.
 
 | Component | Configuration |
 | --- | --- |
-| Klipper | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer.cfg` as the startup argument. |
-| Moonraker | Set the data directory with `-d /mnt/UDISK/.k2-unlocked/printer_data`. The service reads `config/moonraker.conf` there and can specify it explicitly with `-c`. |
-| Touchscreen | Read `native-screen.cfg` and `native-screen-settings.json` from `printer_data/config/`. |
+| Klipper | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer/klipper/printer.cfg` as the startup argument. |
+| Moonraker | Set the data directory with `-d /mnt/UDISK/.k2-unlocked/printer_data`. Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer/moonraker/moonraker.conf` with `-c`. |
+| Touchscreen | Read `native-screen.cfg` and `native-screen-settings.json` from `printer_data/config/printer/touchscreen/`. |
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
-| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/camera.json` to the service. |
-| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/creality-bridge.json` to the service. |
+| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer/camera/camera.json` to the service. |
+| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer/creality-bridge/creality-bridge.json` to the service. |
 
-Keep user-editable printer and service settings in this one configuration
-directory. Fluidd and Mainsail each keep their own `config.json` beside their
+The config repository groups editable defaults under `printer/` and OpenRC,
+nginx and web application files under `services/`. Assembly copies the
+`printer/` tree to `/etc/k2-unlocked/defaults/printer/`. Provisioning selects
+the model template and installs the live settings in the component directories
+above. Fluidd and Mainsail each keep their own `config.json` beside their
 website files. Their preferences stay in the browser.
 
 Over SSH, open `~/printer_data/config/`. In Fluidd or Mainsail, open the
@@ -167,9 +162,8 @@ configuration file browser backed by Moonraker's `config` root. Verify that both
 interfaces can edit the documented file types and that Moonraker's file access
 keeps restricted storage outside the configuration browser.
 
-Use absolute paths in service launch settings. Ship working defaults in
-`/etc/k2-unlocked/defaults/` and seed missing files during provisioning while preserving
-existing settings. Keep Wi-Fi and SSH credentials and application-managed
+Use absolute paths in service launch settings. Seed missing files from the image
+defaults while preserving existing settings. Keep Wi-Fi and SSH credentials and application-managed
 state in their dedicated storage paths.
 
 The planned Cloud registration flow uses a one-time key. The user places it in
@@ -232,7 +226,7 @@ OpenRC supervises the touchscreen frontend and backend as separate services.
 Enabling `k2-touchscreen` starts its backend dependency. Both use the
 `touchscreen` account and share its private runtime socket. The frontend uses
 the packaged launcher in managed mode. OpenRC passes
-`--config /mnt/UDISK/.k2-unlocked/printer_data/config/native-screen.cfg`
+`--config /mnt/UDISK/.k2-unlocked/printer_data/config/printer/touchscreen/native-screen.cfg`
 to both processes. Managed startup uses that exact path and exits if the
 file cannot be loaded. The assembled touchscreen receives its live settings
 from UDISK and ships the generic defaults under `/etc/k2-unlocked/defaults/`.
@@ -291,6 +285,9 @@ or opt into legacy RFID reading or auto refill.
 | 68 → 67 (request), 67 → 68 (reply) | UDP | DHCP client and server exchange |
 
 ## Assembly and maintenance
+
+See [startup provisioning](startup-provisioning.md) for the config installation sequence
+and [folder permissions](folder-permissions.md) for the required owners and modes.
 
 1. **Platform base build.** Install shared dependencies, platform helpers and
    essential services. Reserve application directories for distribution assembly.
