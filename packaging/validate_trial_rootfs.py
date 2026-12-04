@@ -11,12 +11,15 @@ import tarfile
 from prepare_ota import require
 from stage_trial_rootfs import APP_SERVICES, DEFAULTS, STARTUP
 from trial_tree import names, read_member
-from verify_trial_inputs import artifact_digest
+from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest
 
 
 def validate(rootfs_tar):
     with tarfile.open(rootfs_tar) as archive:
         members = names(archive)
+        digest = read_member(archive, members, ASSEMBLY_INPUTS_DIGEST, 65)
+        require(re.fullmatch(rb"[0-9a-f]{64}\n", digest), "Invalid assembly inputs digest")
+        inputs_sha256 = digest.decode().strip()
         for name in (*STARTUP, *APP_SERVICES, "k2-bootsplash", "k2-trial-storage", "k2-trial-report", "dropbear", "nginx"):
             target = f"etc/init.d/{name}"
             require(target in members and members[target].isfile() and members[target].mode & 0o111,
@@ -71,7 +74,7 @@ def validate(rootfs_tar):
             require(directories.get(name, {}).get("mode") == mode, f"Wrong storage mode: {name}")
         require(any(PurePosixPath(path).suffix == ".ko" for path in members if path.startswith("lib/modules/")),
                 "No kernel modules in staged tree")
-    return {"schema": 1, "rootfs_sha256": artifact_digest(rootfs_tar)}
+    return {"schema": 1, "inputs_sha256": inputs_sha256, "rootfs_sha256": artifact_digest(rootfs_tar)}
 
 
 def main():

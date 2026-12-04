@@ -28,7 +28,10 @@ record uses the fields `repository`, `branch`, `revision`, `filename`, and
 | `klipper`, `moonraker`, `camera`, `touchscreen` | Each application's runtime tree |
 | `fluidd`, `mainsail` | Each built web application's files, with `index.html` at the archive root |
 
-The commands take independent inputs and write new output files. Set
+The commands write new output files. Use the same input manifest for staging,
+packing, and bundling. Validation and packing record its digest in their
+receipts so an existing root filesystem cannot be bundled with a different
+kernel or application build. Set
 `INPUTS` to the manifest, `ARTIFACTS` to the archive directory, `WORK` to a
 writable output directory, and `ARM_MUSL_CC` to the ARM musl compiler.
 Install `sqfstar`, `mke2fs`, and `e2fsck` on the build host.

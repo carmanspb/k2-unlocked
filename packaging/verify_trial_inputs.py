@@ -28,6 +28,14 @@ REPOSITORIES = {
 }
 
 
+ASSEMBLY_INPUTS_DIGEST = "etc/k2-unlocked/assembly-inputs.sha256"
+
+
+def manifest_digest(manifest):
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def artifact_digest(path):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(path, flags), "rb") as artifact:
