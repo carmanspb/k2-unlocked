@@ -110,7 +110,9 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   │   └── filament_box.json    # Persistent filament box state
     │   ├── gcodes -> /mnt/UDISK/printer_data/gcodes
     │   ├── timelapse -> /mnt/UDISK/printer_data/timelapse
-    │   └── logs -> /var/log/k2-unlocked
+    │   └── logs/
+    │       ├── klipper/klippy.log
+    │       └── moonraker/moonraker.log
     ├── cache/
     │   └── touchscreen/
     │       └── thumbnails/          # Generated file-list and print previews
@@ -198,14 +200,9 @@ does not register the bridge. This workflow requires a future bridge change.
 ├── ssh/                             # Temporary SSH preparation files
 └── web/current -> /var/www/fluidd or /var/www/mainsail
 
-/var/log/k2-unlocked/                # Bounded RAM-backed logs
-├── klipper/klippy.log
-├── moonraker/moonraker.log
-├── touchscreen/
-│   ├── touchscreen.log
-│   └── touchscreen-backend.log
-├── camera/camera.log
-└── creality-bridge/creality-bridge.log
+/var/log/                            # Bounded RAM-backed logs
+├── messages                        # System, Camera, and Touchscreen logs
+└── k2-unlocked/creality-bridge/creality-bridge.log
 
 /tmp/                                # Bounded RAM-backed temporary files
 ```
@@ -229,9 +226,15 @@ access for their respective service accounts. The services bound scratch
 use, clean up stale temporary files, and keep scratch outside the web file
 browsers and backups. Assembly verifies the upload path with a large file.
 
-Platform owns the top-level runtime and log directories. Each service
-writes logs to the service-owned directory listed in the folder permissions
-reference. Klipper and Moonraker also own their socket directories. Assembly
+Platform owns the top-level runtime and log directories. Klipper and
+Moonraker write to their service-owned directories under
+`/mnt/UDISK/.k2-unlocked/printer_data/logs/`. Both rotate at midnight.
+Klipper keeps five backups and Moonraker keeps two. Moonraker exposes these
+logs for browsing and download. Camera and both Touchscreen processes send
+tagged output to the RAM-backed system log. The trial uses BusyBox syslog
+rotation at 128 KiB with two backups.
+
+Klipper and Moonraker also own their socket directories. Assembly
 adds the Moonraker account to the Klipper group in `/etc/group` so it can
 connect to `klippy.sock`. Startup uses the shipped group membership.
 The Moonraker service passes its own runtime socket path explicitly.
