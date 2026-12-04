@@ -14,7 +14,7 @@ import tempfile
 from prepare_ota import archive_path, check_payload_content, require
 from trial_layout import APPLICATIONS, assembled_layout
 from trial_tree import Overlay, names, read_member
-from verify_trial_inputs import artifact_digest, verify
+from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifest_digest, verify
 
 
 STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-dev-wifi")
@@ -70,6 +70,7 @@ def add_configuration(overlay, config):
     mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
     for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro")):
         data = read_member(archive, members, f"printer/klipper/models/{filename}.cfg")
+        check_payload_content(io.BytesIO(data), f"klipper/{model}.cfg", allow_reference_text=True)
         overlay.contents(f"{DEFAULTS}klipper/{model}.cfg", data)
     for path, member in members.items():
         if (path.startswith("printer/klipper/") and path.count("/") == 2 and member.isfile()
@@ -118,6 +119,7 @@ def assemble(manifest, artifact_dir, output):
             sources[role] = archive, names(archive)
         base, members = sources["platform"]
         overlay = Overlay()
+        overlay.contents(ASSEMBLY_INPUTS_DIGEST, (manifest_digest(manifest) + "\n").encode())
         for role in (*APPLICATIONS, "fluidd", "mainsail"):
             copy_component(overlay, role, sources[role])
         add_configuration(overlay, sources["config"])

@@ -1,11 +1,17 @@
 import hashlib
+import io
+import tarfile
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verify_trial_inputs import REPOSITORIES, verify
+from bundle_assembled_trial import bundle
+from pack_trial_slot import pack
+from stage_trial_rootfs import add_configuration, APP_SERVICES
+from trial_tree import names, Overlay
+from verify_trial_inputs import REPOSITORIES, artifact_digest, manifest_digest, verify
 
 
 class TrialInputs(unittest.TestCase):
@@ -46,3 +52,34 @@ class TrialInputs(unittest.TestCase):
         link.symlink_to("elsewhere.tar")
         with self.assertRaises(OSError):
             verify(self.manifest, self.root)
+
+
+    def test_receipts_reject_another_manifest_for_the_same_payload(self):
+        payload = self.root / "rootfs"
+        payload.write_bytes(b"packed filesystem")
+        receipt = {
+            "schema": 1,
+            "layout": "squashfs-overlay",
+            "inputs_sha256": manifest_digest(self.manifest),
+            "rootfs_sha256": artifact_digest(payload),
+        }
+        self.manifest["artifacts"]["kernel"]["revision"] = "b" * 40
+        with self.assertRaisesRegex(ValueError, "inputs do not match.*validation receipt"):
+            pack(self.manifest, self.root, payload, receipt, self.root / "cc", self.root / "slot")
+        with self.assertRaisesRegex(ValueError, "inputs do not match.*pack receipt"):
+            bundle(self.manifest, self.root, payload, receipt, self.root / "trial.zip")
+
+    def test_model_defaults_reject_saved_calibration(self):
+        tar = self.root / "config.tar"
+        with tarfile.open(tar, "w") as archive:
+            for path, payload in (
+                *((f"services/init.d/{service}", b"#!/bin/sh\n") for service in APP_SERVICES),
+                ("printer/klipper/models/k2-plus.cfg",
+                 b"[printer]\n#*# <---------------------- SAVE_CONFIG ---------------------->\n"),
+            ):
+                entry = tarfile.TarInfo(path)
+                entry.size = len(payload)
+                archive.addfile(entry, io.BytesIO(payload))
+        with tarfile.open(tar) as archive:
+            with self.assertRaisesRegex(ValueError, "SAVE_CONFIG|calibration"):
+                add_configuration(Overlay(), (archive, names(archive)))
