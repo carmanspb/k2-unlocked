@@ -73,6 +73,18 @@ class DeveloperBootTests(unittest.TestCase):
         ], check=True, capture_output=True, text=True)
         self.assertEqual(result.stdout, 'firmware fixture\n')
 
+    def test_rejects_squashfs_overlay_base(self):
+        with zipfile.ZipFile(self.base) as original:
+            items = {name: original.read(name) for name in original.namelist()}
+        items['minimal-image.json'] = json.dumps({**self.manifest, 'layout': 'squashfs-overlay'})
+        with zipfile.ZipFile(self.base, 'w', compression=zipfile.ZIP_DEFLATED) as updated:
+            for name, data in items.items():
+                updated.writestr(name, data)
+        result = self.assemble()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('before packing a SquashFS slot', result.stderr)
+        self.assertFalse(self.output.exists())
+
     def test_refuses_base_directory_collision(self):
         (self.overlay / 'etc').write_text('collision\n')
         result = self.assemble()
