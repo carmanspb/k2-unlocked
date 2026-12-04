@@ -75,6 +75,12 @@ def archive_path(name, *, web_assets=False):
     web_path = web_assets and (path in {"var", "var/www"} or path.startswith("var/www/"))
     require(path.split("/")[0] in POLICY["allowed_roots"] or web_path,
             f"Forbidden root: {path}")
+    check_protected_path(path)
+    return path
+
+
+def check_protected_path(path):
+    """Reject device state and credentials in a canonical archive path."""
     require(not any(path == p or any(path.startswith(p + suffix) for suffix in ("/", ".", "_", "-"))
                     for p in POLICY["protected_paths"]),
             f"Protected path: {path}")
@@ -82,7 +88,6 @@ def archive_path(name, *, web_assets=False):
                         for name in POLICY["protected_names"]) or ".key" in PurePosixPath(p).suffixes
                     or p.startswith("ssh_host_") for p in PurePosixPath(path).parts),
             f"Protected identity or credential filename: {path}")
-    return path
 
 
 def check_payload_content(stream, path, *, allow_reference_text=False):
