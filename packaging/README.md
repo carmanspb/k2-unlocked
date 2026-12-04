@@ -71,6 +71,16 @@ and running `--cleanup`, use `--boot-staged` with the same bundle and
 manifest digest to verify the inactive payloads and request another
 one-time boot without rewriting them.
 
+An assembled trial can change the bytes of its root partition when it uses
+the writable layer. The stager checks the complete inactive payload against
+the reviewed manifest and stops if those bytes have changed. To retest a
+previously booted image, return to Creality, compare the immutable SquashFS
+and slot init against the original bundle from a read-only mount with
+journal replay disabled, and review the changes to the writable layer.
+Record a verified read-only snapshot of the inactive root partition and
+use a manifest that pins that snapshot together with the original boot
+image. Pass the reviewed snapshot bundle to `--boot-staged`.
+
 ## Legacy ext4 Developer Boot assembly
 
 Prepare an application overlay from selected component build outputs. The
