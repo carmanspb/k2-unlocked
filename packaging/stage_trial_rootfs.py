@@ -152,6 +152,16 @@ def assemble(manifest, artifact_dir, output):
         }.items():
             overlay.contents(f"etc/conf.d/{service}", text.encode())
         overlay.contents("etc/rc.conf", read_member(base, members, "etc/rc.conf") + b'\nrc_logger="YES"\n')
+        # The Platform mounts /var/log on tmpfs, so the image cannot supply
+        # nginx's log directory as a persistent filesystem entry.
+        nginx_init_path = "etc/init.d/nginx"
+        nginx_init = read_member(base, members, nginx_init_path)
+        nginx_start = b"start_pre() {\n"
+        require(nginx_init.count(nginx_start) == 1, "Unexpected nginx OpenRC startup hook")
+        overlay.contents(nginx_init_path, nginx_init.replace(
+            nginx_start,
+            nginx_start + b"\tcheckpath --directory --mode 0755 /var/log/nginx || return 1\n",
+        ), 0o755)
         overlay.link("etc/runlevels/boot/k2-trial-report", "/etc/init.d/k2-trial-report")
         for service in (*STARTUP, *APP_SERVICES, "k2-trial-storage", "dropbear", "nginx"):
             overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
@@ -167,7 +177,7 @@ def assemble(manifest, artifact_dir, output):
                 overlay.regular(path, modules, entry)
 
         image = directory / "rootfs.tar"
-        overlay.write(image, base, members, {"etc/init.d/dropbear", "etc/rc.conf"})
+        overlay.write(image, base, members, {"etc/init.d/dropbear", "etc/rc.conf", nginx_init_path})
         output.hardlink_to(image)
 
 
