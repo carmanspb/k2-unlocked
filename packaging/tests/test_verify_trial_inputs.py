@@ -11,6 +11,7 @@ from bundle_assembled_trial import bundle
 from pack_trial_slot import pack
 from stage_trial_rootfs import add_configuration, APP_SERVICES
 from trial_tree import names, Overlay
+from validate_trial_rootfs import audit_credentials
 from verify_trial_inputs import REPOSITORIES, artifact_digest, manifest_digest, verify
 
 
@@ -107,3 +108,20 @@ class TrialInputs(unittest.TestCase):
                 with tarfile.open(tar) as archive:
                     with self.assertRaisesRegex(ValueError, error):
                         add_configuration(Overlay(), (archive, names(archive)))
+
+
+    def test_staged_tree_rejects_device_credentials(self):
+        archive_path = self.root / "staged.tar"
+        for path, data, error in (
+            ("etc/dropbear/dropbear_ed25519_host_key", b"dummy private key", "Protected path"),
+            ("etc/unrelated.conf", b"-----BEGIN PRIVATE KEY-----\n", "Private key content"),
+            ("etc/shadow", b"root:dummy-hash:0:0:0:0:0:0:0\n", "Expected only locked accounts"),
+        ):
+            with self.subTest(path=path):
+                with tarfile.open(archive_path, "w") as archive:
+                    entry = tarfile.TarInfo(path)
+                    entry.size = len(data)
+                    archive.addfile(entry, io.BytesIO(data))
+                with tarfile.open(archive_path) as staged:
+                    with self.assertRaisesRegex(ValueError, error):
+                        audit_credentials(staged, names(staged))

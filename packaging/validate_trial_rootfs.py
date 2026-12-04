@@ -8,15 +8,40 @@ from pathlib import Path, PurePosixPath
 import re
 import tarfile
 
-from prepare_ota import require
+from prepare_ota import check_payload_content, check_protected_path, require
 from stage_trial_rootfs import APP_SERVICES, DEFAULTS, STARTUP
 from trial_tree import names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest
 
 
+def audit_credentials(archive, members):
+    for path, entry in members.items():
+        if path == "etc/dropbear":
+            require(entry.isdir(), "Expected the empty Dropbear state directory")
+        elif path == "etc/hostname":
+            require(read_member(archive, members, path, 32) == b"k2-unlocked\n",
+                    "Expected the generic Platform hostname")
+        elif path == "etc/hosts":
+            hosts = read_member(archive, members, path, 256).split()
+            require(hosts == [b"127.0.0.1", b"localhost", b"localhost.localdomain",
+                              b"::1", b"localhost", b"localhost.localdomain"],
+                    "Expected only the generic Platform loopback host records")
+        elif path == "etc/shadow":
+            rows = read_member(archive, members, path, 65536).splitlines()
+            require(rows and all(len(fields := row.split(b":")) == 9
+                                 and fields[1] in {b"!", b"!!", b"*"} for row in rows),
+                    "Expected only locked accounts in the Platform shadow file")
+        else:
+            check_protected_path(path)
+        if entry.isfile():
+            with archive.extractfile(entry) as stream:
+                check_payload_content(stream, path, allow_reference_text=True)
+
+
 def validate(rootfs_tar):
     with tarfile.open(rootfs_tar) as archive:
         members = names(archive)
+        audit_credentials(archive, members)
         digest = read_member(archive, members, ASSEMBLY_INPUTS_DIGEST, 65)
         require(re.fullmatch(rb"[0-9a-f]{64}\n", digest), "Invalid assembly inputs digest")
         inputs_sha256 = digest.decode().strip()
