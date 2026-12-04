@@ -1,13 +1,77 @@
-# K2 Unlocked
+<p align="center">
+  <img src="assets/banner.png" alt="Project Banner" width="830" />
+</p>
 
-K2 Unlocked is an independent open-source project for Creality K2 printers. It builds on community-developed software including Klipper, Moonraker, Fluidd, and Mainsail, and adds a native touchscreen, performance optimizations, and a reversible installation.
 
-K2 Unlocked is not affiliated with or endorsed by Creality.
 
-The K2 Unlocked installer does not bundle proprietary Creality code, scripts, or binaries. The printer’s controllers continue to use the Creality firmware already installed on them.
+<h1 align="center"> K2 Unlocked </h1>
 
-This repository contains the shared architecture, development guides, and stock firmware reference. See the [repository layout](docs/development/repository-layout.md) for component source repositories and ownership.
+K2 Unlocked is modern alternative firmware for the Creality K2 Plus and K2 Pro.
+It combines a custom Linux system, K2-specific optimizations, open-source printing tools and much more in one firmware image.
+All tuned for efficiency.
 
-Start with the [documentation index](docs/README.md) and the [stock Creality firmware reference](docs/stock-creality/README.md).
+> [!Warning]  
+> K2 Unlocked is in development and undergoing testing. There is no public release yet.
 
-To report a bug, suggest an improvement, or ask a question, see the [reporting and discussion guide](docs/development/bug-reports.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
+> [!IMPORTANT] 
+> Most testing so far has been on the K2 Plus. If you own a K2 Pro and would like to help test early builds, open a GitHub issue to get in touch.
+
+## K2 Unlocked is based on 
+
++ **K2 Unlocked** |  Assembly,Release cycle and artifacts, custom apk repository.
++ [**K2 Platform**](https://github.com/carmanspb/k2-unlocked-platform/tree/develop) | Custom **Alpine Linux 3.24.4** with latest LTS Linux **6.18.66 LTS** kernel built specifically for K2 Plus and K2 Pro,includes all needed drivers, configurations. Plus kernel compatibility test and much more
++ [**K2 Platform Services**](https://github.com/carmanspb/k2-unlocked-platform-services) | K2-specific startup, storage, network, and system services. 
++ [**K2 Klipper**](https://github.com/carmanspb/k2-unlocked-klipper) | Mainline Klipper with K2-specific homing, probing,Cartographer 3D  and Creality Filament System (CFS) support,CFS API, bed obstacle detect,belt tensioning, bed soak, chamber-assisted warmup and more
++ [**K2 Moonraker**](https://github.com/carmanspb/k2-unlocked-moonraker) | Mainline Moonraker with memory and performance optimizations
++ [**K2 Fluidd**](https://github.com/carmanspb/k2-unlocked-fluidd) and [**K2 Mainsail**](https://github.com/carmanspb/k2-unlocked-mainsail) | Two browser interfaces based on upstream Fluidd and Mainsail, each with CFS controls and K2-specific defaults running together with selection which to run on port 80
++ [**K2 Native Touchscreen**](https://github.com/carmanspb/k2-unlocked-touchscreen) | A fast, low CPU and Memory touchscreen interface built for K2 Unlocked. Temperatures, Axes, CFS, Meshing, printer features, interactive bed screw adjustment, settings for  services and hardware and more
++ [**K2 Creality Bridge**](https://github.com/carmanspb/k2-unlocked-creality-bridge) | Optional printer control through Creality Print on your local network or Creality Cloud remotely.
++ [**K2 Camera**](https://github.com/carmanspb/k2-unlocked-camera) | Low ram and CPU optimized camera service
++ [**K2 Config**](https://github.com/carmanspb/k2-unlocked-config) | Model-specific Klipper profiles, print macros, and application defaults. |
++ [**K2 Print Monitor**](https://github.com/carmanspb/k2-print-monitor) Failed print detection right on the K2 
+
+## Licenses and third-party notices
+
+This repository includes the [GNU General Public License, version 3](LICENSE).
+Each component retains its own license and copyright notices.
+
+| Component | License and notices |
+| --- | --- |
+| Linux kernel and matching modules | GPL-2.0-only. The Linux syscall exception applies where marked. [Kernel licensing rules](https://docs.kernel.org/process/license-rules.html) · [K2 kernel build inputs](https://github.com/carmanspb/k2-unlocked-platform/tree/develop/kernel) |
+| Alpine Linux base | Each package has its own terms. The [Alpine package lock](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/rootfs/profiles/system/alpine.lock.json) records package versions, source locations, and declared licenses. FFmpeg's applicable terms depend on its build configuration. [FFmpeg licensing](https://ffmpeg.org/legal.html) |
+| CPython and Python dependencies | CPython uses the Python Software Foundation License Version 2 and carries additional notices. Python dependencies retain their own terms. [Platform Python input lock](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/rootfs/profiles/system/python-inputs.lock.json) |
+| Klipper, Moonraker, Fluidd, and Mainsail | GNU GPL version 3 license files. [Klipper](https://github.com/carmanspb/k2-unlocked-klipper/blob/master/COPYING) · [Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker/blob/master/LICENSE) · [Fluidd](https://github.com/carmanspb/k2-unlocked-fluidd/blob/develop/LICENSE) · [Mainsail](https://github.com/carmanspb/k2-unlocked-mainsail/blob/develop/LICENSE) |
+| Cartographer integration | [Bundled Cartographer GPL version 3 license](https://github.com/carmanspb/k2-unlocked-klipper/blob/master/lib/cartographer/LICENSE) |
+| Native touchscreen | GNU GPL version 3. LVGL, cJSON, fonts, and icons retain their own terms. [Touchscreen license](https://github.com/carmanspb/k2-unlocked-touchscreen/blob/main/LICENSE) · [Packaged third-party notices](https://github.com/carmanspb/k2-unlocked-touchscreen/tree/main/precompiled/armv7/licenses) |
+| Camera service | MIT for project code. Compiled dependencies retain their own terms, including MPL 2.0 for libjuice. [Camera third-party notices](https://github.com/carmanspb/k2-unlocked-camera/blob/main/THIRD_PARTY_NOTICES.md) |
+
+If you redistribute a firmware build, include the license texts and notices
+for the versions it contains and provide corresponding source where the
+applicable licenses require it.
+
+## Acknowledgments
+
+Thanks to [Jacob10383](https://github.com/Jacob10383/k2-plus-custom-firmware)
+for inspiring me to finally do full cycle kernel and distributive work to make what was used only by me available to the community.
+
+## Affiliation, risk, and warranty
+K2 Unlocked  is an independent open-source project for Creality K2 printers.
+Creality has no affiliation with K2 Unlocked and does not endorse it.
+K2 Unlocked does not bundle proprietary Creality code, scripts, or binaries.
+The printer's controllers and MCUs continue to run the Creality firmware already installed on them.
+
+Installing or running K2 Unlocked software or the kernel compatibility check can damage the printer, cause data loss, or incur recovery costs.
+The compatibility check presents these risks and asks you to acknowledge them before staging the test.
+
+To the extent permitted by applicable law, K2 Unlocked provides all source code, binaries, images, tools, documentation, and other materials from
+its repositories “as is” without warranty. To the same extent, the project's authors, contributors, and distributors are not liable for loss or damage
+arising from use of those materials and have no obligation to provide support, recovery, repairs, replacement hardware, or compensation, unless they 
+separately agree in writing or applicable law requires it. Reporting a problem does not create such an obligation.
+
+
+## AI usage
+
+K2 Unlocked Projects are built using my custom AI software fabric framework.
+It uses multiple local and mainstream AI models and covers all software lifecycle.
+Development is spec based, research, profiling, architecture decisions and design fully done by me. 
+All PRs are human reviewed.
