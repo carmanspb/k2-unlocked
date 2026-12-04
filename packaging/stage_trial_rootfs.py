@@ -97,7 +97,7 @@ def add_configuration(overlay, config):
     for path, entry in members.items():
         if entry.isfile() and path.startswith("services/nginx/snippets/"):
             destination = "etc/nginx/" + path.removeprefix("services/nginx/")
-            overlay.contents(destination, checked_config(path, destination), entry.mode)
+            overlay.contents(destination, checked_config(path, destination))
 
 
 def archive_kernel_modules(kernel, directory):
