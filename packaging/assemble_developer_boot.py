@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Install a prepared firmware overlay in the Platform developer-boot base."""
 import argparse
+import json
 import os
 import re
 import shutil
@@ -11,7 +12,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from pack_developer_boot import ROOTFS, pack
+from pack_developer_boot import MANIFEST, ROOTFS, pack
 from prepare_ota import archive_path, check_payload_content
 
 SAFE_PATH = re.compile(r'/[a-zA-Z0-9_./@+~-]+')
@@ -77,8 +78,15 @@ def assemble(base, overlay, output):
         work = Path(directory)
         image = work / ROOTFS
         (work / 'payload').mkdir()
-        with zipfile.ZipFile(base) as archive, archive.open(ROOTFS) as source, image.open('xb') as target:
-            shutil.copyfileobj(source, target)
+        with zipfile.ZipFile(base) as archive:
+            entry = archive.getinfo(MANIFEST)
+            if entry.file_size > 16384:
+                raise ValueError('Developer boot manifest exceeds the stager limit')
+            manifest = json.loads(archive.read(entry))
+            if manifest.get('layout') == 'squashfs-overlay':
+                raise ValueError('Stage the complete trial tree before packing a SquashFS slot')
+            with archive.open(ROOTFS) as source, image.open('xb') as target:
+                shutil.copyfileobj(source, target)
         overlay_image(image, overlay)
         return pack(base, image, output)
 

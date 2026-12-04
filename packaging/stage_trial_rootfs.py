@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Stage the complete root filesystem tar for the assembled trial."""
+
+import argparse
+from contextlib import ExitStack
+import io
+import json
+import shutil
+from pathlib import Path
+import tarfile
+import tempfile
+
+from prepare_ota import archive_path, check_payload_content, require
+from trial_layout import APPLICATIONS, assembled_layout
+from trial_tree import Overlay, names, read_member
+from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifest_digest, verify
+
+
+STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-dev-wifi")
+APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
+DEFAULTS = "etc/k2-unlocked/defaults/"
+
+
+def encode(data):
+    return (json.dumps(data, indent=2, sort_keys=True) + "\n").encode()
+
+
+def copy_component(overlay, role, artifact):
+    archive, members = artifact
+    if role in ("fluidd", "mainsail"):
+        prefix = f"var/www/{role}/"
+        required = ("index.html",)
+    else:
+        prefix = f"usr/lib/k2-unlocked/{role}/"
+        required = {
+            "klipper": ("klippy/klippy.py", "klippy/chelper/c_helper.so", "klippy/.version"),
+            "moonraker": ("moonraker/moonraker.py",),
+            "camera": ("k2-camera",),
+            "touchscreen": ("launch.py", "backend/service.py", "k2-unlocked-screen", "integration.json"),
+        }[role]
+    require(all(path in members and members[path].isfile() for path in required),
+            f"Incomplete {role} payload")
+    if role == "touchscreen":
+        profile = json.loads(read_member(archive, members, "integration.json"))
+        require(profile.get("profile") == "unlocked", "Touchscreen requires the K2 Unlocked action profile")
+    for path, entry in members.items():
+        destination = prefix + path
+        archive_path(destination, web_assets=True)
+        if role in ("fluidd", "mainsail") and path == "config.json":
+            continue  # The K2 Config artifact owns web client configuration.
+        if entry.isdir():
+            overlay.ensure_directory(destination)
+        else:
+            require(entry.isfile(), f"Unsupported {role} payload member: {path}")
+            with archive.extractfile(entry) as stream:
+                check_payload_content(stream, destination, allow_reference_text=True)
+            overlay.regular(destination, archive, entry)
+
+
+def add_configuration(overlay, config):
+    archive, members = config
+    def checked_config(source, destination):
+        destination = archive_path(destination, web_assets=True)
+        data = read_member(archive, members, source)
+        check_payload_content(io.BytesIO(data), destination, allow_reference_text=True)
+        return data
+
+    for service in APP_SERVICES:
+        path = f"services/init.d/{service}"
+        data = checked_config(path, f"etc/init.d/{service}")
+        require(not any(legacy in data for legacy in (b"k2-provision", b"k2-storage", b"k2-startup-checker")),
+                f"Config contains legacy startup dependencies: {path}")
+        overlay.contents(f"etc/init.d/{service}", data, 0o755)
+
+    mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
+    for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro")):
+        destination = f"{DEFAULTS}klipper/{model}.cfg"
+        overlay.contents(destination, checked_config(f"printer/klipper/models/{filename}.cfg", destination))
+    for path, member in members.items():
+        if (path.startswith("printer/klipper/") and path.count("/") == 2 and member.isfile()
+                and path.endswith(".cfg")):
+            relative = path.removeprefix("printer/")
+            destination = DEFAULTS + relative
+            overlay.contents(destination, checked_config(path, destination))
+            mappings.append({"source": relative, "target": relative})
+    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+        overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
+        mappings.append({"source": relative, "target": relative})
+    overlay.contents(DEFAULTS + "settings.json", encode(mappings))
+
+    for web in ("fluidd", "mainsail"):
+        destination = f"var/www/{web}/config.json"
+        overlay.contents(destination, checked_config(f"services/{web}/config.json", destination))
+    nginx_config = "etc/nginx/http.d/k2-unlocked.conf"
+    overlay.contents(nginx_config, checked_config("services/nginx/k2-unlocked.conf", nginx_config))
+    for path, entry in members.items():
+        if entry.isfile() and path.startswith("services/nginx/snippets/"):
+            destination = "etc/nginx/" + path.removeprefix("services/nginx/")
+            overlay.contents(destination, checked_config(path, destination))
+
+
+def archive_kernel_modules(kernel, directory):
+    archive, members = kernel
+    manifest = json.loads(read_member(archive, members, "manifest.json"))
+    require(manifest.get("model") == "shared", "A shared Platform kernel is required")
+    member = members.get("modules.tar")
+    require(member is not None and member.isfile(), "Kernel bundle is missing modules.tar")
+    path = directory / "modules.tar"
+    with archive.extractfile(member) as source, path.open("xb") as target:
+        shutil.copyfileobj(source, target)
+    require(artifact_digest(path) == manifest["files"]["modules.tar"], "Kernel module digest differs")
+    return path, manifest["module_release"]
+
+
+def assemble(manifest, artifact_dir, output):
+    paths = verify(manifest, artifact_dir)
+    output = output.absolute()
+    require(not output.exists() and not output.is_symlink(), "Staged rootfs output already exists")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as scratch, ExitStack() as stack:
+        directory = Path(scratch)
+        sources = {}
+        for role, path in paths.items():
+            archive = stack.enter_context(tarfile.open(path, "r:*"))
+            sources[role] = archive, names(archive)
+        base, members = sources["platform"]
+        overlay = Overlay()
+        overlay.contents(ASSEMBLY_INPUTS_DIGEST, (manifest_digest(manifest) + "\n").encode())
+        for role in (*APPLICATIONS, "fluidd", "mainsail"):
+            copy_component(overlay, role, sources[role])
+        add_configuration(overlay, sources["config"])
+        services, entries = sources["platform-services"]
+        for service in STARTUP:
+            for parent, mode in (("usr/sbin", 0o755), ("etc/init.d", 0o755)):
+                path = f"{parent}/{service}"
+                overlay.regular(path, services, entries[path], mode)
+        tools, tool_entries = sources["platform-tools"]
+        for filename, destination in (
+            ("platform/slot-trial/k2-trial-storage", "etc/init.d/k2-trial-storage"),
+            ("platform/slot-trial/trial-storage", "usr/libexec/k2-unlocked/trial-storage"),
+            ("platform/slot-trial/k2-trial-report", "etc/init.d/k2-trial-report"),
+            ("platform/slot-trial/trial-report", "usr/libexec/k2-unlocked/trial-report"),
+            ("platform/slot-trial/dropbear", "etc/init.d/dropbear"),
+        ):
+            overlay.contents(destination, read_member(tools, tool_entries, filename), 0o755)
+        users = dict((fields[0], int(fields[2])) for fields in
+                     (line.split(":") for line in read_member(base, members, "etc/passwd").decode().splitlines()))
+        groups = dict((fields[0], int(fields[2])) for fields in
+                      (line.split(":") for line in read_member(base, members, "etc/group").decode().splitlines()))
+        layout_path = "etc/k2-unlocked/data-layout.json"
+        overlay.contents(layout_path, encode(assembled_layout(read_member(services, entries, layout_path), users, groups)))
+        overlay.contents("etc/k2-unlocked/root-password.sha512",
+                         read_member(base, members, "etc/k2-unlocked/default-root.sha512"), 0o600)
+        overlay.contents("etc/k2-unlocked/network/interfaces", b"auto lo\niface lo inet loopback\nauto eth0\niface eth0 inet dhcp\n")
+        for service, text in {
+            "k2-network": "rc_need=k2-trial-storage\nssh_enabled=true\n",
+            "k2-data-layout": "rc_need=k2-trial-storage\n",
+            "k2-system": f"socket_gid={groups['touchscreen']}\n",
+            "networking": "rc_need=k2-dev-wifi\ncfgfile=/run/k2-unlocked/interfaces\n",
+        }.items():
+            overlay.contents(f"etc/conf.d/{service}", text.encode())
+        overlay.contents("etc/rc.conf", read_member(base, members, "etc/rc.conf") + b'\nrc_logger="YES"\n')
+        # The Platform mounts /var/log on tmpfs, so the image cannot supply
+        # nginx's log directory as a persistent filesystem entry.
+        nginx_init_path = "etc/init.d/nginx"
+        nginx_init = read_member(base, members, nginx_init_path)
+        nginx_start = b"start_pre() {\n"
+        require(nginx_init.count(nginx_start) == 1, "Unexpected nginx OpenRC startup hook")
+        overlay.contents(nginx_init_path, nginx_init.replace(
+            nginx_start,
+            nginx_start + b"\tcheckpath --directory --mode 0755 /var/log/nginx || return 1\n",
+        ), 0o755)
+        overlay.link("etc/runlevels/boot/k2-trial-report", "/etc/init.d/k2-trial-report")
+        for service in (*STARTUP, *APP_SERVICES, "k2-trial-storage", "dropbear", "nginx"):
+            overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
+
+        modules_path, release = archive_kernel_modules(sources["kernel"], directory)
+        modules = stack.enter_context(tarfile.open(modules_path))
+        for path, entry in names(modules).items():
+            require(path == f"lib/modules/{release}" or path.startswith(f"lib/modules/{release}/"),
+                    f"Unexpected kernel module member: {path}")
+            if entry.isdir():
+                overlay.ensure_directory(path)
+            else:
+                overlay.regular(path, modules, entry)
+
+        image = directory / "rootfs.tar"
+        overlay.write(image, base, members, {"etc/init.d/dropbear", "etc/rc.conf", nginx_init_path})
+        output.hardlink_to(image)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--artifacts", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        assemble(json.loads(args.manifest.read_text()), args.artifacts, args.output)
+    except (OSError, ValueError, KeyError, tarfile.TarError) as error:
+        parser.exit(1, f"Root filesystem staging failed: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
