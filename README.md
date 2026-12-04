@@ -71,7 +71,7 @@ separately agree in writing or applicable law requires it. Reporting a problem d
 
 ## AI usage
 
-K2 Unlocked Projects are built using my custom AI software fabric framework.
+K2 Unlocked Projects are built using my custom AI software factory framework.
 It uses multiple local and mainstream AI models and covers all software lifecycle.
 Development is spec based, research, profiling, architecture decisions and design fully done by me. 
 All PRs are human reviewed.
