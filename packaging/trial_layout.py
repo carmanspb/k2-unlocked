@@ -28,7 +28,7 @@ def assembled_layout(raw, users, groups):
         directory(path, "2770", "moonraker", "k2-config")
     for app in APPLICATIONS:
         directory(f"printer_data/config/printer/{app}", "2770", app, "k2-config")
-        directory(f"printer_data/logs/{app}", "0750", app, app)
+        directory(f"printer_data/logs/{app}", "0750", app, "moonraker")
     directory("printer_data/config/backups", "0750", "root", "k2-config")
     directory("printer_data/database", "0700", "moonraker", "moonraker")
     directory("printer_data/state", "0700", "klipper", "klipper")
