@@ -52,7 +52,20 @@ python3 packaging/bundle_assembled_trial.py \
 ```
 
 The bundle stage prints the manifest SHA-256 required by its Platform stager.
-The stager preflight verifies the active/default slot and inactive targets.
+Copy the bundle to a private directory on the printer and verify the ZIP
+checksum before extracting it. Run the following commands as root from that
+directory. The stager requires both extracted payload files to have mode
+`0600`.
+
+```sh
+umask 077
+python3 -m zipfile -e assembled-trial.zip image
+chmod 600 image/boot.img image/rootfs.ext4
+python3 image/stage-once.py --check image --sha256 "$MANIFEST_SHA256"
+```
+
+The preflight verifies the persistent default, the running slot, and the
+inactive targets.
 Use `--overwrite-inactive` for initial staging. After returning to stock
 and running `--cleanup`, use `--boot-staged` with the same bundle and
 manifest digest to verify the inactive payloads and request another
