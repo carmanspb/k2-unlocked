@@ -65,14 +65,16 @@ def validate_manifest(data):
             "Own platform kernel and rootfs-tree artifacts are required")
 
 
-def archive_path(name):
+def archive_path(name, *, web_assets=False):
     require(isinstance(name, str) and not name.startswith("/") and "\\" not in name,
             "Absolute or ambiguous archive path")
     parts = name.split("/")
     require(".." not in parts, "Archive path traversal")
     path = PurePosixPath(name).as_posix()
     require(path != ".", "Unexpected archive root entry")
-    require(path.split("/")[0] in POLICY["allowed_roots"], f"Forbidden root: {path}")
+    web_path = web_assets and (path in {"var", "var/www"} or path.startswith("var/www/"))
+    require(path.split("/")[0] in POLICY["allowed_roots"] or web_path,
+            f"Forbidden root: {path}")
     require(not any(path == p or any(path.startswith(p + suffix) for suffix in ("/", ".", "_", "-"))
                     for p in POLICY["protected_paths"]),
             f"Protected path: {path}")
@@ -81,6 +83,25 @@ def archive_path(name):
                     or p.startswith("ssh_host_") for p in PurePosixPath(path).parts),
             f"Protected identity or credential filename: {path}")
     return path
+
+
+def check_payload_content(stream, path, *, allow_reference_text=False):
+    tail = b""
+    private_key = rb"-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    if allow_reference_text and stream.read(4) == b"\x7fELF":
+        # Static crypto libraries embed PEM label strings. A PEM block starts
+        # its actual contents on the following line.
+        private_key += rb"\r?\n[^\x00]"
+    stream.seek(0)
+    while chunk := stream.read(65536):
+        sample = tail + chunk
+        require(not re.search(private_key, sample),
+                f"Private key content: {path}")
+        if path.endswith(".cfg") and b"SAVE_CONFIG" in sample:
+            require(allow_reference_text and not re.search(
+                rb"(?m)^#\*# [^\r\n]*\bSAVE_CONFIG\b", sample),
+                f"Saved printer calibration in template: {path}")
+        tail = sample[-128:]
 
 
 def inspect_tree(archive, owners):
@@ -110,14 +131,7 @@ def inspect_tree(archive, owners):
             if member.isfile():
                 files += 1
                 with bundle.extractfile(member) as stream:
-                    tail = b""
-                    while chunk := stream.read(65536):
-                        sample = tail + chunk
-                        require(not re.search(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----", sample),
-                                f"Private key content: {path}")
-                        require(not (path.endswith(".cfg") and b"SAVE_CONFIG" in sample),
-                                f"Saved printer calibration in template: {path}")
-                        tail = sample[-128:]
+                    check_payload_content(stream, path)
     require(files > 0, "Rootfs artifact contains no files")
 
 
