@@ -16,8 +16,8 @@ All documentation and supporting artifacts must follow the privacy and portabili
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
 - [Firmware assembly layout](development/firmware-assembly-layout.md): installed components, persistent storage, and runtime mounts.
 - [Folder permissions](development/folder-permissions.md): target owners, groups, and modes for image assembly and startup.
-- [Startup provisioning](development/startup-provisioning.md): installation of component settings on UDISK.
-- [Repository layout and ownership](development/repository-layout.md): the 11 subprojects, shared boundaries and approved OTA flow.
+- [Platform Services overview](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md): service selection, startup dependencies, and settings provisioning.
+- [Repository layout and ownership](development/repository-layout.md): subproject ownership, shared boundaries, and approved OTA flow.
 - [Repository protection setup](development/repository-protection.md): protection policy, version-controlled ruleset configuration and enforcement verification.
 
 ## Stock Creality firmware specifics

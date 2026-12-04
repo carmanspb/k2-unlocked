@@ -76,11 +76,20 @@ The complete package pipeline must:
 1. Verify approved artifact provenance, hashes, architecture, hardware selectors and component compatibility; run input preparation.
 2. Assemble our platform root filesystem and install the selected component trees with explicit file ownership. Generate reviewed platform links/device metadata and service integration. Keep user overrides outside replaceable defaults.
 3. Validate the complete staged tree against protected paths and privacy rules, including licenses, runtime dependencies, service ownership, footprint and partition-size limits.
-4. Build the root filesystem image and pair it with the selected platform kernel. Generate a model-specific `sw-description` that writes only the intended inactive kernel/rootfs pair and approved boot-selection metadata. Do not blindly copy a stock descriptor: it may invoke a bootloader handler.
+4. Build the root filesystem image. For SquashFS, follow the [slot packaging step](#squashfs-root-filesystem-payload). Pair the root filesystem image it with the selected platform kernel. Generate a model-specific `sw-description` that writes only the intended inactive kernel/rootfs pair and approved boot-selection metadata. Do not blindly copy a stock descriptor: it may invoke a bootloader handler.
 5. Create Creality-compatible integrity metadata and CRC cpio `.img`, with the required member ordering and naming. Authenticate the K2 Unlocked release separately from compatibility CRC/MD5 fields. Pin toolchain versions, timestamps and input hashes for reproducible builds.
 6. Reopen the finished image and verify its contents, partition targets, sizes and hashes. Installation, boot/readiness, interrupted-update and recovery validation follow before release publication.
 
 Kernel/rootfs, bootloader and controller firmware are distinct update domains. Do not introduce peripheral flashing through an ordinary component package or hidden startup hook.
+
+### SquashFS root filesystem payload
+
+For a SquashFS firmware slot, start with the Platform build's `rootfs.tar`.
+Add the selected applications, OpenRC definitions, defaults, and matching
+kernel modules. After validating the complete staged tree, export it as a
+tar archive that preserves numeric ownership and permissions. Run the
+[Platform slot packer](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/docs/development/alpine-base.md#squashfs-slot-packer)
+on that archive and use the resulting slot image as the OTA rootfs payload.
 
 ## Installation, updates and rollback
 
