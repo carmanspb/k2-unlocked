@@ -141,6 +141,17 @@ for slot writes, provisioning and migrations.
 
 ### Configuration paths
 
+Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/printer/`.
+
+| Bundled default under `printer/` | Destination under `printer_data/config/printer/` |
+| --- | --- |
+| Selected profile in `klipper/models/` | `klipper/printer.cfg` |
+| Shared files in `klipper/` | `klipper/`, with their original filenames |
+| `moonraker/moonraker.conf` | `moonraker/moonraker.conf` |
+| `camera/camera.json` | `camera/camera.json` |
+| `touchscreen/native-screen.cfg` | `touchscreen/native-screen.cfg` |
+| `creality-bridge/bridge.json` | `creality-bridge/creality-bridge.json` |
+
 | Component | Configuration |
 | --- | --- |
 | Klipper | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer/klipper/printer.cfg` as the startup argument. |
@@ -288,8 +299,8 @@ or opt into legacy RFID reading or auto refill.
 
 ## Assembly and maintenance
 
-See [startup provisioning](startup-provisioning.md) for the config installation sequence
-and [folder permissions](folder-permissions.md) for the required owners and modes.
+See the [Platform Services overview](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md) for startup and settings
+provisioning, and [folder permissions](folder-permissions.md) for owners and modes.
 
 1. **Platform base build.** Install shared dependencies, platform helpers and
    essential services. Reserve application directories for distribution assembly.
@@ -305,14 +316,11 @@ and [folder permissions](folder-permissions.md) for the required owners and mode
    Component definitions omit build-only files and unused bundled assets.
    Verify the assembled root filesystem fits the slot with usable headroom.
    Compare ext4 and SquashFS using the same assembled files when evaluating
-   compression. A read-only root filesystem depends on the writable paths
+   compression. For the firmware image, follow the
+   [SquashFS packaging step](ota-package-preparation.md#squashfs-root-filesystem-payload)
+   after staging and validating the full tree. A read-only root filesystem
+   depends on the writable paths
    in the persistent and runtime layouts above.
-3. **First boot and later startups.** After mounting the existing UDISK
-   partition, K2 Unlocked creates `/mnt/UDISK/.k2-unlocked/` and any missing
-   directories on first boot. The installation image ships the mount point,
-   startup logic, and bundled defaults. Provision the model-specific settings
-   on first boot. On a normal restart, keep the live settings in place.
-   Finish provisioning before starting dependent services.
 
 Update the affected component definition and this guide when a change affects
 file placement or ownership, services, persistent paths, ports or network access.
@@ -330,13 +338,9 @@ the slot if a required backup fails. Bundled applications, Python environments,
 and the Fluidd and Mainsail websites and their `config.json` files update with
 the slot.
 
-At startup, mount UDISK and check the firmware identity and updater handoff
-before starting affected services. With a valid update handoff, deploy the
-incoming bundle's managed settings and leave unrelated files in place. A
-replacement `printer.cfg` starts from the selected model template. The user
-can recover compatible calibration from the archived config if needed.
-Record success after verification. If deployment fails, log the reason and
-keep affected services stopped.
+An update that replaces managed settings must define the files it replaces
+and how it validates the result. Startup settings provisioning follows the
+[Platform Services contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md#k2-application-settings-service).
 
 The Creality slot remains available as the fallback. To roll back K2 Unlocked,
 reinstall its previous verified image and restore the matching shared settings

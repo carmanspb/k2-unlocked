@@ -5,7 +5,8 @@ K2 Unlocked separates distribution and component responsibilities across these r
 | Repository | Owns |
 | --- | --- |
 | [k2-unlocked](https://github.com/carmanspb/k2-unlocked) | Distribution assembly, component pins/checksums, compatibility manifests, approved OTA releases, installation, integration tests, and stock recovery orchestration |
-| [k2-unlocked-platform](https://github.com/carmanspb/k2-unlocked-platform) | Kernel, device trees, root filesystem, toolchain, OS build, boot and base service integration |
+| [k2-unlocked-platform](https://github.com/carmanspb/k2-unlocked-platform) | Kernel, device trees, root filesystem, toolchain, OS build, and boot integration |
+| [k2-unlocked-platform-services](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md) | Platform service definitions, implementations, startup dependencies, and build selection contract |
 | [k2-unlocked-config](https://github.com/carmanspb/k2-unlocked-config) | Printer/board profiles, shared macros, extruder/hotend/probe/accessory fragments, configuration schemas/defaults and component configuration migrations |
 | [k2-unlocked-klipper](https://github.com/carmanspb/k2-unlocked-klipper) | Klipper host/controller integration and K2 motion, motors, CFS and probing support |
 | [k2-unlocked-moonraker](https://github.com/carmanspb/k2-unlocked-moonraker) | Moonraker API/backend integration, service controls, and exposure of distribution-approved update operations |
