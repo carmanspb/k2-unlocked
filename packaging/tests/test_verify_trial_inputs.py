@@ -83,3 +83,27 @@ class TrialInputs(unittest.TestCase):
         with tarfile.open(tar) as archive:
             with self.assertRaisesRegex(ValueError, "SAVE_CONFIG|calibration"):
                 add_configuration(Overlay(), (archive, names(archive)))
+
+
+    def test_nginx_snippets_reject_protected_filenames_and_private_keys(self):
+        files = [
+            *(f"services/init.d/{service}" for service in APP_SERVICES),
+            "printer/klipper/models/k2-plus.cfg", "printer/klipper/models/k2-pro.cfg",
+            "printer/moonraker/moonraker.conf", "printer/camera/camera.json",
+            "printer/touchscreen/native-screen.cfg", "services/fluidd/config.json",
+            "services/mainsail/config.json", "services/nginx/k2-unlocked.conf",
+        ]
+        for filename, error in (("server.key", "credential filename"), ("server.conf", "Private key content")):
+            with self.subTest(filename=filename):
+                tar = self.root / "config.tar"
+                with tarfile.open(tar, "w") as archive:
+                    fixtures = [(file, b"# fixture\n") for file in files]
+                    fixtures.append(("services/nginx/snippets/" + filename,
+                                     b"-----BEGIN PRIVATE KEY-----\n"))
+                    for path, payload in fixtures:
+                        entry = tarfile.TarInfo(path)
+                        entry.size = len(payload)
+                        archive.addfile(entry, io.BytesIO(payload))
+                with tarfile.open(tar) as archive:
+                    with self.assertRaisesRegex(ValueError, error):
+                        add_configuration(Overlay(), (archive, names(archive)))
