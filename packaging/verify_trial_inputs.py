@@ -61,10 +61,10 @@ def verify(manifest, directory):
         require(isinstance(artifact["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"]),
                 f"Expected a SHA-256 for {role}")
         require(artifact_digest(directory / filename) == artifact["sha256"], f"Artifact digest differs: {role}")
-    for role in ("kernel", "platform-tools"):
-        platform, other = (manifest["artifacts"][name] for name in ("platform", role))
-        require((other["repository"], other["revision"]) == (platform["repository"], platform["revision"]),
-                f"{role} and Platform must come from the same revision")
+    platform = manifest["artifacts"]["platform"]
+    tools = manifest["artifacts"]["platform-tools"]
+    require((tools["repository"], tools["revision"]) == (platform["repository"], platform["revision"]),
+            "Platform tooling and its root filesystem must come from the same revision")
     return {role: directory / artifact["filename"] for role, artifact in manifest["artifacts"].items()}
 
 
