@@ -60,37 +60,44 @@ def copy_component(overlay, role, artifact):
 
 def add_configuration(overlay, config):
     archive, members = config
+    def checked_config(source, destination):
+        destination = archive_path(destination, web_assets=True)
+        data = read_member(archive, members, source)
+        check_payload_content(io.BytesIO(data), destination, allow_reference_text=True)
+        return data
+
     for service in APP_SERVICES:
         path = f"services/init.d/{service}"
-        data = read_member(archive, members, path)
+        data = checked_config(path, f"etc/init.d/{service}")
         require(not any(legacy in data for legacy in (b"k2-provision", b"k2-storage", b"k2-startup-checker")),
                 f"Config contains legacy startup dependencies: {path}")
         overlay.contents(f"etc/init.d/{service}", data, 0o755)
 
     mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
     for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro")):
-        data = read_member(archive, members, f"printer/klipper/models/{filename}.cfg")
-        check_payload_content(io.BytesIO(data), f"klipper/{model}.cfg", allow_reference_text=True)
-        overlay.contents(f"{DEFAULTS}klipper/{model}.cfg", data)
+        destination = f"{DEFAULTS}klipper/{model}.cfg"
+        overlay.contents(destination, checked_config(f"printer/klipper/models/{filename}.cfg", destination))
     for path, member in members.items():
         if (path.startswith("printer/klipper/") and path.count("/") == 2 and member.isfile()
                 and path.endswith(".cfg")):
             relative = path.removeprefix("printer/")
-            data = read_member(archive, members, path)
-            check_payload_content(io.BytesIO(data), relative, allow_reference_text=True)
-            overlay.contents(DEFAULTS + relative, data)
+            destination = DEFAULTS + relative
+            overlay.contents(destination, checked_config(path, destination))
             mappings.append({"source": relative, "target": relative})
     for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
-        overlay.contents(DEFAULTS + relative, read_member(archive, members, "printer/" + relative))
+        overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
         mappings.append({"source": relative, "target": relative})
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
 
     for web in ("fluidd", "mainsail"):
-        overlay.contents(f"var/www/{web}/config.json", read_member(archive, members, f"services/{web}/config.json"))
-    overlay.contents("etc/nginx/http.d/k2-unlocked.conf", read_member(archive, members, "services/nginx/k2-unlocked.conf"))
+        destination = f"var/www/{web}/config.json"
+        overlay.contents(destination, checked_config(f"services/{web}/config.json", destination))
+    nginx_config = "etc/nginx/http.d/k2-unlocked.conf"
+    overlay.contents(nginx_config, checked_config("services/nginx/k2-unlocked.conf", nginx_config))
     for path, entry in members.items():
         if entry.isfile() and path.startswith("services/nginx/snippets/"):
-            overlay.regular("etc/nginx/" + path.removeprefix("services/nginx/"), archive, entry)
+            destination = "etc/nginx/" + path.removeprefix("services/nginx/")
+            overlay.contents(destination, checked_config(path, destination), entry.mode)
 
 
 def archive_kernel_modules(kernel, directory):
