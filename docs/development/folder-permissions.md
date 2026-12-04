@@ -28,7 +28,8 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/printer_data/state` | `klipper:klipper` | `0700` | Klipper writes filament-box state |
 | `/mnt/UDISK/printer_data/gcodes` | `root:klipper` | `2775` | Moonraker writes uploads. Klipper reads print files |
 | `/mnt/UDISK/printer_data/timelapse` | `root:moonraker` | `2775` | Moonraker writes and serves finished recordings |
-| `/mnt/UDISK/.k2-unlocked/cache`, `/mnt/UDISK/.k2-unlocked/cache/touchscreen` | `root:root` | `0755` | Parent directories for the thumbnail cache |
+| `/mnt/UDISK/.k2-unlocked/cache` | `root:root` | `0755` | Parent directory for application caches |
+| `/mnt/UDISK/.k2-unlocked/cache/touchscreen` | `touchscreen:touchscreen` | `0750` | Touchscreen writes generated screen resources and material catalogue data |
 | `/mnt/UDISK/.k2-unlocked/cache/touchscreen/thumbnails` | `touchscreen:touchscreen` | `0750` | Touchscreen reads and writes thumbnails |
 | `/mnt/UDISK/.k2-unlocked/scratch` | `root:root` | `0755` | Services traverse to their scratch directories |
 | `/mnt/UDISK/.k2-unlocked/scratch/nginx` | `nginx:nginx` | `0700` | nginx workers write temporary request and proxy data |

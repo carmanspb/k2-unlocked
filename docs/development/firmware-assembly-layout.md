@@ -250,15 +250,17 @@ Klipper and Moonraker can start independently. Preferences are stored alongside 
 config. Provision framebuffer and input access for the touchscreen account.
 
 The K2 Unlocked touchscreen configuration sets
-`thumbnail_cache_dir = /mnt/UDISK/.k2-unlocked/cache/touchscreen/thumbnails`
-in the `[screen]` section of `native-screen.cfg`. Startup prepares this path
-after mounting UDISK and grants write access to the `touchscreen` account
-before the backend starts. Managed launches use this UDISK path as the
-default when the setting is absent.
+`cache_dir = /mnt/UDISK/.k2-unlocked/cache/touchscreen` in the `[screen]`
+section of `native-screen.cfg`. The assembled layout grants the
+`touchscreen` account write access before the backend starts. The backend
+writes generated screen resources and material catalogue data in this
+directory and stores generated thumbnails in its `thumbnails/` subdirectory.
+Relative values resolve against the configuration file's directory. If
+`cache_dir` is absent or blank, the backend uses the existing
+`native-screen-cache/` directory beside the configuration file.
 
-The cache holds up to 256 generated file-list and print-preview thumbnails.
-It persists across reboots and the backend regenerates entries on demand
-after a source change or cache eviction. It sits outside the configuration
+The cache holds generated file-list and print-preview thumbnails. It persists
+across reboots and the backend regenerates missing entries on demand. It sits outside the configuration
 editor and configuration backup scope. Original G-code and source images
 remain in their existing locations.
 

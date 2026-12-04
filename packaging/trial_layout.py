@@ -34,8 +34,9 @@ def assembled_layout(raw, users, groups):
     directory("printer_data/database", "0700", "moonraker", "moonraker")
     directory("printer_data/state", "0700", "klipper", "klipper")
     directory("printer_data/logs", "2770", "root", "k2-config")
-    for path in ("cache", "cache/touchscreen", "scratch"):
+    for path in ("cache", "scratch"):
         directory(path, "0755")
+    directory("cache/touchscreen", "0750", "touchscreen", "touchscreen")
     directory("cache/touchscreen/thumbnails", "0750", "touchscreen", "touchscreen")
     directory("scratch/nginx", "0700", "nginx", "nginx")
     directory("scratch/timelapse", "0700", "moonraker", "moonraker")
