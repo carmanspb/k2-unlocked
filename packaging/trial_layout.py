@@ -23,6 +23,7 @@ def assembled_layout(raw, users, groups):
         entry.update(mode=mode, uid=users[user], gid=groups[group])
 
     directory("", "0711")
+    directory("printer_data", "0755", "moonraker", "moonraker")
     for path in ("printer_data/config", "printer_data/config/printer"):
         directory(path, "2770", "moonraker", "k2-config")
     for app in APPLICATIONS:
