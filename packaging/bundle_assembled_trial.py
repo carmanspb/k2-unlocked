@@ -15,7 +15,7 @@ from pack_developer_boot import ext4_geometry
 from pack_trial_slot import SLOT_SIZE
 from prepare_ota import require
 from trial_tree import names, read_member
-from verify_trial_inputs import artifact_digest, verify
+from verify_trial_inputs import artifact_digest, manifest_digest, verify
 
 
 STAGER = {
@@ -32,6 +32,8 @@ def bundle(manifest, artifact_dir, slot, receipt, output):
     paths = verify(manifest, artifact_dir)
     require(receipt.get("layout") == "squashfs-overlay"
             and receipt["rootfs_sha256"] == artifact_digest(slot), "Slot does not match its pack receipt")
+    require(receipt.get("inputs_sha256") == manifest_digest(manifest),
+            "Assembly inputs do not match the slot pack receipt")
     with slot.open("rb") as stream:
         require(slot.stat().st_size == SLOT_SIZE and ext4_geometry(stream) == SLOT_SIZE,
                 "Invalid root filesystem slot geometry")

@@ -13,7 +13,7 @@ import tempfile
 from pack_developer_boot import ext4_geometry
 from prepare_ota import require
 from trial_tree import names
-from verify_trial_inputs import artifact_digest, verify
+from verify_trial_inputs import artifact_digest, manifest_digest, verify
 
 
 PACKER = "platform/build/build-slot-rootfs.py"
@@ -38,6 +38,9 @@ def extract_packer(archive, directory):
 
 def pack(manifest, artifacts, rootfs, receipt, compiler, output):
     paths = verify(manifest, artifacts)
+    inputs_sha256 = manifest_digest(manifest)
+    require(receipt.get("inputs_sha256") == inputs_sha256,
+            "Assembly inputs do not match the root filesystem validation receipt")
     expected = receipt["rootfs_sha256"]
     require(receipt.get("schema") == 1 and artifact_digest(rootfs) == expected,
             "Root filesystem digest differs from the validation receipt")
@@ -60,7 +63,7 @@ def pack(manifest, artifacts, rootfs, receipt, compiler, output):
             require(slot.stat().st_size == SLOT_SIZE and ext4_geometry(stream) == SLOT_SIZE,
                     "Slot image does not match the 300 MiB partition")
         output.hardlink_to(slot)
-    return layout
+    return {**layout, "inputs_sha256": inputs_sha256}
 
 
 def main():
