@@ -40,8 +40,13 @@ def prepare(args, root):
         if not (source / entry).is_file():
             raise ValueError(f'{name} payload must include {entry}')
         if name == 'klipper':
-            shutil.copytree(source, applications / name,
-                            ignore=lambda directory, names: {'config', 'docs'} if Path(directory).resolve() == source.resolve() else set())
+            destination = applications / name
+            for tree in ('klippy', 'lib/cartographer', 'lib/hub-ctrl'):
+                if (source / tree).is_dir():
+                    shutil.copytree(source / tree, destination / tree,
+                                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+            if (source / 'COPYING').is_file():
+                copy_file(source / 'COPYING', destination / 'COPYING')
         else:
             shutil.copytree(source, applications / name)
     if args.klipper_version:
