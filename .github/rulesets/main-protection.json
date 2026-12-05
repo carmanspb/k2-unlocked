@@ -2,13 +2,7 @@
   "name": "Main Protection",
   "target": "branch",
   "enforcement": "active",
-  "bypass_actors": [
-    {
-      "actor_id": 5,
-      "actor_type": "RepositoryRole",
-      "bypass_mode": "always"
-    }
-  ],
+  "bypass_actors": [],
   "conditions": {
     "ref_name": {
       "include": [
@@ -23,12 +17,6 @@
     },
     {
       "type": "non_fast_forward"
-    },
-    {
-      "type": "update",
-      "parameters": {
-        "update_allows_fetch_and_merge": false
-      }
     },
     {
       "type": "pull_request",
