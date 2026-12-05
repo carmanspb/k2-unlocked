@@ -10,9 +10,8 @@ import tarfile
 import tempfile
 import zipfile
 
-from pack_developer_boot import ext4_geometry
-from pack_trial_slot import SLOT_SIZE
 from prepare_ota import require
+from slot_image import SLOT_SIZE, ext4_geometry
 from trial_tree import names, read_member
 from verify_trial_inputs import artifact_digest, manifest_digest, verify
 

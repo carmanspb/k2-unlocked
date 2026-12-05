@@ -2,6 +2,7 @@
 """Verify local or release artifacts before assembling a K2 firmware trial."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -35,12 +36,18 @@ def manifest_digest(manifest):
     return hashlib.sha256(encoded).hexdigest()
 
 
-def artifact_digest(path):
+@contextmanager
+def open_artifact(path):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(path, flags), "rb") as artifact:
         info = os.fstat(artifact.fileno())
         require(stat.S_ISREG(info.st_mode) and info.st_size > 0,
                 f"Expected a nonempty regular artifact: {path.name}")
+        yield artifact
+
+
+def artifact_digest(path):
+    with open_artifact(path) as artifact:
         return hashlib.file_digest(artifact, "sha256").hexdigest()
 
 

@@ -112,6 +112,74 @@ def archive_kernel_modules(kernel, directory):
     return path, manifest["module_release"]
 
 
+def add_startup_services(overlay, sources):
+    services, entries = sources["platform-services"]
+    for service in STARTUP:
+        for parent, mode in (("usr/sbin", 0o755), ("etc/init.d", 0o755)):
+            path = f"{parent}/{service}"
+            overlay.regular(path, services, entries[path], mode)
+    tools, tool_entries = sources["platform-tools"]
+    for filename, destination in (
+        ("platform/slot-trial/k2-trial-storage", "etc/init.d/k2-trial-storage"),
+        ("platform/slot-trial/trial-storage", "usr/libexec/k2-unlocked/trial-storage"),
+        ("platform/slot-trial/k2-trial-report", "etc/init.d/k2-trial-report"),
+        ("platform/slot-trial/trial-report", "usr/libexec/k2-unlocked/trial-report"),
+        ("platform/slot-trial/dropbear", "etc/init.d/dropbear"),
+    ):
+        overlay.contents(destination, read_member(tools, tool_entries, filename), 0o755)
+
+
+def account_ids(archive, members, path):
+    rows = read_member(archive, members, path).decode().splitlines()
+    return {fields[0]: int(fields[2]) for fields in (row.split(":") for row in rows)}
+
+
+def configure_platform(overlay, platform, platform_services):
+    base, members = platform
+    services, entries = platform_services
+    users = account_ids(base, members, "etc/passwd")
+    groups = account_ids(base, members, "etc/group")
+    layout_path = "etc/k2-unlocked/data-layout.json"
+    overlay.contents(layout_path, encode(assembled_layout(read_member(services, entries, layout_path), users, groups)))
+    overlay.contents("etc/k2-unlocked/root-password.sha512",
+                     read_member(base, members, "etc/k2-unlocked/default-root.sha512"), 0o600)
+    overlay.contents("etc/k2-unlocked/network/interfaces", b"auto lo\niface lo inet loopback\nauto eth0\niface eth0 inet dhcp\n")
+    for service, text in {
+        "k2-network": "rc_need=k2-trial-storage\nssh_enabled=true\n",
+        "k2-data-layout": "rc_need=k2-trial-storage\n",
+        "k2-system": f"socket_gid={groups['touchscreen']}\n",
+        "networking": "rc_need=k2-dev-wifi\ncfgfile=/run/k2-unlocked/interfaces\n",
+    }.items():
+        overlay.contents(f"etc/conf.d/{service}", text.encode())
+    overlay.contents("etc/rc.conf", read_member(base, members, "etc/rc.conf") + b'\nrc_logger="YES"\n')
+    # The Platform mounts /var/log on tmpfs, so the image cannot supply
+    # nginx's log directory as a persistent filesystem entry.
+    nginx_init_path = "etc/init.d/nginx"
+    nginx_init = read_member(base, members, nginx_init_path)
+    nginx_start = b"start_pre() {\n"
+    require(nginx_init.count(nginx_start) == 1, "Unexpected nginx OpenRC startup hook")
+    overlay.contents(nginx_init_path, nginx_init.replace(
+        nginx_start,
+        nginx_start + b"\tcheckpath --directory --mode 0755 /var/log/nginx || return 1\n",
+    ), 0o755)
+    overlay.link("etc/runlevels/boot/k2-trial-report", "/etc/init.d/k2-trial-report")
+    for service in (*STARTUP, *APP_SERVICES, "k2-trial-storage", "dropbear", "nginx"):
+        overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
+    return {"etc/init.d/dropbear", "etc/rc.conf", nginx_init_path}
+
+
+def add_kernel_modules(overlay, kernel, directory, stack):
+    modules_path, release = archive_kernel_modules(kernel, directory)
+    modules = stack.enter_context(tarfile.open(modules_path))
+    for path, entry in names(modules).items():
+        require(path == f"lib/modules/{release}" or path.startswith(f"lib/modules/{release}/"),
+                f"Unexpected kernel module member: {path}")
+        if entry.isdir():
+            overlay.ensure_directory(path)
+        else:
+            overlay.regular(path, modules, entry)
+
+
 def assemble(manifest, artifact_dir, output):
     paths = verify(manifest, artifact_dir)
     output = output.absolute()
@@ -129,63 +197,12 @@ def assemble(manifest, artifact_dir, output):
         for role in (*APPLICATIONS, "fluidd", "mainsail"):
             copy_component(overlay, role, sources[role])
         add_configuration(overlay, sources["config"])
-        services, entries = sources["platform-services"]
-        for service in STARTUP:
-            for parent, mode in (("usr/sbin", 0o755), ("etc/init.d", 0o755)):
-                path = f"{parent}/{service}"
-                overlay.regular(path, services, entries[path], mode)
-        tools, tool_entries = sources["platform-tools"]
-        for filename, destination in (
-            ("platform/slot-trial/k2-trial-storage", "etc/init.d/k2-trial-storage"),
-            ("platform/slot-trial/trial-storage", "usr/libexec/k2-unlocked/trial-storage"),
-            ("platform/slot-trial/k2-trial-report", "etc/init.d/k2-trial-report"),
-            ("platform/slot-trial/trial-report", "usr/libexec/k2-unlocked/trial-report"),
-            ("platform/slot-trial/dropbear", "etc/init.d/dropbear"),
-        ):
-            overlay.contents(destination, read_member(tools, tool_entries, filename), 0o755)
-        users = dict((fields[0], int(fields[2])) for fields in
-                     (line.split(":") for line in read_member(base, members, "etc/passwd").decode().splitlines()))
-        groups = dict((fields[0], int(fields[2])) for fields in
-                      (line.split(":") for line in read_member(base, members, "etc/group").decode().splitlines()))
-        layout_path = "etc/k2-unlocked/data-layout.json"
-        overlay.contents(layout_path, encode(assembled_layout(read_member(services, entries, layout_path), users, groups)))
-        overlay.contents("etc/k2-unlocked/root-password.sha512",
-                         read_member(base, members, "etc/k2-unlocked/default-root.sha512"), 0o600)
-        overlay.contents("etc/k2-unlocked/network/interfaces", b"auto lo\niface lo inet loopback\nauto eth0\niface eth0 inet dhcp\n")
-        for service, text in {
-            "k2-network": "rc_need=k2-trial-storage\nssh_enabled=true\n",
-            "k2-data-layout": "rc_need=k2-trial-storage\n",
-            "k2-system": f"socket_gid={groups['touchscreen']}\n",
-            "networking": "rc_need=k2-dev-wifi\ncfgfile=/run/k2-unlocked/interfaces\n",
-        }.items():
-            overlay.contents(f"etc/conf.d/{service}", text.encode())
-        overlay.contents("etc/rc.conf", read_member(base, members, "etc/rc.conf") + b'\nrc_logger="YES"\n')
-        # The Platform mounts /var/log on tmpfs, so the image cannot supply
-        # nginx's log directory as a persistent filesystem entry.
-        nginx_init_path = "etc/init.d/nginx"
-        nginx_init = read_member(base, members, nginx_init_path)
-        nginx_start = b"start_pre() {\n"
-        require(nginx_init.count(nginx_start) == 1, "Unexpected nginx OpenRC startup hook")
-        overlay.contents(nginx_init_path, nginx_init.replace(
-            nginx_start,
-            nginx_start + b"\tcheckpath --directory --mode 0755 /var/log/nginx || return 1\n",
-        ), 0o755)
-        overlay.link("etc/runlevels/boot/k2-trial-report", "/etc/init.d/k2-trial-report")
-        for service in (*STARTUP, *APP_SERVICES, "k2-trial-storage", "dropbear", "nginx"):
-            overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
-
-        modules_path, release = archive_kernel_modules(sources["kernel"], directory)
-        modules = stack.enter_context(tarfile.open(modules_path))
-        for path, entry in names(modules).items():
-            require(path == f"lib/modules/{release}" or path.startswith(f"lib/modules/{release}/"),
-                    f"Unexpected kernel module member: {path}")
-            if entry.isdir():
-                overlay.ensure_directory(path)
-            else:
-                overlay.regular(path, modules, entry)
+        add_startup_services(overlay, sources)
+        replacements = configure_platform(overlay, sources["platform"], sources["platform-services"])
+        add_kernel_modules(overlay, sources["kernel"], directory, stack)
 
         image = directory / "rootfs.tar"
-        overlay.write(image, base, members, {"etc/init.d/dropbear", "etc/rc.conf", nginx_init_path})
+        overlay.write(image, base, members, replacements)
         output.hardlink_to(image)
 
 

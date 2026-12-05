@@ -73,7 +73,7 @@ class Overlay:
         entry.linkname = target
         self._add(entry, None)
 
-    def write(self, output, base, members, replace):
+    def _check_replacements(self, members, replace):
         for path in replace:
             require(path in self.entries, f"Missing explicit replacement: {path}")
         for path, (entry, _) in self.entries.items():
@@ -83,19 +83,26 @@ class Overlay:
                 continue
             require(path in replace and entry.isfile() and members[path].isfile(),
                     f"Overlay conflicts with Platform member: {path}")
+
+    def _write_entries(self, target, base, members, replace):
+        for path, entry in members.items():
+            if path in replace:
+                continue
+            if entry.isfile():
+                with base.extractfile(entry) as source:
+                    target.addfile(entry, source)
+            else:
+                target.addfile(entry)
+        for path, (entry, source) in self.entries.items():
+            if entry.isdir() and path in members:
+                continue
+            if source:
+                with source() as stream:
+                    target.addfile(entry, stream)
+            else:
+                target.addfile(entry)
+
+    def write(self, output, base, members, replace):
+        self._check_replacements(members, replace)
         with tarfile.open(output, "w", format=tarfile.PAX_FORMAT) as target:
-            for path, entry in members.items():
-                if path not in replace:
-                    if entry.isfile():
-                        with base.extractfile(entry) as source:
-                            target.addfile(entry, source)
-                    else:
-                        target.addfile(entry)
-            for path, (entry, source) in self.entries.items():
-                if entry.isdir() and path in members:
-                    continue
-                if source:
-                    with source() as stream:
-                        target.addfile(entry, stream)
-                else:
-                    target.addfile(entry)
+            self._write_entries(target, base, members, replace)
