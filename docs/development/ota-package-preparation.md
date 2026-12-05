@@ -1,12 +1,15 @@
 # OTA package preparation
 
-OTA package preparation assembles approved component releases into an installable K2 Unlocked image. Publishing that image is a separate release operation. See the [repository ownership map](repository-layout.md) for component responsibilities.
+Firmware preparation selects approved component releases for K2 Unlocked.
+The [assembly procedure](../../packaging/README.md) builds the manual A/B
+firmware ZIP; signed OTA and vendor recovery packages are separate delivery
+workflows. Publishing either package is a separate release operation. See the [repository ownership map](repository-layout.md) for component responsibilities.
 
 ## Firmware ownership and inputs
 
 K2 Unlocked builds its own firmware. `k2-unlocked-platform` supplies the kernel and root filesystem; component repositories supply versioned application, service and configuration artifacts. Do not unpack an official Creality image as the build template or depend on a stock installation to supply missing runtime files.
 
-Reuse the Creality-compatible container and installation protocol where required by the hardware. An official Creality image is a separately verified recovery input, not an ingredient in the K2 Unlocked distribution.
+Use the K2 Unlocked A/B firmware ZIP for manual installation. Creality-compatible containers and installation protocols belong to separate vendor recovery or future verified OTA delivery where required by the hardware. An official Creality image is a separately verified recovery input, not an ingredient in the K2 Unlocked distribution.
 
 The distribution manifest selects an exact release and SHA-256 for every input. Download approved release assets before preparation; do not resolve `latest` or pull source branches during assembly. Verify publisher authenticity separately: a checksum only establishes agreement with the manifest. Preserve upstream attribution and include the required licenses with each component.
 
@@ -76,9 +79,14 @@ The complete package pipeline must:
 1. Verify approved artifact provenance, hashes, architecture, hardware selectors and component compatibility; run input preparation.
 2. Assemble our platform root filesystem and install the selected component trees with explicit file ownership. Generate reviewed platform links/device metadata and service integration. Keep user overrides outside replaceable defaults.
 3. Validate the complete staged tree against protected paths and privacy rules, including licenses, runtime dependencies, service ownership, footprint and partition-size limits.
-4. Build the root filesystem image. For SquashFS, follow the [slot packaging step](#squashfs-root-filesystem-payload). Pair the root filesystem image it with the selected platform kernel. Generate a model-specific `sw-description` that writes only the intended inactive kernel/rootfs pair and approved boot-selection metadata. Do not blindly copy a stock descriptor: it may invoke a bootloader handler.
-5. Create Creality-compatible integrity metadata and CRC cpio `.img`, with the required member ordering and naming. Authenticate the K2 Unlocked release separately from compatibility CRC/MD5 fields. Pin toolchain versions, timestamps and input hashes for reproducible builds.
+4. Build the root filesystem image. For SquashFS, follow the [slot packaging step](#squashfs-root-filesystem-payload). Pair the root filesystem image with the selected Platform kernel.
+5. Bundle the verified payloads with the standalone Platform installer, manifest, README, and extracted licenses. Authenticate the release separately from file checksums. Pin toolchain versions, timestamps and input hashes for reproducible builds.
 6. Reopen the finished image and verify its contents, partition targets, sizes and hashes. Installation, boot/readiness, interrupted-update and recovery validation follow before release publication.
+
+If a separate vendor-compatible OTA image is required, its model-specific
+`sw-description`, CRC cpio container, compatibility integrity metadata, and
+partition targets require their own verification. Do not copy a stock
+descriptor that may invoke a bootloader handler into the manual installer.
 
 Kernel/rootfs, bootloader and controller firmware are distinct update domains. Do not introduce peripheral flashing through an ordinary component package or hidden startup hook.
 
@@ -89,13 +97,24 @@ Add the selected applications, OpenRC definitions, defaults, and matching
 kernel modules. After validating the complete staged tree, export it as a
 tar archive that preserves numeric ownership and permissions. Run the
 [Platform slot packer](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/docs/development/alpine-base.md#squashfs-slot-packer)
-on that archive and use the resulting slot image as the OTA rootfs payload.
+on that archive. The result is a 300 MiB ext4 container holding the compressed
+SquashFS base and a dynamically sized writable ext4 image. The packer reserves
+outer filesystem headroom; the sparse file's logical size is not additional
+physical space. Use the resulting image as the firmware rootfs payload.
 
 ## Installation, updates and rollback
 
+**Manual A/B installation:** the standalone `k2-install.py` verifies the
+package and installs the inactive slot with `--boot-once` or `--install`.
+A one-time trial leaves the configured default unchanged; `--switch` changes
+that default without rewriting either slot or rebooting. The next installer
+operation automatically clears recognized consumed one-time handlers. It doesn't back
+up or restore the overwritten inactive pair. The Compatibility Check retains
+its separate diagnostic backup and restoration requirements.
+
 **First installation over Creality:** the installer must work with the existing hardware layout and preserve protected storage. Establish the K2 Unlocked runtime from its complete platform image; snapshot any shared configuration before migration. Do not depend on leftover stock services or silently erase the shared overlay to get a clean boot.
 
-**K2 Unlocked automatic updates:** select only distribution-approved compatible versions. A single update coordinator handles staging, idle-state checks, activation and health checks for all interfaces. Full OS updates use the inactive slot. Partial component updates need versioned installations and their own recoverable activation; they must remain compatible with the retained OS/configuration combination. Keep the previous working release until success is confirmed.
+**Separate signed maintenance updates:** select only distribution-approved compatible versions. A single update coordinator handles staging, idle-state checks, activation and health checks for all interfaces. Full OS updates use the inactive slot. Partial component updates need versioned installations and their own recoverable activation; they must remain compatible with the retained OS/configuration combination. Keep the previous working release until success is confirmed.
 
 **Return to Creality:** use a verified official image matched to the hardware through the recovery path. Preserve identity and account state, disable only K2 Unlocked-owned hooks, and restore a compatible stock configuration without losing saved calibration. Do not infer an image's identity or trust from its filename or lower version number. Authenticate and validate recovery inputs before changing shared state; abort on backup/migration failure. Commit activation markers only after success and make retries recoverable.
 

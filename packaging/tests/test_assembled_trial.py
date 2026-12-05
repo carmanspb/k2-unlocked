@@ -13,7 +13,7 @@ import zipfile
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-from bundle_assembled_trial import STAGER
+from bundle_assembled_trial import INSTALLER_SOURCES
 from pack_trial_slot import PACKER
 from stage_trial_rootfs import APP_SERVICES, STARTUP
 import validate_trial_rootfs
@@ -37,6 +37,23 @@ with open(args.output, 'xb') as slot:
     slot.seek(1080)
     slot.write(b'\\x53\\xef')
 print(json.dumps({'layout':'squashfs-overlay'}))
+"""
+
+
+INSTALLER_FIXTURE = b"""
+import tarfile
+README_TEXT = "# fixture README"
+def installer_source(root):
+    return "# fixture standalone installer"
+def export_licenses(rootfs, destination):
+    destination.mkdir()
+    with tarfile.open(rootfs) as archive:
+        for item in archive:
+            prefix = "usr/share/licenses/"
+            if item.isfile() and item.name.startswith(prefix):
+                target = destination / item.name[len(prefix):]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.extractfile(item).read())
 """
 
 
@@ -94,14 +111,15 @@ def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services.update({f"usr/sbin/{name}": ARM_ELF for name in STARTUP})
     services["etc/k2-unlocked/data-layout.json"] = b'{"directories":[{"path":".k2-unlocked/system/platform/private","mode":"0700"}]}'
-    trial_scripts = dict.fromkeys((*STAGER.values(), *(
+    trial_scripts = dict.fromkeys((*INSTALLER_SOURCES, *(
         "platform/slot-trial/" + name for name in (
             "k2-trial-storage", "trial-storage", "k2-trial-report", "trial-report", "dropbear",
         )
     )), SERVICE)
     components = {
         "platform": platform_files(), "kernel": kernel_files(directory),
-        "platform-tools": {**trial_scripts, PACKER: PACKER_FIXTURE},
+        "platform-tools": {**trial_scripts, PACKER: PACKER_FIXTURE,
+                           "platform/build/support/installer_bundle.py": INSTALLER_FIXTURE},
         "platform-services": services, "config": config_files(),
         "klipper": {"klippy/klippy.py": b"# fixture", "klippy/.version": b"fixture",
                     "klippy/chelper/c_helper.so": ARM_ELF},
@@ -159,15 +177,20 @@ class AssembledTrial(unittest.TestCase):
         pack_receipt.write_text(packed)
         output = self.root / "trial.zip"
         self.command("bundle_assembled_trial", *inputs, "--slot", slot,
-                     "--receipt", pack_receipt, "--output", output)
+                     "--receipt", pack_receipt, "--rootfs-tar", rootfs, "--output", output)
         with zipfile.ZipFile(output) as bundled:
-            manifest = json.loads(bundled.read("minimal-image.json"))
+            manifest = json.loads(bundled.read("manifest.json"))
             self.assertEqual(manifest["layout"], "squashfs-overlay")
+            self.assertIn("assembly_inputs", manifest)
             self.assertEqual(manifest["files"]["rootfs.ext4"], artifact_digest(slot))
             with bundled.open("rootfs.ext4") as image:
                 self.assertEqual(hashlib.file_digest(image, "sha256").hexdigest(),
                                  manifest["files"]["rootfs.ext4"])
-            self.assertIn("stage-once.py", bundled.namelist())
+            self.assertIn("k2-install.py", bundled.namelist())
+            self.assertIn("README.md", bundled.namelist())
+            self.assertFalse(any(name.startswith("support/") for name in bundled.namelist()))
+            for path in sources:
+                self.assertEqual(bundled.read("licenses/" + path.relative_to(licenses).as_posix()), path.read_bytes())
 
     def test_validation_rejects_replaced_tar(self):
         _, rootfs = self.stage()

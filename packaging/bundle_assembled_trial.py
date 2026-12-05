@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Package the assembled slot and pinned Platform stager for one-time boot."""
+"""Package the assembled slot, standalone Platform installer and licenses."""
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import shutil
+import runpy
 import tarfile
 import tempfile
 import zipfile
@@ -16,22 +17,50 @@ from trial_tree import names, read_member
 from verify_trial_inputs import artifact_digest, manifest_digest, verify
 
 
-STAGER = {
-    "stage-once.py": "platform/slot-trial/stage-once.py",
-    "support/stock_wifi.py": "platform/slot-trial/stock_wifi.py",
-    "support/boot-selection": "platform/update/boot-selection",
-    "support/stock-boot-template": "compatibility-check/runtime/stock-boot-template",
-    **{f"support/{name}": f"shared/{name}" for name in
-       ("baseline.py", "pair_storage.py", "pair_transaction.py", "stock_helpers.py")},
-}
+INSTALLER_SOURCES = (
+    "platform/slot-trial/k2-install.py", "platform/slot-trial/stock_wifi.py",
+    "platform/update/boot-selection", "compatibility-check/runtime/stock-boot-template",
+    "platform/build/support/installer_bundle.py",
+    *(f"shared/{name}" for name in ("baseline.py", "pair_storage.py", "pair_transaction.py", "stock_helpers.py")),
+)
 
 
-def bundle(manifest, artifact_dir, slot, receipt, output):
+def prepare_installer(tools, tool_files, scratch, rootfs):
+    source_root = scratch / "platform-source"
+    for path in INSTALLER_SOURCES:
+        destination = source_root / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(read_member(tools, tool_files, path))
+    builder = runpy.run_path(str(source_root / "platform/build/support/installer_bundle.py"))
+    installer = builder["installer_source"](source_root)
+    licenses = scratch / "licenses"
+    builder["export_licenses"](rootfs, licenses)
+    return installer, licenses, builder["README_TEXT"]
+
+
+def write_package(release, slot, boot, data, installer, licenses, readme):
+    with zipfile.ZipFile(release, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("k2-install.py", installer)
+        archive.writestr("README.md", readme)
+        archive.writestr("boot.img", boot)
+        archive.writestr("manifest.json", data)
+        archive.writestr("licenses/", "")
+        for path in sorted(licenses.rglob("*")):
+            if path.is_file():
+                archive.write(path, "licenses/" + path.relative_to(licenses).as_posix())
+        with slot.open("rb") as stream, archive.open("rootfs.ext4", "w") as target:
+            shutil.copyfileobj(stream, target)
+
+
+
+def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
     paths = verify(manifest, artifact_dir)
     require(receipt.get("layout") == "squashfs-overlay"
             and receipt["rootfs_sha256"] == artifact_digest(slot), "Slot does not match its pack receipt")
     require(receipt.get("inputs_sha256") == manifest_digest(manifest),
             "Assembly inputs do not match the slot pack receipt")
+    require(rootfs is not None and receipt.get("assembled_rootfs_sha256") == artifact_digest(rootfs),
+            "Assembled root filesystem does not match the slot receipt")
     with slot.open("rb") as stream:
         require(slot.stat().st_size == SLOT_SIZE and ext4_geometry(stream) == SLOT_SIZE,
                 "Invalid root filesystem slot geometry")
@@ -51,20 +80,19 @@ def bundle(manifest, artifact_dir, slot, receipt, output):
         data = json.dumps({
             "schema": 1,
             "profile": "minimal-linux",
+            "models": ["k2-plus"],
             "kernel_release": kernel_record["module_release"],
             "layout": "squashfs-overlay",
+            "writable_image_bytes": receipt.get("writable_image_bytes"),
+            "assembly_inputs_sha256": manifest_digest(manifest),
+            "assembly_inputs": manifest,
             "files": {"boot.img": boot_digest, "rootfs.ext4": receipt["rootfs_sha256"]},
         }, indent=2, sort_keys=True).encode() + b"\n"
 
         release = Path(scratch) / "trial.zip"
-        with zipfile.ZipFile(release, "x", compression=zipfile.ZIP_DEFLATED) as archive:
-            for destination, source in STAGER.items():
-                archive.writestr(destination, read_member(tools, tool_files, source))
-            archive.writestr("boot.img", boot)
-            archive.writestr("minimal-image.json", data)
-            archive.writestr("assembly-inputs.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-            with slot.open("rb") as stream, archive.open("rootfs.ext4", "w") as target:
-                shutil.copyfileobj(stream, target)
+        installer, licenses, readme = prepare_installer(tools, tool_files, Path(scratch), rootfs)
+        write_package(release, slot, boot, data, installer, licenses, readme)
+        require(artifact_digest(rootfs) == receipt["assembled_rootfs_sha256"], "Assembled root filesystem changed")
         require(artifact_digest(slot) == receipt["rootfs_sha256"], "Slot changed during bundle creation")
         release.chmod(0o600)
         output.hardlink_to(release)
@@ -73,12 +101,12 @@ def bundle(manifest, artifact_dir, slot, receipt, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for argument in ("manifest", "artifacts", "slot", "receipt", "output"):
+    for argument in ("manifest", "artifacts", "slot", "receipt", "rootfs-tar", "output"):
         parser.add_argument("--" + argument, type=Path, required=True)
     args = parser.parse_args()
     try:
         digest = bundle(json.loads(args.manifest.read_text()), args.artifacts, args.slot,
-                        json.loads(args.receipt.read_text()), args.output)
+                        json.loads(args.receipt.read_text()), args.output, rootfs=args.rootfs_tar)
     except (OSError, ValueError, KeyError, tarfile.TarError) as error:
         parser.exit(1, f"Assembled trial bundle failed: {error}\n")
     print(f"Manifest SHA-256: {digest}")

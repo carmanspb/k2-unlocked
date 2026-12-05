@@ -1,10 +1,10 @@
-# OTA package preparation
+# Firmware assembly and package preparation
 
 Read the [development guide](../docs/development/ota-package-preparation.md) for artifact contracts, protected storage, assembly and recovery rules.
 
 `prepare_ota.py` validates locally supplied, checksum-pinned platform/component artifacts and creates an offline workspace. `protected-paths.json` defines forbidden filesystem destinations and reserved filenames. `manifest.example.json` illustrates the input format with nonfunctional placeholder hashes.
 
-The command prepares inputs; image creation, installation and release publication are separate operations. No stock Creality root filesystem is used as a template.
+The command prepares inputs for the separate signed OTA workflow; the assembly commands below produce the manual A/B firmware ZIP. Installation and release publication are separate operations. No stock Creality root filesystem is used as a template.
 
 ## Assemble a SquashFS firmware trial
 
@@ -29,7 +29,8 @@ record uses the fields `repository`, `branch`, `revision`, `filename`, and
 | `fluidd`, `mainsail` | Each built web application's files, with `index.html` at the archive root |
 
 Firmware assembly includes the files in `assets/licenses/` under
-`/usr/share/licenses/`.
+`/usr/share/licenses/`. The firmware ZIP exports the licenses from that same
+verified assembled filesystem.
 
 The commands write new output files. Use the same input manifest for staging,
 packing, and bundling. Validation and packing record its digest in their
@@ -37,7 +38,7 @@ receipts so an existing root filesystem cannot be bundled with a different
 kernel or application build. Set
 `INPUTS` to the manifest, `ARTIFACTS` to the archive directory, `WORK` to a
 writable output directory, and `ARM_MUSL_CC` to the ARM musl compiler.
-Install `sqfstar`, `mke2fs`, and `e2fsck` on the build host.
+Install `sqfstar`, `mke2fs`, `debugfs`, and `e2fsck` on the build host.
 
 ```sh
 python3 packaging/verify_trial_inputs.py \
@@ -54,35 +55,32 @@ python3 packaging/pack_trial_slot.py \
 python3 packaging/bundle_assembled_trial.py \
   --manifest "$INPUTS" --artifacts "$ARTIFACTS" \
   --slot "$WORK/rootfs.ext4" --receipt "$WORK/slot.json" \
+  --rootfs-tar "$WORK/assembled-rootfs.tar" \
   --output "$WORK/assembled-trial.zip"
 ```
 
-The bundle stage prints the manifest SHA-256 required by its Platform stager.
-Copy the bundle to a private directory on the printer and verify the ZIP
-checksum before extracting it. Run the following commands as root from that
-directory. The stager requires both extracted payload files to have mode
-`0600`.
+The bundle contains the two firmware images, manifest, standalone
+`k2-install.py`, README, and licenses extracted from the verified assembled
+root filesystem. The bundle stage prints the manifest SHA-256. Record it as
+`MANIFEST_SHA256` if you want the installer to verify the reviewed manifest.
+
+Copy the reviewed bundle to a private directory on the printer. The manual
+installer currently qualifies the reference K2 Plus layout. The installer
+accepts `-h` or `--help`, and displays help when run without arguments. With physical
+trial authorization, run as root:
 
 ```sh
 umask 077
 python3 -m zipfile -e assembled-trial.zip image
 chmod 600 image/boot.img image/rootfs.ext4
-python3 image/stage-once.py --check image --sha256 "$MANIFEST_SHA256"
+python3 image/k2-install.py --help
+python3 image/k2-install.py --boot-once --sha256 "$MANIFEST_SHA256"
 ```
 
-The preflight verifies the persistent default, the running slot, and the
-inactive targets.
-Use `--overwrite-inactive` for initial staging. After returning to stock
-and running `--cleanup`, use `--boot-staged` with the same bundle and
-manifest digest to verify the inactive payloads and request another
-one-time boot without rewriting them.
-
-An assembled trial can change the bytes of its root partition when it uses
-the writable layer. The stager checks the complete inactive payload against
-the reviewed manifest and stops if those bytes have changed. To retest a
-previously booted image, return to Creality, compare the immutable SquashFS
-and slot init against the original bundle from a read-only mount with
-journal replay disabled, and review the changes to the writable layer.
-Record a verified read-only snapshot of the inactive root partition and
-use a manifest that pins that snapshot together with the original boot
-image. Pass the reviewed snapshot bundle to `--boot-staged`.
+After testing, `--switch` changes the configured default slot without
+rewriting either slot or rebooting. `--install` installs and selects the
+inactive slot directly. If the running and default slots differ, switch to the
+running slot or return to the default before installing. The next installer
+operation clears recognized consumed one-time boot handlers automatically;
+it doesn't restore the overwritten slot. The Compatibility Check remains a
+separate diagnostic procedure.
