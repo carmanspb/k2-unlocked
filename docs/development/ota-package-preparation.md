@@ -1,5 +1,9 @@
 # OTA package preparation
 
+The [package release process](package-releases.md) defines the target APK-based
+assembly and publication workflow. The procedures below describe archive-based
+preparation until the APK workflow is implemented.
+
 Firmware preparation selects approved component releases for K2 Unlocked.
 The [assembly procedure](../../packaging/README.md) builds the manual A/B
 firmware ZIP; signed OTA and vendor recovery packages are separate delivery

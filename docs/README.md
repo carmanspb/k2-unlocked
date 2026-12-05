@@ -12,8 +12,14 @@ Keep measured behavior separate from source inspection and proposed K2 Unlocked 
 
 All documentation and supporting artifacts must follow the privacy and portability policy.
 
+## Target architecture
+
+- [Software distribution](distribution%20and%20updates/distribution.md): package ownership, compatibility, signed repositories and firmware assembly.
+- [Software updates](distribution%20and%20updates/updates.md): component updates, major firmware upgrades and recovery.
+
 ## Development guides
 
+- [Package releases](development/package-releases.md): target component packaging, release approval and publication process.
 - [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
 - [Firmware assembly layout](development/firmware-assembly-layout.md): installed components, persistent storage, and runtime mounts.

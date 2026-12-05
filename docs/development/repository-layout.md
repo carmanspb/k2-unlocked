@@ -18,6 +18,9 @@ K2 Unlocked separates distribution and component responsibilities across these r
 
 The platform produces the OS foundation. Components provide functionality and their packages. The distribution selects a tested combination and packages the shared Platform installer with it. The distribution controls compatibility, migration sequencing and release policy. Config owns reusable configuration content; the distribution decides which version/profile combination ships. Printer-specific overrides remain separate.
 
+For the target APK packaging and configuration ownership boundaries, see
+[software distribution](../distribution%20and%20updates/distribution.md#package-ownership).
+
 ## Shared boundaries
 
 - Run one printer-control backend and one macro/configuration source. Fluidd, Mainsail, the touchscreen and the optional bridge consume shared APIs rather than creating competing control owners.
