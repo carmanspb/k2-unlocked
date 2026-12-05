@@ -1,12 +1,12 @@
 # Pull request policy
 
-Normal changes to `main` go through a pull request. This applies to documentation, configuration, workflows, agent instructions, and code. The owner retains administrator Always bypass for emergency direct changes.
+Submit changes to `develop` through pull requests. This applies to documentation, configuration, workflows, agent instructions, and code. The owner promotes `develop` to `main` through a separate pull request.
 
 ## Contribution workflow
 
 1. Read the contribution guide and relevant topic documentation. Use a [task branch](#branch-and-pr-naming).
 2. Make a scoped change. Update documentation and run checks appropriate to its impact. For documentation, check links, factual claims, whitespace, and the [privacy and portability policy](documentation-privacy.md), including staged files, examples, screenshots, and artifacts; firmware/hardware validation requirements will be documented separately.
-3. Open a PR against `main` using the format below. For stacked changes, target the dependency branch and identify the dependency under Risks & Deployment Notes. Request review through GitHub's review controls when applicable.
+3. Open a PR against `develop` using the format below. For stacked changes, target the dependency branch and identify the dependency under Risks & Deployment Notes. Request review through GitHub's review controls when applicable.
 4. Complete the review follow-up loop below, including automated reviews and bugs reported against the change.
 5. Only the owner merges after reviewing the final diff and validation.
 
@@ -62,4 +62,4 @@ Reply to each specific comment in its existing thread with the fix and validatio
 
 `CODEOWNERS` identifies the review owner for all files. It does not prevent direct pushes or independently enforce approval. Auto-merge is disabled in the repository.
 
-See [repository protection](repository-protection.md) for the Main Protection configuration and verification procedure. Configured Active status and effective enforcement are separate; do not claim enforcement has been tested until it has been verified on a supported plan/visibility combination.
+See [repository protection](repository-protection.md) for the branch ruleset configuration and verification procedure. Configured Active status and effective enforcement are separate; do not claim enforcement has been tested until it has been verified on a supported plan/visibility combination.

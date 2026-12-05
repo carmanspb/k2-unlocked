@@ -1,0 +1,86 @@
+name: Check promotion to main
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  select:
+    name: Select pull requests to validate
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      pull_requests: ${{ steps.select.outputs.pull_requests }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.number }}
+    steps:
+      - name: Select open pull requests into main
+        id: select
+        run: |
+          if [[ -n "$PR_NUMBER" ]]; then
+            pull_requests="[$PR_NUMBER]"
+          else
+            pull_requests=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" |
+              jq -cs '[.[][] | .number]')
+          fi
+          echo "pull_requests=$pull_requests" >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate promotion source
+    needs: select
+    if: needs.select.outputs.pull_requests != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        pr_number: ${{ fromJSON(needs.select.outputs.pull_requests) }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ matrix.pr_number }}
+      EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Report on the pull request merge commit
+        run: |
+          for attempt in {1..12}; do
+            pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")
+            head=$(jq -r '.head.sha' <<< "$pr")
+            if [[ $(jq -r '.state + ":" + .base.ref' <<< "$pr") != open:main ||
+                  ( -n "$EVENT_HEAD" && "$head" != "$EVENT_HEAD" ) ]]; then
+              exit 0
+            fi
+            if [[ $(jq -r '.mergeable' <<< "$pr") != null ]]; then
+              break
+            fi
+            sleep 5
+          done
+
+          merge_sha=$(jq -r '.merge_commit_sha // empty' <<< "$pr")
+          if [[ $(jq -r '.mergeable' <<< "$pr") != true || -z "$merge_sha" ]]; then
+            echo "GitHub did not provide a mergeable test commit for this pull request."
+            exit 1
+          fi
+
+          if jq -e --arg repo "$GH_REPO" '.head.ref == "develop" and .head.repo.full_name == $repo' <<< "$pr" > /dev/null; then
+            conclusion=success
+            summary="This pull request promotes develop from this repository."
+          else
+            conclusion=failure
+            summary="Only develop from this repository can be merged into main."
+          fi
+
+          gh api --method POST "repos/$GH_REPO/check-runs" \
+            -f name='Develop promotion' -f head_sha="$merge_sha" \
+            -f status=completed -f conclusion="$conclusion" \
+            -f 'output[title]=Develop promotion' -f "output[summary]=$summary" --silent
