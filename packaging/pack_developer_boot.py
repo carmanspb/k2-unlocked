@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
 """Package an assembled ext4 root filesystem for the Platform slot trial."""
 import argparse
 import hashlib

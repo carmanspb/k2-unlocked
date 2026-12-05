@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
 """Package the assembled slot and pinned Platform stager for one-time boot."""
 
 import argparse
