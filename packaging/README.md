@@ -28,6 +28,9 @@ record uses the fields `repository`, `branch`, `revision`, `filename`, and
 | `klipper`, `moonraker`, `camera`, `touchscreen` | Each application's runtime tree |
 | `fluidd`, `mainsail` | Each built web application's files, with `index.html` at the archive root |
 
+Firmware assembly includes the files in `assets/licenses/` under
+`/usr/share/licenses/`.
+
 The commands write new output files. Use the same input manifest for staging,
 packing, and bundling. Validation and packing record its digest in their
 receipts so an existing root filesystem cannot be bundled with a different

@@ -19,6 +19,7 @@ from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifes
 STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-dev-wifi")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
+LICENSE_ASSETS = Path(__file__).resolve().parents[1] / "assets/licenses"
 
 
 def encode(data):
@@ -180,6 +181,22 @@ def add_kernel_modules(overlay, kernel, directory, stack):
             overlay.regular(path, modules, entry)
 
 
+def add_license_assets(overlay):
+    require(LICENSE_ASSETS.is_dir() and not LICENSE_ASSETS.is_symlink(),
+            "Missing firmware license directory: assets/licenses")
+    paths = sorted(LICENSE_ASSETS.rglob("*"))
+    require(any(path.is_file() for path in paths), "Firmware license directory is empty")
+    for path in paths:
+        destination = "usr/share/licenses/" + path.relative_to(LICENSE_ASSETS).as_posix()
+        archive_path(destination)
+        require(not path.is_symlink(), f"Firmware license must not be a symlink: {path.name}")
+        if path.is_dir():
+            overlay.ensure_directory(destination)
+        else:
+            require(path.is_file(), f"Expected a regular firmware license file: {path.name}")
+            overlay.contents(destination, path.read_bytes())
+
+
 def assemble(manifest, artifact_dir, output):
     paths = verify(manifest, artifact_dir)
     output = output.absolute()
@@ -197,6 +214,7 @@ def assemble(manifest, artifact_dir, output):
         for role in (*APPLICATIONS, "fluidd", "mainsail"):
             copy_component(overlay, role, sources[role])
         add_configuration(overlay, sources["config"])
+        add_license_assets(overlay)
         add_startup_services(overlay, sources)
         replacements = configure_platform(overlay, sources["platform"], sources["platform-services"])
         add_kernel_modules(overlay, sources["kernel"], directory, stack)

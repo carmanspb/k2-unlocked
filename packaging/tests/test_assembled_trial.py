@@ -141,6 +141,15 @@ class AssembledTrial(unittest.TestCase):
 
     def test_cli_assembles_validates_packs_and_bundles(self):
         inputs, rootfs = self.stage()
+        licenses = SCRIPTS.parent / "assets/licenses"
+        sources = sorted(path for path in licenses.rglob("*") if path.is_file())
+        self.assertTrue(sources)
+        with tarfile.open(rootfs) as staged:
+            for path in sources:
+                destination = "usr/share/licenses/" + path.relative_to(licenses).as_posix()
+                with self.subTest(license=destination):
+                    self.assertEqual(staged.getmember(destination).mode, 0o644)
+                    self.assertEqual(staged.extractfile(destination).read(), path.read_bytes())
         receipt = self.root / "validated.json"
         self.command("validate_trial_rootfs", "--rootfs-tar", rootfs, "--output", receipt)
         slot = self.root / "rootfs.ext4"

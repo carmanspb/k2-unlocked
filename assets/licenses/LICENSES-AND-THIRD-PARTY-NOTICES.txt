@@ -1,0 +1,32 @@
+K2 Unlocked licenses and third-party notices
+
+Each component retains its own license and copyright notices. The names
+below are relative to this directory. For project affiliation, see
+AFFILIATION.txt. For installation risks, see RISKS-AND-WARRANTY.txt.
+
+Component                         License and notices
+-------------------------------   ---------------------------------------------
+Linux kernel and matching modules GPL-2.0-only.txt. The Linux syscall exception
+                                  applies where marked in the kernel source.
+Alpine Linux base                 Terms vary by package. Use the pinned Alpine
+                                  package lock and the shipped package notices.
+                                  FFmpeg terms depend on the build settings.
+CPython and Python dependencies   CPython uses the Python Software Foundation
+                                  License Version 2. Use the pinned Python
+                                  input lock and the shipped license notices.
+Klipper, Moonraker, Fluidd,        GPL-3.0.txt. Retain the license and notice
+and Mainsail                      files supplied by the shipped builds.
+Bundled Cartographer integration  GPL-3.0.txt. Retain the bundled Cartographer
+                                  license and notices from the Klipper build.
+Native touchscreen                GPL-3.0.txt. See Touchscreen-LVGL-LICENSE.txt,
+                                  Touchscreen-cJSON-LICENSE.txt,
+                                  Touchscreen-Liberation-LICENSE.txt,
+                                  Touchscreen-Noto-LICENSE.txt, and
+                                  Touchscreen-Lucide-LICENSE.txt.
+Camera service                    Camera-MIT.txt and
+                                  Camera-THIRD-PARTY-NOTICES.md, which links to
+                                  the bundled dependency license files.
+
+Before distributing a firmware build, include the applicable license
+texts and notices for the exact versions and build options it contains.
+See the release download for corresponding source where required.
