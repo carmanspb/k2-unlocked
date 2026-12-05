@@ -1,8 +1,11 @@
+<!-- Use a release-ready title for user-facing work. Apply the primary label
+from the contributor PR policy; internal changes must not enter release notes. -->
+
 ## Summary
 
 <!-- What did this PR change, and why was it needed? Remove unused prompts/rows. -->
 - **Problem:** [Brief description of the bug, bottleneck, or feature request]
-- **Solution:** [High-level summary of the completed approach]
+- **Solution:** [High-level summary of the completed approach and practical user impact, if any]
 - **Related Issue:** #[issue-number]
 
 ## Key Changes
@@ -32,5 +35,5 @@
 
 ## Risks & Deployment Notes
 
-<!-- Mention material limitations, breaking changes, migrations, new environment variables, or rollback steps. Delete if not applicable. -->
+<!-- Mention material limitations, breaking changes, migrations, new environment variables, or rollback steps. For breaking changes, explain who is affected and the required upgrade action. Delete if not applicable. -->
 - [Describe risks, dependencies, or required deployment actions]

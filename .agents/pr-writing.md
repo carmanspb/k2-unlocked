@@ -1,0 +1,90 @@
+# PR writing
+
+## Branch naming
+
+Choose the prefix by the main outcome; use a lowercase, hyphenated description.
+
+| Prefix | Use for | Example |
+| --- | --- | --- |
+| `feat/` | New or improved user-facing behavior | `feat/cfs-slot-preview` |
+| `fix/` | Bugs and regressions | `fix/camera-reconnect` |
+| `docs/` | Documentation-only work | `docs/firmware-layout` |
+| `repo/` | Agent guidance, contributor workflows, repository setup, and CI | `repo/align-agent-guidance` |
+| `maint/` | Internal maintenance, dependencies, refactoring, and tests | `maint/update-camera-dependency` |
+
+For an issue-linked fix, use `fix/42-camera-reconnect` or
+`fix/k2-unlocked-42-camera-reconnect` for another repository. Link the issue
+plainly in the PR body; leave issue closure to the owner. Keep release versions
+out of task branch names. Do not rename branches used by existing PRs.
+
+## Classify
+
+Read the diff and validation results. Choose one primary GitHub label by the
+actual impact on printer owners, not the files changed.
+
+| Label | Release section | Use for |
+| --- | --- | --- |
+| `breaking-change` | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
+| `feature` | ✨ New Features | A capability users did not have before |
+| `enhancement` | ⚡ Improvements | Improved existing user-visible behavior |
+| `bug` | 🐛 Bug Fixes | Corrected user-visible behavior |
+| `documentation` | Excluded | Documentation only |
+| `repository` | Excluded | Agent guidance, repository settings, contributor workflows |
+| `ci` | Excluded | Build and CI administration |
+| `testing` | Excluded | Tests only |
+| `refactoring` | Excluded | Internal restructuring |
+| `dependencies` | Excluded | Routine dependency updates |
+| `maintenance` | Excluded | Other internal upkeep |
+| `skip-changelog` | Excluded | Promotion PRs and duplicate release entries |
+
+- Breaking changes take precedence over other user-facing categories.
+- If a dependency, config, or refactoring change delivers a verified benefit,
+  use its user-facing category. Related docs and tests do not change that category.
+- Split unrelated work where practical. Do not combine included and excluded
+  classification labels: an excluded label suppresses the entire PR.
+- Apply the label in GitHub and verify it before handoff. Report missing
+  labels or access instead of guessing. Reclassify when scope changes.
+
+## Title
+
+Write a short, past-tense outcome (aim for 72 characters or fewer).
+Do not add category prefixes, issue numbers, or release versions.
+For a user-facing PR, write a standalone release-note bullet: name what
+changed for the printer owner and its practical benefit or affected condition.
+Keep implementation details in the body.
+
+| Technical change | Release-ready title |
+| --- | --- |
+| Changed camera reconnect handling | Restored camera preview after reconnecting |
+| Added a CFS slot display | Added CFS slot previews before selecting filament |
+| Reduced streaming buffer allocations | Reduced memory usage during camera streaming |
+| Improved JSON parse error handling | Added clearer errors for invalid configuration files |
+
+Examples are illustrative; do not invent benefits or capabilities. Use measured
+performance numbers only with evidence. Internal PRs still need descriptive
+titles. Follow required target repository title and branch syntax; if it
+differs, put the release-ready wording in the summary.
+
+## Description
+
+Use the target repository's PR template ([distribution template](../.github/pull_request_template.md)).
+Use `humanizer` where available. Keep technical facts and remove unused
+sections, rows, and placeholders. Leave the description unsigned.
+
+| Section | Include |
+| --- | --- |
+| Summary | Problem and solution; practical outcome, plain Related Issue link if one exists, and this PR's role in linked changes |
+| Key Changes | Main changes in past tense, including behavior, interfaces, rationale, and decisions; not a line-by-line diff |
+| Testing & Verification | Applicable checks and results; reproducible manual steps and hardware/firmware scope as relevant; material gaps and checks needed to close them |
+| Screenshots / Screen Recordings | Sanitized before/after UI evidence reviewers can access. Omit if unavailable; record any material visual verification gap in Testing & Verification |
+| Risks & Deployment Notes | Material compatibility, migration, environment variables, rollout, rollback, PR dependencies, or required maintainer actions. For breaking changes, name affected users and required upgrade action. Include verification gaps here only if release depends on them; omit when empty |
+
+Mark a check complete only after it passes. State relevant checks not run.
+Code review is not hardware validation. For docs-only work, report applicable
+link, consistency, and privacy checks instead of irrelevant runtime tests.
+
+Keep prose concise, specific, and factual. Omit invented evidence, filler,
+duplicate points, unrelated findings, speculative risks, raw tool output,
+investigation transcripts, private chat references, tool limitations, and
+boilerplate asking the owner to review or merge.
+Follow the [privacy policy](../docs/development/documentation-privacy.md).
