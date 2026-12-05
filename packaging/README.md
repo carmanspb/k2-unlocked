@@ -80,7 +80,7 @@ python3 image/k2-install.py --boot-once --sha256 "$MANIFEST_SHA256"
 After testing, `--switch` changes the configured default slot without
 rewriting either slot or rebooting. `--install` installs and selects the
 inactive slot directly. If the running and default slots differ, switch to the
-running slot or return to the default before installing. The next installer
+running slot and reboot, or return to the default before installing. The next installer
 operation clears recognized consumed one-time boot handlers automatically;
 it doesn't restore the overwritten slot. The Compatibility Check remains a
 separate diagnostic procedure.

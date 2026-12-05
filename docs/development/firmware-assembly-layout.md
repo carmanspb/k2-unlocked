@@ -335,9 +335,9 @@ Review this guide when preparing each distribution release.
 ### Installable firmware package
 
 Developer Boot and assembled firmware use the same standalone Platform
-installer and package format. Developer Boot omits the full printer-control
+installer, package format, and SquashFS slot architecture. Developer Boot omits the full printer-control
 application set; the assembled image contains the selected application
-runtimes and model defaults. The assembled SquashFS slot contains an immutable
+runtimes and model defaults. Both use a SquashFS slot containing an immutable
 compressed base and a slot-local writable ext4 overlay sized by the Platform
 packer from actual outer filesystem free space. Replacing a slot replaces its
 overlay; shared printer data on UDISK remains separate.
