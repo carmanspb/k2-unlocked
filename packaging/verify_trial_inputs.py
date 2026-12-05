@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
 """Verify local or release artifacts before assembling a K2 firmware trial."""
 
 import argparse

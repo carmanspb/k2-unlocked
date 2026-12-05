@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
 """Prepare application payloads and trial settings for the slot-trial overlay."""
 import argparse
 import gzip

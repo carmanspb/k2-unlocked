@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
 """Validate the staged assembled-trial tree before invoking the slot packer."""
 
 import argparse
