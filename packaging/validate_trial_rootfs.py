@@ -37,68 +37,79 @@ def audit_credentials(archive, members):
                 check_payload_content(stream, path, allow_reference_text=True)
 
 
+def validate_services(archive, members):
+    for name in (*STARTUP, *APP_SERVICES, "k2-bootsplash", "k2-trial-storage", "k2-trial-report", "dropbear", "nginx"):
+        target = f"etc/init.d/{name}"
+        require(target in members and members[target].isfile() and members[target].mode & 0o111,
+                f"Missing executable OpenRC member: {name}")
+        for level in ("boot", "default"):
+            link = members.get(f"etc/runlevels/{level}/{name}")
+            if link and link.issym() and link.linkname == "/" + target:
+                break
+        else:
+            raise ValueError(f"Service is not enabled: {name}")
+    for name in APP_SERVICES:
+        script = read_member(archive, members, f"etc/init.d/{name}")
+        require(not re.search(rb"\bk2-(?:storage|provision|startup-checker)\b", script),
+                f"Legacy OpenRC dependency: {name}")
+    require(not any(path in members for path in (
+        "etc/init.d/k2-storage", "etc/init.d/k2-startup-checker",
+        "etc/init.d/k2-ssh", "etc/init.d/k2-creality-bridge",
+    )), "The trial contains excluded startup services")
+
+
+def validate_payloads(archive, members):
+    for path in ("usr/sbin/k2-bootsplash", "usr/sbin/k2-application-settings",
+                 "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
+                 "usr/lib/k2-unlocked/camera/k2-camera",
+                 "usr/lib/k2-unlocked/touchscreen/k2-unlocked-screen"):
+        entry = members.get(path)
+        require(entry is not None and entry.isfile(), f"Missing ARMv7 executable or library: {path}")
+        with archive.extractfile(entry) as stream:
+            header = stream.read(20)
+        require(header.startswith(b"\x7fELF\x01\x01") and header[18:20] == b"\x28\x00",
+                f"Expected ARM ELF32: {path}")
+    for web in ("mainsail", "fluidd"):
+        require(f"var/www/{web}/index.html" in members and f"var/www/{web}/config.json" in members,
+                f"Incomplete web client: {web}")
+    require(any(PurePosixPath(path).suffix == ".ko" for path in members if path.startswith("lib/modules/")),
+            "No kernel modules in staged tree")
+
+
+def validate_settings(archive, members):
+    layout = json.loads(read_member(archive, members, "etc/k2-unlocked/data-layout.json"))
+    directories = {entry["path"]: entry for entry in layout["directories"]}
+    settings = json.loads(read_member(archive, members, DEFAULTS + "settings.json"))
+    require(settings and len({row["target"] for row in settings}) == len(settings),
+            "Missing or duplicate application settings mappings")
+    for row in settings:
+        target = PurePosixPath(row["target"])
+        require(not target.is_absolute() and ".." not in target.parts, "Unsafe settings target")
+        parent = ".k2-unlocked/printer_data/config/printer/" + target.parent.as_posix()
+        require(parent in directories and directories[parent]["mode"] == "2770",
+                f"Settings parent is absent or has wrong permissions: {parent}")
+        for model in ("K2Plus", "K2Pro"):
+            source = DEFAULTS + row["source"].replace("{model}", model)
+            require(source in members and members[source].isfile(), f"Missing bundled default: {source}")
+    for name, mode in (
+        (".k2-unlocked/system/platform/private", "0700"),
+        (".k2-unlocked/printer_data/database", "0700"),
+        (".k2-unlocked/scratch/nginx", "0700"),
+    ):
+        require(directories.get(name, {}).get("mode") == mode, f"Wrong storage mode: {name}")
+
+
 def validate(rootfs_tar):
     with tarfile.open(rootfs_tar) as archive:
         members = names(archive)
         audit_credentials(archive, members)
         digest = read_member(archive, members, ASSEMBLY_INPUTS_DIGEST, 65)
         require(re.fullmatch(rb"[0-9a-f]{64}\n", digest), "Invalid assembly inputs digest")
-        inputs_sha256 = digest.decode().strip()
-        for name in (*STARTUP, *APP_SERVICES, "k2-bootsplash", "k2-trial-storage", "k2-trial-report", "dropbear", "nginx"):
-            target = f"etc/init.d/{name}"
-            require(target in members and members[target].isfile() and members[target].mode & 0o111,
-                    f"Missing executable OpenRC member: {name}")
-            for level in ("boot", "default"):
-                link = members.get(f"etc/runlevels/{level}/{name}")
-                if link and link.issym() and link.linkname == "/" + target:
-                    break
-            else:
-                raise ValueError(f"Service is not enabled: {name}")
-        for name in APP_SERVICES:
-            script = read_member(archive, members, f"etc/init.d/{name}")
-            require(not re.search(rb"\bk2-(?:storage|provision|startup-checker)\b", script),
-                    f"Legacy OpenRC dependency: {name}")
-        require(not any(path in members for path in (
-            "etc/init.d/k2-storage", "etc/init.d/k2-startup-checker",
-            "etc/init.d/k2-ssh", "etc/init.d/k2-creality-bridge",
-        )), "The trial contains excluded startup services")
-
-        for path in ("usr/sbin/k2-bootsplash", "usr/sbin/k2-application-settings",
-                     "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
-                     "usr/lib/k2-unlocked/camera/k2-camera",
-                     "usr/lib/k2-unlocked/touchscreen/k2-unlocked-screen"):
-            entry = members.get(path)
-            require(entry is not None and entry.isfile(), f"Missing ARMv7 executable or library: {path}")
-            with archive.extractfile(entry) as stream:
-                header = stream.read(20)
-            require(header.startswith(b"\x7fELF\x01\x01") and header[18:20] == b"\x28\x00",
-                    f"Expected ARM ELF32: {path}")
-        for web in ("mainsail", "fluidd"):
-            require(f"var/www/{web}/index.html" in members and f"var/www/{web}/config.json" in members,
-                    f"Incomplete web client: {web}")
-        layout = json.loads(read_member(archive, members, "etc/k2-unlocked/data-layout.json"))
-        directories = {entry["path"]: entry for entry in layout["directories"]}
-        settings = json.loads(read_member(archive, members, DEFAULTS + "settings.json"))
-        require(settings and len({row["target"] for row in settings}) == len(settings),
-                "Missing or duplicate application settings mappings")
-        for row in settings:
-            target = PurePosixPath(row["target"])
-            require(not target.is_absolute() and ".." not in target.parts, "Unsafe settings target")
-            parent = ".k2-unlocked/printer_data/config/printer/" + target.parent.as_posix()
-            require(parent in directories and directories[parent]["mode"] == "2770",
-                    f"Settings parent is absent or has wrong permissions: {parent}")
-            for model in ("K2Plus", "K2Pro"):
-                source = DEFAULTS + row["source"].replace("{model}", model)
-                require(source in members and members[source].isfile(), f"Missing bundled default: {source}")
-        for name, mode in (
-            (".k2-unlocked/system/platform/private", "0700"),
-            (".k2-unlocked/printer_data/database", "0700"),
-            (".k2-unlocked/scratch/nginx", "0700"),
-        ):
-            require(directories.get(name, {}).get("mode") == mode, f"Wrong storage mode: {name}")
-        require(any(PurePosixPath(path).suffix == ".ko" for path in members if path.startswith("lib/modules/")),
-                "No kernel modules in staged tree")
-    return {"schema": 1, "inputs_sha256": inputs_sha256, "rootfs_sha256": artifact_digest(rootfs_tar)}
+        validate_services(archive, members)
+        validate_payloads(archive, members)
+        validate_settings(archive, members)
+    return {"schema": 1, "inputs_sha256": digest.decode().strip(),
+            "rootfs_sha256": artifact_digest(rootfs_tar)}
 
 
 def main():
