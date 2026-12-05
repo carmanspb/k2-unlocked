@@ -2,15 +2,18 @@
 """Validate the staged assembled-trial tree before invoking the slot packer."""
 
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import tarfile
+import tempfile
 
 from prepare_ota import check_payload_content, check_protected_path, require
 from stage_trial_rootfs import APP_SERVICES, DEFAULTS, STARTUP
 from trial_tree import names, read_member
-from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest
+from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, open_artifact
 
 
 def audit_credentials(archive, members):
@@ -99,17 +102,37 @@ def validate_settings(archive, members):
         require(directories.get(name, {}).get("mode") == mode, f"Wrong storage mode: {name}")
 
 
+def artifact_identity(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def validate(rootfs_tar):
-    with tarfile.open(rootfs_tar) as archive:
-        members = names(archive)
-        audit_credentials(archive, members)
-        digest = read_member(archive, members, ASSEMBLY_INPUTS_DIGEST, 65)
-        require(re.fullmatch(rb"[0-9a-f]{64}\n", digest), "Invalid assembly inputs digest")
-        validate_services(archive, members)
-        validate_payloads(archive, members)
-        validate_settings(archive, members)
-    return {"schema": 1, "inputs_sha256": digest.decode().strip(),
-            "rootfs_sha256": artifact_digest(rootfs_tar)}
+    with open_artifact(rootfs_tar) as stream:
+        original = artifact_identity(os.fstat(stream.fileno()))
+        with tarfile.open(fileobj=stream) as archive:
+            members = names(archive)
+            audit_credentials(archive, members)
+            digest = read_member(archive, members, ASSEMBLY_INPUTS_DIGEST, 65)
+            require(re.fullmatch(rb"[0-9a-f]{64}\n", digest), "Invalid assembly inputs digest")
+            validate_services(archive, members)
+            validate_payloads(archive, members)
+            validate_settings(archive, members)
+        # Hash the descriptor we inspected and reject writes or replacement during validation.
+        stream.seek(0)
+        rootfs_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        require(original == artifact_identity(os.fstat(stream.fileno())) ==
+                artifact_identity(rootfs_tar.stat(follow_symlinks=False)),
+                "Root filesystem changed during validation")
+    return {"schema": 1, "inputs_sha256": digest.decode().strip(), "rootfs_sha256": rootfs_sha256}
+
+
+def publish_receipt(receipt, output):
+    with tempfile.TemporaryDirectory(prefix=".k2-receipt-", dir=output.parent) as directory:
+        pending = Path(directory) / "receipt.json"
+        with pending.open("x") as stream:
+            json.dump(receipt, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+        output.hardlink_to(pending)
 
 
 def main():
@@ -118,10 +141,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="Validation receipt for the slot packer")
     args = parser.parse_args()
     try:
-        receipt = validate(args.rootfs_tar)
-        with args.output.open("x") as stream:
-            json.dump(receipt, stream, indent=2, sort_keys=True)
-            stream.write("\n")
+        publish_receipt(validate(args.rootfs_tar), args.output)
     except (OSError, ValueError, tarfile.TarError, KeyError) as error:
         parser.exit(1, f"Staged tree failed validation: {error}\n")
 
