@@ -1,5 +1,9 @@
 # Firmware assembly layout
 
+The [software distribution architecture](../distribution%20and%20updates/distribution.md#firmware-assembly)
+defines the target APK-based assembly contract, including package ownership
+and repository provisioning.
+
 This is the initial target layout for K2 Unlocked. All absolute paths below are
 on the printer. The selected firmware root filesystem contains Alpine, the
 applications and their dependencies. The matching kernel and model-specific
