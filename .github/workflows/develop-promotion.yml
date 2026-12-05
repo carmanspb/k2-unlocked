@@ -4,6 +4,8 @@ on:
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main]
 
 permissions:
   checks: write
@@ -11,13 +13,42 @@ permissions:
   pull-requests: read
 
 jobs:
-  validate:
-    name: Validate promotion source
+  select:
+    name: Select pull requests to validate
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      pull_requests: ${{ steps.select.outputs.pull_requests }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       PR_NUMBER: ${{ github.event.number }}
+    steps:
+      - name: Select open pull requests into main
+        id: select
+        run: |
+          if [[ -n "$PR_NUMBER" ]]; then
+            pull_requests="[$PR_NUMBER]"
+          else
+            pull_requests=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" |
+              jq -cs '[.[][] | .number]')
+          fi
+          echo "pull_requests=$pull_requests" >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate promotion source
+    needs: select
+    if: needs.select.outputs.pull_requests != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        pr_number: ${{ fromJSON(needs.select.outputs.pull_requests) }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ matrix.pr_number }}
       EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Report on the pull request merge commit
@@ -25,7 +56,8 @@ jobs:
           for attempt in {1..12}; do
             pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")
             head=$(jq -r '.head.sha' <<< "$pr")
-            if [[ "$head" != "$EVENT_HEAD" || $(jq -r '.state + ":" + .base.ref' <<< "$pr") != open:main ]]; then
+            if [[ $(jq -r '.state + ":" + .base.ref' <<< "$pr") != open:main ||
+                  ( -n "$EVENT_HEAD" && "$head" != "$EVENT_HEAD" ) ]]; then
               exit 0
             fi
             if [[ $(jq -r '.mergeable' <<< "$pr") != null ]]; then
