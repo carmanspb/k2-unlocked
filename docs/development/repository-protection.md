@@ -1,45 +1,41 @@
 # Repository protection
 
-Normal changes follow the [PR policy](pull-requests.md). Only the human repository owner updates `main`. The owner retains administrator **Always bypass** for emergency direct changes, force pushes or deletion.
+This guide covers the rulesets that enforce the repository's [PR policy](pull-requests.md). Changes enter `develop` through pull requests. The repository owner promotes `develop` to `main` through a merge-commit PR.
 
 ## Protection configuration
 
-[main-protection.json](../../.github/rulesets/main-protection.json) defines the Main Protection ruleset:
+| Ruleset | What it enforces |
+| --- | --- |
+| [Develop Protection](../../.github/rulesets/develop-protection.json) | Requires PRs and resolved review threads. Blocks force pushes and deletion. |
+| [Main Update Access](../../.github/rulesets/main-update-access.json) | Reserves updates to `main`, including PR merges, for repository administrators. |
+| [Main Protection](../../.github/rulesets/main-protection.json) | Requires a merge-commit PR with resolved review threads and a passing **Develop promotion** check. Blocks force pushes and deletion. |
 
-- Target the default branch with Active enforcement.
-- Restrict updates and deletions, block force pushes, and require PRs.
-- Reserve updates, including PR merges, for administrator bypass actors.
-- Dismiss stale approvals and require resolved review threads.
-- Allow merge, squash and rebase; require zero approvals, with code-owner and last-push approval requirements disabled.
+Keep the owner as the sole repository administrator. The administrator bypass applies only to **Main Update Access**. **Main Protection** applies to all actors, including the owner. Keep auto-merge disabled.
 
-Keep the owner as the sole administrator unless this policy is deliberately revised; granting administrator rights also grants bypass. Opening, editing or closing a PR does not itself need bypass. Account credentials determine GitHub permissions; review access grants carefully.
+## Apply the rulesets
 
-Disable auto-merge. `CODEOWNERS` records ownership but is not an independent approval gate. GitHub disallows self-approval; the human owner reviews before merging. Add required CI checks when stable workflows exist.
+1. Promote the workflow to `main` and verify that GitHub Actions reports **Develop promotion** on the test merge commit. Confirm that a same-repository `develop` PR passes and a PR from another branch fails.
+2. In **Settings → Rules → Rulesets**, create **Main Update Access** from its JSON file. If the ruleset already exists, update it in place. Make sure it is active before the next step so the owner-only update restriction remains in force.
+3. Update the existing **Main Protection** ruleset with its JSON file.
+4. Compare the live **Develop Protection** ruleset with its JSON file and reconcile any differences.
 
-## Apply configuration
-
-Inspect repository settings and update the existing **Main Protection** ruleset rather than creating a duplicate. Run these commands from the repository root. Confirm exactly one matching ruleset before updating; discover repository identity and ruleset ID at runtime:
+To update an existing ruleset with GitHub CLI, run the following from the repository root after confirming there is exactly one ruleset with the specified name. Set `RULESET_NAME` and `RULESET_FILE` to the ruleset you are updating and its JSON file.
 
 ```sh
 REPOSITORY=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-gh api "repos/${REPOSITORY}/rulesets" --jq '.[] | select(.name == "Main Protection") | {id, name, enforcement}'
-RULESET_ID=$(gh api "repos/${REPOSITORY}/rulesets" --jq '.[] | select(.name == "Main Protection") | .id')
-gh api --method PUT -H 'X-GitHub-Api-Version: 2026-03-10' \
-  "repos/${REPOSITORY}/rulesets/${RULESET_ID}" \
-  --input .github/rulesets/main-protection.json
-gh api "repos/${REPOSITORY}/rulesets/${RULESET_ID}"
-gh api "repos/${REPOSITORY}/rules/branches/main"
+RULESET_NAME='Main Protection'
+RULESET_FILE=.github/rulesets/main-protection.json
+RULESET_ID=$(gh api "repos/${REPOSITORY}/rulesets" --paginate |
+  jq -er --arg name "$RULESET_NAME" -s '[.[][] | select(.name == $name) | .id] | select(length == 1) | .[0]')
+gh api --method PUT "repos/${REPOSITORY}/rulesets/${RULESET_ID}" \
+  --input "${RULESET_FILE}"
 ```
 
-GitHub ruleset availability depends on the repository's plan and visibility. If GitHub rejects an update, report the limitation in the relevant issue or PR. A version-controlled payload does not establish that its values were applied.
+## Verify enforcement
 
-## Verification
+1. Confirm all three rulesets are active, `main` is the default branch, and auto-merge is disabled.
+2. Confirm the owner can merge a passing `develop` promotion and that GitHub blocks a promotion from another branch, even for the owner.
+3. Confirm a non-admin cannot merge into `main`, and both branches reject direct pushes, force pushes, and deletion. Use temporary branches with equivalent protection for destructive tests.
+4. Record the observed results and any remaining gaps in the relevant PR.
 
-Verify protection after applying the configuration or changing the default branch, permissions, visibility or plan:
-
-1. Compare saved settings with the version-controlled configuration. Confirm the default branch, Active enforcement, all four rules, administrator bypass scope and disabled auto-merge.
-2. Confirm non-bypass users cannot directly update or merge into the protected branch, force-push it or delete it. Confirm the human owner's intended PR merge and emergency bypass access.
-3. Use a temporary branch with equivalent protection for destructive checks; never delete or force-push `main` as a test.
-4. Record results and any remaining gaps in the relevant issue or PR. Active configuration alone does not prove effective enforcement.
-
-Sources: [GitHub ruleset availability and management](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository), [bypass configuration](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository), and [REST ruleset schema](https://docs.github.com/en/rest/repos/rules).
+See [GitHub's ruleset documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) and the [REST ruleset schema](https://docs.github.com/en/rest/repos/rules).
