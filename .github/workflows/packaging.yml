@@ -5,6 +5,7 @@ on:
     branches: [develop]
     paths:
       - 'packaging/**'
+      - 'assets/licenses/**'
       - '.github/workflows/packaging.yml'
   workflow_dispatch:
 
