@@ -1,10 +1,10 @@
-# OTA package preparation
+# Firmware assembly and package preparation
 
 Read the [development guide](../docs/development/ota-package-preparation.md) for artifact contracts, protected storage, assembly and recovery rules.
 
 `prepare_ota.py` validates locally supplied, checksum-pinned platform/component artifacts and creates an offline workspace. `protected-paths.json` defines forbidden filesystem destinations and reserved filenames. `manifest.example.json` illustrates the input format with nonfunctional placeholder hashes.
 
-The command prepares inputs; image creation, installation and release publication are separate operations. No stock Creality root filesystem is used as a template.
+The command prepares inputs for the separate signed OTA workflow; the assembly commands below produce the manual A/B firmware ZIP. Installation and release publication are separate operations. No stock Creality root filesystem is used as a template.
 
 ## Assemble a SquashFS firmware trial
 
@@ -29,7 +29,8 @@ record uses the fields `repository`, `branch`, `revision`, `filename`, and
 | `fluidd`, `mainsail` | Each built web application's files, with `index.html` at the archive root |
 
 Firmware assembly includes the files in `assets/licenses/` under
-`/usr/share/licenses/`.
+`/usr/share/licenses/`. The firmware ZIP exports the licenses from that same
+verified assembled filesystem.
 
 The commands write new output files. Use the same input manifest for staging,
 packing, and bundling. Validation and packing record its digest in their
@@ -60,9 +61,12 @@ python3 packaging/bundle_assembled_trial.py \
 
 The bundle contains the two firmware images, manifest, standalone
 `k2-install.py`, README, and licenses extracted from the verified assembled
-root filesystem. The bundle stage prints the manifest SHA-256.
+root filesystem. The bundle stage prints the manifest SHA-256. Record it as
+`MANIFEST_SHA256` if you want the installer to verify the reviewed manifest.
 
-Copy the reviewed bundle to a private directory on the printer. With physical
+Copy the reviewed bundle to a private directory on the printer. The manual
+installer currently qualifies the reference K2 Plus layout. The installer
+accepts `-h` or `--help`, and displays help when run without arguments. With physical
 trial authorization, run as root:
 
 ```sh
@@ -75,5 +79,8 @@ python3 image/k2-install.py --boot-once --sha256 "$MANIFEST_SHA256"
 
 After testing, `--switch` changes the configured default slot without
 rewriting either slot or rebooting. `--install` installs and selects the
-inactive slot directly. The installer clears recognized consumed one-time
-boot handlers automatically; it doesn't restore the overwritten slot.
+inactive slot directly. If the running and default slots differ, switch to the
+running slot or return to the default before installing. The next installer
+operation clears recognized consumed one-time boot handlers automatically;
+it doesn't restore the overwritten slot. The Compatibility Check remains a
+separate diagnostic procedure.

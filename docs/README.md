@@ -14,6 +14,7 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
+- [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
 - [Firmware assembly layout](development/firmware-assembly-layout.md): installed components, persistent storage, and runtime mounts.
 - [Folder permissions](development/folder-permissions.md): target owners, groups, and modes for image assembly and startup.
