@@ -9,14 +9,13 @@ import subprocess
 import tarfile
 import tempfile
 
-from pack_developer_boot import ext4_geometry
 from prepare_ota import require
+from slot_image import SLOT_SIZE, ext4_geometry
 from trial_tree import names
 from verify_trial_inputs import artifact_digest, manifest_digest, verify
 
 
 PACKER = "platform/build/build-slot-rootfs.py"
-SLOT_SIZE = 300 * 1024 * 1024
 
 
 def extract_packer(archive, directory):
