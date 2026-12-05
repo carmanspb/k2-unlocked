@@ -5,6 +5,7 @@
 - [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
 - [Bugs, improvements, and discussions](development/bug-reports.md): where to post and what to include.
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
+- [Release notes](development/release-notes.md): user-facing categories, GitHub generation, and release review.
 - [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 
 Keep measured behavior separate from source inspection and proposed K2 Unlocked behavior. References must state hardware/firmware scope, observation date, evidence, and remaining questions. Revalidate version-dependent claims before implementation.
