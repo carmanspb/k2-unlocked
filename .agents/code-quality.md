@@ -4,7 +4,7 @@
 
 2. **Resolve uncertainty in proportion to its impact.** Use repository evidence to settle routine questions. Ask when an ambiguity would materially alter scope, behavior, or compatibility. When several approaches are viable and the tradeoff matters, explain the options and recommend the simplest one that meets the requirements.
 
-3. **Write for the next maintainer.** Use names that express meaning and effects. Keep the main path easy to follow and related decisions together. Organize code around responsibilities that change together. Treat length and nesting as signals to inspect cohesion. Extract a helper when it clarifies a concept or hides implementation details the caller doesn’t need. Explain non-obvious constraints, invariants, and tradeoffs in comments.
+3. **Write for the next maintainer.** Use names that express meaning and effects. Keep the main path easy to follow and related decisions together. Organize code around responsibilities that change together. Keep units small and cohesive. Give each file one purpose and each function one job. Limit functions to 50 lines and nesting to four levels. Extract a helper when it clarifies a concept or hides implementation details the caller doesn’t need. Explain non-obvious constraints, invariants, and tradeoffs in comments.
 
 4. **Keep changes focused and reuse what fits.** Match established conventions and preserve behavior outside the request. Look for the existing owner of a rule before adding a new implementation. Introduce abstractions, configuration, or dependencies when they solve a concrete problem. Keep unrelated renaming, formatting, and cleanup out of the diff. When a structural change is needed, make it distinguishable from the behavior change.
 
