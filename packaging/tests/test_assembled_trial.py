@@ -13,7 +13,7 @@ import zipfile
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-from bundle_assembled_trial import INSTALLER_SOURCES
+from bundle_assembled_trial import INSTALLER_SOURCES, SWITCH_SOURCE
 from pack_trial_slot import PACKER
 from stage_trial_rootfs import APP_SERVICES, STARTUP
 import validate_trial_rootfs
@@ -45,6 +45,8 @@ import tarfile
 README_TEXT = "# fixture README"
 def installer_source(root):
     return "# fixture standalone installer"
+def switch_source(root):
+    return (root / "platform/slot-trial/k2-switch.py").read_text()
 def export_licenses(rootfs, destination):
     destination.mkdir()
     with tarfile.open(rootfs) as archive:
@@ -118,7 +120,7 @@ def fixture_manifest(directory):
     )), SERVICE)
     components = {
         "platform": platform_files(), "kernel": kernel_files(directory),
-        "platform-tools": {**trial_scripts, PACKER: PACKER_FIXTURE,
+        "platform-tools": {**trial_scripts, SWITCH_SOURCE: b"# fixture slot switcher", PACKER: PACKER_FIXTURE,
                            "platform/build/support/installer_bundle.py": INSTALLER_FIXTURE},
         "platform-services": services, "config": config_files(),
         "klipper": {"klippy/klippy.py": b"# fixture", "klippy/.version": b"fixture",
@@ -187,6 +189,7 @@ class AssembledTrial(unittest.TestCase):
                 self.assertEqual(hashlib.file_digest(image, "sha256").hexdigest(),
                                  manifest["files"]["rootfs.ext4"])
             self.assertIn("k2-install.py", bundled.namelist())
+            self.assertEqual(bundled.read("k2-switch.py"), b"# fixture slot switcher")
             self.assertIn("README.md", bundled.namelist())
             self.assertFalse(any(name.startswith("support/") for name in bundled.namelist()))
             for path in sources:

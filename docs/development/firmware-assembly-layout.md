@@ -348,11 +348,12 @@ overlay; shared printer data on UDISK remains separate.
 
 The [assembly procedure](../../packaging/README.md#assemble-a-squashfs-firmware-trial)
 produces a ZIP containing `boot.img`, `rootfs.ext4`, `manifest.json`,
-`k2-install.py`, `README.md`, and `licenses/`. The license collection
+`k2-install.py`, `k2-switch.py`, `README.md`, and `licenses/` when built with
+current Platform tools. The license collection
 comes from the assembled root filesystem's `/usr/share/licenses/`.
 
 Use `--boot-once` to install the inactive slot without changing the default,
-then test the new firmware. Use `--switch` to change the configured default
+then test the new firmware. Use `k2-switch.py --slot A` or `--slot B` to change the configured default
 without reinstalling or rebooting, or `--install` to install and select the
 inactive slot directly. The installer doesn't back up or restore the
 overwritten inactive slot. The prior default remains available after a trial;
