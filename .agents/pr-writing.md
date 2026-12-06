@@ -101,3 +101,27 @@ duplicate points, unrelated findings, speculative risks, raw tool output,
 investigation transcripts, private chat references, tool limitations, and
 boilerplate asking the owner to review or merge.
 Follow the [privacy policy](../docs/development/documentation-privacy.md).
+
+### Cross-project release dependencies
+
+When your change requires a change from another K2 Unlocked repository, add one
+`Requires:` line per required change under **Risks & Deployment Notes** in the
+consuming PR description. Use the exact repository names and the provider's PR
+number.
+
+```text
+Requires: k2-unlocked-moonraker -> k2-unlocked-klipper#123
+```
+
+If either repository produces multiple packages, identify the affected package
+with `repository/package`.
+
+```text
+Requires: k2-unlocked-touchscreen -> k2-unlocked-platform-services/k2-system#456
+```
+
+Use these declarations for changes the consumer needs to work. Keep related
+PRs and optional integrations as ordinary links. Declare a requirement when
+your PR introduces it. Routine version bumps and unchanged dependencies need
+no new declaration. The planned component release workflow will generate
+dependency metadata from merged PR descriptions at release time.
