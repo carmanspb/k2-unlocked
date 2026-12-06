@@ -25,9 +25,9 @@ actual impact on printer owners, not the files changed.
 | Label | Release section | Use for |
 | --- | --- | --- |
 | `breaking-change` | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
-| `feature` | ✨ New Features | A capability users did not have before |
-| `enhancement` | ⚡ Improvements | Improved existing user-visible behavior |
-| `bug` | 🐛 Bug Fixes | Corrected user-visible behavior |
+| `feature` | ✨ New Features | Adds a user-facing capability that was previously unavailable |
+| `enhancement` | ⚡ Improvements | Improves an existing capability that already works as expected |
+| `bug` | 🐛 Bug Fixes | Corrects existing user-visible behavior that deviates from its expected behavior |
 | `documentation` | Excluded | Documentation only |
 | `repository` | Excluded | Agent guidance, repository settings, contributor workflows |
 | `ci` | Excluded | Build and CI administration |
@@ -38,6 +38,12 @@ actual impact on printer owners, not the files changed.
 | `skip-changelog` | Excluded | Promotion PRs and duplicate release entries |
 
 - Breaking changes take precedence over other user-facing categories.
+- Before applying `bug`, identify what users could reasonably expect and how
+  the previous behavior failed that expectation. Use evidence such as a
+  documented behavior, an established workflow, or a regression from an
+  earlier release. Camera preview failing to reconnect as expected is a bug.
+  Making a working reconnect faster is an enhancement. Adding a camera
+  preview to a screen that previously had none is a feature.
 - If a dependency, config, or refactoring change delivers a verified benefit,
   use its user-facing category. Related docs and tests do not change that category.
 - Split unrelated work where practical. Do not combine included and excluded
@@ -47,11 +53,15 @@ actual impact on printer owners, not the files changed.
 
 ## Title
 
-Write a short, past-tense outcome (aim for 72 characters or fewer).
-Do not add category prefixes, issue numbers, or release versions.
-For a user-facing PR, write a standalone release-note bullet: name what
-changed for the printer owner and its practical benefit or affected condition.
-Keep implementation details in the body.
+GitHub uses the PR title as the entry text for eligible merged PRs in
+[generated release notes](release-notes.md). If the PR has a user-facing
+classification, write the title so a printer owner can understand what changed
+without opening the PR. Name the affected feature or behavior and, when it
+helps explain the change, state the benefit or the condition that triggers it.
+
+Start with a past-tense verb and aim for 72 characters or fewer. Put category
+information in the PR label and keep issue references, release versions, and
+implementation details in the PR body.
 
 | Technical change | Release-ready title |
 | --- | --- |
@@ -59,6 +69,9 @@ Keep implementation details in the body.
 | Added a CFS slot display | Added CFS slot previews before selecting filament |
 | Reduced streaming buffer allocations | Reduced memory usage during camera streaming |
 | Improved JSON parse error handling | Added clearer errors for invalid configuration files |
+
+Before publishing or handing off the PR, check the title against the final
+diff and primary label. Update the title if the outcome changes during review.
 
 Examples are illustrative; do not invent benefits or capabilities. Use measured
 performance numbers only with evidence. Internal PRs still need descriptive
