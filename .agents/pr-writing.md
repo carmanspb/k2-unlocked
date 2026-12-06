@@ -47,11 +47,15 @@ actual impact on printer owners, not the files changed.
 
 ## Title
 
-Write a short, past-tense outcome (aim for 72 characters or fewer).
-Do not add category prefixes, issue numbers, or release versions.
-For a user-facing PR, write a standalone release-note bullet: name what
-changed for the printer owner and its practical benefit or affected condition.
-Keep implementation details in the body.
+GitHub uses the PR title as the entry text for eligible merged PRs in
+[generated release notes](release-notes.md). If the PR has a user-facing
+classification, write the title so a printer owner can understand what changed
+without opening the PR. Name the affected feature or behavior and, when it
+helps explain the change, state the benefit or the condition that triggers it.
+
+Start with a past-tense verb and aim for 72 characters or fewer. Put category
+information in the PR label and keep issue references, release versions, and
+implementation details in the PR body.
 
 | Technical change | Release-ready title |
 | --- | --- |
@@ -59,6 +63,9 @@ Keep implementation details in the body.
 | Added a CFS slot display | Added CFS slot previews before selecting filament |
 | Reduced streaming buffer allocations | Reduced memory usage during camera streaming |
 | Improved JSON parse error handling | Added clearer errors for invalid configuration files |
+
+Before publishing or handing off the PR, check the title against the final
+diff and primary label. Update the title if the outcome changes during review.
 
 Examples are illustrative; do not invent benefits or capabilities. Use measured
 performance numbers only with evidence. Internal PRs still need descriptive
