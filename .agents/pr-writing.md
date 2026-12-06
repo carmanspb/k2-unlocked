@@ -25,9 +25,9 @@ actual impact on printer owners, not the files changed.
 | Label | Release section | Use for |
 | --- | --- | --- |
 | `breaking-change` | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
-| `feature` | ✨ New Features | A capability users did not have before |
-| `enhancement` | ⚡ Improvements | Improved existing user-visible behavior |
-| `bug` | 🐛 Bug Fixes | Corrected user-visible behavior |
+| `feature` | ✨ New Features | Adds a user-facing capability that was previously unavailable |
+| `enhancement` | ⚡ Improvements | Improves an existing capability that already works as expected |
+| `bug` | 🐛 Bug Fixes | Corrects existing user-visible behavior that deviates from its expected behavior |
 | `documentation` | Excluded | Documentation only |
 | `repository` | Excluded | Agent guidance, repository settings, contributor workflows |
 | `ci` | Excluded | Build and CI administration |
@@ -38,6 +38,12 @@ actual impact on printer owners, not the files changed.
 | `skip-changelog` | Excluded | Promotion PRs and duplicate release entries |
 
 - Breaking changes take precedence over other user-facing categories.
+- Before applying `bug`, identify what users could reasonably expect and how
+  the previous behavior failed that expectation. Use evidence such as a
+  documented behavior, an established workflow, or a regression from an
+  earlier release. Camera preview failing to reconnect as expected is a bug.
+  Making a working reconnect faster is an enhancement. Adding a camera
+  preview to a screen that previously had none is a feature.
 - If a dependency, config, or refactoring change delivers a verified benefit,
   use its user-facing category. Related docs and tests do not change that category.
 - Split unrelated work where practical. Do not combine included and excluded
