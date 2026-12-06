@@ -112,7 +112,19 @@ def kernel_files(directory):
 def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services.update({f"usr/sbin/{name}": ARM_ELF for name in STARTUP})
-    services["etc/k2-unlocked/data-layout.json"] = b'{"directories":[{"path":".k2-unlocked/system/platform/private","mode":"0700"}]}'
+    manifest_path = "etc/k2-unlocked/data-layout-assembled.json"
+    modes = {
+        **{f"printer_data/config/printer/{app}": "2770"
+           for app in ("klipper", "moonraker", "camera", "touchscreen")},
+        "system/platform/private": "0700",
+        "printer_data/database": "0700",
+        "scratch/nginx": "0700",
+    }
+    services[manifest_path] = json.dumps({
+        "directories": [{"path": ".k2-unlocked/" + path, "mode": mode}
+                        for path, mode in modes.items()],
+    }).encode()
+    services["etc/k2-unlocked/network/interfaces"] = b"auto lo\niface lo inet loopback\n"
     trial_scripts = dict.fromkeys((*INSTALLER_SOURCES, *(
         "platform/slot-trial/" + name for name in (
             "k2-trial-storage", "trial-storage", "k2-trial-report", "trial-report", "dropbear",
@@ -165,6 +177,8 @@ class AssembledTrial(unittest.TestCase):
         sources = sorted(path for path in licenses.rglob("*") if path.is_file())
         self.assertTrue(sources)
         with tarfile.open(rootfs) as staged:
+            interfaces = staged.extractfile("etc/k2-unlocked/network/interfaces").read()
+            self.assertEqual(interfaces, b"auto lo\niface lo inet loopback\n")
             for path in sources:
                 destination = "usr/share/licenses/" + path.relative_to(licenses).as_posix()
                 with self.subTest(license=destination):

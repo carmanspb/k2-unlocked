@@ -11,12 +11,12 @@ import tarfile
 import tempfile
 
 from prepare_ota import archive_path, check_payload_content, require
-from trial_layout import APPLICATIONS, assembled_layout
 from trial_tree import Overlay, names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifest_digest, verify
 
 
 STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-dev-wifi")
+APPLICATIONS = ("klipper", "moonraker", "touchscreen", "camera")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
 LICENSE_ASSETS = Path(__file__).resolve().parents[1] / "assets/licenses"
@@ -138,13 +138,13 @@ def account_ids(archive, members, path):
 def configure_platform(overlay, platform, platform_services):
     base, members = platform
     services, entries = platform_services
-    users = account_ids(base, members, "etc/passwd")
     groups = account_ids(base, members, "etc/group")
     layout_path = "etc/k2-unlocked/data-layout.json"
-    overlay.contents(layout_path, encode(assembled_layout(read_member(services, entries, layout_path), users, groups)))
+    overlay.contents(layout_path, read_member(services, entries, "etc/k2-unlocked/data-layout-assembled.json"))
     overlay.contents("etc/k2-unlocked/root-password.sha512",
                      read_member(base, members, "etc/k2-unlocked/default-root.sha512"), 0o600)
-    overlay.contents("etc/k2-unlocked/network/interfaces", b"auto lo\niface lo inet loopback\nauto eth0\niface eth0 inet dhcp\n")
+    interfaces = "etc/k2-unlocked/network/interfaces"
+    overlay.contents(interfaces, read_member(services, entries, interfaces))
     for service, text in {
         "k2-network": "rc_need=k2-trial-storage\nssh_enabled=true\n",
         "k2-data-layout": "rc_need=k2-trial-storage\n",
