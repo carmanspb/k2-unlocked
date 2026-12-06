@@ -149,7 +149,7 @@ def configure_platform(overlay, platform, platform_services):
         "k2-network": "rc_need=k2-trial-storage\nssh_enabled=true\n",
         "k2-data-layout": "rc_need=k2-trial-storage\n",
         "k2-system": f"socket_gid={groups['touchscreen']}\n",
-        "networking": "rc_need=k2-dev-wifi\ncfgfile=/run/k2-unlocked/interfaces\n",
+        "networking": "rc_need=k2-network\nrc_want=k2-dev-wifi\ncfgfile=/run/k2-unlocked/interfaces\n",
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
     overlay.contents("etc/rc.conf", read_member(base, members, "etc/rc.conf") + b'\nrc_logger="YES"\n')
