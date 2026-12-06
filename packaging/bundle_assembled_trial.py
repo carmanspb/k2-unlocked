@@ -17,6 +17,7 @@ from trial_tree import names, read_member
 from verify_trial_inputs import artifact_digest, manifest_digest, verify
 
 
+SWITCH_SOURCE = "platform/slot-trial/k2-switch.py"
 INSTALLER_SOURCES = (
     "platform/slot-trial/k2-install.py", "platform/slot-trial/stock_wifi.py",
     "platform/update/boot-selection", "compatibility-check/runtime/stock-boot-template",
@@ -27,7 +28,8 @@ INSTALLER_SOURCES = (
 
 def prepare_installer(tools, tool_files, scratch, rootfs):
     source_root = scratch / "platform-source"
-    for path in INSTALLER_SOURCES:
+    optional = (SWITCH_SOURCE,) if SWITCH_SOURCE in tool_files else ()
+    for path in (*INSTALLER_SOURCES, *optional):
         destination = source_root / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(read_member(tools, tool_files, path))
@@ -35,12 +37,15 @@ def prepare_installer(tools, tool_files, scratch, rootfs):
     installer = builder["installer_source"](source_root)
     licenses = scratch / "licenses"
     builder["export_licenses"](rootfs, licenses)
-    return installer, licenses, builder["README_TEXT"]
+    switcher = builder["switch_source"](source_root) if "switch_source" in builder else None
+    return installer, switcher, licenses, builder["README_TEXT"]
 
 
-def write_package(release, slot, boot, data, installer, licenses, readme):
+def write_package(release, slot, boot, data, installer, switcher, licenses, readme):
     with zipfile.ZipFile(release, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("k2-install.py", installer)
+        if switcher is not None:
+            archive.writestr("k2-switch.py", switcher)
         archive.writestr("README.md", readme)
         archive.writestr("boot.img", boot)
         archive.writestr("manifest.json", data)
@@ -90,8 +95,8 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
         }, indent=2, sort_keys=True).encode() + b"\n"
 
         release = Path(scratch) / "trial.zip"
-        installer, licenses, readme = prepare_installer(tools, tool_files, Path(scratch), rootfs)
-        write_package(release, slot, boot, data, installer, licenses, readme)
+        installer, switcher, licenses, readme = prepare_installer(tools, tool_files, Path(scratch), rootfs)
+        write_package(release, slot, boot, data, installer, switcher, licenses, readme)
         require(artifact_digest(rootfs) == receipt["assembled_rootfs_sha256"], "Assembled root filesystem changed")
         require(artifact_digest(slot) == receipt["rootfs_sha256"], "Slot changed during bundle creation")
         release.chmod(0o600)

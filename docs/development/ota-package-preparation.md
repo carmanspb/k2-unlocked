@@ -110,7 +110,8 @@ physical space. Use the resulting image as the firmware rootfs payload.
 
 **Manual A/B installation:** the standalone `k2-install.py` verifies the
 package and installs the inactive slot with `--boot-once` or `--install`.
-A one-time trial leaves the configured default unchanged; `--switch` changes
+A one-time trial leaves the configured default unchanged. The standalone
+`k2-switch.py --slot A` or `--slot B` command changes
 that default without rewriting either slot or rebooting. The next installer
 operation automatically clears recognized consumed one-time handlers. It doesn't back
 up or restore the overwritten inactive pair. The Compatibility Check retains
