@@ -41,7 +41,7 @@ def audit_credentials(archive, members):
 
 
 def validate_services(archive, members):
-    services = (*STARTUP, *APP_SERVICES, "k2-bootsplash", "k2-trial-storage", "dropbear", "nginx")
+    services = (*STARTUP, *APP_SERVICES, "k2-bootsplash", "dropbear", "nginx")
     ssh_prepare = members.get("etc/init.d/k2-ssh-prepare")
     require(ssh_prepare and ssh_prepare.isfile() and ssh_prepare.mode & 0o111,
             "Missing executable SSH preparation service")
@@ -50,13 +50,6 @@ def validate_services(archive, members):
             "Dropbear must require SSH preparation")
     networking = read_member(archive, members, "etc/conf.d/k2-network")
     require(b"ssh_enabled=true" not in networking.splitlines(), "Network startup must not require SSH setup")
-    report_paths = ("etc/init.d/k2-trial-report", "usr/libexec/k2-unlocked/trial-report",
-                    "etc/runlevels/boot/k2-trial-report")
-    if any(path in members for path in report_paths):
-        require(all(path in members for path in report_paths), "Incomplete optional startup report service")
-        reporter = members[report_paths[1]]
-        require(reporter.isfile() and reporter.mode & 0o111, "Startup reporter must be executable")
-        services += ("k2-trial-report",)
     for name in services:
         target = f"etc/init.d/{name}"
         require(target in members and members[target].isfile() and members[target].mode & 0o111,
@@ -73,12 +66,14 @@ def validate_services(archive, members):
                 f"Legacy OpenRC dependency: {name}")
     require(not any(path in members for path in (
         "etc/init.d/k2-storage", "etc/init.d/k2-startup-checker",
-        "etc/init.d/k2-ssh", "etc/init.d/k2-creality-bridge",
+        "etc/init.d/k2-ssh", "etc/init.d/k2-creality-bridge", "etc/init.d/k2-dev-wifi",
+        "etc/init.d/k2-trial-storage", "etc/init.d/k2-trial-report",
+        "etc/init.d/k2-boot-confirm", "etc/init.d/k2-firmware-update",
     )), "The trial contains excluded startup services")
 
 
 def validate_payloads(archive, members):
-    for path in ("usr/sbin/k2-bootsplash", "usr/sbin/k2-application-settings",
+    for path in ("usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
                  "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
                  "usr/lib/k2-unlocked/camera/k2-camera",
                  "usr/lib/k2-unlocked/touchscreen/k2-unlocked-screen"):
