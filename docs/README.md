@@ -5,14 +5,22 @@
 - [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
 - [Bugs, improvements, and discussions](development/bug-reports.md): where to post and what to include.
 - [PR policy](development/pull-requests.md): task branches, validation, review, and owner-only merges.
+- [Release notes](development/release-notes.md): user-facing categories, GitHub generation, and release review.
 - [Documentation privacy and portability](development/documentation-privacy.md): personal-data exclusion, portable paths, sanitized examples, and review requirements.
 
 Keep measured behavior separate from source inspection and proposed K2 Unlocked behavior. References must state hardware/firmware scope, observation date, evidence, and remaining questions. Revalidate version-dependent claims before implementation.
 
 All documentation and supporting artifacts must follow the privacy and portability policy.
 
+## Target architecture
+
+- [Software distribution](distribution%20and%20updates/distribution.md): package ownership, compatibility, signed repositories and firmware assembly.
+- [Software updates](distribution%20and%20updates/updates.md): component updates, major firmware upgrades and recovery.
+
 ## Development guides
 
+- [Package releases](development/package-releases.md): target component packaging, release approval and publication process.
+- [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
 - [Firmware assembly layout](development/firmware-assembly-layout.md): installed components, persistent storage, and runtime mounts.
 - [Folder permissions](development/folder-permissions.md): target owners, groups, and modes for image assembly and startup.

@@ -1,0 +1,17 @@
+Installing or running K2 Unlocked software or the kernel compatibility check can damage the printer, cause data loss, or incur recovery costs.
+The compatibility check presents these risks and asks you to acknowledge them before staging the test.
+
+To the extent permitted by applicable law, K2 Unlocked provides all source code, binaries, images, tools, documentation, and other materials from
+its repositories “as is” without warranty. To the same extent, the project's authors, contributors, and distributors are not liable for loss or damage
+arising from use of those materials and have no obligation to provide support, recovery, repairs, replacement hardware, or compensation, unless they
+separately agree in writing or applicable law requires it. Reporting a problem does not create such an obligation.
+
+Software warranty and liability terms
+
+See LICENSES-AND-THIRD-PARTY-NOTICES.txt for the licenses and notices that
+apply to each component. In particular, see:
+
+- GPL-2.0-only.txt, sections 11 and 12.
+- GPL-3.0.txt, sections 15 through 17.
+- Camera-MIT.txt, the final paragraph.
+- Camera-libjuice.txt (MPL 2.0), sections 6 and 7.

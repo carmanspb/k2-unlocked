@@ -1,0 +1,160 @@
+"""Validate complete Platform feed publication bundles."""
+
+import importlib.util
+import os
+import subprocess
+from unittest.mock import patch
+import json
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "apk_feed.py"
+SPEC = importlib.util.spec_from_file_location("publisher", SCRIPT)
+PUBLISHER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PUBLISHER)
+
+
+class PublicationTests(unittest.TestCase):
+    def test_approved_version_and_digest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "armv7"
+            folder.mkdir()
+            package = folder / "k2-system-1.0.0-r0.apk"
+            package.write_bytes(b"fixture")
+            index = folder / "Packages.adb"
+            index.write_bytes(b"index")
+            keys = root / "keys"
+            keys.mkdir()
+            public_key = keys / "k2-unlocked.rsa.pub"
+            public_key.write_bytes(b"fixture public key")
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({
+                "schema_version": 1,
+                "platform_version": "1.0.0",
+                "architecture": "armv7",
+                "signed": True,
+                "signing_key_sha256": PUBLISHER.digest(public_key),
+                "index_sha256": PUBLISHER.digest(index),
+                "packages": {"k2-system": {
+                    "asset": package.name, "sha256": PUBLISHER.digest(package),
+                }},
+            }))
+            bundle = root / "apk-feed.tar.gz"
+            with tarfile.open(bundle, "w:gz") as stream:
+                stream.add(folder, arcname="armv7")
+                stream.add(manifest, arcname="manifest.json")
+                stream.add(keys, arcname="keys")
+            sha = PUBLISHER.digest(bundle)
+            approved = PUBLISHER.unpack(bundle, root / "valid", "1.0.0", sha)
+            self.assertEqual(approved["platform_version"], "1.0.0")
+            with self.assertRaisesRegex(ValueError, "approved public key"):
+                PUBLISHER.verify_signatures(root / "valid", approved, "0" * 64)
+            with self.assertRaisesRegex(ValueError, "Platform version"):
+                PUBLISHER.unpack(bundle, root / "wrong-platform", "2.0.0", sha)
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                PUBLISHER.unpack(bundle, root / "wrong-hash", "1.0.0", "0" * 64)
+
+    def test_alpha_snapshot_uses_major_channel_and_custom_domain(self):
+        self.assertEqual(PUBLISHER.parse_tag("platform-0.1.0-alpha.1-feed-1"),
+                         ("0", "0.1.0-alpha.1", 1))
+        self.assertEqual(PUBLISHER.FEED_URL, "https://k2unlocked.org/apk")
+        releases = [{"tag_name": "platform-0.1.0-alpha.1-feed-1", "draft": False}]
+        self.assertEqual(PUBLISHER.select_candidates(releases, {})["0"], releases[0])
+
+    def test_empty_registry_preserves_key_pin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1,
+                "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY), "channels": {}}))
+            PUBLISHER.stage(registry, root)
+            self.assertFalse((root / "apk").exists())
+
+    def test_newest_snapshot_is_per_major_and_drafts_are_ignored(self):
+        releases = [{"tag_name": tag, "draft": draft} for tag, draft in (
+            ("platform-1.0.0-feed-9", False), ("platform-1.1.0-feed-10", False),
+            ("platform-1.1.0-feed-11", True), ("platform-2.0.0-feed-1", False),
+            ("v4.0.0", False),
+        )]
+        selected = PUBLISHER.select_candidates(releases, {
+            "1": {"release_tag": "platform-1.0.0-feed-9"},
+            "3": {"release_tag": "platform-3.0.0-feed-1"},
+        })
+        self.assertEqual({major: release["tag_name"] for major, release in selected.items()}, {
+            "1": "platform-1.1.0-feed-10", "2": "platform-2.0.0-feed-1",
+        })
+
+    @unittest.skipUnless(os.environ.get("K2_TEST_APK_TRANSACTION"), "requires Docker")
+    def test_signed_apk_install_preserves_base_inventory_and_world(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "candidate"
+            (folder / "armv7").mkdir(parents=True)
+            (folder / "keys").mkdir()
+            key = root / "fixture.pem"
+            public = folder / "keys/k2-unlocked.rsa.pub"
+            subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-out", str(key),
+                            "-pkeyopt", "rsa_keygen_bits:2048"],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            PUBLISHER.run("openssl", "pkey", "-in", str(key), "-pubout", "-out", str(public))
+            PUBLISHER.run("docker", "pull", "alpine:3.24.4")
+            image = PUBLISHER.run("docker", "image", "inspect", "--format",
+                                  "{{index .RepoDigests 0}}", "alpine:3.24.4")
+            PUBLISHER.run("docker", "run", "--rm", "--network", "none",
+                          "-v", f"{root}:/work", image, "sh", "-ec", """
+                mkdir -p /tmp/root /tmp/base/usr/share/k2-test
+                echo base >/tmp/base/usr/share/k2-test/base
+                apk mkpkg --compat 3.0.0 --info name:fixture-base --info version:1.0.0-r0 \
+                    --info arch:noarch --files /tmp/base --output /tmp/base.apk
+                apk --root /tmp/root --arch armv7 --initdb --repositories-file /dev/null \
+                    --no-network --allow-untrusted add --no-scripts /tmp/base.apk
+                tar -C /tmp/root -cpf /work/platform.tar .
+                for name in "$@"; do
+                    mkdir -p /tmp/payload/usr/share/k2-test
+                    echo "$name" >"/tmp/payload/usr/share/k2-test/$name"
+                    apk mkpkg --compat 3.0.0 --info "name:$name" --info version:1.0.0-r0 \
+                        --info arch:noarch --files /tmp/payload --sign-key /work/fixture.pem \
+                        --output "/work/candidate/armv7/$name-1.0.0-r0.apk"
+                    rm -rf /tmp/payload
+                done
+                apk mkndx --sign-key /work/fixture.pem --keys-dir /work/candidate/keys \
+                    --output /work/candidate/armv7/Packages.adb /work/candidate/armv7/*.apk
+            """, "fixture", *sorted(PUBLISHER.EXPECTED_PACKAGES))
+            platform = root / "platform.tar"
+            manifest = {
+                "schema_version": 1, "platform_version": "1.0.0", "architecture": "armv7",
+                "signed": True, "builder_image": image,
+                "platform_rootfs_sha256": PUBLISHER.digest(platform),
+                "signing_key_sha256": PUBLISHER.digest(public),
+                "index_sha256": PUBLISHER.digest(folder / "armv7/Packages.adb"),
+                "packages": {},
+            }
+            for name in PUBLISHER.EXPECTED_PACKAGES:
+                asset = f"{name}-1.0.0-r0.apk"
+                manifest["packages"][name] = {"asset": asset, "version": "1.0.0-r0",
+                                              "sha256": PUBLISHER.digest(folder / "armv7" / asset)}
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            bundle = root / "feed.tar.gz"
+            with tarfile.open(bundle, "w:gz") as archive:
+                for path in folder.iterdir():
+                    archive.add(path, arcname=path.name)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1, "signing_key_sha256": PUBLISHER.digest(public),
+                "channels": {"1": {"release_tag": "platform-1.0.0-feed-1", "sha256": PUBLISHER.digest(bundle)}}}))
+            scratch = root / "scratch"
+            scratch.mkdir()
+            installed = root / "installed.tar"
+            with patch.object(PUBLISHER, "REGISTRY", registry), patch.object(PUBLISHER, "PUBLIC_KEY", public):
+                PUBLISHER.install(platform, bundle, installed, scratch)
+            with tarfile.open(installed) as archive:
+                files = {name.lstrip("./"): name for name in archive.getnames()}
+                world = archive.extractfile(files["etc/apk/world"]).read().decode()
+                for name in PUBLISHER.EXPECTED_PACKAGES:
+                    self.assertIn(name, world.splitlines())
+                self.assertIn("fixture-base", world)
+                self.assertIn("lib/apk/db/installed", files)
+                self.assertEqual(archive.extractfile(files["etc/apk/keys/k2-unlocked.rsa.pub"]).read(),
+                                 public.read_bytes())

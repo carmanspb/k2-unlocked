@@ -9,14 +9,13 @@ import subprocess
 import tarfile
 import tempfile
 
-from pack_developer_boot import ext4_geometry
 from prepare_ota import require
+from slot_image import SLOT_SIZE, ext4_geometry
 from trial_tree import names
 from verify_trial_inputs import artifact_digest, manifest_digest, verify
 
 
 PACKER = "platform/build/build-slot-rootfs.py"
-SLOT_SIZE = 300 * 1024 * 1024
 
 
 def extract_packer(archive, directory):
@@ -62,7 +61,7 @@ def pack(manifest, artifacts, rootfs, receipt, compiler, output):
             require(slot.stat().st_size == SLOT_SIZE and ext4_geometry(stream) == SLOT_SIZE,
                     "Slot image does not match the 300 MiB partition")
         output.hardlink_to(slot)
-    return {**layout, "inputs_sha256": inputs_sha256}
+    return {**layout, "inputs_sha256": inputs_sha256, "assembled_rootfs_sha256": expected}
 
 
 def main():

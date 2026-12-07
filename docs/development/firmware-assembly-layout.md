@@ -1,5 +1,9 @@
 # Firmware assembly layout
 
+The [software distribution architecture](../distribution%20and%20updates/distribution.md#firmware-assembly)
+defines the target APK-based assembly contract, including package ownership
+and repository provisioning.
+
 This is the initial target layout for K2 Unlocked. All absolute paths below are
 on the printer. The selected firmware root filesystem contains Alpine, the
 applications and their dependencies. The matching kernel and model-specific
@@ -24,8 +28,11 @@ identity and calibration stored outside the firmware slots are preserved in plac
 ├── lib/modules/<kernel-release>/    # Modules that match the slot's kernel
 ├── etc/
 │   ├── init.d/                      # OpenRC definitions
-│   │   ├── k2-storage
-│   │   ├── k2-ssh
+│   │   ├── k2-bootsplash
+│   │   ├── k2-boot-cleanup
+│   │   ├── k2-data-layout
+│   │   ├── k2-network
+│   │   ├── k2-ssh-prepare
 │   │   ├── k2-klipper
 │   │   ├── k2-moonraker
 │   │   ├── k2-touchscreen
@@ -66,6 +73,11 @@ identity and calibration stored outside the firmware slots are preserved in plac
 ├── sys/                             # Kernel device interfaces
 └── mnt/UDISK/                       # Existing shared persistent partition
 ```
+
+Platform supplies Alpine and board support. The firmware assembler selects
+the K2 services, including the splash and one-time boot cleanup, from the
+Platform Services package. Developer Boot has its own local assembler and
+startup services.
 
 Assembly installs application runtimes under `/usr/lib/k2-unlocked/` and
 static websites under `/var/www/`. These files update and roll back with the
@@ -332,9 +344,38 @@ file placement or ownership, services, persistent paths, ports or network access
 Keep individual release-asset file selections in the component definition.
 Review this guide when preparing each distribution release.
 
-### Firmware updates and rollback
+### Installable firmware package
 
-Before writing the K2 Unlocked slot from RAM maintenance, the updater creates and verifies a private
+Developer Boot and assembled firmware use the same standalone Platform
+installer and package format. Developer Boot omits the full printer-control
+application set; the assembled image contains the selected application
+runtimes and model defaults. The assembled SquashFS slot contains an immutable
+compressed base and a slot-local writable ext4 overlay sized by the Platform
+packer from actual outer filesystem free space. Replacing a slot replaces its
+overlay; shared printer data on UDISK remains separate.
+
+The [assembly procedure](../../packaging/README.md#assemble-a-squashfs-firmware-trial)
+produces a ZIP containing `boot.img`, `rootfs.ext4`, `manifest.json`,
+`k2-install.py`, `k2-switch.py`, `README.md`, and `licenses/` when built with
+current Platform tools. The license collection
+comes from the assembled root filesystem's `/usr/share/licenses/`.
+
+Use `--boot-once` to install the inactive slot without changing the default,
+then test the new firmware. Use `k2-switch.py --slot A` or `--slot B` to change the configured default
+without reinstalling or rebooting, or `--install` to install and select the
+inactive slot directly. The installer doesn't back up or restore the
+overwritten inactive slot. The prior default remains available after a trial;
+a slot switch does not undo shared-data changes.
+
+Future independently upgradeable K2 APKs should be preinstalled into the
+compressed base and registered with APK. The writable overlay can retain
+package upgrades. Distribution setup for the signed APK repository and public
+signing key is separate future work.
+
+### Signed maintenance updates and rollback
+
+The signed maintenance update workflow is separate from the manual
+`k2-install.py` commands. Before writing the K2 Unlocked slot from RAM maintenance, the updater creates and verifies a private
 archive of the live config files under `printer_data/config/backups/`. Users
 can access these archives from the web config browser. Exclude prior backup
 archives and any one-time registration key. Back up shared
@@ -347,9 +388,10 @@ An update that replaces managed settings must define the files it replaces
 and how it validates the result. Startup settings provisioning follows the
 [Platform Services contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md#k2-application-settings-service).
 
-The Creality slot remains available as the fallback. To roll back K2 Unlocked,
-reinstall its previous verified image and restore the matching shared settings
-snapshot when needed.
+The previously selected slot can provide a fallback while its payloads remain
+intact; it is not necessarily Creality. To roll back K2 Unlocked when neither
+slot contains the previous release, reinstall its verified image and restore
+matching shared settings when needed.
 
 ### Assembly checks
 
