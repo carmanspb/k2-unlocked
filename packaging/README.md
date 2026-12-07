@@ -8,7 +8,11 @@ The command prepares inputs for the separate signed OTA workflow; the assembly c
 
 ## Assemble a SquashFS firmware trial
 
-For a distribution build, use an approved signed APK feed, the matching
+The manual **Prepare K2 Unlocked release draft** action runs on main and
+fetches the approved feed and published Platform assets. It prepares a draft
+release for owner review; it does not publish or deploy Pages.
+
+For a local distribution build, use an approved signed APK feed, the matching
 Platform rootfs and its tooling, and the shared kernel bundle. Put the
 artifacts in one directory and use schema 2 with the four roles below.
 The feed must match a checksum in config/apk-feeds.json, use the pinned
