@@ -20,6 +20,21 @@ import apk_feed
 import validate_trial_rootfs
 from verify_trial_inputs import REPOSITORIES, artifact_digest
 
+class ApkOwnershipTests(unittest.TestCase):
+    def test_rejects_non_root_apk_metadata_and_extracted_file(self):
+        path = "etc/init.d/k2-fixture"
+        member = tarfile.TarInfo(path)
+        records = ["P:k2-fixture\nV:1.0.0-r0\nF:etc/init.d\nM:0:0:755\nR:k2-fixture\na:0:0:755"]
+        validate_trial_rootfs.validate_apk_ownership(records, {"k2-fixture"}, {path: member})
+        member.uid = 65534
+        with self.assertRaisesRegex(ValueError, "not root-owned"):
+            validate_trial_rootfs.validate_apk_ownership(records, {"k2-fixture"}, {path: member})
+        member.uid = 0
+        with self.assertRaisesRegex(ValueError, "Non-root ownership"):
+            validate_trial_rootfs.validate_apk_ownership(
+                [records[0].replace("a:0:0:755", "a:65534:65534:755")], {"k2-fixture"}, {path: member})
+
+
 ARM_ELF = b"\x7fELF\x01\x01" + bytes(12) + b"\x28\x00"
 SERVICE = b"#!/sbin/openrc-run\n"
 # Simulate Platform's external packer contract without a cross-toolchain.
