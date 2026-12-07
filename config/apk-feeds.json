@@ -1,5 +1,10 @@
 {
+  "channels": {
+    "0": {
+      "release_tag": "platform-0.1.0-alpha.2-feed-1",
+      "sha256": "996c1a44f38ff1868c50149d642eafc038b6b6efb066bbd712109c3091420b9f"
+    }
+  },
   "schema_version": 1,
-  "signing_key_sha256": "fecd731880aa7c96dad3f0c66b96a4ba5cfe28faa56626b4a2d844f79f7b50e5",
-  "channels": {}
+  "signing_key_sha256": "fecd731880aa7c96dad3f0c66b96a4ba5cfe28faa56626b4a2d844f79f7b50e5"
 }
