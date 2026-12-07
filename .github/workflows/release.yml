@@ -11,6 +11,14 @@ on:
         description: Published Platform version (X.Y.Z)
         type: string
         required: true
+      highlights:
+        description: Optional release highlights (one or two sentences)
+        type: string
+        required: false
+      previous-tag:
+        description: Previous release tag (optional)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -77,6 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,6 +95,14 @@ jobs:
         with:
           name: firmware-release
           path: release-assets
+      - name: Render shared release notes
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          version: v${{ inputs.version }}
+          starting-tag: ${{ inputs.previous-tag }}
+          highlights: ${{ inputs.highlights }}
       - name: Create reviewable release draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,7 +111,7 @@ jobs:
           if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             [[ "$(git rev-parse "$RELEASE_TAG^{commit}")" == "$GITHUB_SHA" ]]
           fi
-          flags=(--draft --generate-notes)
+          flags=(--draft --notes-file release-notes.md)
           if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" \
             "${flags[@]}" release-assets/*
