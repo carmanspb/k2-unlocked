@@ -40,6 +40,9 @@ fewer, including the prefix. Use `feat:` for features and `fix:` for bugs.
 Use `perf:`, `build:`, `refactor:`, or `chore:` for other shipped changes.
 Use `docs:`, `ci:`, `test:`, or `style:` for work without a shipped payload
 change. Use `build:` when CI or dependency work changes the shipped payload.
+The version calculator uses payload paths to exclude documentation-only
+changes. Relevant build input changes can select a patch regardless of the
+prefix, and breaking markers take precedence.
 
 For a breaking change, put `!` after the type or scope, such as
 `feat(config)!: Change the configuration format`. Include a

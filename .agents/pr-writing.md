@@ -69,11 +69,13 @@ references and release versions in the PR body.
 | `feat:` | Minor | New functionality |
 | `fix:` | Patch | Bug fixes |
 | `perf:`, `build:`, `refactor:`, `chore:` | Patch | Other shipped changes |
-| `docs:`, `ci:`, `test:`, `style:` | Excluded | Changes without a shipped payload change |
+| `docs:`, `ci:`, `test:`, `style:` | Path-dependent | Documentation and internal work |
 | A type or scope followed by `!` | Major | Breaking changes |
 
-Use `build:` or another release-bearing type when build or dependency work
-changes shipped payloads. Keep the existing primary label for the approved
+Use `build:` when build or dependency work changes shipped payloads. The
+calculator uses payload paths to exclude documentation-only changes. Any
+commit that changes relevant build inputs can select a patch, regardless of
+its type. Breaking markers take precedence over internal prefixes. Keep the existing primary label for the approved
 release notes category. A breaking change also needs a `BREAKING CHANGE:`
 footer explaining the upgrade action in the commit body.
 
