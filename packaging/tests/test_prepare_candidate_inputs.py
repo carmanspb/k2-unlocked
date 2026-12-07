@@ -1,0 +1,79 @@
+"""Verify candidate firmware uses the selected CI payloads and approved feed."""
+
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import prepare_candidate_inputs as candidate_inputs
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class CandidateInputs(unittest.TestCase):
+    def test_candidate_assembly_needs_no_published_platform_release(self):
+        files = {name: name.encode() for name in candidate_inputs.PLATFORM_ASSETS.values()}
+        manifest = {'schema': 1, 'platform_version': '1.2.0-beta.1', 'source_revision': 'a' * 40,
+                    'files': {name: sha(data) for name, data in files.items()}}
+        files['distribution-assets.json'] = json.dumps(manifest).encode()
+        bundle = b'signed candidate feed'
+        source = {'branch': 'develop', 'workflow': candidate_inputs.PREPARE_WORKFLOW,
+                  'source_commit': 'a' * 40}
+        candidate = {'schema_version': 1, 'channel': 'beta', 'version': '2.0.0-beta.1', 'full_firmware': True,
+                     'platform': {'version': '1.2.0-beta.1', 'source': source},
+                     'feed': {'release_tag': 'platform-1.2.0-beta.1-feed-9',
+                              'bundle_sha256': sha(bundle), 'source': {**source, 'source_commit': 'b' * 40}}}
+        registry = {'channels': {'1': {'release_tag': candidate['feed']['release_tag'], 'sha256': sha(bundle)}}}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            downloads = []
+            def download(source, project, destination):
+                downloads.append(project['repository'])
+                payload = files if project['repository'] == candidate_inputs.PLATFORM else {'apk-feed.tar.gz': bundle}
+                with zipfile.ZipFile(destination, 'w') as archive:
+                    for name, data in payload.items():
+                        archive.writestr(name, data)
+                return destination
+            transport = SimpleNamespace(download_candidate=download,
+                members=lambda archive: {info.filename: info for info in archive.infolist()},
+                read_json=lambda archive, entries, name: json.loads(archive.read(name)))
+            with patch.object(candidate_inputs.apk_feed, 'load_registry', return_value=registry), \
+                    patch.object(candidate_inputs, 'release') as published:
+                result = candidate_inputs.prepare(candidate, root / 'artifacts', root / 'inputs.json', transport)
+            published.assert_not_called()
+            self.assertEqual(result['schema'], 2)
+            self.assertEqual((root / 'artifacts/rootfs.tar').read_bytes(), b'rootfs.tar')
+            self.assertEqual((root / 'artifacts/apk-feed.tar.gz').read_bytes(), bundle)
+            self.assertEqual(result['artifacts']['platform']['branch'], 'develop')
+            self.assertEqual(len(downloads), 2)
+
+    def test_rejects_channel_version_mismatch_before_download(self):
+        with self.assertRaisesRegex(ValueError, 'differs from release channel'):
+            candidate_inputs.prepare({'schema_version': 1, 'channel': 'alpha', 'version': '1.2.0-beta.1'},
+                                     Path('unused'), Path('unused.json'), None)
+
+    def test_rejects_unreviewed_feed_before_download(self):
+        candidate = {'schema_version': 1, 'channel': 'stable', 'version': '1.2.0', 'full_firmware': False,
+                     'platform': {'version': '1.0.0'},
+                     'feed': {'release_tag': 'platform-1.0.0-feed-2', 'bundle_sha256': '1' * 64}}
+        with patch.object(candidate_inputs.apk_feed, 'load_registry', return_value={'channels': {}}):
+            with self.assertRaisesRegex(ValueError, 'reviewed APK registry'):
+                candidate_inputs.prepare(candidate, Path('unused'), Path('unused.json'), None)
+
+    def test_rejects_wrong_platform_manifest_version(self):
+        with self.assertRaisesRegex(ValueError, 'differs from selected candidate'):
+            candidate_inputs.validate_platform_manifest({'schema': 1, 'platform_version': '1.0.0'},
+                                                        '2.0.0-beta.1', 'a' * 40)
+
+    def test_rejects_wrong_platform_channel_branch(self):
+        with self.assertRaisesRegex(ValueError, 'selected channel branch'):
+            candidate_inputs.platform_inputs({'version': '1.0.0-alpha.1', 'source': {
+                'branch': 'main', 'workflow': candidate_inputs.PREPARE_WORKFLOW}}, Path('unused'), None, 'alpha')

@@ -48,32 +48,10 @@ jobs:
           mkdir work-release
           python3 -B packaging/prepare_release_inputs.py --platform-version "$PLATFORM_VERSION" \
             --artifacts work-release/artifacts --output work-release/inputs.json
-      - name: Set up pinned slot-packing toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y squashfs-tools e2fsprogs
-          sqfstar -help-all 2>&1 | grep -F -- "-numeric-owner"
-          toolchain=armv7-eabihf--musl--stable-2024.05-1
-          curl --fail --location --retry 3 "https://toolchains.bootlin.com/downloads/releases/toolchains/armv7-eabihf/tarballs/$toolchain.tar.xz" -o work-release/toolchain.tar.xz
-          echo '5b34157a4c9f53064002f12f57c42836cd551c591a4be6a99b3ee201add506aa  work-release/toolchain.tar.xz' | sha256sum --check
-          mkdir work-release/toolchain
-          tar -xf work-release/toolchain.tar.xz -C work-release/toolchain --strip-components=1
-      - name: Assemble and verify signed firmware package
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          args=(--manifest work-release/inputs.json --artifacts work-release/artifacts)
-          python3 -B packaging/stage_trial_rootfs.py "${args[@]}" --output work-release/rootfs.tar
-          python3 -B packaging/validate_trial_rootfs.py --rootfs-tar work-release/rootfs.tar --output work-release/validated.json
-          python3 -B packaging/pack_trial_slot.py "${args[@]}" --rootfs-tar work-release/rootfs.tar \
-            --receipt work-release/validated.json --cc work-release/toolchain/bin/arm-buildroot-linux-musleabihf-gcc \
-            --output work-release/rootfs.ext4 > work-release/slot.json
-          mkdir release-assets
-          python3 -B packaging/bundle_assembled_trial.py "${args[@]}" --slot work-release/rootfs.ext4 \
-            --receipt work-release/slot.json --rootfs-tar work-release/rootfs.tar \
-            --output "release-assets/k2-unlocked-v$RELEASE_VERSION.zip"
-          cp work-release/inputs.json release-assets/assembly-inputs.json
-          (cd release-assets && sha256sum "k2-unlocked-v$RELEASE_VERSION.zip" > "k2-unlocked-v$RELEASE_VERSION.zip.sha256")
+      - name: Assemble and validate firmware
+        uses: ./.github/actions/assemble-firmware
+        with:
+          version: ${{ inputs.version }}
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-release

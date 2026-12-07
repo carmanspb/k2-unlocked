@@ -1,0 +1,96 @@
+name: Assemble selected firmware candidate
+on:
+  push:
+    branches: [develop]
+    paths:
+      - config/release-candidate.json
+      - config/apk-feeds.json
+      - packaging/**
+      - .github/actions/assemble-firmware/**
+      - .github/workflows/assemble-candidate.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: firmware-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  assemble:
+    name: Validate the selected feed and assemble requested firmware
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Read the reviewed release selection
+        id: selection
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, 'packaging')
+          from prepare_candidate_inputs import candidate_version
+          from pathlib import Path
+          path = Path('config/release-candidate.json')
+          if not path.exists():
+              print('No release candidate is selected.')
+              raise SystemExit(0)
+          data = json.loads(path.read_text())
+          version = candidate_version(data)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('selected=true\n')
+              output.write('full-firmware=' + str(data['full_firmware']).lower() + '\n')
+              output.write('version=' + version + '\n')
+          PY
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: steps.selection.outputs.selected == 'true'
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: c97f865366c59bb0ac526710dd8d22ef0b2d815c
+          path: .release-tools
+          persist-credentials: false
+      - name: Retrieve and verify the exact candidate artifacts
+        if: steps.selection.outputs.selected == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          mkdir work-release
+          python3 -B packaging/prepare_candidate_inputs.py \
+            --candidate config/release-candidate.json --artifacts work-release/artifacts \
+            --output work-release/inputs.json
+      - name: Verify candidate APK installation
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware != 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, 'packaging')
+          import apk_feed
+          apk_feed.install(Path('work-release/artifacts/rootfs.tar'),
+                           Path('work-release/artifacts/apk-feed.tar.gz'),
+                           Path('work-release/package-check.tar'), Path('work-release').resolve())
+          PY
+          mkdir release-assets
+      - name: Assemble and validate firmware
+        if: steps.selection.outputs.full-firmware == 'true'
+        uses: ./.github/actions/assemble-firmware
+        with:
+          version: ${{ steps.selection.outputs.version }}
+      - name: Preserve assembly inputs and candidate provenance
+        if: steps.selection.outputs.selected == 'true'
+        run: |
+          cp work-release/inputs.json release-assets/assembly-inputs.json
+          cp config/release-candidate.json release-assets/candidate-selection.json
+          if [[ -f work-release/validated.json ]]; then
+            cp work-release/validated.json release-assets/rootfs-validation.json
+            cp work-release/slot.json release-assets/slot-validation.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.selection.outputs.selected == 'true'
+        with:
+          name: firmware-candidate
+          path: release-assets
+          if-no-files-found: error

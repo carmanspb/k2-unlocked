@@ -1,0 +1,65 @@
+# Assemble a release candidate
+
+The **Assemble selected firmware candidate** workflow validates a signed APK
+feed and optionally assembles complete firmware on K2 Unlocked `develop`.
+It consumes verified CI artifacts before their GitHub Releases are published.
+
+The release coordinator proposes `config/release-candidate.json` together with
+the matching checksum-pinned feed entry in `config/apk-feeds.json`. The candidate
+selection records these fields.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | `1` |
+| `channel` | `alpha`, `beta`, or `stable` |
+| `version` | Distribution version, with the selected alpha/beta suffix where applicable |
+| `full_firmware` | Whether to pack and validate a complete firmware image |
+| `platform.version` | Selected Platform version |
+| `platform.source` | Verified Platform preparation run and artifact descriptor |
+| `platform.release_tag` | Published Platform tag to reuse instead of a preparation artifact |
+| `feed.release_tag` | Proposed feed snapshot selected in the APK registry |
+| `feed.bundle_sha256` | Signed feed bundle checksum matching the registry |
+| `feed.source` | Verified Package Feed preparation run and artifact descriptor |
+
+Each artifact descriptor records its repository, branch, source commit, workflow
+path, run ID, artifact ID, and ZIP SHA-256. A separate `workflow_commit` identifies
+the build recipe revision when a preparation run explicitly checks out an earlier
+source commit. The shared retrieval helper checks the workflow outcome, source
+ancestry, artifact identity, archive paths, and checksums.
+
+## Review and assemble
+
+1. Review the dependency map in Package Feed before approving APK generation.
+2. Review and merge the proposed feed and candidate selection into `develop`.
+3. Check **Assemble selected firmware candidate**. For a component update, it
+   validates package installation against the selected Platform. For a full
+   release, it stages the root filesystem, validates it, packs the slot image,
+   and bundles the installer using the existing firmware packer.
+4. Inspect the `firmware-candidate` artifact and integration results before
+   approving promotion or final release publication.
+
+Alpha and beta Platform preparations use `develop`. Stable preparations use
+`main`. A component-only update can reuse an existing published Platform.
+The workflow checks that the signed feed is selected in the reviewed registry.
+Package signature verification and the approved public signing key apply during
+installation into the staged root filesystem.
+
+The artifact contains `assembly-inputs.json` with the actual input file hashes
+and `candidate-selection.json` with the exact preparation artifact descriptors.
+Full firmware artifacts also include the ZIP, its checksum, and rootfs and slot
+validation receipts. Publication uses these records to select the same prepared
+assets, including reused Compatibility Check files.
+
+## Reuse the firmware packer
+
+The standalone release workflow and candidate workflow invoke the shared local
+`assemble-firmware` action. It caches the pinned Bootlin toolchain download and
+verifies its SHA-256 on every use. Platform and component preparation workflows
+own their respective layer and payload reuse.
+
+## Publish
+
+After a successful candidate assembly, alpha and beta GitHub Releases remain
+drafts. Stable publication follows approved `develop` to `main` promotion.
+Deploy the public feed with the separate manual **Deploy GitHub Pages** action
+on `main` after the stable release is ready.
