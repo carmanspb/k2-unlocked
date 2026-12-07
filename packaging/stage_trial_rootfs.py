@@ -21,7 +21,6 @@ SPLASH = "k2-bootsplash"
 APPLICATIONS = ("klipper", "moonraker", "touchscreen", "camera")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
-NGINX_CONFIG = Path(__file__).resolve().parent / "nginx"
 LICENSE_ASSETS = Path(__file__).resolve().parents[1] / "assets/licenses"
 
 
@@ -118,13 +117,13 @@ def add_apk_configuration(overlay, installed):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": relative})
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
-    for path in sorted(NGINX_CONFIG.rglob("*.conf")):
-        relative = path.relative_to(NGINX_CONFIG).as_posix()
-        destination = "etc/nginx/" + ("http.d/" if "/" not in relative else "") + relative
-        archive_path(destination, web_assets=True)
-        data = path.read_bytes()
-        check_payload_content(io.BytesIO(data), destination, allow_reference_text=True)
-        overlay.contents(destination, data)
+    for path in (
+        "etc/nginx/http.d/k2-unlocked.conf",
+        "etc/nginx/snippets/k2-creality-print.conf",
+        "etc/nginx/snippets/k2-proxy.conf",
+        "etc/nginx/snippets/k2-web.conf",
+    ):
+        require(path in members and members[path].isfile(), f"Missing nginx package configuration: {path}")
 
 
 def archive_kernel_modules(kernel, directory):
