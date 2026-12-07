@@ -30,7 +30,7 @@ concurrency:
 jobs:
   assemble:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
       contents: read
@@ -52,6 +52,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y squashfs-tools e2fsprogs
+          sqfstar -help-all 2>&1 | grep -F -- "-numeric-owner"
           toolchain=armv7-eabihf--musl--stable-2024.05-1
           curl --fail --location --retry 3 "https://toolchains.bootlin.com/downloads/releases/toolchains/armv7-eabihf/tarballs/$toolchain.tar.xz" -o work-release/toolchain.tar.xz
           echo '5b34157a4c9f53064002f12f57c42836cd551c591a4be6a99b3ee201add506aa  work-release/toolchain.tar.xz' | sha256sum --check
