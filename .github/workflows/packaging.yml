@@ -6,6 +6,7 @@ on:
     paths:
       - 'packaging/**'
       - 'assets/licenses/**'
+      - 'config/**'
       - '.github/workflows/packaging.yml'
   workflow_dispatch:
 
@@ -21,4 +22,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Run packaging tests
-        run: python3 -m unittest discover -s packaging/tests -v
+        env:
+          K2_TEST_APK_TRANSACTION: '1'
+        run: python3 -B -m unittest discover -s packaging/tests -v

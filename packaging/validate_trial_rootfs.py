@@ -64,12 +64,20 @@ def validate_services(archive, members):
         script = read_member(archive, members, f"etc/init.d/{name}")
         require(not re.search(rb"\bk2-(?:storage|provision|startup-checker)\b", script),
                 f"Legacy OpenRC dependency: {name}")
+    apk_managed = "etc/k2-unlocked/apk-feed.json" in members
     require(not any(path in members for path in (
         "etc/init.d/k2-storage", "etc/init.d/k2-startup-checker",
-        "etc/init.d/k2-ssh", "etc/init.d/k2-creality-bridge", "etc/init.d/k2-dev-wifi",
+        "etc/init.d/k2-ssh", "etc/init.d/k2-dev-wifi",
         "etc/init.d/k2-trial-storage", "etc/init.d/k2-trial-report",
         "etc/init.d/k2-boot-confirm", "etc/init.d/k2-firmware-update",
     )), "The trial contains excluded startup services")
+    if apk_managed:
+        require("etc/init.d/k2-creality-bridge" in members
+                and "etc/runlevels/default/k2-creality-bridge" not in members
+                and "etc/runlevels/boot/k2-creality-bridge" not in members,
+                "Bridge must be installed but not enabled on the current Platform")
+    else:
+        require("etc/init.d/k2-creality-bridge" not in members, "The legacy trial excludes Bridge")
 
 
 def validate_payloads(archive, members):
@@ -91,7 +99,9 @@ def validate_payloads(archive, members):
 
 
 def validate_settings(archive, members):
-    layout = json.loads(read_member(archive, members, "etc/k2-unlocked/data-layout.json"))
+    layout_path = ("etc/k2-unlocked/data-layout-assembled.json"
+                   if "etc/k2-unlocked/apk-feed.json" in members else "etc/k2-unlocked/data-layout.json")
+    layout = json.loads(read_member(archive, members, layout_path))
     directories = {entry["path"]: entry for entry in layout["directories"]}
     settings = json.loads(read_member(archive, members, DEFAULTS + "settings.json"))
     require(settings and len({row["target"] for row in settings}) == len(settings),
@@ -113,6 +123,33 @@ def validate_settings(archive, members):
         require(directories.get(name, {}).get("mode") == mode, f"Wrong storage mode: {name}")
 
 
+def validate_apk_state(archive, members):
+    if "etc/k2-unlocked/apk-feed.json" not in members:
+        return
+    from apk_feed import PUBLIC_KEY, FEED_URL, parse_tag
+
+    feed = json.loads(read_member(archive, members, "etc/k2-unlocked/apk-feed.json"))
+    major, _, _ = parse_tag(feed["release_tag"])
+    repository = f"{FEED_URL}/v{major}/armv7/Packages.adb"
+    require(feed["repository"] == repository
+            and read_member(archive, members, "etc/apk/k2-unlocked.repositories") == (repository + "\n").encode(),
+            "Incorrect installed APK repository")
+    require(read_member(archive, members, "etc/apk/keys/k2-unlocked.rsa.pub") == PUBLIC_KEY.read_bytes(),
+            "Incorrect installed APK trust anchor")
+    records = read_member(archive, members, "lib/apk/db/installed", 32 * 1024 * 1024).decode().split("\n\n")
+    installed = {}
+    for record in records:
+        fields = {line[:1]: line[2:] for line in record.splitlines() if line[1:2] == ":"}
+        if "P" in fields and "V" in fields:
+            installed[fields["P"]] = fields["V"]
+    world = set(read_member(archive, members, "etc/apk/world").decode().splitlines())
+    require(feed["packages"] and all(installed.get(name) == version and name in world
+                                    for name, version in feed["packages"].items()),
+            "APK package database or world state differs from approved feed")
+    require("usr/lib/k2-unlocked/creality-bridge/creality-bridge" in members,
+            "Missing Bridge package runtime")
+
+
 def artifact_identity(info):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
@@ -128,6 +165,7 @@ def validate(rootfs_tar):
             validate_services(archive, members)
             validate_payloads(archive, members)
             validate_settings(archive, members)
+            validate_apk_state(archive, members)
         # Hash the descriptor we inspected and reject writes or replacement during validation.
         stream.seek(0)
         rootfs_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()

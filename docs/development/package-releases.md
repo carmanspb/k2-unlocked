@@ -5,56 +5,45 @@ release process. Existing build commands remain authoritative until migrated.
 
 ## Component packaging
 
-Each component repository owns its package recipe and invokes it from its
-release workflow. Use `packaging/APKBUILD` for a single package or
-`packaging/PACKAGE/APKBUILD` for independently packaged services.
+Each component repository builds its ordinary runtime archive, including
+owned application defaults and OpenRC definitions. Package Feed owns the APK
+installation layout, default dependencies, signing and repository indexes.
 
 | Requirement | Rule |
 | --- | --- |
-| Name and version | Use the [package inventory](../distribution%20and%20updates/distribution.md#package-ownership) and independent component versions; increment the APK revision for packaging-only changes. |
-| Architecture | Use `noarch` for architecture-independent assets; build native code for the pinned ARMv7 Alpine/musl target. |
-| Dependencies | Declare runtime, service and platform compatibility requirements; use the target's pinned runtime and toolchain. |
-| Payload | Include owned application files, licensed assets, generic defaults and service definitions. Do not include source workflows or build tooling. |
-| Configuration | Keep printer-specific settings, calibration and secrets outside packages. |
-| Hooks | Keep installation hooks minimal and repeatable. The update coordinator manages service activation and migrations. |
-| Validation | Check payload paths, permissions, dependency closure, licenses and package install/upgrade behavior. |
+| Name and version | Use the component release version; increment the APK revision for packaging-only changes. |
+| Architecture | Use noarch for architecture-independent assets and ARMv7 for native code. |
+| Dependencies | Keep unconditional dependencies in Package Feed; collect cross-project PR requirements in release metadata. |
+| Configuration | Keep active printer settings, calibration and secrets outside packages. |
+| Hooks | Package Feed generates transaction-end OpenRC restart triggers for running daemons. Boot-time one-shot services are not restarted. |
 
 ## Component release
 
-1. Build from the selected immutable source revision using locked inputs.
-2. Produce the APK and run package validation on the target runtime.
-3. Create a GitHub Release containing the versioned APK, checksums and a
-   release manifest with source revision, build provenance, architecture,
-   compatibility requirements and artifact digests.
-4. Retain existing ZIP or TAR artifacts where consumers require them.
-
-Component releases are candidates, not production approval. A component
-release must not directly publish to the stable printer repository.
+1. Dispatch **Prepare release metadata**, select the target version and
+   optionally the previous stable tag. Review the generated metadata PR.
+2. Merge the metadata through the repository's normal development process.
+   For Fluidd and Mainsail, promote develop to master before releasing.
+3. From the production main or master branch, dispatch **Release**. The
+   workflow builds the component payload and attaches the reviewed metadata
+   and manifest. Prereleases remain drafts until the owner publishes them.
 
 ## Distribution approval and publication
 
-1. Select exact candidate artifacts in the distribution manifest.
-2. Verify provenance, hashes, package metadata, compatibility and concrete
-   dependency resolution. Test the selected combination; reject conflicting
-   file ownership and writes to protected paths.
-3. Sign approved packages in the protected distribution release environment.
-   Record the final signed artifact digests separately from candidate digests.
-4. Generate and sign the target-compatible index for each generation,
-   channel and architecture. Retain the packages needed for supported
-   updates and rollback.
-5. Deploy the complete repository snapshot to GitHub Pages. Verify the
-   published index, package downloads and signatures using the target APK
-   client before promoting a release to stable.
+1. Dispatch Package Feed **Build Platform APK feed** for the selected
+   Platform release. The workflow resolves the latest published component
+   releases, dependencies, layouts and next feed number for that Platform major.
+2. Review the signing environment. Package Feed signs and verifies the
+   candidate with its protected private key and publishes the signed bundle.
+3. K2 Unlocked's **Propose signed APK feed** workflow detects the candidate,
+   checks its signature against the pinned public key and opens a PR to
+   develop containing the immutable bundle tag and SHA-256. Runs use the
+   repository's own GitHub token, not a personal access token.
+4. Review and merge that PR, then promote develop to main. Dispatch
+   **Deploy GitHub Pages** on main to publish the exact reviewed snapshots.
+   The registry keeps previous Platform major channels.
 
-Only the distribution controls production signing and publication. Keep
-the private key out of component jobs and release artifacts. Provision
-replacement public keys through an authenticated update before changing
-the production signing key. Never disable signature checks on printers.
-
-Retain historical artifacts in GitHub Releases. Never replace an artifact
-under an existing version and revision. Withdraw defective packages from
-new update selection while preserving recoverable versions. Keep package
-retention within the [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+Historical bundles remain in Package Feed releases. Do not replace a
+published APK version/revision or write the private signing key to source.
 
 ## Distribution release and firmware assembly
 

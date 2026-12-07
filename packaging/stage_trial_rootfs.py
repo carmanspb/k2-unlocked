@@ -10,6 +10,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 
+import apk_feed
 from prepare_ota import archive_path, check_payload_content, require
 from trial_tree import Overlay, names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifest_digest, verify
@@ -20,6 +21,7 @@ SPLASH = "k2-bootsplash"
 APPLICATIONS = ("klipper", "moonraker", "touchscreen", "camera")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
+NGINX_CONFIG = Path(__file__).resolve().parent / "nginx"
 LICENSE_ASSETS = Path(__file__).resolve().parents[1] / "assets/licenses"
 
 
@@ -101,6 +103,30 @@ def add_configuration(overlay, config):
             overlay.contents(destination, checked_config(path, destination))
 
 
+def add_apk_configuration(overlay, installed):
+    archive, members = installed
+    mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
+    for model in ("K2Plus", "K2Pro"):
+        require(DEFAULTS + f"klipper/{model}.cfg" in members, f"Missing {model} package default")
+    for path, entry in sorted(members.items()):
+        if (path.startswith(DEFAULTS + "klipper/") and path.count("/") == 4
+                and entry.isfile() and path.endswith(".cfg")
+                and not path.endswith(("/K2Plus.cfg", "/K2Pro.cfg"))):
+            relative = path.removeprefix(DEFAULTS)
+            mappings.append({"source": relative, "target": relative})
+    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+        require(DEFAULTS + relative in members, f"Missing package default: {relative}")
+        mappings.append({"source": relative, "target": relative})
+    overlay.contents(DEFAULTS + "settings.json", encode(mappings))
+    for path in sorted(NGINX_CONFIG.rglob("*.conf")):
+        relative = path.relative_to(NGINX_CONFIG).as_posix()
+        destination = "etc/nginx/" + ("http.d/" if "/" not in relative else "") + relative
+        archive_path(destination, web_assets=True)
+        data = path.read_bytes()
+        check_payload_content(io.BytesIO(data), destination, allow_reference_text=True)
+        overlay.contents(destination, data)
+
+
 def archive_kernel_modules(kernel, directory):
     archive, members = kernel
     manifest = json.loads(read_member(archive, members, "manifest.json"))
@@ -114,17 +140,18 @@ def archive_kernel_modules(kernel, directory):
     return path, manifest["module_release"]
 
 
-def add_startup_services(overlay, sources):
-    services, entries = sources["platform-services"]
-    for service in (*STARTUP, SPLASH):
-        for parent in ("usr/sbin", "etc/init.d"):
-            path = f"{parent}/{service}"
-            overlay.regular(path, services, entries[path], 0o755)
-    splash_asset = "usr/share/k2-unlocked/boot-splash.gif"
-    overlay.regular(splash_asset, services, entries[splash_asset], 0o644)
+def add_startup_services(overlay, sources, *, apk_managed=False):
+    if not apk_managed:
+        services, entries = sources["platform-services"]
+        for service in (*STARTUP, SPLASH):
+            for parent in ("usr/sbin", "etc/init.d"):
+                path = f"{parent}/{service}"
+                overlay.regular(path, services, entries[path], 0o755)
+        splash_asset = "usr/share/k2-unlocked/boot-splash.gif"
+        overlay.regular(splash_asset, services, entries[splash_asset], 0o644)
+        ssh_prepare = "etc/init.d/k2-ssh-prepare"
+        overlay.regular(ssh_prepare, services, entries[ssh_prepare], 0o755)
     overlay.link(f"etc/runlevels/boot/{SPLASH}", f"/etc/init.d/{SPLASH}")
-    ssh_prepare = "etc/init.d/k2-ssh-prepare"
-    overlay.regular(ssh_prepare, services, entries[ssh_prepare], 0o755)
     tools, tool_entries = sources["platform-tools"]
     overlay.contents("etc/init.d/dropbear",
                      read_member(tools, tool_entries, "platform/slot-trial/dropbear"), 0o755)
@@ -135,16 +162,22 @@ def account_ids(archive, members, path):
     return {fields[0]: int(fields[2]) for fields in (row.split(":") for row in rows)}
 
 
-def configure_platform(overlay, platform, platform_services):
+def configure_platform(overlay, platform, platform_services, *, apk_managed=False):
     base, members = platform
     services, entries = platform_services
     groups = account_ids(base, members, "etc/group")
     layout_path = "etc/k2-unlocked/data-layout.json"
-    overlay.contents(layout_path, read_member(services, entries, "etc/k2-unlocked/data-layout-assembled.json"))
+    if apk_managed:
+        require("etc/k2-unlocked/data-layout-assembled.json" in members, "Missing assembled data layout")
+        overlay.contents("etc/conf.d/k2-data-layout",
+                         b'layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n')
+    else:
+        overlay.contents(layout_path, read_member(services, entries, "etc/k2-unlocked/data-layout-assembled.json"))
     overlay.contents("etc/k2-unlocked/root-password.sha512",
                      read_member(base, members, "etc/k2-unlocked/default-root.sha512"), 0o600)
     interfaces = "etc/k2-unlocked/network/interfaces"
-    overlay.contents(interfaces, read_member(services, entries, interfaces))
+    if not apk_managed:
+        overlay.contents(interfaces, read_member(services, entries, interfaces))
     for service, text in {
         "k2-network": "wifi_enabled=true\n",
         SPLASH: "display_gid=27\n",
@@ -214,20 +247,41 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch, ExitStack() as stack:
         directory = Path(scratch)
         sources = {}
+        apk_managed = manifest["schema"] == 2
+        if apk_managed:
+            installed = directory / "installed.tar"
+            feed_manifest, repository, approved = apk_feed.install(
+                paths["platform"], paths["apk-feed"], installed, directory)
+            paths["platform"] = installed
         for role, path in paths.items():
+            if role == "apk-feed":
+                continue
             archive = stack.enter_context(tarfile.open(path, "r:*"))
             sources[role] = archive, names(archive)
         base, members = sources["platform"]
+        if apk_managed:
+            for path, member in members.items():
+                member.name = path
         overlay = Overlay()
         overlay.contents(ASSEMBLY_INPUTS_DIGEST, (manifest_digest(manifest) + "\n").encode())
-        for role in (*APPLICATIONS, "fluidd", "mainsail"):
-            copy_component(overlay, role, sources[role])
-        add_configuration(overlay, sources["config"])
+        if apk_managed:
+            add_apk_configuration(overlay, sources["platform"])
+            overlay.contents("etc/k2-unlocked/apk-feed.json", encode({
+                "release_tag": approved["release_tag"], "sha256": approved["sha256"],
+                "repository": repository,
+                "packages": {name: entry["version"] for name, entry in feed_manifest["packages"].items()},
+            }))
+        else:
+            for role in (*APPLICATIONS, "fluidd", "mainsail"):
+                copy_component(overlay, role, sources[role])
+            add_configuration(overlay, sources["config"])
         add_license_assets(overlay)
-        add_startup_services(overlay, sources)
+        add_startup_services(overlay, sources, apk_managed=apk_managed)
         if ssh_startup_report:
             overlay.contents("etc/conf.d/k2-ssh-prepare", b"ssh_report=true\n")
-        replacements = configure_platform(overlay, sources["platform"], sources["platform-services"])
+        replacements = configure_platform(overlay, sources["platform"],
+                                          sources["platform"] if apk_managed else sources["platform-services"],
+                                          apk_managed=apk_managed)
         add_kernel_modules(overlay, sources["kernel"], directory, stack)
 
         image = directory / "rootfs.tar"

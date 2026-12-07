@@ -1,0 +1,56 @@
+name: Propose signed APK feed
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15,45 * * * *'
+
+permissions: {}
+
+concurrency:
+  group: propose-apk-feed
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - name: Check for an existing approval PR
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pending=$(gh pr list --base develop --state open --json headRefName \
+            --jq '.[] | select(.headRefName | startswith("repo/approve-apk-feed-")) | .headRefName')
+          if [[ -n "$pending" ]]; then
+            echo "An APK feed approval PR is already open."
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify and propose signed feed references
+        if: steps.pending.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B packaging/apk_feed.py --registry config/apk-feeds.json --propose
+          if git diff --quiet -- config/apk-feeds.json; then
+            echo "No newer signed feed candidates."
+            exit 0
+          fi
+          branch="repo/approve-apk-feed-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add config/apk-feeds.json
+          git commit -m 'Proposed signed APK feed snapshots'
+          git push origin "$branch"
+          gh pr create --base develop --head "$branch" --label repository \
+            --title 'Approved signed APK feed snapshots' \
+            --body 'Review the signed, checksum-pinned Package Feed snapshots for the listed Platform major channels. Publication requires promotion and the separate Pages workflow.'

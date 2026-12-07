@@ -84,7 +84,7 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
         require(boot_digest == kernel_record["files"][boot_name], "Boot image digest differs")
         data = json.dumps({
             "schema": 1,
-            "profile": "minimal-linux",
+            "profile": "firmware" if manifest["schema"] == 2 else "minimal-linux",
             "models": ["k2-plus"],
             "kernel_release": kernel_record["module_release"],
             "layout": "squashfs-overlay",

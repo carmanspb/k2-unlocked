@@ -1,0 +1,251 @@
+"""Verify and stage approved signed Platform APK repository bundles for GitHub Pages."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+FEED_REPOSITORY = "carmanspb/k2-unlocked-package-feed"
+ARCH = "armv7"
+REGISTRY = Path(__file__).resolve().parents[1] / "config/apk-feeds.json"
+PUBLIC_KEY = REGISTRY.with_name("k2-unlocked.rsa.pub")
+FEED_URL = "https://carmanspb.github.io/k2-unlocked/apk"
+VERSION = re.compile(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|rc)\.?\d*)?")
+HASH = re.compile(r"[0-9a-f]{64}")
+TAG = re.compile(r"platform-(\d+\.\d+\.\d+)-feed-([1-9][0-9]*)")
+
+EXPECTED_PACKAGES = {
+    "k2-application-settings", "k2-boot-cleanup", "k2-bootsplash", "k2-data-layout",
+    "k2-network", "k2-system", "k2-unlocked-fluidd", "k2-unlocked-mainsail",
+    "k2-unlocked-klipper", "k2-unlocked-moonraker", "k2-unlocked-touchscreen",
+    "k2-unlocked-camera", "k2-unlocked-creality-bridge", "k2-unlocked-config",
+}
+
+
+def parse_tag(tag):
+    match = TAG.fullmatch(tag)
+    if not match or not VERSION.fullmatch(match[1]):
+        raise ValueError(f"Invalid feed release tag: {tag}")
+    return match[1].split(".", 1)[0], match[1], int(match[2])
+
+
+def load_registry(path=None, key=None):
+    path = path or REGISTRY
+    key = key or PUBLIC_KEY
+    publication = json.loads(path.read_text())
+    if (publication["schema_version"] != 1
+            or publication["signing_key_sha256"] != digest(key)):
+        raise ValueError("Registry must pin the approved public signing key")
+    for major, entry in publication["channels"].items():
+        if parse_tag(entry["release_tag"])[0] != major or not HASH.fullmatch(entry["sha256"]):
+            raise ValueError(f"Invalid feed registry entry for Platform v{major}")
+    return publication
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def unpack(bundle, folder, expected_platform, expected_hash):
+    if not HASH.fullmatch(expected_hash) or digest(bundle) != expected_hash:
+        raise ValueError("Feed bundle checksum does not match the approved publication manifest")
+    folder.mkdir()
+    with tarfile.open(bundle) as archive:
+        seen = set()
+        for member in archive.getmembers():
+            name = Path(member.name)
+            if str(name) in seen:
+                raise ValueError(f"Duplicate feed bundle member: {member.name}")
+            seen.add(str(name))
+            if member.isdir() and str(name) in {ARCH, "keys"}:
+                continue
+            if (not member.isfile() or name.is_absolute() or ".." in name.parts
+                    or (str(name) not in {"manifest.json", "keys/k2-unlocked.rsa.pub"} and
+                        (len(name.parts) != 2 or name.parts[0] != ARCH
+                         or not (name.name.endswith(".apk") or name.name == "Packages.adb")))):
+                raise ValueError(f"Unexpected APK bundle path: {member.name}")
+        archive.extractall(folder, filter="data")
+    manifest = json.loads((folder / "manifest.json").read_text())
+    if (manifest["schema_version"] != 1 or manifest["platform_version"] != expected_platform
+            or manifest["architecture"] != ARCH or manifest.get("test_only")
+            or not manifest.get("signed")):
+        raise ValueError("Expected a signed production bundle for the approved Platform version")
+    if digest(folder / "keys/k2-unlocked.rsa.pub") != manifest["signing_key_sha256"]:
+        raise ValueError("Feed public key checksum mismatch")
+    expected = {"Packages.adb": manifest["index_sha256"]}
+    for package in manifest["packages"].values():
+        asset = package["asset"]
+        if Path(asset).name != asset or not asset.endswith(".apk") or asset in expected:
+            raise ValueError(f"Invalid package asset: {asset}")
+        expected[asset] = package["sha256"]
+    if not manifest["packages"] or {item.name for item in (folder / ARCH).iterdir()} != set(expected):
+        raise ValueError("Bundle package inventory does not match its manifest")
+    for asset, sha256 in expected.items():
+        if not HASH.fullmatch(sha256) or digest(folder / ARCH / asset) != sha256:
+            raise ValueError(f"Feed artifact checksum mismatch: {asset}")
+    return manifest
+
+
+def verify_signatures(folder, manifest, trusted_key_sha256):
+    if manifest["signing_key_sha256"] != trusted_key_sha256:
+        raise ValueError("Feed signing key does not match the approved public key")
+    image = manifest["builder_image"]
+    if not re.fullmatch(r"(?:docker.io/library/)?alpine@sha256:[0-9a-f]{64}", image):
+        raise ValueError("Invalid pinned Alpine builder image")
+    run("docker", "pull", image)
+    prefix = ("docker", "run", "--rm", "--network", "none",
+              "-v", f"{folder}:/feed:ro", image,
+              "apk", "--keys-dir", "/feed/keys", "verify")
+    for package in sorted((folder / ARCH).glob("*.apk")):
+        run(*prefix, f"/feed/{ARCH}/{package.name}")
+    run(*prefix, f"/feed/{ARCH}/Packages.adb")
+
+
+def select_candidates(releases, channels):
+    newest = {}
+    for release in releases:
+        tag = release["tag_name"]
+        if release["draft"] or not TAG.fullmatch(tag):
+            continue
+        major, _, number = parse_tag(tag)
+        if major in channels and number <= parse_tag(channels[major]["release_tag"])[2]:
+            continue
+        if major not in newest or number > parse_tag(newest[major]["tag_name"])[2]:
+            newest[major] = release
+    return newest
+
+
+def propose(registry):
+    publication = load_registry(registry)
+    channels = publication["channels"]
+    releases = [json.loads(line) for line in run(
+        "gh", "api", "--paginate", f"repos/{FEED_REPOSITORY}/releases",
+        "--jq", ".[] | @json").splitlines()]
+    candidates = select_candidates(releases, channels)
+    if not candidates:
+        return
+    with tempfile.TemporaryDirectory() as temp:
+        for major, release in sorted(candidates.items()):
+            tag = release["tag_name"]
+            _, platform, _ = parse_tag(tag)
+            directory = Path(temp) / major
+            directory.mkdir()
+            run("gh", "release", "download", tag, "--repo", FEED_REPOSITORY,
+                "--pattern", "apk-feed.tar.gz", "--dir", str(directory))
+            bundle = directory / "apk-feed.tar.gz"
+            sha = digest(bundle)
+            manifest = unpack(bundle, directory / "verified", platform, sha)
+            verify_signatures(directory / "verified", manifest, publication["signing_key_sha256"])
+            if set(manifest["packages"]) != EXPECTED_PACKAGES:
+                raise ValueError(f"Candidate {tag} does not include all firmware packages")
+            channels[major] = {"release_tag": tag, "sha256": sha}
+    registry.write_text(json.dumps(publication, indent=2, sort_keys=True) + "\n")
+
+
+def stage(registry, site):
+    publication = load_registry(registry)
+    channels = publication["channels"]
+    if not channels:
+        return
+    trusted_key_sha256 = publication["signing_key_sha256"]
+    apk_root = site / "apk"
+    apk_root.mkdir()
+    keys = apk_root / "keys"
+    keys.mkdir()
+    with tempfile.TemporaryDirectory() as directory:
+        for major, entry in sorted(channels.items()):
+            tag = entry["release_tag"]
+            _, platform, _ = parse_tag(tag)
+            download = Path(directory) / major
+            download.mkdir()
+            run("gh", "release", "download", tag, "--repo", FEED_REPOSITORY,
+                "--pattern", "apk-feed.tar.gz", "--dir", str(download))
+            folder = apk_root / f"v{major}"
+            manifest = unpack(download / "apk-feed.tar.gz", folder, platform, entry["sha256"])
+            verify_signatures(folder, manifest, trusted_key_sha256)
+            shutil.copyfile(PUBLIC_KEY, keys / "k2-unlocked.rsa.pub")
+            print(f"Staged verified Platform v{major} from {tag}", flush=True)
+
+
+def install(platform_tar, bundle, destination, scratch):
+    """Install approved packages using native host APK, without target service scripts."""
+    publication = load_registry()
+    bundle_hash = digest(bundle)
+    matches = [(major, entry) for major, entry in publication["channels"].items()
+               if entry["sha256"] == bundle_hash]
+    if len(matches) != 1:
+        raise ValueError("Firmware must use a feed approved in config/apk-feeds.json")
+    major, approved = matches[0]
+    _, platform, _ = parse_tag(approved["release_tag"])
+    folder = scratch / "approved-feed"
+    manifest = unpack(bundle, folder, platform, approved["sha256"])
+    verify_signatures(folder, manifest, publication["signing_key_sha256"])
+    actual_base_hash = digest(platform_tar)
+    compatible = manifest.get("compatible_platforms", {
+        manifest["platform_version"]: manifest["platform_rootfs_sha256"]
+    })
+    if actual_base_hash not in compatible.values():
+        raise ValueError("Feed was not validated against the selected Platform rootfs")
+    if set(manifest["packages"]) != EXPECTED_PACKAGES:
+        raise ValueError("Approved feed lacks the complete firmware package inventory")
+    expected = scratch / "expected.txt"
+    expected.write_text("".join(f"{name}-{entry['version']}\n"
+                                for name, entry in sorted(manifest["packages"].items())))
+    repository = f"{FEED_URL}/v{major}/{ARCH}/Packages.adb"
+    recipe = (
+        "docker", "run", "--rm", "--network", "none",
+        "-v", f"{platform_tar.resolve()}:/platform.tar:ro",
+        "-v", f"{folder}:/feed:ro", "-v", f"{scratch}:/output",
+        manifest["builder_image"], "sh", "-ec",
+        """
+        mkdir /target
+        tar -xpf /platform.tar -C /target
+        apk --root /target --arch armv7 --repositories-file /dev/null list --installed > /tmp/before
+        apk --root /target --arch armv7 --repositories-file /dev/null \
+            --repository /feed/armv7/Packages.adb --keys-dir /feed/keys \
+            --no-network --no-scripts add "$@"
+        apk --root /target --arch armv7 --repositories-file /dev/null list --installed > /tmp/after
+        while IFS= read -r line; do
+            grep -Fxq "$line" /tmp/after || { echo "Base package changed: $line"; exit 1; }
+        done < /tmp/before
+        cut -d' ' -f1 /tmp/before | sort >/tmp/before-names
+        cut -d' ' -f1 /tmp/after | sort >/tmp/after-names
+        comm -13 /tmp/before-names /tmp/after-names >/tmp/new
+        diff /output/expected.txt /tmp/new
+        test -s /target/lib/apk/db/installed
+        mkdir -p /target/etc/apk/keys /target/etc/k2-unlocked
+        cp /feed/keys/k2-unlocked.rsa.pub /target/etc/apk/keys/
+        printf '%s\n' "$K2_REPOSITORY" >/target/etc/apk/k2-unlocked.repositories
+        rm -f /target/var/log/apk.log
+        tar -C /target -cpf /output/installed-platform.tar .
+        """,
+        "install", *sorted(EXPECTED_PACKAGES),
+    )
+    # Pass only the derived repository URL; no production signing credentials.
+    recipe = recipe[:5] + ("-e", f"K2_REPOSITORY={repository}") + recipe[5:]
+    run(*recipe)
+    (scratch / "installed-platform.tar").rename(destination)
+    return manifest, repository, approved
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--registry", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--site", type=Path)
+    mode.add_argument("--propose", action="store_true")
+    args = parser.parse_args()
+    if args.propose:
+        propose(args.registry)
+    else:
+        stage(args.registry, args.site)
