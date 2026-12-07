@@ -123,6 +123,25 @@ def validate_settings(archive, members):
         require(directories.get(name, {}).get("mode") == mode, f"Wrong storage mode: {name}")
 
 
+def validate_apk_ownership(records, packages, members):
+    for record in records:
+        lines = record.splitlines()
+        name = next((line[2:] for line in lines if line.startswith("P:")), None)
+        if name not in packages:
+            continue
+        directory = ""
+        for line in lines:
+            if line.startswith("F:"):
+                directory = line[2:]
+            elif line.startswith(("M:", "a:")):
+                require(line[2:].startswith("0:0:"), f"Non-root ownership in APK metadata: {name}")
+            elif line.startswith("R:"):
+                path = str(PurePosixPath(directory) / line[2:])
+                entry = members.get(path)
+                require(entry is not None and entry.uid == 0 and entry.gid == 0,
+                        f"APK-owned file is absent or not root-owned: {path}")
+
+
 def validate_apk_state(archive, members):
     if "etc/k2-unlocked/apk-feed.json" not in members:
         return
@@ -146,6 +165,7 @@ def validate_apk_state(archive, members):
     require(feed["packages"] and all(installed.get(name) == version and name in world
                                     for name, version in feed["packages"].items()),
             "APK package database or world state differs from approved feed")
+    validate_apk_ownership(records, feed["packages"], members)
     require("usr/lib/k2-unlocked/creality-bridge/creality-bridge" in members,
             "Missing Bridge package runtime")
 
