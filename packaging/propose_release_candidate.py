@@ -17,7 +17,7 @@ from prepare_ota import require
 
 
 def proposed_registry(candidate, registry):
-    candidate_version(candidate)
+    candidate_version(candidate, required=False)
     feed = candidate['feed']
     major, version, number = apk_feed.parse_tag(feed['release_tag'])
     require(version == candidate['platform']['version'], 'Feed tag differs from selected Platform')
@@ -89,7 +89,7 @@ def publish_proposal(verified, checkout, branch):
     require(re.fullmatch(r'repo/release-candidate-[1-9][0-9]*-[1-9][0-9]*', branch),
             'Use the workflow run and attempt for the integration branch')
     candidate = json.loads((verified / 'release-candidate.json').read_text())
-    candidate_version(candidate)
+    candidate_version(candidate, required=False)
     pending = pending_proposal(candidate)
     if pending:
         return pending
@@ -111,7 +111,7 @@ def publish_proposal(verified, checkout, branch):
     command('git', '-C', str(checkout), 'push', 'origin', branch)
     return command('gh', 'pr', 'create', '--repo', 'carmanspb/k2-unlocked', '--base', 'develop',
                    '--head', branch, '--label', 'repository',
-                   '--title', f'chore: integrate {candidate["channel"]} release candidate {candidate["version"]}',
+                   '--title', f'chore: integrate {candidate["channel"]} release candidate',
                    '--body', 'Verified the signed APK feed, complete package inventory, selected Platform inputs, '
                    'and immutable preparation artifact identities. Review both config files before merging. '
                    'Merging starts candidate package validation or full firmware assembly. '

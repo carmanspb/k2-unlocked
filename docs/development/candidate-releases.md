@@ -13,7 +13,7 @@ selection records these fields.
 | --- | --- |
 | `schema_version` | `1` |
 | `channel` | `alpha`, `beta`, or `stable` |
-| `version` | Distribution version, with the selected alpha/beta suffix where applicable |
+| `version` | Optional assertion for an expected firmware version; normal coordinated releases omit it |
 | `full_firmware` | Whether to pack and validate a complete firmware image |
 | `platform.version` | Selected Platform version |
 | `platform.source` | Verified Platform preparation run and artifact descriptor |
@@ -21,11 +21,12 @@ selection records these fields.
 | `feed.release_tag` | Proposed feed snapshot selected in the APK registry |
 | `feed.bundle_sha256` | Signed feed bundle checksum matching the registry |
 | `feed.source` | Verified Package Feed preparation run and artifact descriptor |
+| `orchestration` | Coordinator run ID and workflow commit for an active release request |
 
 Each artifact descriptor records its repository, branch, source commit, workflow
 path, run ID, artifact ID, and ZIP SHA-256. A separate `workflow_commit` identifies
-the build recipe revision when a preparation run explicitly checks out an earlier
-source commit. The shared retrieval helper checks the workflow outcome, source
+the workflow revision when stable preparation builds its verified develop
+promotion source. The shared retrieval helper checks the workflow outcome, source
 ancestry, artifact identity, archive paths, and checksums.
 
 ## Configure preparation access
@@ -45,6 +46,27 @@ and rejects a feed snapshot rollback. An identical pending proposal is reused;
 a different pending candidate or legacy feed approval PR blocks another.
 If develop advances between verification and PR creation, rerun preparation to
 verify against its new head.
+
+## Calculate the firmware version
+
+The firmware version is calculated after the integration PR merges into
+`develop`, using the pinned Git Semantic Version action on that actual commit.
+The channel action allocates the alpha or beta sequence. Set the distribution's
+`K2_INITIAL_VERSION` variable once during migration, before a stable tag exists.
+The explicit candidate `version` field remains available as an assertion; it
+must match the calculated result.
+
+Component-only updates validate APK installation without allocating a new
+firmware version. Full firmware assembly records its selected version, actual
+source commit, and exact candidate file checksum in `release-identity.json`.
+The `firmware-candidate` artifact also contains generated distribution notes for
+combination with the selected component notes during final publication.
+
+A coordinated request has an automatic `repo/release-request-<run-id>` reference
+pointing to its coordinator workflow commit. The coordinator owns this reference
+until completion or cancellation. After it is removed, later maintenance
+changes do not rebuild that completed candidate automatically. This reference
+adds no source commits and needs no separate review or merge.
 
 ## Review and assemble
 

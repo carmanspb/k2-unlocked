@@ -71,10 +71,13 @@ def validate_platform_manifest(manifest, version, revision):
                 for value in manifest['files'].values()), 'Invalid Platform asset checksum')
 
 
-def candidate_version(candidate):
+def candidate_version(candidate, *, required=True):
     require(candidate.get('schema_version') == 1, 'Unsupported release candidate schema')
     channel = candidate['channel']
     require(channel in {'alpha', 'beta', 'stable'}, 'Invalid release channel')
+    if 'version' not in candidate and not required:
+        require(type(candidate.get('full_firmware')) is bool, 'Select whether to assemble full firmware')
+        return None
     version = candidate['version']
     suffix = '' if channel == 'stable' else rf'-{channel}\.[1-9][0-9]*'
     require(isinstance(version, str) and re.fullmatch(rf'[0-9]+\.[0-9]+\.[0-9]+{suffix}', version),
@@ -84,7 +87,7 @@ def candidate_version(candidate):
 
 
 def prepare(candidate, destination, output, transport, *, registry=None):
-    candidate_version(candidate)
+    candidate_version(candidate, required=False)
     channel = candidate['channel']
     require(not output.exists(), 'Candidate input manifest already exists')
     registry = registry if registry is not None else apk_feed.load_registry()
