@@ -48,13 +48,27 @@ jobs:
         if: steps.selection.outputs.selected == 'true'
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: c97f865366c59bb0ac526710dd8d22ef0b2d815c
+          ref: c0d5b2c0222856db7c44f70c3baa69cbe6d5bb42
           path: .release-tools
           persist-credentials: false
+      - name: Authorize selected candidate artifact reads
+        if: steps.selection.outputs.selected == 'true'
+        id: candidate-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: |
+            k2-unlocked-platform
+            k2-unlocked-package-feed
+          permission-contents: read
+          permission-actions: read
+          permission-pull-requests: read
       - name: Retrieve and verify the exact candidate artifacts
         if: steps.selection.outputs.selected == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.candidate-token.outputs.token }}
           PYTHONPATH: .release-tools/scripts
         run: |
           mkdir work-release
