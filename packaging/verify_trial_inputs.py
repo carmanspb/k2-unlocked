@@ -28,6 +28,10 @@ REPOSITORIES = {
 }
 
 
+APK_REPOSITORIES = {role: REPOSITORIES[role] for role in ("platform", "kernel", "platform-tools")}
+APK_REPOSITORIES["apk-feed"] = "k2-unlocked-package-feed"
+
+
 ASSEMBLY_INPUTS_DIGEST = "etc/k2-unlocked/assembly-inputs.sha256"
 
 
@@ -53,11 +57,12 @@ def artifact_digest(path):
 
 def verify(manifest, directory):
     keys(manifest, {"schema", "artifacts"}, "trial inputs")
-    require(type(manifest["schema"]) is int and manifest["schema"] == 1,
+    require(type(manifest["schema"]) is int and manifest["schema"] in (1, 2),
             "Unsupported trial input manifest schema")
-    keys(manifest["artifacts"], REPOSITORIES, "trial artifact roles")
+    repositories = APK_REPOSITORIES if manifest["schema"] == 2 else REPOSITORIES
+    keys(manifest["artifacts"], repositories, "trial artifact roles")
     filenames = set()
-    for role, repo in REPOSITORIES.items():
+    for role, repo in repositories.items():
         artifact = manifest["artifacts"][role]
         keys(artifact, {"repository", "branch", "revision", "filename", "sha256"}, role)
         repository = artifact["repository"]

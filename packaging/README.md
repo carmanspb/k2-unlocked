@@ -8,15 +8,29 @@ The command prepares inputs for the separate signed OTA workflow; the assembly c
 
 ## Assemble a SquashFS firmware trial
 
-Use the Platform rootfs archive and its tooling, the shared kernel bundle,
-and the selected component artifacts. Put the artifacts in one directory
-and record their repository, branch, exact Git revision, filename, and
-SHA-256 in the trial input manifest. Each local tarball can be replaced by
-the equivalent pinned release asset as projects publish it.
+For a distribution build, use an approved signed APK feed, the matching
+Platform rootfs and its tooling, and the shared kernel bundle. Put the
+artifacts in one directory and use schema 2 with the four roles below.
+The feed must match a checksum in config/apk-feeds.json, use the pinned
+public key, and have been validated against the selected Platform rootfs.
 
-The manifest uses schema `1` and an `artifacts` object keyed by role. Each
+| Role | Archive contents |
+| --- | --- |
+| platform | Published Platform rootfs.tar |
+| kernel | Matching shared kernel manifest, boot image and modules |
+| platform-tools | Platform slot packing and staging sources at the same revision |
+| apk-feed | Approved Package Feed apk-feed.tar.gz |
+
+Assembly installs the signed packages offline in Docker with APK and
+--no-scripts, verifies unchanged Alpine packages, and preserves APK state.
+It provisions the public key and Platform-major repository configuration.
+The standard startup selection remains unchanged: Creality Bridge is
+installed but not enabled by default pending Platform account/layout support.
+
+Schema 1 remains available for local developer trials with manually
+supplied component archives. Both schemas use an artifacts object keyed by role. Each
 record uses the fields `repository`, `branch`, `revision`, `filename`, and
-`sha256`. The artifact roots are as follows.
+`sha256`. The legacy schema 1 artifact roots are as follows.
 
 | Role | Archive contents |
 | --- | --- |

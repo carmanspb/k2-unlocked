@@ -15,7 +15,8 @@ sys.path.insert(0, str(SCRIPTS))
 
 from bundle_assembled_trial import INSTALLER_SOURCES, SWITCH_SOURCE
 from pack_trial_slot import PACKER
-from stage_trial_rootfs import APP_SERVICES, STARTUP
+from stage_trial_rootfs import APP_SERVICES, STARTUP, assemble
+import apk_feed
 import validate_trial_rootfs
 from verify_trial_inputs import REPOSITORIES, artifact_digest
 
@@ -224,6 +225,64 @@ class AssembledTrial(unittest.TestCase):
             self.assertFalse(any(name.startswith("support/") for name in bundled.namelist()))
             for path in sources:
                 self.assertEqual(bundled.read("licenses/" + path.relative_to(licenses).as_posix()), path.read_bytes())
+
+    def test_apk_assembly_preserves_package_ownership_and_provisioning(self):
+        fixture_manifest(self.root)
+        manifest = json.loads((self.root / "inputs.json").read_text())
+        artifacts = {role: manifest["artifacts"][role]
+                     for role in ("platform", "kernel", "platform-tools")}
+        bundle = self.root / "feed.tar.gz"
+        bundle.write_bytes(b"fixture approved feed")
+        artifacts["apk-feed"] = {"repository": "carmanspb/k2-unlocked-package-feed",
+                                 "branch": "main", "revision": "b" * 40,
+                                 "sha256": artifact_digest(bundle), "filename": bundle.name}
+        manifest = {"schema": 2, "artifacts": artifacts}
+        files = platform_files()
+        with tarfile.open(self.root / "platform-services.tar") as services:
+            for entry in services:
+                files[entry.name] = services.extractfile(entry).read()
+        files["etc/k2-unlocked/data-layout.json"] = b"original package data-layout file"
+        files.update({
+            "etc/init.d/" + name: SERVICE for name in APP_SERVICES
+        })
+        files.update({
+            "etc/init.d/k2-creality-bridge": SERVICE,
+            "usr/lib/k2-unlocked/creality-bridge/creality-bridge": ARM_ELF,
+            "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so": ARM_ELF,
+            "usr/lib/k2-unlocked/camera/k2-camera": ARM_ELF,
+            "usr/lib/k2-unlocked/touchscreen/k2-unlocked-screen": ARM_ELF,
+            "var/www/fluidd/index.html": b"<html>", "var/www/fluidd/config.json": b"{}",
+            "var/www/mainsail/index.html": b"<html>", "var/www/mainsail/config.json": b"{}",
+        })
+        for name in ("klipper/K2Plus.cfg", "klipper/K2Pro.cfg", "klipper/cfs.cfg",
+                     "moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+            files["etc/k2-unlocked/defaults/" + name] = b"# fixture"
+        packages = apk_feed.EXPECTED_PACKAGES
+        repository = apk_feed.FEED_URL + "/v1/armv7/Packages.adb"
+        files.update({
+            "etc/apk/k2-unlocked.repositories": (repository + "\n").encode(),
+            "etc/apk/keys/k2-unlocked.rsa.pub": apk_feed.PUBLIC_KEY.read_bytes(),
+            "lib/apk/db/installed": "".join(f"P:{name}\nV:1.0.0-r0\n\n" for name in sorted(packages)).encode(),
+            "etc/apk/world": ("\n".join(sorted(packages)) + "\n").encode(),
+        })
+
+        def install(platform, feed, destination, scratch):
+            archive(destination, files)
+            return ({"packages": {name: {"version": "1.0.0-r0"} for name in packages}},
+                    repository, {"release_tag": "platform-1.0.0-feed-1", "sha256": artifact_digest(bundle)})
+
+        rootfs = self.root / "apk-rootfs.tar"
+        with patch.object(apk_feed, "install", side_effect=install):
+            assemble(manifest, self.root, rootfs)
+        validate_trial_rootfs.validate(rootfs)
+        with tarfile.open(rootfs) as staged:
+            self.assertEqual(staged.extractfile("etc/k2-unlocked/data-layout.json").read(),
+                             b"original package data-layout file")
+            self.assertEqual(staged.extractfile("etc/conf.d/k2-data-layout").read(),
+                             b"layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n")
+            self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
+            self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
+            self.assertIn("etc/nginx/http.d/k2-unlocked.conf", staged.getnames())
 
     def test_ssh_startup_report_does_not_enable_the_general_report(self):
         _, rootfs = self.stage("--ssh-startup-report")

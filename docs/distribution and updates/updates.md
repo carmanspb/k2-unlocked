@@ -20,6 +20,25 @@ Moonraker exposes the coordinator's update status and operations to
 Mainsail, Fluidd and the touchscreen. All interfaces report the same
 state and request the same serialized update operation.
 
+## APK repository on the printer
+
+The firmware installs the trusted public key at
+`/etc/apk/keys/k2-unlocked.rsa.pub` and the Platform-major repository URL in
+`/etc/apk/k2-unlocked.repositories`. The update coordinator must explicitly
+select this repository rather than update Alpine repositories.
+
+For an idle printer, the underlying package commands are:
+
+```sh
+apk --repositories-file /etc/apk/k2-unlocked.repositories update
+apk --repositories-file /etc/apk/k2-unlocked.repositories upgrade
+```
+
+APK transaction-end triggers restart running services whose packages changed.
+Stopped services stay stopped. Do not run raw package upgrades during a print;
+the update coordinator's idle checks, maintenance lock, and health/recovery
+gates are separate from APK and remain required before exposing an update button.
+
 ## Component update lifecycle
 
 1. Require an idle printer and exclude concurrent printing or update

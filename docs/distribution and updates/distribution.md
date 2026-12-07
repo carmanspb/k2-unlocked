@@ -4,8 +4,8 @@
 distribution contract, not the capabilities of an installed release.
 
 K2 Unlocked uses Alpine Package Keeper (APK) to install and update
-distribution-owned software. Component repositories build packages; the
-distribution approves compatible versions and publishes them.
+distribution-owned software. Component repositories build ordinary release payloads. Package Feed builds and signs APKs;
+the distribution approves compatible snapshots and publishes them.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ definitions, if applicable. Package names below define the intended boundaries.
 
 | Repository | Packages |
 | --- | --- |
-| Platform Services | `k2-bootsplash`, `k2-system`, `k2-data-layout`, `k2-network`, `k2-application-settings`, `k2-dev-wifi` |
+| Platform Services | `k2-bootsplash`, `k2-system`, `k2-data-layout`, `k2-network`, `k2-application-settings`, `k2-boot-cleanup` |
 | Mainsail | `k2-unlocked-mainsail` |
 | Fluidd | `k2-unlocked-fluidd` |
 | Klipper | `k2-unlocked-klipper` |
@@ -33,8 +33,7 @@ definitions, if applicable. Package names below define the intended boundaries.
 | Camera | `k2-unlocked-camera` |
 | Touchscreen | `k2-unlocked-touchscreen` |
 | Creality Bridge | `k2-unlocked-creality-bridge` |
-| Cartographer | `k2-unlocked-cartographer` |
-| Config | Printer configuration packages: model and board profiles, shared macros, and supported hardware fragments |
+| Config | `k2-unlocked-config` (printer profiles and shared macros) |
 
 A repository can produce multiple packages with independent versions.
 Platform Services does not require one Git repository per service. Developer
@@ -77,26 +76,19 @@ The distribution publishes approved packages and signed indexes through
 GitHub Pages. Complete firmware images and historical component artifacts
 remain in GitHub Releases.
 
-Proposed publication layout:
+Each major Platform version has a stable URL. The revision counter advances
+across minor and patch releases in that major. New majors receive separate
+channels; previous channels remain available.
 
 ```text
-k2-unlocked-packages/
-├── keys/
-│   └── release public key
-├── v1/
-│   ├── stable/
-│   │   └── armv7/
-│   │       ├── Packages.adb
-│   │       └── *.apk
-│   └── testing/
-│       └── armv7/
-│           ├── Packages.adb
-│           └── *.apk
-└── v2/
-    └── stable/
-        └── armv7/
-            ├── Packages.adb
-            └── *.apk
+apk/
+├── keys/k2-unlocked.rsa.pub
+├── v1/armv7/
+│   ├── Packages.adb
+│   └── *.apk
+└── v2/armv7/
+    ├── Packages.adb
+    └── *.apk
 ```
 
 Architecture-independent packages are included in the ARMv7 index.
