@@ -15,7 +15,8 @@ from trial_tree import Overlay, names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifest_digest, verify
 
 
-STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-dev-wifi")
+STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-boot-cleanup")
+SPLASH = "k2-bootsplash"
 APPLICATIONS = ("klipper", "moonraker", "touchscreen", "camera")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
@@ -113,28 +114,20 @@ def archive_kernel_modules(kernel, directory):
     return path, manifest["module_release"]
 
 
-def add_startup_services(overlay, sources, *, startup_report=False):
+def add_startup_services(overlay, sources):
     services, entries = sources["platform-services"]
-    for service in STARTUP:
-        for parent, mode in (("usr/sbin", 0o755), ("etc/init.d", 0o755)):
+    for service in (*STARTUP, SPLASH):
+        for parent in ("usr/sbin", "etc/init.d"):
             path = f"{parent}/{service}"
-            overlay.regular(path, services, entries[path], mode)
+            overlay.regular(path, services, entries[path], 0o755)
+    splash_asset = "usr/share/k2-unlocked/boot-splash.gif"
+    overlay.regular(splash_asset, services, entries[splash_asset], 0o644)
+    overlay.link(f"etc/runlevels/boot/{SPLASH}", f"/etc/init.d/{SPLASH}")
     ssh_prepare = "etc/init.d/k2-ssh-prepare"
     overlay.regular(ssh_prepare, services, entries[ssh_prepare], 0o755)
     tools, tool_entries = sources["platform-tools"]
-    scripts = (
-        ("platform/slot-trial/k2-trial-storage", "etc/init.d/k2-trial-storage"),
-        ("platform/slot-trial/trial-storage", "usr/libexec/k2-unlocked/trial-storage"),
-        ("platform/slot-trial/dropbear", "etc/init.d/dropbear"),
-    )
-    if startup_report:
-        scripts += (
-            ("platform/slot-trial/k2-trial-report", "etc/init.d/k2-trial-report"),
-            ("platform/slot-trial/trial-report", "usr/libexec/k2-unlocked/trial-report"),
-        )
-        overlay.link("etc/runlevels/boot/k2-trial-report", "/etc/init.d/k2-trial-report")
-    for filename, destination in scripts:
-        overlay.contents(destination, read_member(tools, tool_entries, filename), 0o755)
+    overlay.contents("etc/init.d/dropbear",
+                     read_member(tools, tool_entries, "platform/slot-trial/dropbear"), 0o755)
 
 
 def account_ids(archive, members, path):
@@ -153,10 +146,10 @@ def configure_platform(overlay, platform, platform_services):
     interfaces = "etc/k2-unlocked/network/interfaces"
     overlay.contents(interfaces, read_member(services, entries, interfaces))
     for service, text in {
-        "k2-network": "rc_need=k2-trial-storage\nwifi_enabled=true\n",
-        "k2-data-layout": "rc_need=k2-trial-storage\n",
+        "k2-network": "wifi_enabled=true\n",
+        SPLASH: "display_gid=27\n",
         "k2-system": f"socket_gid={groups['touchscreen']}\n",
-        "networking": "rc_need=k2-network\nrc_want=k2-dev-wifi\ncfgfile=/run/k2-unlocked/interfaces\n",
+        "networking": "rc_need=k2-network\ncfgfile=/run/k2-unlocked/interfaces\n",
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
     dropbear_config = "etc/conf.d/dropbear"
@@ -175,9 +168,14 @@ def configure_platform(overlay, platform, platform_services):
         nginx_start,
         nginx_start + b"\tcheckpath --directory --mode 0755 /var/log/nginx || return 1\n",
     ), 0o755)
-    for service in (*STARTUP, *APP_SERVICES, "k2-trial-storage", "dropbear", "nginx"):
+    nginx_config = "etc/conf.d/nginx"
+    nginx_defaults = read_member(base, members, nginx_config)
+    if not any(line.strip().startswith(b"rc_need=") for line in nginx_defaults.splitlines()):
+        nginx_defaults = nginx_defaults.rstrip(b"\n") + b'\nrc_need="k2-data-layout"\n'
+    overlay.contents(nginx_config, nginx_defaults)
+    for service in (*STARTUP, *APP_SERVICES, "dropbear", "nginx"):
         overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
-    return {"etc/init.d/dropbear", dropbear_config, "etc/rc.conf", nginx_init_path}
+    return {"etc/init.d/dropbear", dropbear_config, "etc/rc.conf", nginx_init_path, nginx_config}
 
 
 def add_kernel_modules(overlay, kernel, directory, stack):
@@ -208,7 +206,7 @@ def add_license_assets(overlay):
             overlay.contents(destination, path.read_bytes())
 
 
-def assemble(manifest, artifact_dir, output, *, startup_report=False, ssh_startup_report=False):
+def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
     paths = verify(manifest, artifact_dir)
     output = output.absolute()
     require(not output.exists() and not output.is_symlink(), "Staged rootfs output already exists")
@@ -226,7 +224,7 @@ def assemble(manifest, artifact_dir, output, *, startup_report=False, ssh_startu
             copy_component(overlay, role, sources[role])
         add_configuration(overlay, sources["config"])
         add_license_assets(overlay)
-        add_startup_services(overlay, sources, startup_report=startup_report)
+        add_startup_services(overlay, sources)
         if ssh_startup_report:
             overlay.contents("etc/conf.d/k2-ssh-prepare", b"ssh_report=true\n")
         replacements = configure_platform(overlay, sources["platform"], sources["platform-services"])
@@ -242,14 +240,12 @@ def main():
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--artifacts", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--startup-report", action="store_true",
-                        help="Enable the startup report service for a diagnostic trial")
     parser.add_argument("--ssh-startup-report", action="store_true",
                         help="Save the latest SSH provisioning result on UDISK")
     args = parser.parse_args()
     try:
         assemble(json.loads(args.manifest.read_text()), args.artifacts, args.output,
-                 startup_report=args.startup_report, ssh_startup_report=args.ssh_startup_report)
+                 ssh_startup_report=args.ssh_startup_report)
     except (OSError, ValueError, KeyError, tarfile.TarError) as error:
         parser.exit(1, f"Root filesystem staging failed: {error}\n")
 

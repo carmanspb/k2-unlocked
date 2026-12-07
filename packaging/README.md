@@ -20,13 +20,17 @@ record uses the fields `repository`, `branch`, `revision`, `filename`, and
 
 | Role | Archive contents |
 | --- | --- |
-| `platform` | Platform `rootfs.tar`, with the filesystem at the archive root |
+| `platform` | Platform `rootfs.tar` from the service-free base build, with the filesystem at the archive root |
 | `kernel` | The shared kernel manifest, Android boot image, and `modules.tar` |
 | `platform-tools` | Platform slot packing and staging sources at their repository paths, from the same revision as `platform` |
-| `platform-services` | The Linux ARMv7 services package |
+| `platform-services` | The Linux ARMv7 services package containing the splash and `k2-boot-cleanup` |
 | `config` | The Config repository's `printer/` and `services/` directories |
 | `klipper`, `moonraker`, `camera`, `touchscreen` | Each application's runtime tree |
 | `fluidd`, `mainsail` | Each built web application's files, with `index.html` at the archive root |
+
+The assembler installs the splash and enables boot cleanup for standard
+firmware. Developer Boot is assembled locally with its own storage and
+optional startup report services.
 
 Firmware assembly includes the files in `assets/licenses/` under
 `/usr/share/licenses/`. The firmware ZIP exports the licenses from that same

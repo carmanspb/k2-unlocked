@@ -80,10 +80,8 @@ def platform_files():
         "etc/passwd": ids, "etc/group": ids, "etc/rc.conf": b"# fixture\n",
         "etc/k2-unlocked/default-root.sha512": b"fixture\n",
         "etc/init.d/nginx": SERVICE + b"start_pre() {\n}\n",
-        "etc/init.d/dropbear": SERVICE, "etc/init.d/k2-bootsplash": SERVICE,
+        "etc/init.d/dropbear": SERVICE, "etc/conf.d/nginx": b"# fixture\n",
         "etc/conf.d/dropbear": b'DROPBEAR_OPTS=""\n',
-        "etc/runlevels/boot/k2-bootsplash": "/etc/init.d/k2-bootsplash",
-        "usr/sbin/k2-bootsplash": ARM_ELF,
     }
 
 
@@ -113,6 +111,9 @@ def kernel_files(directory):
 def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services["etc/init.d/k2-ssh-prepare"] = SERVICE
+    services["etc/init.d/k2-bootsplash"] = SERVICE
+    services["usr/sbin/k2-bootsplash"] = ARM_ELF
+    services["usr/share/k2-unlocked/boot-splash.gif"] = b"GIF89a"
     services.update({f"usr/sbin/{name}": ARM_ELF for name in STARTUP})
     manifest_path = "etc/k2-unlocked/data-layout-assembled.json"
     modes = {
@@ -181,6 +182,11 @@ class AssembledTrial(unittest.TestCase):
         with tarfile.open(rootfs) as staged:
             self.assertNotIn("etc/runlevels/boot/k2-trial-report", staged.getnames())
             self.assertNotIn("etc/init.d/k2-trial-report", staged.getnames())
+            self.assertNotIn("etc/init.d/k2-trial-storage", staged.getnames())
+            self.assertEqual(staged.getmember("etc/runlevels/default/k2-boot-cleanup").linkname,
+                             "/etc/init.d/k2-boot-cleanup")
+            self.assertEqual(staged.getmember("etc/runlevels/boot/k2-bootsplash").linkname,
+                             "/etc/init.d/k2-bootsplash")
             self.assertNotIn("etc/conf.d/k2-ssh-prepare", staged.getnames())
             self.assertEqual(staged.extractfile("etc/conf.d/dropbear").read(),
                              b'DROPBEAR_OPTS=""\nrc_need=k2-ssh-prepare\n')
@@ -218,16 +224,6 @@ class AssembledTrial(unittest.TestCase):
             self.assertFalse(any(name.startswith("support/") for name in bundled.namelist()))
             for path in sources:
                 self.assertEqual(bundled.read("licenses/" + path.relative_to(licenses).as_posix()), path.read_bytes())
-
-    def test_startup_report_can_be_enabled_for_a_diagnostic_trial(self):
-        _, rootfs = self.stage("--startup-report")
-        with tarfile.open(rootfs) as staged:
-            report = staged.getmember("etc/runlevels/boot/k2-trial-report")
-            self.assertTrue(report.issym())
-            self.assertEqual(report.linkname, "/etc/init.d/k2-trial-report")
-            self.assertTrue(staged.getmember("usr/libexec/k2-unlocked/trial-report").mode & 0o111)
-        self.command("validate_trial_rootfs", "--rootfs-tar", rootfs,
-                     "--output", self.root / "validated.json")
 
     def test_ssh_startup_report_does_not_enable_the_general_report(self):
         _, rootfs = self.stage("--ssh-startup-report")

@@ -28,8 +28,11 @@ identity and calibration stored outside the firmware slots are preserved in plac
 ├── lib/modules/<kernel-release>/    # Modules that match the slot's kernel
 ├── etc/
 │   ├── init.d/                      # OpenRC definitions
-│   │   ├── k2-storage
-│   │   ├── k2-ssh
+│   │   ├── k2-bootsplash
+│   │   ├── k2-boot-cleanup
+│   │   ├── k2-data-layout
+│   │   ├── k2-network
+│   │   ├── k2-ssh-prepare
 │   │   ├── k2-klipper
 │   │   ├── k2-moonraker
 │   │   ├── k2-touchscreen
@@ -70,6 +73,11 @@ identity and calibration stored outside the firmware slots are preserved in plac
 ├── sys/                             # Kernel device interfaces
 └── mnt/UDISK/                       # Existing shared persistent partition
 ```
+
+Platform supplies Alpine and board support. The firmware assembler selects
+the K2 services, including the splash and one-time boot cleanup, from the
+Platform Services package. Developer Boot has its own local assembler and
+startup services.
 
 Assembly installs application runtimes under `/usr/lib/k2-unlocked/` and
 static websites under `/var/www/`. These files update and roll back with the
