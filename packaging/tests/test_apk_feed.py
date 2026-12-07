@@ -57,6 +57,13 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 PUBLISHER.unpack(bundle, root / "wrong-hash", "1.0.0", "0" * 64)
 
+    def test_alpha_snapshot_uses_major_channel_and_custom_domain(self):
+        self.assertEqual(PUBLISHER.parse_tag("platform-0.1.0-alpha.1-feed-1"),
+                         ("0", "0.1.0-alpha.1", 1))
+        self.assertEqual(PUBLISHER.FEED_URL, "https://k2unlocked.org/apk")
+        releases = [{"tag_name": "platform-0.1.0-alpha.1-feed-1", "draft": False}]
+        self.assertEqual(PUBLISHER.select_candidates(releases, {})["0"], releases[0])
+
     def test_empty_registry_preserves_key_pin(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

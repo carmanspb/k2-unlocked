@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from apk_feed import FEED_REPOSITORY, digest, load_registry, parse_tag, run
+from apk_feed import FEED_REPOSITORY, VERSION, digest, load_registry, parse_tag, run
 from verify_trial_inputs import verify
 
 PLATFORM = "carmanspb/k2-unlocked-platform"
@@ -41,8 +41,8 @@ def fetch_asset(repository, tag, release_record, name, directory, checksum=None)
 
 
 def prepare(platform_version, directory, output):
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", platform_version):
-        raise ValueError("Select a stable Platform version in X.Y.Z format")
+    if not VERSION.fullmatch(platform_version):
+        raise ValueError("Select a published Platform version in X.Y.Z format, optionally with a prerelease suffix")
     major = platform_version.split(".", 1)[0]
     entry = load_registry()["channels"].get(major)
     if entry is None:
@@ -52,7 +52,7 @@ def prepare(platform_version, directory, output):
         raise ValueError("Approved feed belongs to another Platform major")
     directory.mkdir(parents=True, exist_ok=False)
     platform_tag = "v" + platform_version
-    platform, revision = release(PLATFORM, platform_tag)
+    platform, revision = release(PLATFORM, platform_tag, allow_prerelease=True)
     fetch_asset(PLATFORM, platform_tag, platform, "distribution-assets.json", directory)
     asset_manifest = json.loads((directory / "distribution-assets.json").read_text())
     if (asset_manifest["schema"] != 1 or asset_manifest["platform_version"] != platform_version

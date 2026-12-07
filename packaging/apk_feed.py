@@ -14,10 +14,10 @@ FEED_REPOSITORY = "carmanspb/k2-unlocked-package-feed"
 ARCH = "armv7"
 REGISTRY = Path(__file__).resolve().parents[1] / "config/apk-feeds.json"
 PUBLIC_KEY = REGISTRY.with_name("k2-unlocked.rsa.pub")
-FEED_URL = "https://carmanspb.github.io/k2-unlocked/apk"
+FEED_URL = "https://k2unlocked.org/apk"
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|rc)\.?\d*)?")
 HASH = re.compile(r"[0-9a-f]{64}")
-TAG = re.compile(r"platform-(\d+\.\d+\.\d+)-feed-([1-9][0-9]*)")
+TAG = re.compile(rf"platform-({VERSION.pattern})-feed-([1-9][0-9]*)")
 
 EXPECTED_PACKAGES = {
     "k2-application-settings", "k2-boot-cleanup", "k2-bootsplash", "k2-data-layout",
