@@ -83,11 +83,11 @@ def candidate_version(candidate):
     return version
 
 
-def prepare(candidate, destination, output, transport):
+def prepare(candidate, destination, output, transport, *, registry=None):
     candidate_version(candidate)
     channel = candidate['channel']
     require(not output.exists(), 'Candidate input manifest already exists')
-    registry = apk_feed.load_registry()
+    registry = registry if registry is not None else apk_feed.load_registry()
     platform_version = candidate['platform']['version']
     major = platform_version.split('.', 1)[0]
     entry = registry['channels'].get(major)

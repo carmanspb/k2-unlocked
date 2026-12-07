@@ -4,7 +4,8 @@ The **Assemble selected firmware candidate** workflow validates a signed APK
 feed and optionally assembles complete firmware on K2 Unlocked `develop`.
 It consumes verified CI artifacts before their GitHub Releases are published.
 
-The release coordinator proposes `config/release-candidate.json` together with
+The release coordinator starts **Propose selected release candidate** on `main`.
+That workflow proposes `config/release-candidate.json` together with
 the matching checksum-pinned feed entry in `config/apk-feeds.json`. The candidate
 selection records these fields.
 
@@ -26,6 +27,24 @@ path, run ID, artifact ID, and ZIP SHA-256. A separate `workflow_commit` identif
 the build recipe revision when a preparation run explicitly checks out an earlier
 source commit. The shared retrieval helper checks the workflow outcome, source
 ancestry, artifact identity, archive paths, and checksums.
+
+## Configure preparation access
+
+Install the release GitHub App for the distribution, Platform, and Package Feed.
+Set `K2_RELEASE_APP_ID` as a repository variable and
+`K2_RELEASE_APP_PRIVATE_KEY` as a repository secret. Candidate verification needs
+Actions, contents, and pull request read access on Platform and Feed. The
+separate PR job requests contents and pull request write access only on the
+distribution. Its App-authenticated push allows normal PR checks and the
+post-merge assembly workflow to run.
+
+The proposal workflow verifies the exact artifact identities, checksums,
+complete package inventory, APK signatures, selected channel, and Platform
+rootfs before requesting write access. It preserves the approved public key
+and rejects a feed snapshot rollback. An identical pending proposal is reused;
+a different pending candidate or legacy feed approval PR blocks another.
+If develop advances between verification and PR creation, rerun preparation to
+verify against its new head.
 
 ## Review and assemble
 

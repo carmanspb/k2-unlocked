@@ -1,0 +1,102 @@
+name: Propose selected release candidate
+on:
+  workflow_dispatch:
+    inputs:
+      candidate-json:
+        description: Exact release selection with verified Platform and signed feed artifact descriptors
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: propose-apk-feed
+  cancel-in-progress: false
+jobs:
+  verify:
+    name: Verify signed candidate inputs before integration
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: develop
+          path: distribution
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: c0d5b2c0222856db7c44f70c3baa69cbe6d5bb42
+          path: .release-tools
+          persist-credentials: false
+      - name: Authorize exact preparation artifact reads
+        id: candidate-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: |
+            k2-unlocked-platform
+            k2-unlocked-package-feed
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+      - name: Verify candidate provenance, signatures, and Platform inputs
+        env:
+          GH_TOKEN: ${{ steps.candidate-token.outputs.token }}
+          PYTHONPATH: .release-tools/scripts
+          CANDIDATE_JSON: ${{ inputs.candidate-json }}
+        run: |
+          printf '%s\n' "$CANDIDATE_JSON" > "$RUNNER_TEMP/candidate.json"
+          python3 -B packaging/propose_release_candidate.py verify \
+            --candidate "$RUNNER_TEMP/candidate.json" --registry distribution/config/apk-feeds.json \
+            --base-commit "$(git -C distribution rev-parse HEAD)" --output verified-proposal
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: upload
+        with:
+          name: verified-release-proposal
+          path: verified-proposal
+          if-no-files-found: error
+  propose:
+    name: Open the develop integration PR
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          path: verified-proposal
+          merge-multiple: true
+      - name: Authorize the distribution integration branch and PR
+        id: integration-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: develop
+          path: distribution
+          token: ${{ steps.integration-token.outputs.token }}
+      - name: Propose the exact verified selection
+        env:
+          GH_TOKEN: ${{ steps.integration-token.outputs.token }}
+        run: |
+          url=$(python3 -B packaging/propose_release_candidate.py publish \
+            --verified verified-proposal --checkout distribution \
+            --branch "repo/release-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          printf 'Integration PR: %s\n' "$url" >> "$GITHUB_STEP_SUMMARY"

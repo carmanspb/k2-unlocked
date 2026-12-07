@@ -2,7 +2,7 @@ name: Packaging tests
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, feat/assemble-ci-candidates]
     paths:
       - 'packaging/**'
       - 'assets/licenses/**'
@@ -10,6 +10,7 @@ on:
       - '.github/workflows/packaging.yml'
       - '.github/workflows/release.yml'
       - '.github/workflows/assemble-candidate.yml'
+      - '.github/workflows/propose-release-candidate.yml'
       - '.github/actions/assemble-firmware/**'
   workflow_dispatch:
 
