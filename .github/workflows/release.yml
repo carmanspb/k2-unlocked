@@ -8,7 +8,7 @@ on:
         type: string
         required: true
       platform-version:
-        description: Published Platform version (X.Y.Z)
+        description: Published Platform version (X.Y.Z, optional prerelease suffix)
         type: string
         required: true
       highlights:

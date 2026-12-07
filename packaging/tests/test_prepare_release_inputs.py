@@ -25,12 +25,12 @@ class ReleaseInputs(unittest.TestCase):
 
             files = {name: name.encode() for name in inputs.PLATFORM_ASSETS.values()}
             files["distribution-assets.json"] = json.dumps({
-                "schema": 1, "platform_version": "1.2.3", "source_revision": platform_revision,
+                "schema": 1, "platform_version": "1.2.3-alpha.1", "source_revision": platform_revision,
                 "files": {name: sha(data) for name, data in files.items()},
             }).encode()
             files["apk-feed.tar.gz"] = b"approved signed feed"
             registry = {"channels": {"1": {
-                "release_tag": "platform-1.3.0-feed-7", "sha256": sha(files["apk-feed.tar.gz"]),
+                "release_tag": "platform-1.2.3-alpha.1-feed-7", "sha256": sha(files["apk-feed.tar.gz"]),
             }}}
             def fetch(repo, tag, record, name, directory, checksum=None):
                 data = files[name]
@@ -42,12 +42,14 @@ class ReleaseInputs(unittest.TestCase):
             with (patch.object(inputs, "load_registry", return_value=registry),
                   patch.object(inputs, "release", side_effect=[({}, platform_revision), ({}, feed_revision)]) as call,
                   patch.object(inputs, "fetch_asset", side_effect=fetch)):
-                inputs.prepare("1.2.3", artifacts, manifest)
+                inputs.prepare("1.2.3-alpha.1", artifacts, manifest)
             result = json.loads(manifest.read_text())
             self.assertEqual(result["schema"], 2)
             self.assertEqual(set(result["artifacts"]), {"platform", "kernel", "platform-tools", "apk-feed"})
             self.assertEqual(result["artifacts"]["apk-feed"]["sha256"], registry["channels"]["1"]["sha256"])
-            self.assertEqual(call.call_args_list[1].args, (inputs.FEED_REPOSITORY, "platform-1.3.0-feed-7"))
+            self.assertEqual(call.call_args_list[0].args, (inputs.PLATFORM, "v1.2.3-alpha.1"))
+            self.assertTrue(call.call_args_list[0].kwargs["allow_prerelease"])
+            self.assertEqual(call.call_args_list[1].args, (inputs.FEED_REPOSITORY, "platform-1.2.3-alpha.1-feed-7"))
 
     def test_requires_approved_major(self):
         with tempfile.TemporaryDirectory() as temp:
