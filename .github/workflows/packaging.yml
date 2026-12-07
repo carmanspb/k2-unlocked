@@ -8,6 +8,7 @@ on:
       - 'assets/licenses/**'
       - 'config/**'
       - '.github/workflows/packaging.yml'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:

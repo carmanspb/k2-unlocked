@@ -12,14 +12,11 @@ authorized maintainer can create missing labels in GitHub's label settings.
 Preserve existing labels and their meanings. Before applying an included
 label, remove any conflicting excluded classification label.
 
-Use [release.yml](../../.github/release.yml) as the GitHub configuration.
-Copy it into the `.github/` directory of participating component repositories
-through their normal PR process, respecting upstream requirements in forks.
-
-The configuration includes only the four user-facing categories, with breaking
-changes first. It excludes internal labels and promotion PRs. There is no
-catch-all category. An unlabeled PR must be reviewed rather than automatically
-described as a user-facing change.
+Release workflows call the shared [release-notes action](https://github.com/carmanspb/k2-unlocked-package-feed/tree/main/.github/actions/release-notes).
+No component needs its own template or copy of the action.
+The shared renderer includes only the four user-facing categories, excludes
+internal labels and promotion PRs, and omits empty categories.
+The local GitHub release configuration is available for manual generation.
 
 ## Prepare a release
 

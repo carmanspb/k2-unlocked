@@ -26,8 +26,7 @@ The shared action generates categories and PR entries. Highlights and migration 
 
 ## Label setup
 
-Use the labels in [PR writing](pr-writing.md#classify) and the shared
-[release configuration](../.github/release.yml) in participating repositories,
+Use the labels in [PR writing](pr-writing.md#classify) in participating repositories,
 respecting upstream rules in forks. Create missing labels only with appropriate
 authorization. Preserve existing label meanings. There is no catch-all
 release category; review unclassified PRs instead of surfacing them automatically.
