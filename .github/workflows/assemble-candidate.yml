@@ -6,6 +6,7 @@ on:
       - config/release-candidate.json
       - config/apk-feeds.json
       - packaging/**
+      - assets/licenses/**
       - .github/actions/assemble-firmware/**
       - .github/workflows/assemble-candidate.yml
   workflow_dispatch:
