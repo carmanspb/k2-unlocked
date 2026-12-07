@@ -34,11 +34,29 @@ For issue-linked fixes, include the issue in the branch name (for example,
 Link the issue in the PR body; leave closure to the maintainer. Avoid renaming
 existing PR branches or including release versions in branch names.
 
-Write a short, past-tense title that describes the outcome,
-such as **Restored camera preview after reconnecting**. Aim for 72 characters
-or fewer. Omit category prefixes, issue numbers, and release versions.
-Follow any required title or branch syntax in the target repository; include
-release-ready wording in the summary if the title syntax differs.
+Use a Conventional Commit title such as
+`fix(camera): Restore preview after reconnecting`. Aim for 72 characters or
+fewer, including the prefix. Use `feat:` for features and `fix:` for bugs.
+Use `perf:`, `build:`, `refactor:`, or `chore:` for other shipped changes.
+Use `docs:`, `ci:`, `test:`, or `style:` for work without a shipped payload
+change. Use `build:` when CI or dependency work changes the shipped payload.
+
+For a breaking change, put `!` after the type or scope, such as
+`feat(config)!: Change the configuration format`. Include a
+`BREAKING CHANGE:` footer describing the required migration in the commit body.
+Keep issue numbers and release versions in the PR description.
+
+Squash feature PRs into `develop` using the title as the commit subject and
+retaining the relevant description in the body. Promote `develop` to `main`
+with a merge commit to preserve those version signals. Use
+`chore: promote develop to main` with `skip-changelog` for promotion PRs.
+Preserve upstream synchronization requirements in component forks.
+
+The shared release notes renderer removes the prefix for release entries.
+Keep existing historical PR titles and commits. Each repository establishes
+an owner-selected initial version baseline before automatic calculation.
+Platform major releases require explicit owner version selection. The kernel
+retains its manually assigned `kernel/VERSION`.
 
 ## User-facing release notes
 

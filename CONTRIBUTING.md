@@ -10,7 +10,7 @@ Use the main K2 Unlocked repository for [bug reports, improvement requests, and 
 
 - Read the target repository's contribution guide and build/test instructions before editing. Preserve upstream license and copyright notices.
 - Work on a task branch. Keep the fix in its owning repository; link component and distribution PRs when a release pin or integration change is also needed.
-- Follow the [PR format and review loop](docs/development/pull-requests.md): past-tense titles, the agreed template, appropriate validation, review follow-up, and individual replies/resolution for addressed findings.
+- Follow the [PR format and review loop](docs/development/pull-requests.md): Conventional Commit titles, the agreed template, appropriate validation, review follow-up, and individual replies/resolution for addressed findings.
 - Keep writing concise and specific. Follow the [privacy policy](docs/development/documentation-privacy.md) for reports, examples, logs, screenshots, and artifacts.
 - Only the human owner merges. Component repositories can have stricter protection than this distribution repository; never assume the main project's emergency bypass applies elsewhere.
 
