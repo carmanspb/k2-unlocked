@@ -242,6 +242,10 @@ class AssembledTrial(unittest.TestCase):
             for entry in services:
                 files[entry.name] = services.extractfile(entry).read()
         files["etc/k2-unlocked/data-layout.json"] = b"original package data-layout file"
+        for path in ("etc/nginx/http.d/k2-unlocked.conf", "etc/nginx/snippets/k2-creality-print.conf",
+                     "etc/nginx/snippets/k2-proxy.conf", "etc/nginx/snippets/k2-web.conf"):
+            files[path] = b"# package-owned nginx config"
+
         files.update({
             "etc/init.d/" + name: SERVICE for name in APP_SERVICES
         })
@@ -282,7 +286,8 @@ class AssembledTrial(unittest.TestCase):
                              b"layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n")
             self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
             self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
-            self.assertIn("etc/nginx/http.d/k2-unlocked.conf", staged.getnames())
+            self.assertEqual(staged.extractfile("etc/nginx/http.d/k2-unlocked.conf").read(),
+                             b"# package-owned nginx config")
 
     def test_ssh_startup_report_does_not_enable_the_general_report(self):
         _, rootfs = self.stage("--ssh-startup-report")

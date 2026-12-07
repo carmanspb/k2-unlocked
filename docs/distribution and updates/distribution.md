@@ -25,7 +25,7 @@ definitions, if applicable. Package names below define the intended boundaries.
 
 | Repository | Packages |
 | --- | --- |
-| Platform Services | `k2-bootsplash`, `k2-system`, `k2-data-layout`, `k2-network`, `k2-application-settings`, `k2-boot-cleanup` |
+| Platform Services | `k2-bootsplash`, `k2-system`, `k2-data-layout`, `k2-network`, `k2-application-settings`, `k2-boot-cleanup`, `k2-unlocked-ngnix-config` |
 | Mainsail | `k2-unlocked-mainsail` |
 | Fluidd | `k2-unlocked-fluidd` |
 | Klipper | `k2-unlocked-klipper` |
