@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 6db4f74b1cdb4fdb073e4e8851df1df87567f452
+          ref: 9ca9b95e62bd0e40d972d1f5b305c5d5c99095f4
           path: .release-tools
           persist-credentials: false
       - name: Authorize exact preparation artifact reads
@@ -70,11 +70,22 @@ jobs:
           if candidate != json.loads(os.environ['CANDIDATE_JSON']):
               raise ValueError('The restored proposal differs from the complete requested selection')
           PYCODE
+      - name: Read exact durable Platform drafts only for verified recovery
+        if: steps.restore.outputs.restored != 'true'
+        id: platform-durable
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked-platform
+          permission-contents: write
       - name: Verify candidate provenance, signatures, and Platform inputs
         if: steps.restore.outputs.restored != 'true'
         env:
           GH_TOKEN: ${{ steps.candidate-token.outputs.token }}
           PYTHONPATH: .release-tools/scripts
+          PLATFORM_TOKEN: ${{ steps.platform-durable.outputs.token }}
           CANDIDATE_JSON: ${{ inputs.candidate-json }}
         run: |
           printf '%s\n' "$CANDIDATE_JSON" > "$RUNNER_TEMP/candidate.json"
