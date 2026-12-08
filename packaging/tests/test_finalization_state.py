@@ -1,0 +1,139 @@
+"""Keep exact release handles and ownership across failed finalization runs."""
+
+from copy import deepcopy
+import hashlib
+import io
+import json
+import tempfile
+from types import SimpleNamespace
+import zipfile
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import finalization_state as state
+
+
+class FinalizationCheckpointTests(unittest.TestCase):
+    def setUp(self):
+        self.candidate = {'orchestration': {'request_id': 123, 'workflow_commit': 'a' * 40}}
+        self.plan = {'schema_version': 1, 'selection': self.candidate,
+                     'assembly': {'run_id': 7, 'artifact_id': 8, 'source_commit': 'b' * 40},
+                     'promotion_sha': 'c' * 40, 'notes_sha256': hashlib.sha256(b'notes').hexdigest()}
+        self.refs = {'heads/repo/release-request-123': 'a' * 40}
+        self.writes = []
+
+    def api(self, endpoint, *, method='GET', body=None, control=False, missing=False):
+        if method == 'POST':
+            self.assertTrue(control)
+            self.writes.append((method, endpoint, body))
+            self.refs[body['ref'].removeprefix('refs/')] = body['sha']
+            return {}
+        if method == 'DELETE':
+            self.assertTrue(control)
+            self.writes.append((method, endpoint, None))
+            del self.refs[endpoint.removeprefix('git/refs/')]
+            return None
+        if endpoint.startswith('git/matching-refs/'):
+            prefix = endpoint.removeprefix('git/matching-refs/')
+            return [{'ref': 'refs/' + name, 'object': {'type': 'commit', 'sha': source}}
+                    for name, source in self.refs.items() if name.startswith(prefix)]
+        if endpoint.startswith('git/ref/'):
+            name = endpoint.removeprefix('git/ref/')
+            source = self.refs.get(name)
+            return {'object': {'type': 'commit', 'sha': source}} if source else None
+        if endpoint == 'actions/artifacts/10':
+            return {'name': 'release-finalization-plan', 'workflow_run': {'id': 9}}
+        raise AssertionError(endpoint)
+
+    def test_checkpoint_keeps_exact_artifact_promotion_and_plan_before_release_writes(self):
+        with patch.object(state, 'api', side_effect=self.api):
+            name = state.save(self.plan, 9, 10)
+            checkpoint = state.find(123)
+            self.assertEqual(checkpoint['assembly_run_id'], 7)
+            self.assertEqual(checkpoint['assembly_artifact_id'], 8)
+            self.assertEqual(checkpoint['promotion_sha'], 'c' * 40)
+            self.assertEqual(checkpoint['plan_artifact_id'], 10)
+            self.assertEqual(self.refs[name.removeprefix('refs/')], 'b' * 40)
+            state.verify_plan(self.plan, b'notes', checkpoint)
+            self.assertEqual(state.save(self.plan, 9, 10), name)
+            self.assertEqual(len(self.writes), 1)
+
+    def test_new_run_cannot_replace_saved_assembly_or_notes(self):
+        with patch.object(state, 'api', side_effect=self.api):
+            state.save(self.plan, 9, 10)
+            checkpoint = state.find(123)
+            altered = deepcopy(self.plan)
+            altered['assembly']['artifact_id'] = 88
+            with self.assertRaisesRegex(ValueError, 'immutable assembly'):
+                state.verify_plan(altered, b'notes', checkpoint)
+            with self.assertRaisesRegex(ValueError, 'combined notes'):
+                state.verify_plan(self.plan, b'new notes', checkpoint)
+
+    def test_partial_failure_leaves_the_lease_and_checkpoint_available(self):
+        with patch.object(state, 'api', side_effect=self.api):
+            state.save(self.plan, 9, 10)
+            self.assertEqual(state.lease(self.candidate), 'heads/repo/release-request-123')
+            self.assertIsNotNone(state.find(123))
+            self.assertFalse(any(method == 'DELETE' for method, _, _ in self.writes))
+
+    def test_complete_removes_only_the_owned_lease_after_audit_marker(self):
+        with patch.object(state, 'api', side_effect=self.api):
+            state.complete(self.plan)
+        self.assertNotIn('heads/repo/release-request-123', self.refs)
+        self.assertEqual(self.refs['heads/repo/release-finalized-123'], 'b' * 40)
+        self.assertEqual([method for method, _, _ in self.writes], ['POST', 'DELETE'])
+
+    def test_changed_lease_is_never_deleted(self):
+        self.refs['heads/repo/release-request-123'] = 'f' * 40
+        with patch.object(state, 'api', side_effect=self.api), self.assertRaisesRegex(ValueError, 'different coordinator'):
+            state.complete(self.plan)
+        self.assertFalse(self.writes)
+
+    def test_missing_or_malformed_request_is_rejected(self):
+        for candidate in ({}, {'orchestration': {'request_id': True}},
+                          {'orchestration': {'request_id': 123, 'workflow_commit': 'main'}}):
+            with self.assertRaises(ValueError):
+                state.request(candidate)
+
+    def test_saved_plan_from_feature_workflow_or_expired_artifact_is_rejected(self):
+        checkpoint = {'plan_artifact_id': 10, 'plan_run_id': 9}
+        run = {'head_sha': 'd' * 40, 'head_repository': {'full_name': state.REPOSITORY},
+               'head_branch': 'main', 'path': state.WORKFLOW, 'event': 'workflow_run'}
+        artifact = {'id': 10, 'name': 'release-finalization-plan', 'expired': False,
+                    'workflow_run': {'id': 9, 'head_sha': 'd' * 40}}
+        for changed, source in [(dict(artifact, expired=True), run),
+                                (artifact, dict(run, head_branch='feature/unsafe')),
+                                (artifact, dict(run, path='.github/workflows/other.yml'))]:
+            with (patch.object(state, 'api', side_effect=[changed, source]),
+                  self.assertRaisesRegex(ValueError, 'trusted finalization control')):
+                state.load(checkpoint, Path('/unused'), None)
+
+    def test_failed_old_main_run_can_resume_exact_verified_plan_after_main_advances(self):
+        checkpoint = {'request_id': 123, 'assembly_run_id': 7, 'assembly_artifact_id': 8,
+                      'assembly_source': 'b' * 40, 'promotion_sha': 'c' * 40,
+                      'plan_artifact_id': 10, 'plan_run_id': 9}
+        run = {'head_sha': 'd' * 40, 'head_repository': {'full_name': state.REPOSITORY},
+               'head_branch': 'main', 'path': state.WORKFLOW, 'event': 'workflow_run',
+               'status': 'completed', 'conclusion': 'failure'}
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            archive.writestr('plan.json', json.dumps(self.plan))
+            archive.writestr('combined-notes.md', b'notes')
+        data = stream.getvalue()
+        artifact = {'id': 10, 'name': 'release-finalization-plan', 'expired': False,
+            'workflow_run': {'id': 9, 'head_sha': 'd' * 40},
+            'digest': 'sha256:' + hashlib.sha256(data).hexdigest()}
+        transport = SimpleNamespace(github_json=lambda *args: {'commit': {'sha': 'e' * 40}},
+            source_contains=lambda repository, before, after: before == 'd' * 40 and after == 'e' * 40,
+            digest=lambda path: hashlib.sha256(path.read_bytes()).hexdigest(),
+            members=lambda archive: {info.filename: info for info in archive.infolist()},
+            read_json=lambda archive, files, name: json.loads(archive.read(files[name])))
+        def download(*args, **kwargs):
+            kwargs['stdout'].write(data)
+        with tempfile.TemporaryDirectory() as folder, patch.object(state, 'api', side_effect=[artifact, run]), patch.object(state.subprocess, 'run', side_effect=download):
+            plan, notes = state.load(checkpoint, Path(folder), transport)
+            self.assertEqual(plan, self.plan)
+            self.assertEqual(notes, b'notes')
