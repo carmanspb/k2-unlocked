@@ -1,4 +1,4 @@
-<!-- Use a Conventional Commit title with a readable description. Apply the primary label
+<!-- Use a Conventional Commit title with a readable description. Choose the prefix
 from the contributor PR policy; internal changes must not enter release notes. -->
 
 ## Summary
