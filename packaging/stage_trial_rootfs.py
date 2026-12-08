@@ -131,6 +131,34 @@ def add_configuration(overlay, config):
             overlay.contents(destination, checked_config(path, destination))
 
 
+
+SETTINGS_SCOPES = {"printer": "klipper", "moonraker": "moonraker", "camera": "camera",
+                   "touchscreen": "touchscreen", "creality-bridge": "creality-bridge"}
+
+
+def packaged_settings(archive, members):
+    """Use APK-owned mappings as the source of truth, or None for older feeds."""
+    paths = {scope: DEFAULTS + "manifests/" + scope + ".json" for scope in SETTINGS_SCOPES}
+    if not any(path in members for path in paths.values()):
+        return None
+    rows = []
+    for scope, path in paths.items():
+        require(path in members and members[path].isfile(), f"Missing package settings manifest: {scope}")
+        entries = json.loads(read_member(archive, members, path))
+        prefix = SETTINGS_SCOPES[scope] + "/"
+        require(isinstance(entries, list) and entries, f"Empty settings scope: {scope}")
+        for row in entries:
+            require(set(row) == {"source", "target"}
+                    and row["source"].startswith(prefix) and row["target"].startswith(prefix),
+                    f"Invalid package settings scope: {scope}")
+            for model in ("K2Plus", "K2Pro"):
+                source = DEFAULTS + row["source"].replace("{model}", model)
+                require(source in members and members[source].isfile(), f"Missing package default: {source}")
+            rows.append(row)
+    require(len({row["target"] for row in rows}) == len(rows), "Duplicate package settings targets")
+    return rows
+
+
 def add_apk_configuration(overlay, installed):
     archive, members = installed
     mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
@@ -146,6 +174,9 @@ def add_apk_configuration(overlay, installed):
     for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": relative})
+    owned = packaged_settings(archive, members)
+    if owned is not None:
+        mappings = owned
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
     for path in (
         "etc/nginx/http.d/k2-unlocked.conf",

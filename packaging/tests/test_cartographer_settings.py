@@ -53,6 +53,30 @@ class CartographerSettings(unittest.TestCase):
     def test_apk_installs_one_selected_profile_under_the_shared_name(self):
         self.check_selection(self.stage(self.packaged_files(), add_apk_configuration))
 
+    def test_assembly_uses_package_owned_manifests(self):
+        files = self.packaged_files()
+        files[DEFAULTS + 'creality-bridge/creality-bridge.json'] = b'bridge'
+        scopes = {
+            'printer': [
+                {'source': 'klipper/{model}.cfg', 'target': 'klipper/printer.cfg'},
+                {'source': 'klipper/cartographer-{model}.cfg', 'target': 'klipper/cartographer.cfg'},
+                {'source': 'klipper/cartographer-macros.cfg', 'target': 'klipper/cartographer-macros.cfg'},
+            ],
+            'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker/moonraker.conf'}],
+            'camera': [{'source': 'camera/camera.json', 'target': 'camera/camera.json'}],
+            'touchscreen': [{'source': 'touchscreen/native-screen.cfg', 'target': 'touchscreen/native-screen.cfg'}],
+            'creality-bridge': [{'source': 'creality-bridge/creality-bridge.json',
+                                'target': 'creality-bridge/creality-bridge.json'}],
+        }
+        for scope, rows in scopes.items():
+            files[DEFAULTS + 'manifests/' + scope + '.json'] = json.dumps(rows).encode()
+        actual = self.stage(files, add_apk_configuration)
+        self.check_selection(actual)
+        self.assertIn(scopes['creality-bridge'][0], actual)
+        del files[DEFAULTS + 'manifests/camera.json']
+        with self.assertRaisesRegex(ValueError, 'Missing package settings manifest: camera'):
+            self.stage(files, add_apk_configuration)
+
     def test_partial_model_pair_is_rejected(self):
         files = self.packaged_files()
         del files[DEFAULTS + 'klipper/cartographer-K2Pro.cfg']
