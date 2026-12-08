@@ -76,11 +76,11 @@ jobs:
       - name: Calculate semantic version from the actual integration commit
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: semantic
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@860b57ae1c4bbf30eb0defc176700d618bc1855d
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@5ffedccbe11d6d6bcc177b798470d4ae86b24701
       - name: Select the distribution channel and sequence
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: channel
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@81d1114636d34815ac4df31d9a704f96a06ed2d1
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@175a36694e9e85e8fb6189f12cc36568ceedf1cc
         with:
           channel: ${{ steps.selection.outputs.channel }}
           base-version: ${{ steps.semantic.outputs.version }}
@@ -103,7 +103,7 @@ jobs:
           PY
       - name: Generate categorized distribution notes
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@7b96bb976d7ed94a1681c455edb783b50dc4fd5e
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@296bc030e19919113b84bcf3ad1d2a4da8de47fd
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -133,27 +133,13 @@ jobs:
         if: needs.version.outputs.selected == 'true'
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: c0d5b2c0222856db7c44f70c3baa69cbe6d5bb42
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
           path: .release-tools
           persist-credentials: false
-      - name: Authorize selected candidate artifact reads
-        if: needs.version.outputs.selected == 'true'
-        id: candidate-token
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
-        with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
-          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
-          owner: carmanspb
-          repositories: |
-            k2-unlocked-platform
-            k2-unlocked-package-feed
-          permission-contents: read
-          permission-actions: read
-          permission-pull-requests: read
       - name: Retrieve and verify the exact candidate artifacts
         if: needs.version.outputs.selected == 'true'
         env:
-          GH_TOKEN: ${{ steps.candidate-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           PYTHONPATH: .release-tools/scripts
         run: |
           mkdir work-release
@@ -192,7 +178,7 @@ jobs:
             cp work-release/validated.json release-assets/rootfs-validation.json
             cp work-release/slot.json release-assets/slot-validation.json
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: needs.version.outputs.selected == 'true'
         with:
           name: firmware-candidate

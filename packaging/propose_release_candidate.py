@@ -14,6 +14,7 @@ from urllib.parse import quote
 import apk_feed
 from prepare_candidate_inputs import candidate_version, prepare
 from prepare_ota import require
+from release_candidate_identity import request_active, request_reference
 
 
 def proposed_registry(candidate, registry):
@@ -23,6 +24,8 @@ def proposed_registry(candidate, registry):
     require(version == candidate['platform']['version'], 'Feed tag differs from selected Platform')
     require(isinstance(feed['bundle_sha256'], str) and apk_feed.HASH.fullmatch(feed['bundle_sha256']),
             'Expected an exact signed bundle checksum')
+    require(not registry['channels'] or int(major) >= max(map(int, registry['channels'])),
+            'Only the newest Platform major receives new feed updates')
     previous = registry['channels'].get(major)
     if previous:
         previous_number = apk_feed.parse_tag(previous['release_tag'])[2]
@@ -37,6 +40,8 @@ def proposed_registry(candidate, registry):
 def verify_proposal(candidate, registry_path, output, base_commit, transport):
     require(re.fullmatch(r'[0-9a-f]{40}', base_commit), 'Expected an exact develop base commit')
     require(not output.exists(), 'Use a fresh verified proposal directory')
+    require(request_active(candidate, lambda run_id: request_reference('carmanspb/k2-unlocked', run_id)),
+            'This release request is already complete or cancelled')
     registry = proposed_registry(candidate, apk_feed.load_registry(registry_path))
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -45,19 +50,40 @@ def verify_proposal(candidate, registry_path, output, base_commit, transport):
         feed = root / 'artifacts/apk-feed.tar.gz'
         manifest = apk_feed.unpack(feed, root / 'verified-feed', candidate['platform']['version'],
                                    candidate['feed']['bundle_sha256'])
-        require(manifest.get('candidate_channel') == candidate['channel'],
+        reused = (candidate.get('release_feed') is False
+                  and candidate['feed'].get('source', {}).get('repository') == 'carmanspb/k2-unlocked')
+        require(reused or manifest.get('candidate_channel') == candidate['channel'],
                 'Signed feed channel differs from selected release channel')
+        require(candidate['channel'] != 'stable' or not any(re.search(r'_(?:alpha|beta|pre|rc)', package['version'])
+                for package in manifest['packages'].values()), 'Stable firmware cannot contain prerelease packages')
         require(set(manifest['packages']) == apk_feed.EXPECTED_PACKAGES,
                 'Candidate feed lacks the complete firmware package inventory')
         require(manifest['platform_rootfs_sha256'] == inputs['artifacts']['platform']['sha256'],
                 'Candidate feed was validated against a different Platform rootfs')
         apk_feed.verify_signatures(root / 'verified-feed', manifest, registry['signing_key_sha256'])
+        output.mkdir(parents=True)
+        shutil.copytree(root / 'artifacts', output / 'prepared-inputs')
+        (output / 'prepared-inputs/assembly-inputs.json').write_text(json.dumps(inputs, indent=2, sort_keys=True) + '\n')
+        original = {key: value for key, value in candidate.items() if key != 'prepared_inputs'}
+        (output / 'prepared-inputs/candidate-request.json').write_text(json.dumps(original, indent=2, sort_keys=True) + '\n')
     # Write the reviewable proposal only after every verification succeeds.
-    output.mkdir(parents=True)
     for name, value in [('apk-feeds.json', registry), ('release-candidate.json', candidate),
                         ('verification.json', {'schema_version': 1, 'base_commit': base_commit,
+                                               'base_files': {name: apk_feed.digest(registry_path.with_name(name))
+                                                              if registry_path.with_name(name).exists() else None
+                                                              for name in ('apk-feeds.json', 'release-candidate.json')},
                                                'assembly_inputs': inputs})]:
         (output / name).write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
+
+
+def bind_prepared_inputs(verified, source):
+    require(source['repository'] == 'carmanspb/k2-unlocked' and source['branch'] == 'main'
+            and source['workflow'] == '.github/workflows/propose-release-candidate.yml',
+            'Bind only the trusted proposal input artifact')
+    candidate_path = verified / 'release-candidate.json'
+    candidate = json.loads(candidate_path.read_text())
+    candidate['prepared_inputs'] = source
+    candidate_path.write_text(json.dumps(candidate, indent=2, sort_keys=True) + '\n')
 
 
 def command(*args):
@@ -90,12 +116,21 @@ def publish_proposal(verified, checkout, branch):
             'Use the workflow run and attempt for the integration branch')
     candidate = json.loads((verified / 'release-candidate.json').read_text())
     candidate_version(candidate, required=False)
+    require(request_active(candidate, lambda run_id: request_reference('carmanspb/k2-unlocked', run_id)),
+            'This release request is already complete or cancelled')
     pending = pending_proposal(candidate)
     if pending:
         return pending
     receipt = json.loads((verified / 'verification.json').read_text())
-    require(command('git', '-C', str(checkout), 'rev-parse', 'HEAD') == receipt['base_commit'],
-            'Develop advanced after verification; rerun preparation against its new head')
+    if all((checkout / 'config' / name).exists() and (checkout / 'config' / name).read_bytes() == (verified / name).read_bytes()
+           for name in ('apk-feeds.json', 'release-candidate.json')):
+        return ''
+    if command('git', '-C', str(checkout), 'rev-parse', 'HEAD') != receipt['base_commit']:
+        expected = receipt.get('base_files')
+        current = {name: apk_feed.digest(checkout / 'config' / name) if (checkout / 'config' / name).exists() else None
+                   for name in ('apk-feeds.json', 'release-candidate.json')}
+        require(expected is not None and current == expected,
+                'Develop advanced with different feed configuration; start fresh preparation')
     require(not command('git', '-C', str(checkout), 'status', '--porcelain'),
             'Use a clean develop checkout for integration')
     for name in ('apk-feeds.json', 'release-candidate.json'):

@@ -1,0 +1,445 @@
+name: Prepare selected release
+run-name: Prepare ${{ inputs.channel }} release
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel (alpha and beta remain drafts)
+        type: choice
+        options: [alpha, beta, stable]
+        default: alpha
+        required: true
+      full-firmware:
+        description: Assemble full firmware using the selected updates and existing versions
+        type: boolean
+        default: false
+      release-all-components:
+        description: Check every component for changes (Platform selected separately)
+        type: boolean
+        default: false
+      platform:
+        description: Prepare Platform changes
+        type: boolean
+        default: false
+      approved-platform-major:
+        description: Optional owner-approved Platform major, for example 2.0.0
+        type: string
+        default: ''
+      force-rebuild:
+        description: Rebuild selected inputs for troubleshooting and verify unchanged identities
+        type: boolean
+        default: false
+      camera:
+        description: Check Camera for release changes
+        type: boolean
+        default: false
+      config:
+        description: Check Printer configurations for release changes
+        type: boolean
+        default: false
+      creality-bridge:
+        description: Check Creality Bridge for release changes
+        type: boolean
+        default: false
+      fluidd:
+        description: Check Fluidd for release changes
+        type: boolean
+        default: false
+      klipper:
+        description: Check Klipper for release changes
+        type: boolean
+        default: false
+      mainsail:
+        description: Check Mainsail for release changes
+        type: boolean
+        default: false
+      moonraker:
+        description: Check Moonraker for release changes
+        type: boolean
+        default: false
+      platform-services:
+        description: Check Platform Services for release changes
+        type: boolean
+        default: false
+      touchscreen:
+        description: Check Touchscreen for release changes
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: selected-release-preparation
+  cancel-in-progress: false
+jobs:
+  initialize:
+    name: Select the release and verify its existing feed
+    if: github.ref == 'refs/heads/main'
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      active: ${{ steps.request.outputs.active }}
+      plan: ${{ steps.request.outputs.plan }}
+      artifact-id: ${{ steps.restore.outputs.artifact-id || steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: develop
+          path: distribution
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
+          path: .release-tools
+          persist-credentials: false
+      - name: Restore the same request baseline on retry
+        id: restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          python3 -B packaging/workflow_checkpoint.py --name release-request-baseline \
+            --workflow prepare-selected-release.yml --destination baseline
+      - name: Authorize only the distribution request reference
+        if: steps.restore.outputs.restored != 'true'
+        id: root
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked
+          permission-contents: write
+      - name: Read approved feed artifacts and exact durable drafts
+        if: steps.restore.outputs.restored != 'true'
+        id: feed
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked-package-feed
+          permission-actions: read
+          permission-contents: write
+      - name: Preserve and verify the complete selection
+        id: request
+        env:
+          GH_TOKEN: ${{ steps.feed.outputs.token || github.token }}
+          ROOT_TOKEN: ${{ steps.root.outputs.token }}
+          PYTHONPATH: .release-tools/scripts
+          OPTIONS_JSON: ${{ toJSON(inputs) }}
+          RESTORED: ${{ steps.restore.outputs.restored }}
+        run: |
+          printf '%s\n' "$OPTIONS_JSON" > options.json
+          if [[ "$RESTORED" != true ]]; then
+            python3 -B packaging/release_request.py initialize --options options.json \
+              --projects .release-tools/config/projects.toml --checkout distribution
+          fi
+          GH_TOKEN=${{ github.token }} python3 -B packaging/release_request.py report --options options.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        id: upload
+        if: steps.restore.outputs.restored != 'true'
+        with:
+          name: release-request-baseline
+          path: |
+            baseline/baseline.json
+            baseline/apk-feed.tar.gz
+          if-no-files-found: error
+  start:
+    name: Prepare selected source repositories
+    needs: initialize
+    if: needs.initialize.outputs.active == 'true'
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/start-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    with:
+      request-json: ${{ needs.initialize.outputs.plan }}
+      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+  wait-1:
+    name: Wait for selected builds (1/4)
+    needs: start
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    with:
+      artifact-id: ${{ needs.start.outputs.artifact-id }}
+      repositories: ${{ needs.start.outputs.repositories }}
+      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+  wait-2:
+    name: Wait for selected builds (2/4)
+    needs: [start, wait-1]
+    if: needs.wait-1.outputs.ready != 'true' && needs.wait-1.result == 'success'
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    with:
+      artifact-id: ${{ needs.start.outputs.artifact-id }}
+      repositories: ${{ needs.start.outputs.repositories }}
+      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+  wait-3:
+    name: Wait for selected builds (3/4)
+    needs: [start, wait-2]
+    if: needs.wait-2.outputs.ready != 'true' && needs.wait-2.result == 'success'
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    with:
+      artifact-id: ${{ needs.start.outputs.artifact-id }}
+      repositories: ${{ needs.start.outputs.repositories }}
+      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+  wait-4:
+    name: Wait for selected builds (4/4)
+    needs: [start, wait-3]
+    if: needs.wait-3.outputs.ready != 'true' && needs.wait-3.result == 'success'
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    with:
+      artifact-id: ${{ needs.start.outputs.artifact-id }}
+      repositories: ${{ needs.start.outputs.repositories }}
+      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+  ready:
+    name: Require successful source preparation
+    needs: [initialize, start, wait-1, wait-2, wait-3, wait-4]
+    if: always() && needs.initialize.outputs.active == 'true' && needs.start.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Confirm all selected source runs completed
+        env:
+          READY: ${{ needs.wait-1.outputs.ready == 'true' || needs.wait-2.outputs.ready == 'true' || needs.wait-3.outputs.ready == 'true' || needs.wait-4.outputs.ready == 'true' }}
+        run: |
+          if [[ "$READY" != true ]]; then
+            echo 'Preparation failed or exceeded its bounded waits. Inspect the saved source run receipts and rerun this request.' >&2
+            exit 1
+          fi
+  collect:
+    name: Select changed versions and retain unchanged assets
+    needs: [initialize, start, ready]
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      artifact-id: ${{ steps.restore.outputs.artifact-id || steps.upload.outputs.artifact-id }}
+      no-op: ${{ steps.result.outputs.no-op }}
+      new-feed: ${{ steps.result.outputs.new-feed }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: develop
+          path: distribution
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
+          path: .release-tools
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.initialize.outputs.artifact-id }}
+          merge-multiple: true
+          path: baseline
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.start.outputs.artifact-id }}
+          merge-multiple: true
+          path: preparation
+      - name: Restore the exact selection and artifact IDs on retry
+        id: restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          python3 -B packaging/workflow_checkpoint.py --name selected-release \
+            --workflow prepare-selected-release.yml --destination selection
+      - name: Read selected preparation artifacts
+        if: steps.restore.outputs.restored != 'true' && needs.start.outputs.repositories != ''
+        id: sources
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: ${{ needs.start.outputs.repositories || 'k2-unlocked-platform' }}
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+      - name: Read exact feed snapshot tags and drafts
+        if: steps.restore.outputs.restored != 'true'
+        id: feed
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked-package-feed
+          permission-contents: write
+      - name: Resolve changes against the approved signed baseline
+        if: steps.restore.outputs.restored != 'true'
+        env:
+          GH_TOKEN: ${{ steps.sources.outputs.token || github.token }}
+          FEED_TOKEN: ${{ steps.feed.outputs.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          python3 -B packaging/release_request.py collect --projects .release-tools/config/projects.toml \
+            --checkout distribution --receipts preparation/preparation-receipts.json
+      - name: Record whether a feed or firmware release is needed
+        id: result
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          selection = json.loads(Path('selection/selection.json').read_text())
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('no-op=' + str(selection.get('no_op', False)).lower() + '\n')
+              output.write('new-feed=' + str(selection.get('new_feed', False)).lower() + '\n')
+          PYCODE
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: steps.restore.outputs.restored != 'true'
+        id: upload
+        with:
+          name: selected-release
+          path: selection/selection.json
+          if-no-files-found: error
+  finish-noop:
+    name: Finish unchanged release request
+    needs: [initialize, collect]
+    if: needs.collect.outputs.no-op == 'true'
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.initialize.outputs.artifact-id }}
+          merge-multiple: true
+          path: baseline
+      - name: Authorize cleanup of only the owned request reference
+        id: root
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked
+          permission-contents: write
+      - name: Finish without allocating versions, APKs, or releases
+        env:
+          ROOT_TOKEN: ${{ steps.root.outputs.token }}
+        run: |
+          python3 -B packaging/release_request.py finish-noop
+          echo 'The selected release inputs are unchanged. No release is needed.' >> "$GITHUB_STEP_SUMMARY"
+  handoff:
+    name: Start dependency review or reuse the signed feed
+    needs: [initialize, collect]
+    if: needs.collect.outputs.no-op != 'true'
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
+          path: .release-tools
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.collect.outputs.artifact-id }}
+          merge-multiple: true
+          path: selection
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: needs.collect.outputs.new-feed != 'true'
+        with:
+          artifact-ids: ${{ needs.initialize.outputs.artifact-id }}
+          merge-multiple: true
+          path: baseline
+      - name: Restore any already selected signed-feed relay
+        if: needs.collect.outputs.new-feed != 'true'
+        id: relay
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          python3 -B packaging/workflow_checkpoint.py --name reused-signed-feed \
+            --workflow prepare-selected-release.yml --destination relay
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: needs.collect.outputs.new-feed != 'true' && steps.relay.outputs.restored != 'true'
+        id: relay-upload
+        with:
+          name: reused-signed-feed
+          path: baseline/apk-feed.tar.gz
+          if-no-files-found: error
+      - name: Select the exact downstream workflow and complete request
+        id: target
+        env:
+          NEW_FEED: ${{ needs.collect.outputs.new-feed }}
+          RELAY_ARTIFACT_ID: ${{ steps.relay.outputs.artifact-id || steps.relay-upload.outputs.artifact-id }}
+          RELAY_ARTIFACT_DIGEST: ${{ steps.relay.outputs.artifact-digest || steps.relay-upload.outputs.artifact-digest }}
+        run: |
+          if [[ "$NEW_FEED" != true ]]; then
+            python3 -B packaging/release_request.py relay
+          fi
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          feed = os.environ['NEW_FEED'] == 'true'
+          path = Path('selection/selection.json' if feed else 'candidate.json')
+          value = {('selection-json' if feed else 'candidate-json'): json.dumps(json.loads(path.read_text()), sort_keys=True, separators=(',', ':'))}
+          Path('workflow-inputs.json').write_text(json.dumps(value))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('repository=carmanspb/' + ('k2-unlocked-package-feed' if feed else 'k2-unlocked') + '\n')
+              output.write('name=' + ('k2-unlocked-package-feed' if feed else 'k2-unlocked') + '\n')
+              output.write('workflow=' + ('prepare-release.yml' if feed else 'propose-release-candidate.yml') + '\n')
+          PYCODE
+      - name: Restore the exact dispatch receipt or reject an ambiguous retry
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: .release-tools/scripts
+          TARGET_REPOSITORY: ${{ steps.target.outputs.repository }}
+          TARGET_WORKFLOW: ${{ steps.target.outputs.workflow }}
+        run: python3 -B packaging/release_dispatch.py
+      - name: Preserve intent before any downstream mutation
+        if: steps.previous.outputs.saved-intent != 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-dispatch-intent
+          path: dispatch-intent/intent.json
+          if-no-files-found: error
+      - name: Authorize only the selected downstream workflow dispatch
+        id: dispatch-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: ${{ steps.target.outputs.name }}
+          permission-actions: write
+      - name: Start or resume the exact selected preparation
+        id: dispatch
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@2e2354f893860d8199de991183cb948a221d7394
+        with:
+          repository: ${{ steps.target.outputs.repository }}
+          workflow: ${{ steps.target.outputs.workflow }}
+          ref: main
+          inputs-json: ${{ steps.previous.outputs.inputs }}
+          existing-receipt-json: ${{ steps.previous.outputs.previous }}
+          token: ${{ steps.dispatch-token.outputs.token }}
+      - name: Report the next action without waiting for manual approval
+        env:
+          NEXT_URL: ${{ steps.dispatch.outputs.url }}
+          NEW_FEED: ${{ needs.collect.outputs.new-feed }}
+        run: |
+          if [[ "$NEW_FEED" == true ]]; then
+            printf 'Review the resolved dependency map before approving APK generation: %s\n' "$NEXT_URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'The signed feed is unchanged. Review the firmware integration proposal after this run: %s\n' "$NEXT_URL" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,0 +1,17 @@
+{
+  "channel": "stable",
+  "approved-platform-major": "",
+  "release-all-components": false,
+  "platform": false,
+  "full-firmware": false,
+  "force-rebuild": false,
+  "camera": false,
+  "config": false,
+  "creality-bridge": false,
+  "fluidd": true,
+  "klipper": false,
+  "mainsail": false,
+  "moonraker": false,
+  "platform-services": false,
+  "touchscreen": false
+}
