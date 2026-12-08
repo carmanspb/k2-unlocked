@@ -108,3 +108,6 @@ workflows, close its pending integration/promotion PRs, and inspect its saved
 receipts before removing its `repo/release-request-<run-id>` reference. Already
 created draft Releases and assets remain available for review; cancellation does
 not silently delete them. A completed request cannot reopen an integration PR.
+
+Use [Validate coordinated releases](release-test-run.md) for the staged test run
+and the expected build, reuse, approval, and publication evidence.
