@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import zipfile
 from pathlib import Path
 import sys
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -80,7 +81,11 @@ class FinalizationCheckpointTests(unittest.TestCase):
             self.assertFalse(any(method == 'DELETE' for method, _, _ in self.writes))
 
     def test_complete_removes_only_the_owned_lease_after_audit_marker(self):
-        with patch.object(state, 'api', side_effect=self.api):
+        def delete(name, expected):
+            self.assertEqual(self.refs[name], expected)
+            del self.refs[name]
+            self.writes.append(('DELETE', name, None))
+        with patch.object(state, 'api', side_effect=self.api), patch.object(state, 'delete_owned_lease', side_effect=delete):
             state.complete(self.plan)
         self.assertNotIn('heads/repo/release-request-123', self.refs)
         self.assertEqual(self.refs['heads/repo/release-finalized-123'], 'b' * 40)
@@ -142,3 +147,32 @@ class FinalizationCheckpointTests(unittest.TestCase):
         with patch.object(state, 'api', return_value=None) as api:
             self.assertFalse(state.checkpoint_active({'request_id': 123}))
             api.assert_called_once_with('git/ref/heads/repo/release-request-123', missing=True)
+
+    def test_atomic_cleanup_cannot_delete_a_concurrently_reassigned_lease(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            remote, source = root / 'remote.git', root / 'source'
+            subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True)
+            subprocess.run(['git', 'init', '-q', str(source)], check=True)
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(source), *args], text=True).strip()
+            git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'first')
+            previous = git('rev-parse', 'HEAD')
+            reference = 'heads/repo/release-request-123'
+            git('push', '-q', str(remote), 'HEAD:refs/' + reference)
+            git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'new owner')
+            current = git('rev-parse', 'HEAD')
+            git('push', '-q', str(remote), 'HEAD:refs/' + reference)
+            with patch.dict('os.environ', CONTROL_TOKEN='local-test-token'):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    state.delete_owned_lease(reference, previous, remote=str(remote))
+                self.assertTrue(git('ls-remote', str(remote), 'refs/' + reference).startswith(current))
+                state.delete_owned_lease(reference, current, remote=str(remote))
+                self.assertEqual(git('ls-remote', str(remote), 'refs/' + reference), '')
+
+    def test_atomic_cleanup_cannot_target_source_branches_or_accept_a_non_exact_sha(self):
+        for reference, source in [('refs/heads/main', 'a' * 40),
+                                  ('heads/repo/release-request-123', 'main')]:
+            with patch.object(state.subprocess, 'run') as write, self.assertRaises(ValueError):
+                state.delete_owned_ref(state.REPOSITORY, reference, source, 'local-test-token')
+            write.assert_not_called()
