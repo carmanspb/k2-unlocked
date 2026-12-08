@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 6ceb328b8baa83a37a4b6d212ef595a1a82d6b78
+          ref: d2333f249b9cee0496c77f413145a5900e3bce7b
           path: .release-tools
           persist-credentials: false
       - name: Check out the native workflow dispatcher
@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: f374d3c72a81cfdbc0ee48fad91488da5262944b
+          ref: 5f2e6cdbf1dabf8a3fe4265a82ba419863926e87
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false
@@ -57,7 +57,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 7b96bb976d7ed94a1681c455edb783b50dc4fd5e
+          ref: 296bc030e19919113b84bcf3ad1d2a4da8de47fd
           path: .notes-tools
           persist-credentials: false
       - name: Make the same renderer available to the Platform publisher
