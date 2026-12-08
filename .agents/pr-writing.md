@@ -59,16 +59,36 @@ classification, write the title so a printer owner can understand what changed
 without opening the PR. Name the affected feature or behavior and, when it
 helps explain the change, state the benefit or the condition that triggers it.
 
-Start with a past-tense verb and aim for 72 characters or fewer. Put category
-information in the PR label and keep issue references, release versions, and
-implementation details in the PR body.
+Use a Conventional Commit title such as `fix(camera): Restore preview after
+reconnecting`. Use an optional component scope and keep the description
+understandable to a printer owner. Aim for 72 characters or fewer. Keep issue
+references and release versions in the PR body.
 
-| Technical change | Release-ready title |
-| --- | --- |
-| Changed camera reconnect handling | Restored camera preview after reconnecting |
-| Added a CFS slot display | Added CFS slot previews before selecting filament |
-| Reduced streaming buffer allocations | Reduced memory usage during camera streaming |
-| Improved JSON parse error handling | Added clearer errors for invalid configuration files |
+| Prefix | Version signal | Use |
+| --- | --- | --- |
+| `feat:` | Minor | New functionality |
+| `fix:` | Patch | Bug fixes |
+| `perf:`, `build:`, `refactor:`, `chore:` | Patch | Other shipped changes |
+| `docs:`, `ci:`, `test:`, `style:` | Path-dependent | Documentation and internal work |
+| A type or scope followed by `!` | Major | Breaking changes |
+
+Use `build:` when build or dependency work changes shipped payloads. The
+calculator uses payload paths to exclude documentation-only changes. Any
+commit that changes relevant build inputs can select a patch, regardless of
+its type. Breaking markers take precedence over internal prefixes. Keep the existing primary label for the approved
+release notes category. A breaking change also needs a `BREAKING CHANGE:`
+footer explaining the upgrade action in the commit body.
+
+Squash feature PRs into `develop` with the PR title as the commit subject and
+the relevant PR description in the body. Promote `develop` to `main` with a
+merge commit so the original version signals remain in history. Use
+`chore: promote develop to main` and `skip-changelog` for promotion PRs.
+Respect a fork's upstream synchronization requirements.
+
+The shared notes renderer removes the prefix for user-facing entries. Existing
+historical PRs and commits keep their original names. Each repository starts
+semantic versioning at an owner-selected baseline. Kernel versions stay in
+`kernel/VERSION`. Platform major changes require explicit owner selection.
 
 Before publishing or handing off the PR, check the title against the final
 diff and primary label. Update the title if the outcome changes during review.
