@@ -267,8 +267,10 @@ def initialize(options, projects, checkout, output, stable_checkout):
     output.mkdir(parents=True)
     bundle = read_previous(previous, output / 'apk-feed.tar.gz')
     with tempfile.TemporaryDirectory() as directory:
-        manifest = apk_feed.unpack(bundle, Path(directory), apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
-        apk_feed.verify_signatures(Path(directory), manifest, registry['signing_key_sha256'])
+        verified = Path(directory) / 'verified'
+        manifest = apk_feed.unpack(bundle, verified, apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
+        require(set(manifest['packages']) == apk_feed.EXPECTED_PACKAGES, 'Approved feed lacks the complete package inventory')
+        apk_feed.verify_signatures(verified, manifest, registry['signing_key_sha256'])
     baseline_platform = candidate['platform'] if candidate and candidate['feed']['release_tag'] == previous['release_tag'] else {
         'version': manifest['platform_version'], 'release_tag': manifest['platform_release']}
     baseline = {'plan': plan, 'manifest': manifest, 'platform': baseline_platform,

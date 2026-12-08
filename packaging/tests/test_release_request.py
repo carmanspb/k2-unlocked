@@ -234,3 +234,56 @@ class RequestCleanupTests(unittest.TestCase):
                 patch.object(coordinator, 'delete_owned_ref') as delete, self.assertRaisesRegex(ValueError, 'changed request'):
             coordinator.finish_noop({'request_id': 123, 'workflow_commit': 'a' * 40})
         delete.assert_not_called()
+
+
+class InitialBaselineTests(unittest.TestCase):
+    def bundle(self, root):
+        import io
+        import tarfile
+        import hashlib
+        key = coordinator.apk_feed.PUBLIC_KEY.read_bytes()
+        digest = lambda value: hashlib.sha256(value).hexdigest()
+        files = {'keys/k2-unlocked.rsa.pub': key, 'armv7/Packages.adb': b'index'}
+        packages = {}
+        for name in coordinator.apk_feed.EXPECTED_PACKAGES:
+            asset = name + '-1.0.0-r0.apk'
+            payload = ('fixture:' + name).encode()
+            files['armv7/' + asset] = payload
+            packages[name] = {'asset': asset, 'sha256': digest(payload)}
+        value = {'schema_version': 1, 'platform_version': '1.0.0', 'platform_release': 'v1.0.0',
+                 'architecture': 'armv7', 'signed': True, 'signing_key_sha256': digest(key),
+                 'index_sha256': digest(b'index'), 'packages': packages}
+        files['manifest.json'] = json.dumps(value).encode()
+        bundle = root / 'signed-fixture.tar.gz'
+        with tarfile.open(bundle, 'w:gz') as archive:
+            for name, payload in files.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(payload)
+                archive.addfile(member, io.BytesIO(payload))
+        return bundle, value
+
+    def test_first_request_unpacks_a_real_bundle_before_acquiring_the_request(self):
+        import shutil
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, manifest = self.bundle(root)
+            registry = {'schema_version': 1, 'signing_key_sha256': manifest['signing_key_sha256'],
+                        'channels': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': coordinator.apk_feed.digest(bundle)}}}
+            for branch in ['main', 'develop']:
+                config = root / branch / 'config'
+                config.mkdir(parents=True)
+                (config / 'apk-feeds.json').write_text(json.dumps(registry))
+            reader = SimpleNamespace(read_previous=lambda prior, target: Path(shutil.copyfile(bundle, target)))
+            with patch.dict(sys.modules, {'read_previous_feed': reader}), \
+                    patch.dict(coordinator.os.environ, {'GITHUB_RUN_ID': '123', 'GITHUB_SHA': 'a' * 40}), \
+                    patch.object(coordinator.apk_feed, 'verify_signatures') as signatures, \
+                    patch.object(coordinator, 'previous_firmware', return_value=None), \
+                    patch.object(coordinator, 'acquire_request') as acquire:
+                coordinator.initialize(options(fluidd=True), PROJECTS, root / 'develop', root / 'baseline', root / 'main')
+            signatures.assert_called_once()
+            acquire.assert_called_once()
+            saved = json.loads((root / 'baseline/baseline.json').read_text())
+            self.assertEqual(saved['manifest'], manifest)
+            self.assertEqual(saved['plan']['components'], [FLUIDD])
+            self.assertEqual((root / 'baseline/apk-feed.tar.gz').read_bytes(), bundle.read_bytes())
