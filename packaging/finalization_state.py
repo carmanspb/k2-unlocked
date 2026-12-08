@@ -8,6 +8,8 @@ import re
 import subprocess
 import zipfile
 
+from release_request_lock import delete_owned_ref
+
 REPOSITORY = 'carmanspb/k2-unlocked'
 WORKFLOW = '.github/workflows/finalize-release.yml'
 CHECKPOINT = re.compile(r'refs/heads/repo/release-finalization-([1-9][0-9]*)/a-([1-9][0-9]*)-([1-9][0-9]*)/p-([0-9a-f]{40}|none)/n-([1-9][0-9]*)-([1-9][0-9]*)')
@@ -146,6 +148,10 @@ def verify_plan(plan, notes, checkpoint):
         raise ValueError('Persisted plan differs from its immutable assembly checkpoint')
 
 
+def delete_owned_lease(name, expected, *, remote=None):
+    delete_owned_ref(REPOSITORY, name, expected, os.environ['CONTROL_TOKEN'], remote=remote)
+
+
 def complete(plan):
     owner = request(plan['selection'])
     name = lease(plan['selection'])
@@ -161,4 +167,4 @@ def complete(plan):
     # Recheck ownership after creating the audit marker, immediately before deletion.
     if lease(plan['selection']) != name:
         raise ValueError('Release request lease changed before cleanup')
-    api('git/refs/' + name, method='DELETE', control=True)
+    delete_owned_lease(name, owner['workflow_commit'])
