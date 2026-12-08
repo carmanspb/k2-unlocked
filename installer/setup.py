@@ -16,6 +16,7 @@ import zipfile
 
 REPOSITORY = 'carmanspb/k2-unlocked'
 LATEST = 'https://api.github.com/repos/' + REPOSITORY + '/releases/latest'
+DEFAULT_DIRECTORY = Path('/mnt/UDISK/k2-unlocked/firmware')
 MAX_BYTES = 512 * 1024 * 1024
 REQUIRED = {'boot.img', 'rootfs.ext4', 'manifest.json', 'k2-install.py', 'k2-switch.py', 'README.md'}
 
@@ -136,12 +137,16 @@ def prepare(destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--directory', type=Path, default=Path('firmware'))
+    parser.add_argument('--directory', type=Path, default=None)
     args = parser.parse_args()
     try:
         require(os.geteuid() == 0, 'Run setup from a root SSH session on the printer.')
         os.umask(0o077)
-        prepare(args.directory)
+        destination = args.directory
+        if destination is None:
+            destination = DEFAULT_DIRECTORY
+            destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        prepare(destination)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         parser.exit(1, 'Setup stopped: ' + str(error) + '\n')
 

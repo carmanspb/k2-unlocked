@@ -35,6 +35,17 @@ class OwnerSetup(unittest.TestCase):
                 archive.writestr(*extra)
         return data.getvalue()
 
+    def test_default_staging_uses_data_partition_from_any_working_directory(self):
+        self.assertEqual(SETUP['DEFAULT_DIRECTORY'], Path('/mnt/UDISK/k2-unlocked/firmware'))
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'data' / 'firmware'
+            with patch.dict(SETUP['main'].__globals__, DEFAULT_DIRECTORY=destination), \
+                    patch('sys.argv', ['setup.py']), patch('os.geteuid', return_value=0), \
+                    patch('os.umask'), patch.dict(SETUP['main'].__globals__, prepare=lambda path: self.assertEqual(path, destination)):
+                SETUP['main']()
+            self.assertEqual(destination.parent.stat().st_mode & 0o777, 0o700)
+            self.assertFalse(destination.exists())
+
     def test_only_public_stable_releases_are_accepted(self):
         self.assertEqual(SETUP['stable_assets'](self.release())[0], 'v1.2.3')
         for change in (dict(draft=True), dict(prerelease=True), dict(tag_name='v1.2.3-alpha.1'),
