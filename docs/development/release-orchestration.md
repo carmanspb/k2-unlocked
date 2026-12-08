@@ -16,7 +16,9 @@ settings have been deployed.
 - Configure Package Feed's `release-dependencies` environment with the dependency
   reviewers, and its `package-signing` environment with the signing key.
 - Set the initial migration versions and create/protect the required `develop`
-  and `main` branches. Preserve the fork repositories' upstream branches.
+  and `main` branches. An initial develop branch can start at its approved main
+  commit without a dummy source commit; subsequent stable source promotions use
+  reviewed develop-to-main PRs. Preserve the fork repositories' upstream branches.
 - Keep an approved, checksum-pinned feed in `config/apk-feeds.json` and its
   signing key pin. Stable preparation needs a stable package combination;
   a prerelease migration baseline cannot become stable merely by changing the

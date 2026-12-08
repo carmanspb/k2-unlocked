@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 9ca9b95e62bd0e40d972d1f5b305c5d5c99095f4
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
           path: .release-tools
           persist-credentials: false
       - name: Authorize exact preparation artifact reads

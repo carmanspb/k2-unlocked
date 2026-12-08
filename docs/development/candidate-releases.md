@@ -31,8 +31,9 @@ path, run ID, artifact ID, and ZIP SHA-256. A separate `workflow_commit` identif
 the workflow revision when stable preparation builds its verified develop
 promotion source. The shared retrieval helper checks the workflow outcome, source
 ancestry, artifact identity, archive paths, and checksums. Newly selected source
-artifacts also record the successful run attempt and emitting job. A later
-failed rerun cannot replace those frozen successful inputs. Main proposal
+artifacts also record the successful run attempt. Retrieval verifies the
+artifact's successful emitting job in that attempt. A later failed rerun cannot
+replace those frozen successful inputs. Main proposal
 checkpoints retain their verified input artifact across proposal retries.
 
 ## Configure preparation access
