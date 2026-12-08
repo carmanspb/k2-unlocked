@@ -60,8 +60,11 @@ class FinalizerTests(unittest.TestCase):
 
     def test_release_writes_require_checkpoint_and_owned_active_lease(self):
         self.finalizer.write(self.plan, self.notes)
-        with patch.object(finalize.state, 'find', return_value=None), self.assertRaisesRegex(ValueError, 'persisted checkpoint'):
+        with (patch.object(finalize.state, 'find', return_value=None),
+              patch.object(finalize.state, 'lease') as lease,
+              self.assertRaisesRegex(ValueError, 'persisted checkpoint')):
             self.finalizer.components()
+        lease.assert_not_called()
         self.publisher.verify.assert_not_called()
         self.publisher.publish.assert_not_called()
 
