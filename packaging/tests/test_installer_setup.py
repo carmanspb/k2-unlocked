@@ -36,7 +36,7 @@ class OwnerSetup(unittest.TestCase):
         return data.getvalue()
 
     def test_default_staging_uses_data_partition_from_any_working_directory(self):
-        self.assertEqual(SETUP['DEFAULT_DIRECTORY'], Path('/mnt/UDISK/k2-unlocked/firmware'))
+        self.assertEqual(SETUP['DEFAULT_DIRECTORY'], Path('/mnt/UDISK/k2-unlocked/installation/package'))
         with tempfile.TemporaryDirectory() as folder:
             destination = Path(folder) / 'data' / 'firmware'
             with patch.dict(SETUP['main'].__globals__, DEFAULT_DIRECTORY=destination), \

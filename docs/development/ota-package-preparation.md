@@ -117,6 +117,24 @@ operation automatically clears recognized consumed one-time handlers. It doesn't
 up or restore the overwritten inactive pair. The Compatibility Check retains
 its separate diagnostic backup and restoration requirements.
 
+The manual package also includes standalone `k2-cleanup.py`. Platform tools
+must export `cleanup_source` and the installer inventory module; assembly
+requires these inputs instead of silently omitting the cleanup command.
+The installer deploys the switcher and cleanup tool under
+`/mnt/UDISK/.k2-unlocked/tools/`.
+
+Owner setup keeps its launcher, downloaded package, and transient extraction
+workspaces under `/mnt/UDISK/k2-unlocked/installation/`. The installer records
+an owned-file inventory and the target slot before writing firmware, then marks
+the receipt installed after payload verification. No startup service deletes
+the download. The owner runs cleanup after accepting and normally booting the
+installed default, or explicitly discards a trial after returning to the original
+default. Cleanup preserves persistent data and refuses pending recovery or updates.
+
+See [Remove installation files](../user-guide/install.md#remove-installation-files)
+for the owner commands and the [Platform installation-file lifecycle](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/docs/development/installation-files.md)
+for inventory, locking, and interruption handling.
+
 **First installation over Creality:** the installer must work with the existing hardware layout and preserve protected storage. Establish the K2 Unlocked runtime from its complete platform image; snapshot any shared configuration before migration. Do not depend on leftover stock services or silently erase the shared overlay to get a clean boot.
 
 **Separate signed maintenance updates:** select only distribution-approved compatible versions. A single update coordinator handles staging, idle-state checks, activation and health checks for all interfaces. Full OS updates use the inactive slot. Partial component updates need versioned installations and their own recoverable activation; they must remain compatible with the retained OS/configuration combination. Keep the previous working release until success is confirmed.

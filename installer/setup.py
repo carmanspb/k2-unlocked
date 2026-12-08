@@ -2,6 +2,7 @@
 """Download and unpack the latest public stable K2 Unlocked firmware."""
 import argparse
 import hashlib
+import fcntl
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -16,9 +17,9 @@ import zipfile
 
 REPOSITORY = 'carmanspb/k2-unlocked'
 LATEST = 'https://api.github.com/repos/' + REPOSITORY + '/releases/latest'
-DEFAULT_DIRECTORY = Path('/mnt/UDISK/k2-unlocked/firmware')
+DEFAULT_DIRECTORY = Path('/mnt/UDISK/k2-unlocked/installation/package')
 MAX_BYTES = 512 * 1024 * 1024
-REQUIRED = {'boot.img', 'rootfs.ext4', 'manifest.json', 'k2-install.py', 'k2-switch.py', 'README.md'}
+REQUIRED = {'boot.img', 'rootfs.ext4', 'manifest.json', 'k2-install.py', 'k2-switch.py', 'k2-cleanup.py', 'README.md'}
 
 
 def require(condition, message):
@@ -112,8 +113,19 @@ def prepare(destination):
     parent = destination.parent.resolve(strict=True)
     require(parent.is_dir(), 'The download destination must have an existing parent folder.')
     destination = parent / destination.name
-    with tempfile.TemporaryDirectory(prefix='.k2-download-', dir=parent) as temporary:
+    with tempfile.TemporaryDirectory(prefix='.download-', dir=parent) as temporary:
         scratch = Path(temporary)
+        marker = scratch / '.download-owner'
+        with marker.open('xb') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(b'k2-unlocked-install-download-v1\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        descriptor = os.open(scratch, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
         metadata = scratch / 'release.json'
         try:
             fetch(LATEST, metadata, 1024 * 1024)
@@ -146,7 +158,12 @@ def main():
         if destination is None:
             destination = DEFAULT_DIRECTORY
             destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        prepare(destination)
+        descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            prepare(destination)
+        finally:
+            os.close(descriptor)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         parser.exit(1, 'Setup stopped: ' + str(error) + '\n')
 
