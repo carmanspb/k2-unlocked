@@ -137,3 +137,8 @@ class FinalizationCheckpointTests(unittest.TestCase):
             plan, notes = state.load(checkpoint, Path(folder), transport)
             self.assertEqual(plan, self.plan)
             self.assertEqual(notes, b'notes')
+
+    def test_completed_checkpoint_does_not_require_an_artifact_lookup(self):
+        with patch.object(state, 'api', return_value=None) as api:
+            self.assertFalse(state.checkpoint_active({'request_id': 123}))
+            api.assert_called_once_with('git/ref/heads/repo/release-request-123', missing=True)

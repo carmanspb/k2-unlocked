@@ -151,6 +151,8 @@ class Finalizer:
             return None
         candidate, checksum, checkpoint, promotion = selected
         if checkpoint is not None:
+            if not state.checkpoint_active(checkpoint):
+                return None
             plan, notes = state.load(checkpoint, self.work, self.transport)
             if state.lease(plan['selection']) is None:
                 return None
