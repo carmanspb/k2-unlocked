@@ -13,12 +13,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
+    environment: release-orchestration
     name: Verify signed candidate inputs before integration
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-id: ${{ steps.restore.outputs.artifact-id || steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: c0d5b2c0222856db7c44f70c3baa69cbe6d5bb42
+          ref: 6db4f74b1cdb4fdb073e4e8851df1df87567f452
           path: .release-tools
           persist-credentials: false
       - name: Authorize exact preparation artifact reads
@@ -42,12 +43,35 @@ jobs:
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: |
+            k2-unlocked
             k2-unlocked-platform
             k2-unlocked-package-feed
           permission-actions: read
           permission-contents: read
           permission-pull-requests: read
+      - name: Restore the immutable verified proposal on retry
+        id: restore
+        env:
+          GH_TOKEN: ${{ steps.candidate-token.outputs.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          python3 -B packaging/workflow_checkpoint.py --name verified-release-proposal \
+            --workflow propose-release-candidate.yml --destination verified-proposal
+      - name: Verify restored proposal matches the complete original request
+        if: steps.restore.outputs.restored == 'true'
+        env:
+          CANDIDATE_JSON: ${{ inputs.candidate-json }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          candidate = json.loads(Path('verified-proposal/release-candidate.json').read_text())
+          candidate.pop('prepared_inputs')
+          if candidate != json.loads(os.environ['CANDIDATE_JSON']):
+              raise ValueError('The restored proposal differs from the complete requested selection')
+          PYCODE
       - name: Verify candidate provenance, signatures, and Platform inputs
+        if: steps.restore.outputs.restored != 'true'
         env:
           GH_TOKEN: ${{ steps.candidate-token.outputs.token }}
           PYTHONPATH: .release-tools/scripts
@@ -57,13 +81,45 @@ jobs:
           python3 -B packaging/propose_release_candidate.py verify \
             --candidate "$RUNNER_TEMP/candidate.json" --registry distribution/config/apk-feeds.json \
             --base-commit "$(git -C distribution rev-parse HEAD)" --output verified-proposal
+      - name: Preserve the verified assembly payloads for read-only develop builds
+        if: steps.restore.outputs.restored != 'true'
+        id: inputs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: candidate-assembly-inputs
+          path: verified-proposal/prepared-inputs
+          if-no-files-found: error
+          overwrite: true # An orphan is replaceable only before the proposal checkpoint exists.
+      - name: Bind the proposal to its immutable assembly input artifact
+        if: steps.restore.outputs.restored != 'true'
+        env:
+          INPUT_ARTIFACT_ID: ${{ steps.inputs.outputs.artifact-id }}
+          INPUT_ARTIFACT_DIGEST: ${{ steps.inputs.outputs.artifact-digest }}
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          from propose_release_candidate import bind_prepared_inputs
+          bind_prepared_inputs(Path('verified-proposal'), {
+              'repository': os.environ['GITHUB_REPOSITORY'], 'branch': 'main',
+              'workflow': '.github/workflows/propose-release-candidate.yml',
+              'source_commit': os.environ['GITHUB_SHA'], 'workflow_commit': os.environ['GITHUB_SHA'],
+              'run_id': int(os.environ['GITHUB_RUN_ID']), 'artifact_id': int(os.environ['INPUT_ARTIFACT_ID']),
+              'sha256': os.environ['INPUT_ARTIFACT_DIGEST'].removeprefix('sha256:')})
+          PYCODE
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: steps.restore.outputs.restored != 'true'
         id: upload
         with:
           name: verified-release-proposal
-          path: verified-proposal
+          path: |
+            verified-proposal/apk-feeds.json
+            verified-proposal/release-candidate.json
+            verified-proposal/verification.json
           if-no-files-found: error
   propose:
+    environment: release-orchestration
     name: Open the develop integration PR
     needs: verify
     runs-on: ubuntu-24.04

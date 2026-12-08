@@ -39,7 +39,8 @@ def platform_inputs(selection, destination, transport, channel):
         fetch = lambda name, checksum: fetch_asset(PLATFORM, selection['release_tag'], record, name, destination, checksum)
     else:
         source = selection['source']
-        branch = 'main' if channel == 'stable' else 'develop'
+        require(channel != 'stable' or '-' not in version, 'Stable firmware requires a stable Platform')
+        branch = 'develop' if '-' in version else 'main'
         require(source['branch'] == branch and source['workflow'] == PREPARE_WORKFLOW,
                 'Platform candidate must use the preparation workflow on the selected channel branch')
         revision = source['source_commit']
@@ -86,8 +87,44 @@ def candidate_version(candidate, *, required=True):
     return version
 
 
+def staged_inputs(candidate, destination, output, transport):
+    source = candidate['prepared_inputs']
+    require(source['repository'] == 'carmanspb/k2-unlocked'
+            and source['workflow'] == '.github/workflows/propose-release-candidate.yml',
+            'Use the trusted main proposal input artifact')
+    require(not destination.exists() and not output.exists(), 'Use fresh assembly input paths')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as work:
+        root = Path(work)
+        archive_path = transport.download_candidate(source, {'repository': 'carmanspb/k2-unlocked'},
+            root / 'prepared.zip', control_policy=transport.ROOT_PREPARED_INPUTS, wait_timeout=180)
+        with zipfile.ZipFile(archive_path) as archive:
+            files = transport.members(archive)
+            request = transport.read_json(archive, files, 'candidate-request.json')
+            expected = {key: value for key, value in candidate.items() if key != 'prepared_inputs'}
+            require(request == expected, 'Staged inputs differ from the reviewed candidate selection')
+            manifest = transport.read_json(archive, files, 'assembly-inputs.json')
+            require(manifest.get('schema') == 2 and set(manifest.get('artifacts', {})) ==
+                    {'platform', 'kernel', 'platform-tools', 'apk-feed'}, 'Expected complete staged APK assembly inputs')
+            staging = root / 'artifacts'
+            staging.mkdir()
+            for item in manifest['artifacts'].values():
+                name = item['filename']
+                require(isinstance(name, str) and Path(name).name == name and name not in {'', '.', '..'},
+                        'Use simple staged input filenames')
+                extract(archive, files, name, staging, item['sha256'])
+        verify(manifest, staging)
+        staging.rename(destination)
+    with output.open('x') as stream:
+        json.dump(manifest, stream, indent=2, sort_keys=True)
+        stream.write('\n')
+    return manifest
+
+
 def prepare(candidate, destination, output, transport, *, registry=None):
     candidate_version(candidate, required=False)
+    if 'prepared_inputs' in candidate:
+        return staged_inputs(candidate, destination, output, transport)
     channel = candidate['channel']
     require(not output.exists(), 'Candidate input manifest already exists')
     registry = registry if registry is not None else apk_feed.load_registry()
@@ -104,13 +141,23 @@ def prepare(candidate, destination, output, transport, *, registry=None):
         staging.mkdir()
         artifacts = platform_inputs(candidate['platform'], staging, transport, channel)
         source = candidate['feed']['source']
-        require(source['workflow'] == PREPARE_WORKFLOW, 'Use the verified feed preparation workflow')
-        archive_path = transport.download_candidate(source, {'repository': apk_feed.FEED_REPOSITORY},
-                                                    Path(work) / 'feed.zip')
+        expected_workflow = '.github/workflows/prepare-selected-release.yml' if source.get('repository') == 'carmanspb/k2-unlocked' else PREPARE_WORKFLOW
+        require(source['workflow'] == expected_workflow, 'Use the verified feed preparation workflow')
+        arguments = {}
+        repository = apk_feed.FEED_REPOSITORY
+        if source.get('repository') == 'carmanspb/k2-unlocked':
+            context = candidate.get('orchestration', {})
+            require(source['run_id'] == context.get('request_id')
+                    and source['source_commit'] == source.get('workflow_commit') == context.get('workflow_commit'),
+                    'Root feed relay differs from this coordinated release request')
+            repository = 'carmanspb/k2-unlocked'
+            arguments = {'control_policy': transport.ROOT_SIGNED_FEED_RELAY, 'wait_timeout': 180}
+        archive_path = transport.download_candidate(source, {'repository': repository},
+                                                    Path(work) / 'feed.zip', **arguments)
         with zipfile.ZipFile(archive_path) as archive:
             files = transport.members(archive)
             extract(archive, files, 'apk-feed.tar.gz', staging, entry['sha256'])
-        artifacts['apk-feed'] = {'repository': apk_feed.FEED_REPOSITORY, 'branch': source['branch'],
+        artifacts['apk-feed'] = {'repository': repository, 'branch': source['branch'],
                                  'revision': source['source_commit'], 'filename': 'apk-feed.tar.gz',
                                  'sha256': entry['sha256']}
         manifest = {'schema': 2, 'artifacts': artifacts}

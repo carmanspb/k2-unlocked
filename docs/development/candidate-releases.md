@@ -21,6 +21,7 @@ selection records these fields.
 | `feed.release_tag` | Proposed feed snapshot selected in the APK registry |
 | `feed.bundle_sha256` | Signed feed bundle checksum matching the registry |
 | `feed.source` | Verified Package Feed preparation run and artifact descriptor |
+| `prepared_inputs` | Immutable artifact from the trusted main proposal containing all verified assembly inputs |
 | `orchestration` | Coordinator run ID and workflow commit for an active release request |
 
 Each artifact descriptor records its repository, branch, source commit, workflow
@@ -33,7 +34,9 @@ ancestry, artifact identity, archive paths, and checksums.
 
 Install the release GitHub App for the distribution, Platform, and Package Feed.
 Set `K2_RELEASE_APP_ID` as a repository variable and
-`K2_RELEASE_APP_PRIVATE_KEY` as a repository secret. Candidate verification needs
+`K2_RELEASE_APP_PRIVATE_KEY` as an environment secret in
+`release-orchestration`. Restrict that environment to protected `main`; it needs
+no routine reviewer because dependency approval has its own environment. Candidate verification needs
 Actions, contents, and pull request read access on Platform and Feed. The
 separate PR job requests contents and pull request write access only on the
 distribution. Its App-authenticated push allows normal PR checks and the
@@ -44,8 +47,13 @@ complete package inventory, APK signatures, selected channel, and Platform
 rootfs before requesting write access. It preserves the approved public key
 and rejects a feed snapshot rollback. An identical pending proposal is reused;
 a different pending candidate or legacy feed approval PR blocks another.
-If develop advances between verification and PR creation, rerun preparation to
-verify against its new head.
+The proposal preserves the verified payloads as `candidate-assembly-inputs`
+and records their immutable artifact descriptor in the integration PR. Develop
+assembly downloads this distribution-owned artifact with its read-only Actions
+token, without the cross-repository App key. Retries restore the verified proposal
+checkpoint and retain the same input artifact IDs. A develop advance that changes
+either feed configuration file requires fresh preparation; unrelated code changes
+can proceed against the recorded configuration baseline.
 
 ## Calculate the firmware version
 
@@ -80,7 +88,9 @@ adds no source commits and needs no separate review or merge.
    approving promotion or final release publication.
 
 Alpha and beta Platform preparations use `develop`. Stable preparations use
-`main`. A component-only update can reuse an existing published Platform.
+`main`. Alpha and beta component updates can reuse an existing stable Platform
+without rebuilding it. Only the newest Platform major receives feed updates;
+older major entries remain unchanged.
 The workflow checks that the signed feed is selected in the reviewed registry.
 Package signature verification and the approved public signing key apply during
 installation into the staged root filesystem.
@@ -93,7 +103,7 @@ assets, including reused Compatibility Check files.
 
 ## Reuse the firmware packer
 
-The standalone release workflow and candidate workflow invoke the shared local
+The candidate workflow invokes the shared local
 `assemble-firmware` action. It caches the pinned Bootlin toolchain download and
 verifies its SHA-256 on every use. Platform and component preparation workflows
 own their respective layer and payload reuse.

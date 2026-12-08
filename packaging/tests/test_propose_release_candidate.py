@@ -60,7 +60,7 @@ class ProposalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'proposal'
             with patch.object(proposal.apk_feed, 'load_registry', return_value=self.registry), \
-                    patch.object(proposal, 'prepare', return_value=inputs), \
+                    patch.object(proposal, 'prepare', side_effect=lambda candidate, destination, output, transport, **kwargs: (destination.mkdir(), (destination / 'fixture').write_bytes(b'input'), inputs)[-1]), \
                     patch.object(proposal.apk_feed, 'unpack', return_value=manifest), \
                     patch.object(proposal.apk_feed, 'verify_signatures') as verify:
                 proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
@@ -144,3 +144,23 @@ class ProposalTests(unittest.TestCase):
             self.assertEqual(git('branch', '--show-current'), 'repo/release-candidate-123-1')
             self.assertEqual(set(git('diff', '--name-only', baseline, 'HEAD').splitlines()),
                              {'config/apk-feeds.json', 'config/release-candidate.json'})
+
+    def test_archived_major_is_preserved_and_cannot_receive_new_updates(self):
+        registry = {**self.registry, 'channels': {**self.registry['channels'], '2': {
+            'release_tag': 'platform-2.0.0-feed-1', 'sha256': 'c' * 64}}}
+        with self.assertRaisesRegex(ValueError, 'newest Platform major'):
+            proposal.proposed_registry(self.candidate, registry)
+        self.candidate['platform']['version'] = '3.0.0'
+        self.candidate['feed']['release_tag'] = 'platform-3.0.0-feed-1'
+        result = proposal.proposed_registry(self.candidate, registry)
+        self.assertEqual(result['channels']['1'], registry['channels']['1'])
+        self.assertEqual(result['channels']['2'], registry['channels']['2'])
+
+    def test_completed_request_cannot_open_a_stale_integration_proposal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'proposal'
+            with patch.object(proposal, 'request_active', return_value=False), \
+                    patch.object(proposal, 'prepare') as retrieve, self.assertRaisesRegex(ValueError, 'complete or cancelled'):
+                proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
+            retrieve.assert_not_called()
+            self.assertFalse(output.exists())

@@ -77,3 +77,49 @@ class CandidateInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'selected channel branch'):
             candidate_inputs.platform_inputs({'version': '1.0.0-alpha.1', 'source': {
                 'branch': 'main', 'workflow': candidate_inputs.PREPARE_WORKFLOW}}, Path('unused'), None, 'alpha')
+
+
+class StagedCandidateInputs(unittest.TestCase):
+    def staged(self, root, *, corrupt=False, request_change=False):
+        from types import SimpleNamespace
+        candidate = {'schema_version': 1, 'channel': 'alpha', 'full_firmware': False,
+                     'platform': {'version': '1.0.0'}, 'feed': {'bundle_sha256': 'a' * 64}}
+        files = {name: name.encode() for name in candidate_inputs.PLATFORM_ASSETS.values()}
+        files['apk-feed.tar.gz'] = b'signed-feed'
+        roles = {**candidate_inputs.PLATFORM_ASSETS, 'apk-feed': 'apk-feed.tar.gz'}
+        manifest = {'schema': 2, 'artifacts': {role: {
+            'repository': 'carmanspb/k2-unlocked-package-feed' if role == 'apk-feed' else candidate_inputs.PLATFORM,
+            'branch': 'main', 'revision': 'a' * 40, 'filename': name, 'sha256': sha(files[name])}
+            for role, name in roles.items()}}
+        files['assembly-inputs.json'] = json.dumps(manifest).encode()
+        files['candidate-request.json'] = json.dumps({**candidate, **({'channel': 'beta'} if request_change else {})}).encode()
+        if corrupt:
+            files['rootfs.tar'] = b'wrong payload'
+        def download(source, project, path, **kwargs):
+            self.assertEqual(kwargs, {'control_policy': 'proposal', 'wait_timeout': 180})
+            with zipfile.ZipFile(path, 'w') as archive:
+                for name, data in files.items():
+                    archive.writestr(name, data)
+            return path
+        transport = SimpleNamespace(download_candidate=download, ROOT_PREPARED_INPUTS='proposal',
+            members=lambda archive: {item.filename: item for item in archive.infolist()},
+            read_json=lambda archive, entries, name: json.loads(archive.read(name)))
+        candidate['prepared_inputs'] = {'repository': 'carmanspb/k2-unlocked',
+            'workflow': '.github/workflows/propose-release-candidate.yml'}
+        return candidate_inputs.prepare(candidate, root / 'artifacts', root / 'inputs.json', transport)
+
+    def test_develop_uses_complete_verified_inputs_without_cross_repository_reads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = self.staged(root)
+            self.assertEqual(result['schema'], 2)
+            self.assertEqual((root / 'artifacts/apk-feed.tar.gz').read_bytes(), b'signed-feed')
+
+    def test_corrupt_or_different_request_is_rejected_before_any_inputs_are_installed(self):
+        for option in ['corrupt', 'request_change']:
+            with self.subTest(option=option), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with self.assertRaises(ValueError):
+                    self.staged(root, **{option: True})
+                self.assertFalse((root / 'artifacts').exists())
+                self.assertFalse((root / 'inputs.json').exists())
