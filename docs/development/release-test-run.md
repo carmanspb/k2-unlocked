@@ -47,9 +47,12 @@ create GitHub Releases or perform live printer operations.
 
    ```sh
    gh workflow run prepare-selected-release.yml \
-     --repo carmanspb/k2-unlocked --ref main --json \
-     < packaging/tests/fixtures/release-requests/alpha-services.json
+     --repo carmanspb/k2-unlocked --ref main \
+     -f channel=alpha -f platform-services=true
    ```
+
+   The remaining inputs use the workflow defaults, matching the reviewed JSON
+   example.
 
 3. Follow **Prepare selected release** and its linked source run. Confirm the
    exact run IDs and prepared artifact checksums appear in the retained
