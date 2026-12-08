@@ -10,6 +10,7 @@ on:
       - '.github/workflows/release.yml'
       - '.github/workflows/assemble-candidate.yml'
       - '.github/workflows/propose-release-candidate.yml'
+      - '.github/workflows/prepare-selected-release.yml'
       - '.github/actions/assemble-firmware/**'
   workflow_dispatch:
 

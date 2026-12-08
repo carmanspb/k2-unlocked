@@ -63,3 +63,4 @@ if __name__ == '__main__':
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
         output.write('restored=' + str(record is not None).lower() + '\n')
         output.write('artifact-id=' + (str(record['id']) if record else '') + '\n')
+        output.write('artifact-digest=' + (record['digest'] if record else '') + '\n')

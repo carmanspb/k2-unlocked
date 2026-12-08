@@ -3,6 +3,8 @@
 The **Assemble selected firmware candidate** workflow validates a signed APK
 feed and optionally assembles complete firmware on K2 Unlocked `develop`.
 It consumes verified CI artifacts before their GitHub Releases are published.
+Start with [Prepare a coordinated release](release-orchestration.md) for the
+maintainer workflow and its manual approval steps.
 
 The release coordinator starts **Propose selected release candidate** on `main`.
 That workflow proposes `config/release-candidate.json` together with

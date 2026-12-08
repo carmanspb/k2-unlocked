@@ -1,0 +1,376 @@
+"""Select a complete release from reviewed feed inputs and exact preparation runs."""
+
+import argparse
+import copy
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import tomllib
+import zipfile
+
+import apk_feed
+from prepare_candidate_inputs import validate_platform_manifest
+from prepare_ota import require
+
+REPOSITORY = 'carmanspb/k2-unlocked'
+PLATFORM = 'k2-unlocked-platform'
+FEED = 'k2-unlocked-package-feed'
+OPTIONS = {name.removeprefix('k2-unlocked-'): name for name in (
+    'k2-unlocked-camera', 'k2-unlocked-config', 'k2-unlocked-creality-bridge',
+    'k2-unlocked-fluidd', 'k2-unlocked-klipper', 'k2-unlocked-mainsail',
+    'k2-unlocked-moonraker', 'k2-unlocked-platform-services', 'k2-unlocked-touchscreen')}
+WORKFLOW = '.github/workflows/prepare-release.yml'
+
+
+def api(repository, endpoint, payload=None, *, root=False):
+    args = ['gh', 'api', f'repos/{repository}/{endpoint}']
+    if payload is not None:
+        args += ['--method', 'POST', '--input', '-']
+    env = dict(os.environ)
+    if root:
+        env['GH_TOKEN'] = env['ROOT_TOKEN']
+    return json.loads(subprocess.check_output(args, input=json.dumps(payload) if payload is not None else None,
+                                              text=True, env=env))
+
+
+def make_plan(options, projects, run_id, workflow_commit):
+    booleans = {'release-all-components', 'platform', 'full-firmware', 'force-rebuild', *OPTIONS}
+    require(set(options) == booleans | {'channel', 'approved-platform-major'}, 'Unknown or missing release options')
+    require(all(type(options[key]) is bool for key in booleans), 'Use explicit release selection checkboxes')
+    require(options['channel'] in {'alpha', 'beta', 'stable'}, 'Select alpha, beta, or stable')
+    require(type(run_id) is int and run_id > 0 and re.fullmatch(r'[0-9a-f]{40}', workflow_commit),
+            'Use this coordinator workflow run and exact source')
+    selected = set(projects) if options['release-all-components'] else {project for key, project in OPTIONS.items() if options[key]}
+    require(selected <= set(projects), 'Selected component is not configured in Package Feed')
+    require(selected or options['platform'] or options['full-firmware'], 'Select components, Platform, or full firmware')
+    major = options['approved-platform-major']
+    require(isinstance(major, str) and (not major or re.fullmatch(r'[1-9][0-9]*\.0\.0', major)),
+            'Approve an exact new Platform major such as 2.0.0')
+    require(not major or options['platform'], 'Select Platform before approving a Platform major')
+    return {'schema_version': 1, 'request_id': run_id, 'workflow_commit': workflow_commit,
+            'channel': options['channel'], 'components': sorted(selected), 'platform': options['platform'],
+            'full_firmware': options['full-firmware'], 'force_rebuild': options['force-rebuild'],
+            'approved_major_version': major, 'options': options}
+
+
+def acquire_request(plan, request=api):
+    prefix = 'refs/heads/repo/release-request-'
+    refs = request(REPOSITORY, 'git/matching-refs/heads/repo/release-request-', root=True)
+    expected = prefix + str(plan['request_id'])
+    for record in refs:
+        if record['ref'] != expected:
+            identifier = record['ref'].removeprefix(prefix)
+            raise ValueError(f'Release request is still active: https://github.com/{REPOSITORY}/actions/runs/{identifier}')
+        require(record['object']['sha'] == plan['workflow_commit'], 'Active request has a different workflow source')
+    if not refs:
+        request(REPOSITORY, 'git/refs', {'ref': expected, 'sha': plan['workflow_commit']}, root=True)
+
+
+def finish_noop(plan):
+    ref = f'heads/repo/release-request-{plan["request_id"]}'
+    current = api(REPOSITORY, f'git/ref/{ref}', root=True)
+    require(current['object']['sha'] == plan['workflow_commit'], 'Refusing to delete a changed request reference')
+    env = {**os.environ, 'GH_TOKEN': os.environ['ROOT_TOKEN']}
+    subprocess.run(['gh', 'api', '--method', 'DELETE', f'repos/{REPOSITORY}/git/refs/{ref}'], env=env, check=True)
+
+
+def baseline_previous(registry, candidate, major):
+    entry = registry['channels'][major]
+    previous = {'release_tag': entry['release_tag'], 'sha256': entry['sha256']}
+    if candidate and candidate['feed']['release_tag'] == entry['release_tag']:
+        require(candidate['feed']['bundle_sha256'] == entry['sha256'], 'Reviewed candidate feed differs from its registry')
+        feed = candidate['feed']
+        origin = feed.get('origin_source', feed.get('source'))
+        if origin and origin.get('repository') == f'carmanspb/{FEED}':
+            previous['source'] = origin
+    return previous
+
+
+def baseline_components(manifest, projects):
+    result = {}
+    packages = manifest.get('candidate_sources', {}).get('packages', {})
+    for name, project in projects.items():
+        names = project.get('services', [project.get('package')])
+        candidates = [packages.get(package, {}).get('candidate_source') for package in names]
+        if candidates and all(source is not None and source == candidates[0] for source in candidates):
+            result[name] = {**candidates[0], 'fallback_release_tag': manifest['component_releases'][name]}
+        else:
+            require(name in manifest['component_releases'], f'Approved baseline lacks {name}')
+            result[name] = {'release_tag': manifest['component_releases'][name]}
+    return result
+
+
+def history(manifest):
+    result = copy.deepcopy(manifest.get('candidate_sources', {}).get('history', {}))
+    for name, package in manifest['packages'].items():
+        original = manifest.get('candidate_sources', {}).get('packages', {}).get(name)
+        if original:
+            version, commit = original['version'], original['source_commit']
+        else:
+            # Legacy feed manifests store the source version in native Alpine notation.
+            value = package['inputs']['version']
+            match = re.fullmatch(r'(\d+\.\d+\.\d+)(?:_(alpha|beta|pre|rc)(\d*)?)?', value)
+            require(match is not None, f'Unsupported legacy source version for {name}')
+            version = match[1] + (f'-{match[2]}.{match[3]}' if match[2] and match[3] else f'-{match[2]}' if match[2] else '')
+            commit = package['source_commit']
+        record = {'version': version, 'source_commit': commit}
+        entries = result.setdefault(name, [])
+        if record not in entries:
+            entries.append(record)
+    return result
+
+
+def package_changes(manifest, packages, version_to_apk):
+    for name, package in packages.items():
+        prior = manifest['packages'].get(name)
+        if prior is None:
+            return True
+        if (prior['inputs']['source_sha256'] != package['sha256']
+                or prior['inputs']['version'] != version_to_apk(package['version'])):
+            return True
+    return False
+
+
+def prepared(repository, receipt, project, folder, transport):
+    require(receipt['repository'] == repository and receipt['workflow'] == 'prepare-release.yml',
+            'Preparation checkpoint differs from selected repository or workflow')
+    run = transport.github_json(repository, f'actions/runs/{receipt["run_id"]}')
+    require(run['head_sha'] == receipt['workflow_commit'], 'Preparation source changed after dispatch')
+    expected = 'platform-release-assets' if repository.endswith('/' + PLATFORM) else 'service-release-assets' if 'services' in project else 'component-candidate'
+    from candidate_artifacts import select_artifact
+    jobs = ('Build and verify artifacts', 'Attach unchanged verified Platform assets') if repository.endswith('/' + PLATFORM) else (
+        'Collect metadata and prepare verified service assets' if 'services' in project else 'Prepare component payload')
+    record = select_artifact(repository, run, expected, jobs, request=transport.github_json)
+    digest = record['digest']
+    require(isinstance(digest, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', digest), 'Preparation lacks an immutable artifact digest')
+    workflow = receipt['workflow_commit']
+    commit = transport.stable_source(repository, workflow) if receipt['ref'] == 'main' else workflow
+    source = {'repository': repository, 'source_commit': commit, 'workflow_commit': workflow,
+              'branch': receipt['ref'], 'workflow': WORKFLOW, 'run_id': receipt['run_id'],
+              'artifact_id': record['id'], 'sha256': digest.removeprefix('sha256:'), 'run_attempt': run['run_attempt']}
+    archive = transport.download_candidate(source, project, folder / 'candidate.zip')
+    with zipfile.ZipFile(archive) as stream:
+        members = transport.members(stream)
+        if repository.endswith('/' + PLATFORM):
+            manifest = transport.read_json(stream, members, 'distribution-assets.json')
+            validate_platform_manifest(manifest, manifest['platform_version'], commit)
+            return {'source': source, 'version': manifest['platform_version'],
+                    'release_required': manifest['release_required'], 'rootfs_sha256': manifest['files']['rootfs.tar']}
+        name = 'services-manifest.json' if 'services' in project else 'component-manifest.json'
+        manifest = transport.read_json(stream, members, name)
+        metadata = transport.read_json(stream, members, 'release-metadata.json')
+        packages = transport.validate_manifest(source, project, manifest, metadata)
+        if 'services' in project:
+            build = transport.read_json(stream, members, 'candidate-build.json')
+            require(build['source_commit'] == commit and build['workflow_commit'] == workflow
+                    and build['run_id'] == receipt['run_id'] and build['repository'] == repository,
+                    'Service preparation identity differs from selected run')
+            required = build['release_required']
+        else:
+            required = manifest['release_required']
+        require(type(required) is bool, 'Preparation must declare whether a release is required')
+        return {'source': source, 'packages': packages, 'requires': metadata['requires'], 'release_required': required}
+
+
+def select(plan, manifest, baseline_platform, components, prepared_platform, prior_firmware, checkout, previous, tags, *, version_to_apk, next_tag):
+    result = {'schema_version': 1, 'channel': plan['channel'], 'platform': copy.deepcopy(baseline_platform),
+              'components': baseline_components(manifest, components), 'previous_feed': previous,
+              'history': history(manifest)}
+    baseline = copy.deepcopy(result)
+    changed = False
+    for name in plan['components']:
+        prepared_component = components[name]['prepared']
+        result['components'][name] = prepared_component['source']
+        changed |= package_changes(manifest, prepared_component['packages'], version_to_apk)
+        prior_requires = [row for row in manifest.get('candidate_sources', {}).get('requires', [])
+                          if row['consumer'].split('/')[0] == name]
+        current_requires = prepared_component.get('requires', [])
+        changed |= sorted(map(lambda row: json.dumps(row, sort_keys=True), prior_requires)) != sorted(
+            map(lambda row: json.dumps(row, sort_keys=True), current_requires))
+    if plan['platform']:
+        require(type(prepared_platform['release_required']) is bool, 'Platform must declare whether a release is required')
+        require(int(prepared_platform['version'].split('.', 1)[0]) >= int(manifest['platform_version'].split('.', 1)[0]),
+                'An archived Platform major cannot replace the newest active feed')
+        result['platform'] = {'version': prepared_platform['version'], 'source': prepared_platform['source']}
+        changed |= (prepared_platform['version'] != manifest['platform_version']
+                    or prepared_platform['rootfs_sha256'] != manifest['platform_rootfs_sha256'])
+    full = plan['full_firmware']
+    if not changed:
+        # Preserve the source descriptors actually present in the unchanged signed feed.
+        result = baseline
+        if full and prior_firmware:
+            identity, inputs = prior_firmware['identity'], prior_firmware['inputs']
+            if (identity['channel'] == plan['channel'] and inputs['artifacts']['apk-feed']['sha256'] == previous['sha256']):
+                source = identity['source_commit']
+                delta = subprocess.run(['git', '-C', str(checkout), 'diff', '--quiet', source, 'HEAD', '--',
+                                        'packaging', 'assets/licenses', '.github/actions/assemble-firmware'], check=False)
+                if delta.returncode == 0:
+                    full = False
+                elif delta.returncode != 1:
+                    delta.check_returncode()
+    if not changed and not full:
+        return {'schema_version': 1, 'no_op': True, 'request_id': plan['request_id']}
+    feed_tag = next_tag(result['platform']['version'], [*tags, previous['release_tag']]) if changed else previous['release_tag']
+    result['orchestration'] = {'request_id': plan['request_id'], 'workflow_commit': plan['workflow_commit'],
+                               'full_firmware': full, 'feed_release_tag': feed_tag,
+                               'release_projects': plan['components'] if changed else [],
+                               'release_platform': plan['platform'] if changed else False}
+    result['new_feed'] = bool(changed)
+    return result
+
+
+def previous_firmware(channel):
+    env = {**os.environ, 'GH_TOKEN': os.environ['ROOT_TOKEN']}
+    releases = [json.loads(line) for line in subprocess.check_output(['gh', 'api', '--paginate',
+        f'repos/{REPOSITORY}/releases?per_page=100', '--jq', '.[] | @json'], text=True, env=env).splitlines()]
+    choices = [item for item in releases if (item['draft'] if channel != 'stable' else not item['draft'])
+               and any(asset['name'] == 'release-identity.json' for asset in item['assets'])
+               and any(asset['name'] == 'assembly-inputs.json' for asset in item['assets'])]
+    for release in sorted(choices, key=lambda item: item['id'], reverse=True):
+        with tempfile.TemporaryDirectory() as directory:
+            files = {}
+            for name in ('release-identity.json', 'assembly-inputs.json'):
+                asset = next(item for item in release['assets'] if item['name'] == name)
+                path = Path(directory) / name
+                env = {**os.environ, 'GH_TOKEN': os.environ['ROOT_TOKEN']}
+                with path.open('xb') as output:
+                    subprocess.run(['gh', 'api', '-H', 'Accept: application/octet-stream', asset['url']],
+                                   stdout=output, check=True, env=env)
+                require(asset.get('digest') == 'sha256:' + apk_feed.digest(path), 'Prior firmware receipt checksum differs')
+                files[name] = json.loads(path.read_text())
+            identity = files['release-identity.json']
+            if identity['repository'] == REPOSITORY and identity['channel'] == channel and identity['version']:
+                return {'identity': identity, 'inputs': files['assembly-inputs.json']}
+    return None
+
+
+def baseline_configuration(channel, checkout, stable_checkout):
+    source = stable_checkout if channel == 'stable' else checkout
+    registry = apk_feed.load_registry(source / 'config/apk-feeds.json')
+    path = source / 'config/release-candidate.json'
+    candidate = json.loads(path.read_text()) if path.exists() else None
+    return registry, candidate
+
+
+def initialize(options, projects, checkout, output, stable_checkout):
+    from read_previous_feed import read_previous
+    plan = make_plan(options, projects, int(os.environ['GITHUB_RUN_ID']), os.environ['GITHUB_SHA'])
+    registry, candidate = baseline_configuration(plan['channel'], checkout, stable_checkout)
+    development = apk_feed.load_registry(checkout / 'config/apk-feeds.json')
+    require(registry['channels'], 'Configure an approved Platform feed before preparing releases')
+    # Older major channels stay archived at their last compatible package versions.
+    major = max(registry['channels'], key=int)
+    previous = baseline_previous(registry, candidate, major)
+    output.mkdir(parents=True)
+    bundle = read_previous(previous, output / 'apk-feed.tar.gz')
+    with tempfile.TemporaryDirectory() as directory:
+        manifest = apk_feed.unpack(bundle, Path(directory), apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
+        apk_feed.verify_signatures(Path(directory), manifest, registry['signing_key_sha256'])
+    baseline_platform = candidate['platform'] if candidate and candidate['feed']['release_tag'] == previous['release_tag'] else {
+        'version': manifest['platform_version'], 'release_tag': manifest['platform_release']}
+    baseline = {'plan': plan, 'manifest': manifest, 'platform': baseline_platform,
+                'previous_feed': previous, 'active_major': max(map(int, development['channels'])),
+                'prior_firmware': previous_firmware(plan['channel'])}
+    acquire_request(plan)
+    (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
+
+
+def collect(baseline, receipts, projects, checkout, tags):
+    import candidate_sources
+    from build_feed import apk_version
+    from next_feed_tag import next_feed_tag
+    plan, manifest = baseline['plan'], baseline['manifest']
+    expected = {projects[name]['repository'] for name in plan['components']}
+    if plan['platform']:
+        expected.add(f'carmanspb/{PLATFORM}')
+    require(set(receipts) == expected, 'Preparation receipts differ from the complete selected batch')
+    with tempfile.TemporaryDirectory() as directory:
+        platform = None
+        for name in plan['components']:
+            repository = projects[name]['repository']
+            projects[name]['prepared'] = prepared(repository, receipts[repository], projects[name], Path(directory) / name, candidate_sources)
+        if plan['platform']:
+            repository = f'carmanspb/{PLATFORM}'
+            platform = prepared(repository, receipts[repository], {'repository': repository}, Path(directory) / PLATFORM, candidate_sources)
+        result = select(plan, manifest, baseline['platform'], projects, platform,
+                        baseline['prior_firmware'], checkout, baseline['previous_feed'], tags,
+                        version_to_apk=apk_version, next_tag=next_feed_tag)
+        require(result.get('no_op') or int(result['platform']['version'].split('.', 1)[0]) >= baseline['active_major'],
+                'The newest Platform major must be selected before updating its feed')
+        return result
+
+
+def feed_tags():
+    tags = []
+    for endpoint, field in [('tags', 'name'), ('releases', 'tag_name')]:
+        tags.extend(subprocess.check_output(['gh', 'api', '--paginate', f'repos/carmanspb/{FEED}/{endpoint}?per_page=100',
+                    '--jq', f'.[].{field}'], text=True, env={**os.environ, 'GH_TOKEN': os.environ['FEED_TOKEN']}).splitlines())
+    return tags
+
+
+def relay_candidate(selection, source):
+    require(selection.get('new_feed') is False and selection['orchestration']['full_firmware'],
+            'Only full firmware with an unchanged feed uses the Root relay')
+    context = selection['orchestration']
+    previous = selection['previous_feed']
+    feed = {'release_tag': previous['release_tag'], 'bundle_sha256': previous['sha256'], 'source': source}
+    if 'source' in previous:
+        feed['origin_source'] = previous['source']
+    return {'schema_version': 1, 'channel': selection['channel'], 'full_firmware': True,
+            'platform': selection['platform'], 'components': selection['components'], 'feed': feed,
+            'orchestration': {key: context[key] for key in ('request_id', 'workflow_commit')},
+            'release_projects': [], 'release_platform': False, 'release_feed': False}
+
+
+def outputs(values):
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+        for key, value in values.items():
+            stream.write(key + '=' + (json.dumps(value, separators=(',', ':')) if isinstance(value, (dict, list))
+                                      else str(value).lower() if isinstance(value, bool) else str(value)) + '\n')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=['initialize', 'collect', 'report', 'finish-noop', 'relay'])
+    parser.add_argument('--options', type=Path)
+    parser.add_argument('--projects', type=Path)
+    parser.add_argument('--checkout', type=Path)
+    parser.add_argument('--baseline', type=Path, default=Path('baseline'))
+    parser.add_argument('--stable-checkout', type=Path, default=Path('.'))
+    parser.add_argument('--receipts', type=Path)
+    parser.add_argument('--selection', type=Path, default=Path('selection/selection.json'))
+    args = parser.parse_args()
+    if args.mode == 'initialize':
+        projects = tomllib.loads(args.projects.read_text())['projects']
+        initialize(json.loads(args.options.read_text()), projects, args.checkout, args.baseline, args.stable_checkout)
+    elif args.mode == 'report':
+        from release_candidate_identity import request_active, request_reference
+        baseline = json.loads((args.baseline / 'baseline.json').read_text())
+        plan = baseline['plan']
+        require(plan['options'] == json.loads(args.options.read_text()) and plan['request_id'] == int(os.environ['GITHUB_RUN_ID'])
+                and plan['workflow_commit'] == os.environ['GITHUB_SHA'], 'Restored request differs from its original selection')
+        outputs({'plan': plan, 'active': request_active({'orchestration': plan},
+                 lambda run_id: request_reference(REPOSITORY, run_id))})
+    elif args.mode == 'collect':
+        projects = tomllib.loads(args.projects.read_text())['projects']
+        value = collect(json.loads((args.baseline / 'baseline.json').read_text()), json.loads(args.receipts.read_text()),
+                        projects, args.checkout, feed_tags())
+        args.selection.parent.mkdir(parents=True, exist_ok=True)
+        args.selection.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
+    elif args.mode == 'finish-noop':
+        finish_noop(json.loads((args.baseline / 'baseline.json').read_text())['plan'])
+    else:
+        selection = json.loads(args.selection.read_text())
+        source = {'repository': REPOSITORY, 'branch': 'main', 'source_commit': os.environ['GITHUB_SHA'],
+                  'workflow_commit': os.environ['GITHUB_SHA'], 'run_id': int(os.environ['GITHUB_RUN_ID']),
+                  'workflow': '.github/workflows/prepare-selected-release.yml',
+                  'artifact_id': int(os.environ['RELAY_ARTIFACT_ID']),
+                  'sha256': os.environ['RELAY_ARTIFACT_DIGEST'].removeprefix('sha256:')}
+        Path('candidate.json').write_text(json.dumps(relay_candidate(selection, source), indent=2, sort_keys=True) + '\n')
+
+
+if __name__ == '__main__':
+    main()
