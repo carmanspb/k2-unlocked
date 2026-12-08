@@ -79,7 +79,9 @@ jobs:
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: k2-unlocked-platform
+          permission-actions: read
           permission-contents: write
+          permission-pull-requests: read
       - name: Verify candidate provenance, signatures, and Platform inputs
         if: steps.restore.outputs.restored != 'true'
         env:
