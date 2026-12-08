@@ -62,7 +62,9 @@ def included_changes(repository, previous, current, renderer, api):
         if previous and contains(repository, commit, previous, api):
             continue
         title = renderer.COMMIT_PREFIX.sub('', ' '.join(pull['title'].splitlines()), count=1)
-        result.append({**pull, 'title': display + ': ' + title})
+        url = pull.get('html_url') or f"https://github.com/{repository}/pull/{pull['number']}"
+        reference = f" ([#{pull['number']}]({url}))"
+        result.append({**pull, 'title': display + ': ' + title + reference})
     return result
 
 

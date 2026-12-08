@@ -48,7 +48,7 @@ class CombinedNotesTests(unittest.TestCase):
                                 self.projects, self.renderer, self.api)
         self.assertEqual(result, 'approved categorized notes')
         pulls = self.render.call_args.args[1]
-        self.assertEqual([pull['title'] for pull in pulls], ['Camera: Fixed preview'])
+        self.assertEqual([pull['title'] for pull in pulls], ['Camera: Fixed preview ([#2](https://github.com/carmanspb/k2-unlocked-camera/pull/2))'])
         self.assertEqual(self.render.call_args.args[0], 'approved template')
         self.assertEqual(self.render.call_args.args[2:5], (notes.DISTRIBUTION, 'v2.0.0', 'v1.0.0'))
 
