@@ -1,6 +1,6 @@
 # Coordinated release finalization
 
-The distribution finalizer publishes the prepared bytes selected by the coordinated
+The legacy manual `release.yml` draft publisher has been retired. The distribution finalizer publishes the prepared bytes selected by the coordinated
 release request. Component and Platform preparation do not publish releases.
 
 ## Approval and publication
