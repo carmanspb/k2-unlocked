@@ -15,7 +15,34 @@ installation layout, default dependencies, signing and repository indexes.
 | Architecture | Use noarch for architecture-independent assets and ARMv7 for native code. |
 | Dependencies | Keep unconditional dependencies in Package Feed; collect cross-project PR requirements in release metadata. |
 | Configuration | Keep active printer settings, calibration and secrets outside packages. |
-| Hooks | Package Feed generates transaction-end OpenRC restart triggers for running daemons. Boot-time one-shot services are not restarted. |
+| Hooks | Package Feed generates transaction-end triggers for scoped configuration provisioning and affected OpenRC daemons. Boot-time one-shot services are not restarted by these triggers. |
+
+## Application configuration lifecycle
+
+Each application APK owns its packaged defaults under
+`/etc/k2-unlocked/defaults/<application>/`. The Config APK owns only printer
+profiles and shared printer macros under `defaults/klipper/`. Package Feed
+generates a manifest under `defaults/manifests/` for each package with
+persistent settings. Both printer models and both Cartographer profiles are
+packaged; the manifest selects the appropriate profiles and copies the shared
+files, including Cartographer macros, under their original names.
+
+On firmware boot, `k2-data-layout` prepares persistent directories and
+`k2-application-settings` provisions each scope using the detected model.
+The settings service restores deleted files and tracks default content hashes
+on UDISK. It preserves unchanged active files and local printer overrides.
+
+During an APK update, the package's transaction-end trigger calls
+`k2-application-settings -scope <scope>` when it owns persistent settings.
+The service backs up the affected scope and applies changed defaults. If
+provisioning fails, the trigger fails without restarting daemons. On success,
+the trigger restarts only affected running OpenRC services and propagates
+restart failures. Neither the settings service nor K2 System owns the
+package restart operation.
+
+The first feed using these manifests must include the scoped application
+settings and data layout versions from Platform Services. Existing APK-owned
+default paths remain unchanged.
 
 ## Component release
 
