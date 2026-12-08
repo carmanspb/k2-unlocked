@@ -36,9 +36,10 @@ automatically. Store `K2_RELEASE_APP_PRIVATE_KEY` as an environment secret and
 `K2_RELEASE_APP_ID` as a repository variable.
 
 The App installation needs Actions read, Contents write, and Pull requests read
-in participating repositories. Root promotion additionally needs Actions write,
-Pull requests write, and Issues write. Each job mints tokens only for the
-repositories and permissions its phase needs. A key stored as a repository-wide
+in participating repositories. Root promotion additionally needs Actions write
+and Pull requests write. Feed dependency approval also needs Environments read.
+Pull requests write also covers the promotion PR label. Each job mints tokens
+only for the repositories and permissions its phase needs. A key stored as a repository-wide
 secret would also be available to feature-branch dispatch workflows; use the
 environment secret.
 

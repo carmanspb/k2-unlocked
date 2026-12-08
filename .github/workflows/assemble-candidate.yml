@@ -133,7 +133,7 @@ jobs:
         if: needs.version.outputs.selected == 'true'
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
+          ref: 386b89a0d1e6783a0ab4cb39691c19802212706b
           path: .release-tools
           persist-credentials: false
       - name: Retrieve and verify the exact candidate artifacts

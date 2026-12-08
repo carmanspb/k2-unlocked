@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: d2333f249b9cee0496c77f413145a5900e3bce7b
+          ref: 04e4f4dd912c0617f00fac28dd742fd96b215ffc
           path: .release-tools
           persist-credentials: false
       - name: Check out the native workflow dispatcher
@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: 5f2e6cdbf1dabf8a3fe4265a82ba419863926e87
+          ref: 443e9b5804edaa6d1d00847daf57f1df48181b7c
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false
@@ -103,7 +103,6 @@ jobs:
           permission-actions: write
           permission-contents: read
           permission-pull-requests: write
-          permission-issues: write
       - name: Open or reuse the stable promotion and report exact assembly readiness
         if: steps.plan.outputs.needs-promotion == 'true'
         env:

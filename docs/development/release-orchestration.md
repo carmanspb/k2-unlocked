@@ -8,8 +8,9 @@ settings have been deployed.
 ## Before you begin
 
 - Install the release GitHub App in all participating repositories. Its
-  installation needs Actions and contents write access and distribution pull
-  request write access. Each job requests a narrower token for its own task.
+  installation needs Actions and contents write access, Environments read access
+  for Feed dependency approval, and distribution pull request write access. Each
+  job requests a narrower token for its own task.
 - Set `K2_RELEASE_APP_ID` as a repository variable. Store
   `K2_RELEASE_APP_PRIVATE_KEY` in the `release-orchestration` environment, limited
   to trusted `main`. Do not add a routine reviewer to that environment.
