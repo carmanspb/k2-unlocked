@@ -116,6 +116,8 @@ def publish_proposal(verified, checkout, branch):
             'Use the workflow run and attempt for the integration branch')
     candidate = json.loads((verified / 'release-candidate.json').read_text())
     candidate_version(candidate, required=False)
+    require(request_active(candidate, lambda run_id: request_reference('carmanspb/k2-unlocked', run_id)),
+            'This release request is already complete or cancelled')
     pending = pending_proposal(candidate)
     if pending:
         return pending

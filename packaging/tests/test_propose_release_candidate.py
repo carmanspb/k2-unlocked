@@ -164,3 +164,15 @@ class ProposalTests(unittest.TestCase):
                 proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
             retrieve.assert_not_called()
             self.assertFalse(output.exists())
+
+
+    def test_cancelled_restored_request_cannot_open_or_reuse_an_integration_pr(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'release-candidate.json').write_text(json.dumps(self.candidate))
+            with patch.object(proposal, 'request_active', return_value=False), \
+                    patch.object(proposal, 'pending_proposal') as pending, \
+                    patch.object(proposal, 'command') as command, self.assertRaisesRegex(ValueError, 'complete or cancelled'):
+                proposal.publish_proposal(root, root, 'repo/release-candidate-123-1')
+            pending.assert_not_called()
+            command.assert_not_called()
