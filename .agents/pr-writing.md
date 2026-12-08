@@ -17,86 +17,61 @@ For an issue-linked fix, use `fix/42-camera-reconnect` or
 plainly in the PR body; leave issue closure to the owner. Keep release versions
 out of task branch names. Do not rename branches used by existing PRs.
 
-## Classify
-
-Read the diff and validation results. Choose one primary GitHub label by the
-actual impact on printer owners, not the files changed.
-
-| Label | Release section | Use for |
-| --- | --- | --- |
-| `breaking-change` | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
-| `feature` | ✨ New Features | Adds a user-facing capability that was previously unavailable |
-| `enhancement` | ⚡ Improvements | Improves an existing capability that already works as expected |
-| `bug` | 🐛 Bug Fixes | Corrects existing user-visible behavior that deviates from its expected behavior |
-| `documentation` | Excluded | Documentation only |
-| `repository` | Excluded | Agent guidance, repository settings, contributor workflows |
-| `ci` | Excluded | Build and CI administration |
-| `testing` | Excluded | Tests only |
-| `refactoring` | Excluded | Internal restructuring |
-| `dependencies` | Excluded | Routine dependency updates |
-| `maintenance` | Excluded | Other internal upkeep |
-| `skip-changelog` | Excluded | Promotion PRs and duplicate release entries |
-
-- Breaking changes take precedence over other user-facing categories.
-- Before applying `bug`, identify what users could reasonably expect and how
-  the previous behavior failed that expectation. Use evidence such as a
-  documented behavior, an established workflow, or a regression from an
-  earlier release. Camera preview failing to reconnect as expected is a bug.
-  Making a working reconnect faster is an enhancement. Adding a camera
-  preview to a screen that previously had none is a feature.
-- If a dependency, config, or refactoring change delivers a verified benefit,
-  use its user-facing category. Related docs and tests do not change that category.
-- Split unrelated work where practical. Do not combine included and excluded
-  classification labels: an excluded label suppresses the entire PR.
-- Apply the label in GitHub and verify it before handoff. Report missing
-  labels or access instead of guessing. Reclassify when scope changes.
-
 ## Title
 
-GitHub uses the PR title as the entry text for eligible merged PRs in
-[generated release notes](release-notes.md). If the PR has a user-facing
-classification, write the title so a printer owner can understand what changed
-without opening the PR. Name the affected feature or behavior and, when it
-helps explain the change, state the benefit or the condition that triggers it.
+Use a Conventional Commit title, with an optional scope, such as
+`fix(camera): Restore preview after reconnecting`. Choose the prefix by the
+actual outcome shown in the diff and validation results, not the files changed.
+The title determines the release notes category; conventional commit subjects
+and payload changes determine semantic versioning. Do not apply or create release classification labels. Labels used for unrelated issue tracking do not affect versioning or release notes.
 
-Use a Conventional Commit title such as `fix(camera): Restore preview after
-reconnecting`. Use an optional component scope and keep the description
-understandable to a printer owner. Aim for 72 characters or fewer. Keep issue
-references and release versions in the PR body.
+Use the following prefixes:
 
-| Prefix | Version signal | Use |
-| --- | --- | --- |
-| `feat:` | Minor | New functionality |
-| `fix:` | Patch | Bug fixes |
-| `perf:`, `build:`, `refactor:`, `chore:` | Patch | Other shipped changes |
-| `docs:`, `ci:`, `test:`, `style:` | Path-dependent | Documentation and internal work |
-| A type or scope followed by `!` | Major | Breaking changes |
+| Prefix | Version signal | Release notes | Use for |
+| --- | --- | --- | --- |
+| `feat:` | Minor | ✨ New Features | A user-facing capability that was previously unavailable |
+| `fix:` | Patch | 🐛 Bug Fixes | Corrected behavior or regressions |
+| `perf:` | Patch | ⚡ Improvements | Improvements to existing functionality |
+| `build:` | Patch when shipped | Excluded | Build or dependency changes affecting shipped payloads |
+| `refactor:` | Patch when shipped | Excluded | Internal code restructuring |
+| `chore:` | Patch when shipped | Excluded | Internal maintenance and release promotion |
+| `ci:` | Path-dependent | Excluded | CI/CD automation and repository administration |
+| `docs:` | Path-dependent | Excluded | Documentation |
+| `test:` | Path-dependent | Excluded | Tests |
+| `style:` | Path-dependent | Excluded | Formatting without behavior changes |
+| Type or scope followed by `!`, or `BREAKING CHANGE:` footer | Major | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
 
-Use `build:` when build or dependency work changes shipped payloads. The
-calculator uses payload paths to exclude documentation-only changes. Any
-commit that changes relevant build inputs can select a patch, regardless of
-its type. Breaking markers take precedence over internal prefixes. Keep the existing primary label for the approved
-release notes category. A breaking change also needs a `BREAKING CHANGE:`
-footer explaining the upgrade action in the commit body.
+Breaking changes take precedence over all other categories. For a breaking
+change, use a title such as `feat(config)!: Change the configuration format`
+and include a `BREAKING CHANGE:` footer in the commit body and PR description
+explaining the required upgrade action. Platform major releases require explicit
+owner selection. Kernel versions remain in `kernel/VERSION`.
 
-Squash feature PRs into `develop` with the PR title as the commit subject and
-the relevant PR description in the body. Promote `develop` to `main` with a
-merge commit so the original version signals remain in history. Use
-`chore: promote develop to main` and `skip-changelog` for promotion PRs.
-Respect a fork's upstream synchronization requirements.
+- Classify by verified user impact. Camera preview failing to reconnect as
+  expected is a bug fix. Improving a working reconnect is an improvement.
+  Adding preview to a screen that previously had none is a feature.
+- If dependency, configuration, or refactoring work delivers a verified
+  user-facing benefit, use its user-facing prefix. Related docs and tests do
+  not change that category.
+- Build detection is path-based, not title-based. Documentation-only changes
+  are excluded from payload version calculation; relevant build input changes
+  can select a patch even when the title uses an internal prefix.
+- Aim for 72 characters or fewer. Name the affected behavior and practical
+  result. Keep issue references and release versions in the PR body.
+- Preserve conventional commit subjects and breaking-change footers when
+  merging into `develop`, using the target repository's allowed merge method.
+  Promote `develop` to `main` with a merge commit titled
+  `chore: promote develop to main`. Promotion itself is excluded from release
+  notes. Respect upstream synchronization requirements in forks.
 
-The shared notes renderer removes the prefix for user-facing entries. Existing
-historical PRs and commits keep their original names. Each repository starts
-semantic versioning at an owner-selected baseline. Kernel versions stay in
-`kernel/VERSION`. Platform major changes require explicit owner selection.
+The shared [release notes renderer](release-notes.md) strips conventional
+prefixes from user-facing entries. Historical unprefixed PR titles remain
+eligible as features; do not rewrite historical PRs or commits. Each repository
+starts semantic versioning from an owner-selected baseline.
 
-Before publishing or handing off the PR, check the title against the final
-diff and primary label. Update the title if the outcome changes during review.
-
-Examples are illustrative; do not invent benefits or capabilities. Use measured
-performance numbers only with evidence. Internal PRs still need descriptive
-titles. Follow required target repository title and branch syntax; if it
-differs, put the release-ready wording in the summary.
+Before handoff, check the title against the final diff and correct it if the
+outcome changes during review. Use measured performance figures only with
+evidence. Internal PRs still need descriptive titles.
 
 ## Description
 

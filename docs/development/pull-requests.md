@@ -34,54 +34,25 @@ For issue-linked fixes, include the issue in the branch name (for example,
 Link the issue in the PR body; leave closure to the maintainer. Avoid renaming
 existing PR branches or including release versions in branch names.
 
-Use a Conventional Commit title such as
-`fix(camera): Restore preview after reconnecting`. Aim for 72 characters or
-fewer, including the prefix. Use `feat:` for features and `fix:` for bugs.
-Use `perf:`, `build:`, `refactor:`, or `chore:` for other shipped changes.
-Use `docs:`, `ci:`, `test:`, or `style:` for work without a shipped payload
-change. Use `build:` when CI or dependency work changes the shipped payload.
-The version calculator uses payload paths to exclude documentation-only
-changes. Relevant build input changes can select a patch regardless of the
-prefix, and breaking markers take precedence.
+### Conventional PR titles
 
-For a breaking change, put `!` after the type or scope, such as
-`feat(config)!: Change the configuration format`. Include a
-`BREAKING CHANGE:` footer describing the required migration in the commit body.
-Keep issue numbers and release versions in the PR description.
-
-Squash feature PRs into `develop` using the title as the commit subject and
-retaining the relevant description in the body. Promote `develop` to `main`
-with a merge commit to preserve those version signals. Use
-`chore: promote develop to main` with `skip-changelog` for promotion PRs.
-Preserve upstream synchronization requirements in component forks.
-
-The shared release notes renderer removes the prefix for release entries.
-Keep existing historical PR titles and commits. Each repository establishes
-an owner-selected initial version baseline before automatic calculation.
-Platform major releases require explicit owner version selection. The kernel
-retains its manually assigned `kernel/VERSION`.
+Follow the [shared PR title rules](../../.agents/pr-writing.md#title).
+Use a Conventional Commit title such as `fix(camera): Restore preview after
+reconnecting`. Choose the prefix by the actual user-visible outcome. Keep your
+title within approximately 72 characters and put issue numbers and release
+versions in the PR description.
 
 ## User-facing release notes
 
-Choose one primary label based on the impact of your PR:
+The shared renderer categorizes PRs by conventional titles, not labels.
+`feat:`, `fix:`, and `perf:` generate features, bug fixes, and improvements.
+Breaking markers take precedence. Internal changes and promotion PRs are
+excluded. See the [release notes guide](release-notes.md) for the editorial
+workflow.
 
-| Label | Release notes |
-| --- | --- |
-| `breaking-change` | 🚨 Breaking Changes |
-| `feature` | ✨ New Features |
-| `enhancement` | ⚡ Improvements |
-| `bug` | 🐛 Bug Fixes |
-| `documentation`, `repository`, `ci`, `testing`, `refactoring`, `dependencies`, `maintenance` | Excluded |
-| `skip-changelog` | Excluded (promotion or duplicate entries) |
-
-Breaking changes take precedence. Classify by the user-visible outcome,
-not the files changed: for example, a dependency update that fixes a crash
-is a bug fix. Do not combine included and excluded classification labels.
-If you cannot apply a label, ask a maintainer.
-
-Keep user-facing titles suitable for release notes. Describe the verified
-benefit, not implementation details. See the [release notes guide](release-notes.md)
-for how releases are assembled.
+Use the repository's allowed merge method into `develop`, preserving
+conventional commit subjects. Promote `develop` to `main` with a merge commit
+titled `chore: promote develop to main`.
 
 ## PR format
 
