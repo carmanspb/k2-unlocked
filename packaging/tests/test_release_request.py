@@ -218,3 +218,19 @@ class OperatorFixtureTests(unittest.TestCase):
                 value = json.loads(path.read_text())
                 plan = coordinator.make_plan(value, projects, 123, 'a' * 40)
                 self.assertTrue(plan['components'] or plan['platform'] or plan['full_firmware'])
+
+
+class RequestCleanupTests(unittest.TestCase):
+    def test_noop_cleanup_uses_atomic_exact_source_precondition(self):
+        plan = {'request_id': 123, 'workflow_commit': 'a' * 40}
+        with patch.object(coordinator, 'api', return_value={'object': {'sha': 'a' * 40}}), \
+                patch.dict(coordinator.os.environ, {'ROOT_TOKEN': 'fixture-token'}), \
+                patch.object(coordinator, 'delete_owned_ref') as delete:
+            coordinator.finish_noop(plan)
+        delete.assert_called_once_with(coordinator.REPOSITORY, 'heads/repo/release-request-123', 'a' * 40, 'fixture-token')
+
+    def test_changed_request_is_never_deleted(self):
+        with patch.object(coordinator, 'api', return_value={'object': {'sha': 'b' * 40}}), \
+                patch.object(coordinator, 'delete_owned_ref') as delete, self.assertRaisesRegex(ValueError, 'changed request'):
+            coordinator.finish_noop({'request_id': 123, 'workflow_commit': 'a' * 40})
+        delete.assert_not_called()
