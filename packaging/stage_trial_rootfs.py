@@ -60,6 +60,34 @@ def copy_component(overlay, role, artifact):
             overlay.regular(destination, archive, entry)
 
 
+CARTOGRAPHER_MODELS = ("cartographer-K2Plus.cfg", "cartographer-K2Pro.cfg")
+
+
+def cartographer_settings(files):
+    """Select one model overlay without installing both as runtime settings."""
+    sources = [DEFAULTS + "klipper/" + name for name in CARTOGRAPHER_MODELS]
+    if not any(source in files for source in sources):
+        return []  # Older Config payloads have only the shared overlay.
+    require(all(source in files for source in sources), "Missing Cartographer model default")
+    require(DEFAULTS + "klipper/cartographer-macros.cfg" in files, "Missing Cartographer macros default")
+    return [{"source": "klipper/cartographer-{model}.cfg", "target": "klipper/cartographer.cfg"}]
+
+
+def add_legacy_cartographer(overlay, members, checked_config):
+    sources = [(model, "printer/klipper/models/cartographer-" + filename + ".cfg")
+               for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro"))]
+    if not any(source in members for _, source in sources):
+        return []
+    files = set()
+    for model, source in sources:
+        destination = DEFAULTS + "klipper/cartographer-" + model + ".cfg"
+        overlay.contents(destination, checked_config(source, destination))
+        files.add(destination)
+    if "printer/klipper/cartographer-macros.cfg" in members:
+        files.add(DEFAULTS + "klipper/cartographer-macros.cfg")
+    return cartographer_settings(files)
+
+
 def add_configuration(overlay, config):
     archive, members = config
     def checked_config(source, destination):
@@ -79,6 +107,7 @@ def add_configuration(overlay, config):
     for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro")):
         destination = f"{DEFAULTS}klipper/{model}.cfg"
         overlay.contents(destination, checked_config(f"printer/klipper/models/{filename}.cfg", destination))
+    mappings.extend(add_legacy_cartographer(overlay, members, checked_config))
     for path, member in members.items():
         if (path.startswith("printer/klipper/") and path.count("/") == 2 and member.isfile()
                 and path.endswith(".cfg")):
@@ -107,10 +136,11 @@ def add_apk_configuration(overlay, installed):
     mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
     for model in ("K2Plus", "K2Pro"):
         require(DEFAULTS + f"klipper/{model}.cfg" in members, f"Missing {model} package default")
+    mappings.extend(cartographer_settings({path for path, entry in members.items() if entry.isfile()}))
     for path, entry in sorted(members.items()):
         if (path.startswith(DEFAULTS + "klipper/") and path.count("/") == 4
                 and entry.isfile() and path.endswith(".cfg")
-                and not path.endswith(("/K2Plus.cfg", "/K2Pro.cfg"))):
+                and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
             mappings.append({"source": relative, "target": relative})
     for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
