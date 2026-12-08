@@ -14,15 +14,14 @@ requirements in the release notes before installing.
 ## Why run the compatibility check?
 
 Printers with the same model name can have different hardware revisions.
-A compatibility check helps make sure new kernel starts up without problems.
+A compatibility check helps check that the new kernel starts up without problems.
 
-Compatibility check also gathers logs, that can help narrow down root cause of inconclusive or failed
-reports and potentially bring support for those cases in the future.
+The compatibility check also gathers logs that can help identify the cause of
+inconclusive or failed reports and support future fixes.
 
->[!TIP]
->K2 Pro owners:
->Because kernel was not excessively tested on **K2Pro**, this compatibility check helps to minimize
->risks of issues during K2Unlocked installation on that printer model.
+> [!TIP]
+> **K2 Pro owners:** Testing on K2 Pro has been limited. The compatibility
+> check helps reduce the risk of startup issues on this model.
 
 Complete the [K2 kernel compatibility check](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md):
 
@@ -30,8 +29,9 @@ Complete the [K2 kernel compatibility check](https://github.com/carmanspb/k2-unl
 - When the release includes a different kernel.
 - Before moving to a new major Platform release.
 
->[!TIP]
->Change in major number of release usually means kernel and Platform changes. If you are unsure, run the check.
+> [!TIP]
+> Check the release notes for kernel and Platform changes. If you are unsure,
+> run the compatibility check.
 
 ## How the installer reduces risk
 
@@ -46,8 +46,6 @@ returns to that default unless you choose to change it.
 
 These checks and the compatibility check reduce risk, but they cannot eliminate it.
 
-
-
 ## What does the installer check?
 
 | Check | What it means for you |
@@ -61,7 +59,7 @@ These checks and the compatibility check reduce risk, but they cannot eliminate 
 
 Do not disconnect power while the installer is writing firmware.
 After it has restarted the printer, allow several minutes for startup. If K2
-Unlocked does not show anything on touchscreen, power-cycle the printer to
+Unlocked does not show anything on touchscreen, power-cycle the printer to try
 returning to your previous firmware.
 
 If the previous firmware does not return, follow the
@@ -116,8 +114,9 @@ Your previous firmware remains the default while you try K2 Unlocked.
 
 ## Check K2 Unlocked
 
-After startup,check the touchscreen, finish first time setup wizard, check web interface, network connection,
-camera, and the features you use, try printing a benchy. Reconnect over SSH if needed.
+After startup, check the touchscreen, complete the first-time setup wizard, and
+check the web interface, network connection, camera, and the features you use.
+Try a small test print, such as a Benchy. Reconnect over SSH if needed.
 
 If you want to keep using K2 Unlocked, continue below. Otherwise, restart the
 printer to return to your previous default firmware. If startup fails, use
