@@ -85,7 +85,7 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
         data = json.dumps({
             "schema": 1,
             "profile": "firmware" if manifest["schema"] == 2 else "minimal-linux",
-            "models": ["k2-plus"],
+            "models": ["k2-plus", "k2-pro"],
             "kernel_release": kernel_record["module_release"],
             "layout": "squashfs-overlay",
             "writable_image_bytes": receipt.get("writable_image_bytes"),

@@ -229,6 +229,7 @@ class AssembledTrial(unittest.TestCase):
         with zipfile.ZipFile(output) as bundled:
             manifest = json.loads(bundled.read("manifest.json"))
             self.assertEqual(manifest["layout"], "squashfs-overlay")
+            self.assertEqual(manifest["models"], ["k2-plus", "k2-pro"])
             self.assertIn("assembly_inputs", manifest)
             self.assertEqual(manifest["files"]["rootfs.ext4"], artifact_digest(slot))
             with bundled.open("rootfs.ext4") as image:

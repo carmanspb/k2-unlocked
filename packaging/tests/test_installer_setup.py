@@ -1,0 +1,129 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import runpy
+import stat
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+SETUP = runpy.run_path(str(ROOT / 'installer/setup.py'))
+
+
+class OwnerSetup(unittest.TestCase):
+    def release(self, **changes):
+        tag = 'v1.2.3'
+        names = ['k2-unlocked-' + tag + '.zip', 'k2-unlocked-' + tag + '.zip.sha256']
+        value = dict(tag_name=tag, draft=False, prerelease=False, assets=[
+            dict(name=name, browser_download_url='https://github.com/carmanspb/k2-unlocked/releases/download/' + tag + '/' + name)
+            for name in names])
+        value.update(changes)
+        return value
+
+    def archive(self, extra=None, profile='firmware'):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, 'w') as archive:
+            for name in SETUP['REQUIRED']:
+                archive.writestr(name, json.dumps(dict(profile=profile, schema=1)) if name == 'manifest.json' else 'fixture')
+            archive.writestr('licenses/', '')
+            archive.writestr('licenses/LICENSE', 'fixture')
+            if extra:
+                archive.writestr(*extra)
+        return data.getvalue()
+
+    def test_default_staging_uses_data_partition_from_any_working_directory(self):
+        self.assertEqual(SETUP['DEFAULT_DIRECTORY'], Path('/mnt/UDISK/k2-unlocked/firmware'))
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'data' / 'firmware'
+            with patch.dict(SETUP['main'].__globals__, DEFAULT_DIRECTORY=destination), \
+                    patch('sys.argv', ['setup.py']), patch('os.geteuid', return_value=0), \
+                    patch('os.umask'), patch.dict(SETUP['main'].__globals__, prepare=lambda path: self.assertEqual(path, destination)):
+                SETUP['main']()
+            self.assertEqual(destination.parent.stat().st_mode & 0o777, 0o700)
+            self.assertFalse(destination.exists())
+
+    def test_only_public_stable_releases_are_accepted(self):
+        self.assertEqual(SETUP['stable_assets'](self.release())[0], 'v1.2.3')
+        for change in (dict(draft=True), dict(prerelease=True), dict(tag_name='v1.2.3-alpha.1'),
+                       dict(assets=[]), dict(draft=None)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                SETUP['stable_assets'](self.release(**change))
+        release = self.release()
+        release['assets'][0]['browser_download_url'] = 'https://example.org/firmware.zip'
+        with self.assertRaises(ValueError):
+            SETUP['stable_assets'](release)
+
+    def test_download_is_verified_and_unpacked_privately(self):
+        archive = self.archive()
+        def fetch(url, target, limit):
+            if url == SETUP['LATEST']:
+                data = json.dumps(self.release()).encode()
+            elif url.endswith('.sha256'):
+                data = (hashlib.sha256(archive).hexdigest() + '  k2-unlocked-v1.2.3.zip\n').encode()
+            else:
+                data = archive
+            target.write_bytes(data)
+            return hashlib.sha256(data).hexdigest()
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'firmware'
+            with patch.dict(SETUP['prepare'].__globals__, fetch=fetch):
+                SETUP['prepare'](destination)
+            self.assertEqual(set(p.name for p in destination.iterdir()), SETUP['REQUIRED'] | {'licenses'})
+            self.assertEqual((destination / 'boot.img').stat().st_mode & 0o777, 0o600)
+            self.assertEqual(list(Path(folder).iterdir()), [destination])
+
+    def test_missing_stable_release_leaves_no_download_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(SETUP['prepare'].__globals__, fetch=lambda *_: (_ for _ in ()).throw(HTTPError('', 404, '', {}, None))):
+                with self.assertRaisesRegex(ValueError, 'No public stable'):
+                    SETUP['prepare'](Path(folder) / 'firmware')
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_existing_folder_is_preserved_without_network_access(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(SETUP['prepare'].__globals__, fetch=lambda *_: self.fail('unexpected download')):
+                with self.assertRaisesRegex(ValueError, 'already exists'):
+                    SETUP['prepare'](Path(folder))
+
+    def test_download_requires_https_and_enforces_size_limit(self):
+        fetch = SETUP['fetch']
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'download'
+            with self.assertRaisesRegex(ValueError, 'HTTPS'):
+                fetch('http://example.org/file', target, 10)
+            for address, limit, message in (('http://example.org/file', 10, 'HTTPS'),
+                                             ('https://example.org/file', 3, 'size limit')):
+                response = io.BytesIO(b'oversized')
+                response.geturl = lambda: address
+                with patch.dict(fetch.__globals__, urlopen=lambda *_args, **_kwargs: response):
+                    with self.assertRaisesRegex(ValueError, message):
+                        fetch('https://example.org/file', target, limit)
+                target.unlink(missing_ok=True)
+
+    def test_corrupt_checksum_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            checksum = Path(folder) / 'checksum'
+            checksum.write_text('0' * 64 + '  firmware.zip\n')
+            with self.assertRaisesRegex(ValueError, 'checksum does not match'):
+                SETUP['verify_checksum'](checksum, 'firmware.zip', '1' * 64)
+
+    def test_unsafe_archives_and_platform_only_images_are_rejected(self):
+        link = zipfile.ZipInfo('licenses/link')
+        link.create_system = 3
+        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+        for extra in (('../outside', 'bad'), ('/outside', 'bad'), (link, '/tmp/outside'),
+                      ('boot.img', 'duplicate')):
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as folder:
+                archive = Path(folder) / 'firmware.zip'
+                archive.write_bytes(self.archive(extra))
+                with self.assertRaises(ValueError):
+                    SETUP['unpack'](archive, Path(folder) / 'unpacked')
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'firmware.zip'
+            archive.write_bytes(self.archive(profile='minimal-linux'))
+            with self.assertRaisesRegex(ValueError, 'not a full'):
+                SETUP['unpack'](archive, Path(folder) / 'unpacked')

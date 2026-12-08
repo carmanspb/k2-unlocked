@@ -5,6 +5,7 @@ on:
     branches: [develop]
     paths:
       - 'packaging/**'
+      - 'installer/**'
       - 'assets/licenses/**'
       - 'config/**'
       - '.github/workflows/packaging.yml'
