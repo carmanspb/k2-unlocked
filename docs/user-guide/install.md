@@ -33,7 +33,7 @@ Complete the [K2 kernel compatibility check](https://github.com/carmanspb/k2-unl
 > Check the release notes for kernel and Platform changes. If you are unsure,
 > run the compatibility check.
 
-## How the installer reduces risk
+## How does the installer reduces risk?
 
 The installer checks your printer and the firmware files before installation.
 It writes K2 Unlocked into the other firmware slot, preserving the firmware
@@ -74,7 +74,7 @@ Recovery is not guaranteed in every failure case.
 > warranty to the extent permitted by applicable law. Read the installer's
 > warning before accepting it.
 
-- Complete the compatibility check when required above.
+- Complete the [compatibility check](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md) when required above.
 - Finish any print, turn all heaters off, and let the printer cool.
 - Connect over SSH as `root`, with Internet access from the printer to GitHub.
   For SSH setup, see the [compatibility-check guide](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md).
@@ -134,9 +134,6 @@ Choose the entry labeled **K2 Unlocked**. The menu shows which firmware is
 running and which is the default. Wait for confirmation that the default has
 changed. Then choose **1. Reboot now** or **2. Reboot later**.
 
-Choosing 1 restarts the printer. Choosing 2 leaves it running, with K2 Unlocked
-saved as the default for the next restart. Ctrl+C exits without rebooting and
-also keeps that selection.
 
 After restarting, confirm that K2 Unlocked starts again. It is now your default firmware.
 To return to Creality later, see [Switch between K2 Unlocked and Creality](switch-firmware.md).
@@ -165,9 +162,6 @@ images, setup script, package scripts, licenses copied with the download, and
 recognized abandoned staging files. Installed software and its licenses,
 settings, printer data, Wi-Fi files, SSH identity, and the firmware switcher
 stay in place. A small installation receipt is kept with the system settings.
-The shared `/mnt/UDISK/k2-unlocked/` parent is not deleted. Downloads in
-`/mnt/UDISK/k2-unlocked/firmware/` from earlier packages are outside this managed
-layout and are not removed by this command.
 
 The command stops if boot recovery or an update is pending, another installation
 operation is running, or files have changed. If interrupted, run the same command
