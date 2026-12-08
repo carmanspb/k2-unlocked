@@ -47,13 +47,27 @@ def trusted(run):
             and run['path'] == WORKFLOW and run['event'] in {'push', 'workflow_dispatch'})
 
 
-def verified_identity(run, selected, raw):
+def assembly_artifacts(run):
+    if 'run_attempt' in run:
+        from candidate_artifacts import select_artifact
+        request = lambda repository, endpoint: state.api(endpoint)
+        firmware = select_artifact(state.REPOSITORY, run, 'firmware-candidate',
+            'Validate the selected feed and assemble requested firmware', request=request)
+        small = select_artifact(state.REPOSITORY, run, 'candidate-release-identity',
+            'Select the version of the integrated firmware', request=request)
+        return firmware, small
     records = state.api(f"actions/runs/{run['id']}/artifacts?per_page=100")['artifacts']
     firmware = [record for record in records if record['name'] == 'firmware-candidate' and not record['expired']]
     small = [record for record in records if record['name'] == 'candidate-release-identity' and not record['expired']]
     if len(firmware) != 1 or len(small) != 1:
+        return None, None
+    return firmware[0], small[0]
+
+
+def verified_identity(run, selected, raw):
+    _, artifact = assembly_artifacts(run)
+    if artifact is None:
         return False
-    artifact, = small
     if artifact['workflow_run']['id'] != run['id'] or artifact['workflow_run']['head_sha'] != run['head_sha']:
         raise ValueError('Readiness identity artifact belongs to another assembly')
     data = subprocess.check_output(['gh', 'api', f"repos/{state.REPOSITORY}/actions/artifacts/{artifact['id']}/zip"])
@@ -89,7 +103,8 @@ def find(source, selected, raw):
         if listed['status'] == 'completed' and listed['conclusion'] == 'success':
             run = state.api(f"actions/runs/{listed['id']}")
             if trusted(run) and run['status'] == 'completed' and run['conclusion'] == 'success' and verified_identity(run, selected, raw):
-                return {'ready': True, 'pending': False, 'run_id': run['id']}
+                return {'ready': True, 'pending': False, 'run_id': run['id'],
+                        **({'run_attempt': run['run_attempt']} if 'run_attempt' in run else {})}
     return {'ready': False, 'pending': pending, 'run_id': None}
 
 
@@ -116,6 +131,8 @@ def main():
     pull = event['pull_request']
     if pull['head']['ref'] != 'develop' or (pull['head'].get('repo') or {}).get('full_name') != state.REPOSITORY:
         raise ValueError('Promote this repository develop source into main')
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '.release-tools/scripts'))
     report(pull['head']['sha'], evaluate(pull['head']['sha']))
 
 

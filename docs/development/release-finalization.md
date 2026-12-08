@@ -54,10 +54,14 @@ Before creating a release or tag, finalization uploads the exact combined notes
 and selected assembly handles as `release-finalization-plan`, then creates an
 internal `repo/release-finalization-<request-id>/...` reference. The reference
 encodes the assembly run, artifact, approved promotion, and plan artifact IDs.
+The saved plan also retains the exact successful assembly attempt.
 It points to an existing assembly commit and creates no source commits.
 
 A retry uses these exact handles and notes, even if another assembly succeeds or
-`main` advances. The approved promotion must remain an ancestor of protected
+`main` advances or the assembly is rerun. New artifact discovery matches the
+successful emitting job of the exact run attempt, including inherited successful
+jobs on failed-job reruns. Saved IDs are downloaded directly without name-based
+selection or asset overwrites. The approved promotion must remain an ancestor of protected
 `main`. Existing tags, release bodies, and assets must match exactly; a retry can
 complete missing draft uploads but cannot retag or overwrite different bytes.
 A checksum mismatch, expired artifact, or missing checkpoint stops publication.

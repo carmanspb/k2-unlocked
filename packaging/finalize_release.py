@@ -127,18 +127,18 @@ class Finalizer:
         promoted = self.transport.stable_source(state.REPOSITORY, promotion)
         selected, raw = readiness.candidate(promoted)
         result = readiness.find(promoted, selected, raw)
-        return result['run_id']
+        return result
 
     def pending_promotion(self, candidate, checksum):
         (self.work / 'promotion.json').write_text(json.dumps({
             'selection': candidate, 'candidate_sha256': checksum}, sort_keys=True) + '\n')
 
-    def read_assembly(self, run_id, promotion, artifact_id=None):
-        descriptor = self.gate.artifact_source(state.REPOSITORY, run_id, self.gate.ASSEMBLE, 'firmware-candidate')
+    def read_assembly(self, run_id, promotion, artifact_id=None, run_attempt=None):
+        descriptor = self.gate.artifact_source(state.REPOSITORY, run_id, self.gate.ASSEMBLE, 'firmware-candidate', artifact_id, run_attempt)
         if artifact_id is not None and descriptor['artifact_id'] != artifact_id:
             raise ValueError('Finalization must retain the checkpoint assembly artifact')
         selected, inputs, feed = self.gate.verify_assembly(run_id, self.work / 'assembly',
-                                                         promotion, descriptor['artifact_id'])
+                                                         promotion, descriptor['artifact_id'], descriptor.get('run_attempt'))
         with zipfile.ZipFile(self.work / 'assembly/firmware.zip') as archive:
             files = self.transport.members(archive)
             identity = self.transport.read_json(archive, files, 'release-identity.json')
@@ -165,11 +165,12 @@ class Finalizer:
             if promotion is None:
                 self.pending_promotion(candidate, checksum)
                 return None
-        run_id = event['workflow_run']['id'] if name == 'workflow_run' else self.stable_run(checksum, promotion)
-        if run_id is None:
+        run = ({'run_id': event['workflow_run']['id'], 'run_attempt': event['workflow_run'].get('run_attempt')}
+               if name == 'workflow_run' else self.stable_run(checksum, promotion))
+        if run['run_id'] is None:
             self.pending_promotion(candidate, checksum)
             return None
-        source, actual, inputs, feed, identity = self.read_assembly(run_id, promotion)
+        source, actual, inputs, feed, identity = self.read_assembly(run['run_id'], promotion, run_attempt=run.get('run_attempt'))
         if actual != candidate or identity['candidate_sha256'] != checksum:
             raise ValueError('Assembled candidate differs from the exact committed release request')
         previous = assets.previous_full_release(source['source_commit'], self.transport)
@@ -189,7 +190,7 @@ class Finalizer:
 
     def restore(self, plan, notes):
         source, selected, _, _, identity = self.read_assembly(plan['assembly']['run_id'],
-            plan.get('promotion_sha'), plan['assembly']['artifact_id'])
+            plan.get('promotion_sha'), plan['assembly']['artifact_id'], plan['assembly'].get('run_attempt'))
         if source != plan['assembly'] or selected != plan['selection'] or identity != plan['identity']:
             raise ValueError('Retry must resume the exact persisted assembly and candidate identity')
         self.write(plan, notes)
@@ -262,7 +263,7 @@ class Finalizer:
             return
         with read_access():
             receipt = self.publisher.verify(plan['assembly']['run_id'], selected, self.work / 'components',
-                plan.get('promotion_sha'), plan['assembly']['artifact_id'])
+                plan.get('promotion_sha'), plan['assembly']['artifact_id'], plan['assembly'].get('run_attempt'))
         self.publisher.publish(receipt)
 
     def platform(self):
@@ -273,6 +274,7 @@ class Finalizer:
         module.WORK = self.work / 'platform'
         os.environ['PROMOTION_SHA'] = plan.get('promotion_sha') or ''
         os.environ['ASSEMBLY_ARTIFACT_ID'] = str(plan['assembly']['artifact_id'])
+        os.environ['ASSEMBLY_RUN_ATTEMPT'] = str(plan['assembly'].get('run_attempt', ''))
         with read_access():
             version, checksums, required = module.prepare(plan['selection']['platform']['source'], str(plan['assembly']['run_id']))
         module.publish(version, plan['selection']['platform']['source'], checksums, required)

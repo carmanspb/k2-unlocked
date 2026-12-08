@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 from unittest.mock import patch
 import zipfile
 
@@ -85,3 +87,11 @@ class CandidateReadinessTests(unittest.TestCase):
             small['digest'] = 'sha256:' + '0' * 64
             with self.assertRaisesRegex(ValueError, 'checksum'):
                 ready.verified_identity(self.run, self.selected, self.raw)
+
+    def test_attempt_selector_handles_inherited_identity_job_and_latest_firmware_job(self):
+        run = dict(self.run, run_attempt=2)
+        selected = Mock(side_effect=[{'id': 8}, {'id': 9}])
+        with patch.dict(sys.modules, candidate_artifacts=SimpleNamespace(select_artifact=selected)):
+            self.assertEqual(ready.assembly_artifacts(run), ({'id': 8}, {'id': 9}))
+        self.assertEqual([call.args[2] for call in selected.call_args_list], ['firmware-candidate', 'candidate-release-identity'])
+        self.assertTrue(all(call.args[1]['run_attempt'] == 2 for call in selected.call_args_list))

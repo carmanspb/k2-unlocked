@@ -22,6 +22,13 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
+      - name: Check out the pinned attempt-aware artifact selector
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: d9719c8bd14ef7de082d4fe04b8220e59689b5b0
+          path: .release-tools
+          persist-credentials: false
       - name: Verify the existing assembly without rebuilding firmware
         env:
           GH_TOKEN: ${{ github.token }}

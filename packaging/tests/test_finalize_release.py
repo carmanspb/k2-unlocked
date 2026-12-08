@@ -8,6 +8,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -74,7 +75,7 @@ class FinalizerTests(unittest.TestCase):
         def verify(*args):
             import os
             self.assertEqual(os.environ['GH_TOKEN'], 'read-scoped')
-            self.assertEqual(args, (7, ['k2-unlocked-camera'], self.root / 'components', None, 8))
+            self.assertEqual(args, (7, ['k2-unlocked-camera'], self.root / 'components', None, 8, None))
             return {'schema_version': 1, 'releases': []}
         self.publisher.verify.side_effect = verify
         one, two = self.owned()
@@ -204,3 +205,25 @@ class FinalizerTests(unittest.TestCase):
             self.assertIsNone(self.finalizer.prepare('push', {}))
             load.assert_not_called()
             self.publisher.publish.assert_not_called()
+
+    def test_resume_selects_frozen_artifact_before_considering_later_duplicate_names(self):
+        self.gate.ASSEMBLE = '.github/workflows/assemble-candidate.yml'
+        self.gate.artifact_source = Mock(return_value=self.plan['assembly'])
+        self.gate.verify_assembly = Mock(return_value=(self.selection, {}, {}))
+        self.transport.members = lambda archive: {info.filename: info for info in archive.infolist()}
+        self.transport.read_json = lambda archive, files, name: json.loads(archive.read(files[name]))
+        (self.root / 'assembly').mkdir()
+        with zipfile.ZipFile(self.root / 'assembly/firmware.zip', 'w') as archive:
+            archive.writestr('release-identity.json', json.dumps(self.plan['identity']))
+        self.finalizer.read_assembly(7, None, 8)
+        self.gate.artifact_source.assert_called_once_with(finalize.state.REPOSITORY, 7, self.gate.ASSEMBLE,
+                                                         'firmware-candidate', 8, None)
+
+    def test_restore_and_publish_preserve_saved_successful_attempt(self):
+        self.plan['assembly']['run_attempt'] = 1
+        with patch.object(self.finalizer, 'read_assembly', return_value=(self.plan['assembly'], self.selection, {}, {}, self.plan['identity'])) as read:
+            self.finalizer.restore(self.plan, self.notes)
+            read.assert_called_once_with(7, None, 8, 1)
+        with patch.object(self.finalizer, 'plan', return_value=(self.plan, self.notes)):
+            self.finalizer.components()
+            self.publisher.verify.assert_called_once_with(7, ['k2-unlocked-camera'], self.root / 'components', None, 8, 1)
