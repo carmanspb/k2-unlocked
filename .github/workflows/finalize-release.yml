@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a07a908f6171bc9ad939e2bf723af5148c75eade
+          ref: d523d2deda1dc71d0165c4d3d33fee623e44c24f
           path: .release-tools
           persist-credentials: false
       - name: Check out the native workflow dispatcher
@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: ea18b6935ee18b9f430677eb3dc63edc62f59656
+          ref: 5d7c92e1cf96a2f83e8c9fa4aad5aa16c8783a3c
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false

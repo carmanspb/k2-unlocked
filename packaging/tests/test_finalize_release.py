@@ -44,6 +44,7 @@ class FinalizerTests(unittest.TestCase):
     def test_manual_retry_uses_exact_saved_plan_without_selecting_another_run(self):
         with (patch.object(finalize.state, 'find', return_value=self.checkpoint),
               patch.object(finalize.state, 'load', return_value=(self.plan, self.notes)),
+              patch.object(finalize.state, 'checkpoint_active', return_value=True),
               patch.object(finalize.state, 'lease', return_value='owned'),
               patch.object(self.finalizer, 'restore') as restore,
               patch.object(self.finalizer, 'stable_run') as select):
@@ -60,8 +61,11 @@ class FinalizerTests(unittest.TestCase):
 
     def test_release_writes_require_checkpoint_and_owned_active_lease(self):
         self.finalizer.write(self.plan, self.notes)
-        with patch.object(finalize.state, 'find', return_value=None), self.assertRaisesRegex(ValueError, 'persisted checkpoint'):
+        with (patch.object(finalize.state, 'find', return_value=None),
+              patch.object(finalize.state, 'lease') as lease,
+              self.assertRaisesRegex(ValueError, 'persisted checkpoint')):
             self.finalizer.components()
+        lease.assert_not_called()
         self.publisher.verify.assert_not_called()
         self.publisher.publish.assert_not_called()
 
@@ -191,4 +195,12 @@ class FinalizerTests(unittest.TestCase):
             self.assertEqual(created.kwargs['body']['head'], 'develop')
             self.assertEqual(created.kwargs['body']['base'], 'main')
             self.assertEqual(created.kwargs['token'], 'selected-promotion')
+            self.publisher.publish.assert_not_called()
+
+    def test_completed_request_skips_expired_saved_artifacts_on_later_promotions(self):
+        with (patch.object(self.finalizer, 'event', return_value=(self.selection, 'f' * 64, self.checkpoint, 'd' * 40)),
+              patch.object(finalize.state, 'checkpoint_active', return_value=False),
+              patch.object(finalize.state, 'load', side_effect=ValueError('expired artifact')) as load):
+            self.assertIsNone(self.finalizer.prepare('push', {}))
+            load.assert_not_called()
             self.publisher.publish.assert_not_called()

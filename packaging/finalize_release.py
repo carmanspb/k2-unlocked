@@ -151,6 +151,8 @@ class Finalizer:
             return None
         candidate, checksum, checkpoint, promotion = selected
         if checkpoint is not None:
+            if not state.checkpoint_active(checkpoint):
+                return None
             plan, notes = state.load(checkpoint, self.work, self.transport)
             if state.lease(plan['selection']) is None:
                 return None
@@ -204,8 +206,10 @@ class Finalizer:
         notes = (folder / 'combined-notes.md').read_bytes()
         with read_access():
             checkpoint = state.find(state.request(plan['selection'])['request_id'])
+            if checkpoint is None:
+                raise ValueError('Release writes require a persisted checkpoint and owned active request')
             active = state.lease(plan['selection'])
-        if checkpoint is None or active is None:
+        if active is None:
             raise ValueError('Release writes require a persisted checkpoint and owned active request')
         state.verify_plan(plan, notes, checkpoint)
         return plan, notes

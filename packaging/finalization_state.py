@@ -50,6 +50,18 @@ def lease(candidate):
     return name
 
 
+def checkpoint_active(checkpoint):
+    request_id = checkpoint['request_id']
+    if type(request_id) is not int or request_id < 1:
+        raise ValueError('Expected the saved coordinated request run ID')
+    record = api(f'git/ref/heads/repo/release-request-{request_id}', missing=True)
+    if record is None:
+        return False
+    if record['object']['type'] != 'commit' or not re.fullmatch('[0-9a-f]{40}', record['object']['sha']):
+        raise ValueError('Active request lease must identify an exact coordinator commit')
+    return True
+
+
 def find(request_id):
     prefix = f'heads/repo/release-finalization-{request_id}/'
     records = api('git/matching-refs/' + prefix)
