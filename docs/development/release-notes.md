@@ -4,19 +4,13 @@ Use this guide to prepare release notes for printer owners. Include only
 features, improvements, bug fixes, and breaking changes that ship in the
 release. The full changelog provides the development history separately.
 
-## Configure GitHub
-
-Create the primary labels defined in the [PR policy](pull-requests.md#user-facing-release-notes)
-in each participating K2 Unlocked repository. The repository owner or an
-authorized maintainer can create missing labels in GitHub's label settings.
-Preserve existing labels and their meanings. Before applying an included
-label, remove any conflicting excluded classification label.
+## Shared release notes
 
 Release workflows call the shared [release-notes action](https://github.com/carmanspb/k2-unlocked-package-feed/tree/main/.github/actions/release-notes).
-No component needs its own template or copy of the action.
-The shared renderer includes only the four user-facing categories, excludes
-internal labels and promotion PRs, and omits empty categories.
-The local GitHub release configuration is available for manual generation.
+No component needs its own template or copy of the action. The renderer uses
+[conventional PR titles](../../.agents/pr-writing.md#title),
+not GitHub labels. It includes all approved headings in drafts, even when empty,
+and excludes internal changes and promotion PRs.
 
 ## Prepare a release
 
@@ -24,7 +18,7 @@ The local GitHub release configuration is available for manual generation.
    For distribution releases, identify the component versions actually included
    in the assembled release and compare them with the prior distribution release.
 2. Review merged PRs in that range and correct missing or inaccurate
-   classifications before generating notes. Exclude promotion PRs and internal
+   titles before generating notes. Exclude promotion PRs and internal
    changes. Check that each title describes an actual user-facing result.
 3. The shared release-notes action generates categorized notes from the merged PRs in the release range. It covers the current repository, not component repositories.
    When preparing a distribution release, also include relevant changes from
@@ -34,11 +28,14 @@ The local GitHub release configuration is available for manual generation.
    to arrange the draft. Add one or two sentences under **Highlights** that
    explain the value of the release and who benefits. For breaking changes,
    add the required migration or upgrade action from the PR details.
-5. Remove empty categories, placeholders, redundant entries, and internal
-   development details. Keep the full changelog link and any relevant cross-component references. Do not invent benefits or claim unverified hardware,
+5. Rearrange entries and remove empty categories, placeholders, redundant
+   entries, and internal development details as needed. Keep the full changelog link and any relevant cross-component references. Do not invent benefits or claim unverified hardware,
    compatibility, or performance results.
 6. Confirm that the draft covers the user-facing changes in the shipped
    versions, includes all required upgrade actions, and omits changes not in
    the release. Leave publication to the owner.
 
 The shared action renders the Markdown template, including automatically categorized titles and the full changelog link. Supply highlights and migration instructions during the editorial review.
+
+Edit the GitHub release description directly. Finalization preserves your edits.
+The Markdown notes file remains internal to CI and is not a release attachment.

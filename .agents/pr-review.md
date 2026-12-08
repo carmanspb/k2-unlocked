@@ -26,7 +26,7 @@ merges or bypasses protection. Never approve for the owner or enable auto-merge.
      open with the reason.
 4. **Repeat and hand off:** repeat for each new head. Confirm the latest
    base is incorporated, the checked head is pushed, and GitHub reports
-   `MERGEABLE`. Verify the title and primary label against [PR writing](pr-writing.md).
+   `MERGEABLE`. Verify the conventional title against [PR writing](pr-writing.md).
    Account for open findings, pending reviews, checks, and protection gates.
 
 Inspect the PR with:
