@@ -16,6 +16,11 @@ All tuned for efficiency.
 > [!IMPORTANT] 
 > Most testing so far has been on the K2 Plus. If you own a K2 Pro and would like to help test early builds, open a GitHub issue to get in touch.
 
+## Printer-owner guides
+
+- [Install K2 Unlocked](docs/user-guide/install.md)
+- [Switch between K2 Unlocked and Creality](docs/user-guide/switch-firmware.md)
+
 ## K2 Unlocked is based on 
 
 + **K2 Unlocked** |  Assembly,Release cycle and artifacts, custom apk repository.

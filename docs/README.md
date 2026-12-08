@@ -1,5 +1,10 @@
 # Documentation
 
+## Printer-owner guides
+
+- [Install K2 Unlocked](user-guide/install.md): compatibility check, stable firmware download, one-time trial, and default selection.
+- [Switch between K2 Unlocked and Creality](user-guide/switch-firmware.md): choose the firmware to start on the next boot.
+
 ## Development policies
 
 - [Contributing](../CONTRIBUTING.md): repository selection, bug reports, development and release boundaries.
