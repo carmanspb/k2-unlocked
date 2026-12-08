@@ -123,3 +123,31 @@ class StagedCandidateInputs(unittest.TestCase):
                     self.staged(root, **{option: True})
                 self.assertFalse((root / 'artifacts').exists())
                 self.assertFalse((root / 'inputs.json').exists())
+
+
+class ReusedStablePlatformInputs(unittest.TestCase):
+    def test_alpha_and_beta_can_reuse_stable_platform_collected_on_either_branch(self):
+        files = {name: name.encode() for name in candidate_inputs.PLATFORM_ASSETS.values()}
+        manifest = {'schema': 1, 'platform_version': '1.0.0', 'source_revision': 'a' * 40,
+                    'files': {name: sha(value) for name, value in files.items()}}
+        def download(source, project, path):
+            with zipfile.ZipFile(path, 'w') as archive:
+                for name, value in files.items():
+                    archive.writestr(name, value)
+                archive.writestr('distribution-assets.json', json.dumps(manifest))
+            return path
+        transport = SimpleNamespace(download_candidate=download,
+            members=lambda archive: {item.filename: item for item in archive.infolist()},
+            read_json=lambda archive, entries, name: json.loads(archive.read(name)))
+        for channel in ['alpha', 'beta']:
+            for branch in ['main', 'develop']:
+                with self.subTest(channel=channel, branch=branch), tempfile.TemporaryDirectory() as directory:
+                    source = {'branch': branch, 'workflow': candidate_inputs.PREPARE_WORKFLOW, 'source_commit': 'a' * 40}
+                    result = candidate_inputs.platform_inputs({'version': '1.0.0', 'source': source}, Path(directory), transport, channel)
+                    self.assertEqual(result['platform']['branch'], branch)
+                    self.assertEqual(result['platform']['sha256'], sha(files['rootfs.tar']))
+
+    def test_stable_rejects_prerelease_even_if_release_flags_are_wrong(self):
+        with self.assertRaisesRegex(ValueError, 'requires a stable Platform'):
+            candidate_inputs.platform_inputs({'version': '1.0.0-alpha.1', 'release_tag': 'v1.0.0-alpha.1'},
+                                             Path('unused'), None, 'stable')

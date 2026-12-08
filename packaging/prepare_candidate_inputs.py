@@ -29,6 +29,7 @@ def extract(archive, files, name, destination, checksum):
 def platform_inputs(selection, destination, transport, channel):
     version = selection['version']
     require(apk_feed.VERSION.fullmatch(version), 'Invalid candidate Platform version')
+    require(channel != 'stable' or '-' not in version, 'Stable firmware requires a stable Platform')
     records = {}
     if 'release_tag' in selection:
         require(selection['release_tag'] == 'v' + version, 'Platform release tag differs from selected version')
@@ -39,9 +40,9 @@ def platform_inputs(selection, destination, transport, channel):
         fetch = lambda name, checksum: fetch_asset(PLATFORM, selection['release_tag'], record, name, destination, checksum)
     else:
         source = selection['source']
-        require(channel != 'stable' or '-' not in version, 'Stable firmware requires a stable Platform')
-        branch = 'develop' if '-' in version else 'main'
-        require(source['branch'] == branch and source['workflow'] == PREPARE_WORKFLOW,
+        branch = source['branch']
+        allowed = {'main'} if channel == 'stable' else {'develop', *({'main'} if '-' not in version else set())}
+        require(branch in allowed and source['workflow'] == PREPARE_WORKFLOW,
                 'Platform candidate must use the preparation workflow on the selected channel branch')
         revision = source['source_commit']
         with tempfile.TemporaryDirectory() as work:
