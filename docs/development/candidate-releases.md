@@ -30,7 +30,11 @@ Each artifact descriptor records its repository, branch, source commit, workflow
 path, run ID, artifact ID, and ZIP SHA-256. A separate `workflow_commit` identifies
 the workflow revision when stable preparation builds its verified develop
 promotion source. The shared retrieval helper checks the workflow outcome, source
-ancestry, artifact identity, archive paths, and checksums.
+ancestry, artifact identity, archive paths, and checksums. Newly selected source
+artifacts also record the successful run attempt. Retrieval verifies the
+artifact's successful emitting job in that attempt. A later failed rerun cannot
+replace those frozen successful inputs. Main proposal
+checkpoints retain their verified input artifact across proposal retries.
 
 ## Configure preparation access
 
@@ -116,3 +120,17 @@ After a successful candidate assembly, alpha and beta GitHub Releases remain
 drafts. Stable publication follows approved `develop` to `main` promotion.
 Deploy the public feed with the separate manual **Deploy GitHub Pages** action
 on `main` after the stable release is ready.
+
+
+## Recover expired Platform inputs
+
+If a selected Platform CI artifact has expired, the main proposal verifies the
+selected signed Feed before using it as recovery authority. It retrieves only
+the exact Platform version's durable release or draft, checks its source
+ancestry and full asset checksums, and verifies the signed Feed's rootfs hash.
+The main job uses a separate Platform-scoped token for draft reads; develop
+assembly still receives only the verified distribution-owned artifact.
+
+Permission failures, source mismatches, and corrupt assets fail verification.
+They do not authorize a fallback to another version or a rebuild. Normal
+available CI inputs continue to use their selected artifact IDs.

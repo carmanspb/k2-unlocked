@@ -1,0 +1,175 @@
+name: Finalize approved release
+on:
+  workflow_run:
+    workflows: [Assemble selected firmware candidate]
+    types: [completed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      request-id:
+        description: Existing release request ID to resume from its saved checkpoint
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+  statuses: write
+concurrency:
+  group: release-finalization
+  cancel-in-progress: false
+jobs:
+  finalize:
+    name: Validate and finish the exact approved release
+    if: github.repository == 'carmanspb/k2-unlocked' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release-orchestration
+    steps:
+      - name: Check out trusted finalization control code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Check out shared verification and publication tools
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: d2333f249b9cee0496c77f413145a5900e3bce7b
+          path: .release-tools
+          persist-credentials: false
+      - name: Check out the native workflow dispatcher
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 2e2354f893860d8199de991183cb948a221d7394
+          path: .dispatch-tools
+          persist-credentials: false
+      - name: Check out verified Platform publication tools
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-platform
+          ref: 5f2e6cdbf1dabf8a3fe4265a82ba419863926e87
+          path: .platform-publisher
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the approved categorized notes renderer
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 296bc030e19919113b84bcf3ad1d2a4da8de47fd
+          path: .notes-tools
+          persist-credentials: false
+      - name: Make the same renderer available to the Platform publisher
+        run: ln -s ../.notes-tools .platform-publisher/notes-tools
+      - name: Mint read access for selected source and artifact verification
+        id: read
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: |
+            k2-unlocked
+            k2-unlocked-package-feed
+            k2-unlocked-platform
+            k2-unlocked-platform-services
+            k2-unlocked-camera
+            k2-unlocked-config
+            k2-unlocked-creality-bridge
+            k2-unlocked-fluidd
+            k2-unlocked-klipper
+            k2-unlocked-mainsail
+            k2-unlocked-moonraker
+            k2-unlocked-touchscreen
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+      - name: Verify or recover the immutable finalization plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ steps.read.outputs.token }}
+          CONTROL_TOKEN: ${{ github.token }}
+        run: python3 -B packaging/finalize_release.py plan
+      - name: Mint promotion access only while awaiting stable approval
+        if: steps.plan.outputs.needs-promotion == 'true'
+        id: promotion
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked
+          permission-actions: write
+          permission-contents: read
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Open or reuse the stable promotion and report exact assembly readiness
+        if: steps.plan.outputs.needs-promotion == 'true'
+        env:
+          GH_TOKEN: ${{ steps.read.outputs.token }}
+          CONTROL_TOKEN: ${{ github.token }}
+          PROMOTION_TOKEN: ${{ steps.promotion.outputs.token }}
+        run: python3 -B packaging/finalize_release.py promote
+      - name: Preserve exact combined notes and chosen assembly handles
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.new-checkpoint == 'true'
+        id: saved
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-finalization-plan
+          path: work/release-finalization/plan
+          if-no-files-found: error
+          retention-days: 90
+      - name: Persist the checkpoint before creating any release or tag
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.new-checkpoint == 'true'
+        env:
+          GH_TOKEN: ${{ steps.read.outputs.token }}
+          CONTROL_TOKEN: ${{ github.token }}
+          PLAN_ARTIFACT_ID: ${{ steps.saved.outputs.artifact-id }}
+        run: python3 -B packaging/finalize_release.py checkpoint --plan-artifact-id "$PLAN_ARTIFACT_ID"
+      - name: Mint writes only for selected component and Platform repositories
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.providers != ''
+        id: providers
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: ${{ steps.plan.outputs.providers }}
+          permission-contents: write
+          permission-pull-requests: read
+      - name: Publish the selected prepared components and Services
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.projects != '[]'
+        env:
+          GH_TOKEN: ${{ steps.providers.outputs.token }}
+          READ_TOKEN: ${{ steps.read.outputs.token }}
+        run: python3 -B packaging/finalize_release.py components
+      - name: Publish the verified Platform only when selected
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.platform == 'true'
+        env:
+          GH_TOKEN: ${{ steps.providers.outputs.token }}
+          READ_TOKEN: ${{ steps.read.outputs.token }}
+        run: python3 -B packaging/finalize_release.py platform
+      - name: Mint the final distribution and Feed publication writes
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.final != ''
+        id: final
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: ${{ steps.plan.outputs.final }}
+          permission-contents: write
+      - name: Publish full firmware when requested, then publish the Feed last
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.final != ''
+        env:
+          GH_TOKEN: ${{ steps.final.outputs.token }}
+          READ_TOKEN: ${{ steps.read.outputs.token }}
+        run: python3 -B packaging/finalize_release.py root-feed
+      - name: Complete the request and remove only its owned lease
+        if: steps.plan.outputs.selected == 'true'
+        env:
+          GH_TOKEN: ${{ steps.read.outputs.token }}
+          READ_TOKEN: ${{ steps.read.outputs.token }}
+          CONTROL_TOKEN: ${{ github.token }}
+        run: python3 -B packaging/finalize_release.py complete

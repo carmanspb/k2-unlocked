@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a559af29a832d18d20930e10ccac2577a87323d6
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
           path: .release-tools
           persist-credentials: false
       - name: Restore the same request baseline on retry
@@ -232,7 +232,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a559af29a832d18d20930e10ccac2577a87323d6
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -347,7 +347,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a559af29a832d18d20930e10ccac2577a87323d6
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131

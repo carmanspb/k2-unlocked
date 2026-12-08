@@ -138,7 +138,9 @@ def prepared(repository, receipt, project, folder, transport):
     require(receipt['repository'] == repository and receipt['workflow'] == 'prepare-release.yml',
             'Preparation checkpoint differs from selected repository or workflow')
     run = transport.github_json(repository, f'actions/runs/{receipt["run_id"]}')
-    require(run['head_sha'] == receipt['workflow_commit'], 'Preparation source changed after dispatch')
+    require(run['head_sha'] == receipt['workflow_commit'] and run['event'] == 'workflow_dispatch'
+            and run['head_branch'] == receipt['ref'] and run['path'] == WORKFLOW
+            and run['head_repository']['full_name'] == repository, 'Preparation source changed after dispatch')
     expected = 'platform-release-assets' if repository.endswith('/' + PLATFORM) else 'service-release-assets' if 'services' in project else 'component-candidate'
     from candidate_artifacts import select_artifact
     jobs = ('Build and verify artifacts', 'Attach unchanged verified Platform assets') if repository.endswith('/' + PLATFORM) else (
@@ -147,7 +149,7 @@ def prepared(repository, receipt, project, folder, transport):
     digest = record['digest']
     require(isinstance(digest, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', digest), 'Preparation lacks an immutable artifact digest')
     workflow = receipt['workflow_commit']
-    commit = transport.stable_source(repository, workflow) if receipt['ref'] == 'main' else workflow
+    commit = transport.stable_source(repository, workflow, historical_bootstrap=True) if receipt['ref'] == 'main' else workflow
     source = {'repository': repository, 'source_commit': commit, 'workflow_commit': workflow,
               'branch': receipt['ref'], 'workflow': WORKFLOW, 'run_id': receipt['run_id'],
               'artifact_id': record['id'], 'sha256': digest.removeprefix('sha256:'), 'run_attempt': run['run_attempt']}

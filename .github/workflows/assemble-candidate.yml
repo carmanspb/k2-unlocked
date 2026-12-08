@@ -76,11 +76,11 @@ jobs:
       - name: Calculate semantic version from the actual integration commit
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: semantic
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@860b57ae1c4bbf30eb0defc176700d618bc1855d
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@5ffedccbe11d6d6bcc177b798470d4ae86b24701
       - name: Select the distribution channel and sequence
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: channel
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@81d1114636d34815ac4df31d9a704f96a06ed2d1
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@175a36694e9e85e8fb6189f12cc36568ceedf1cc
         with:
           channel: ${{ steps.selection.outputs.channel }}
           base-version: ${{ steps.semantic.outputs.version }}
@@ -103,7 +103,7 @@ jobs:
           PY
       - name: Generate categorized distribution notes
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@7b96bb976d7ed94a1681c455edb783b50dc4fd5e
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@296bc030e19919113b84bcf3ad1d2a4da8de47fd
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -133,7 +133,7 @@ jobs:
         if: needs.version.outputs.selected == 'true'
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 6db4f74b1cdb4fdb073e4e8851df1df87567f452
+          ref: 9bbcabefea9326fc4c770c78fafc8f6c6449937e
           path: .release-tools
           persist-credentials: false
       - name: Retrieve and verify the exact candidate artifacts

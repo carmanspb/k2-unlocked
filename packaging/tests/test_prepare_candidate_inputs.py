@@ -151,3 +151,67 @@ class ReusedStablePlatformInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'requires a stable Platform'):
             candidate_inputs.platform_inputs({'version': '1.0.0-alpha.1', 'release_tag': 'v1.0.0-alpha.1'},
                                              Path('unused'), None, 'stable')
+
+
+class DurablePlatformRecovery(unittest.TestCase):
+    class Unavailable(ValueError):
+        pass
+
+    def recover(self, root, failure=None, invalid_signature=False):
+        import os
+        import shutil
+        files = {name: name.encode() for name in candidate_inputs.PLATFORM_ASSETS.values()}
+        selected = {'version': '1.0.0', 'source': {'source_commit': 'a' * 40, 'branch': 'main'}}
+        manifest = {'schema': 1, 'platform_version': '1.0.0', 'source_revision': 'a' * 40,
+                    'files': {name: sha(value) for name, value in files.items()}}
+        authority = {'platform_version': '1.0.0', 'platform_rootfs_sha256': sha(files['rootfs.tar'])}
+        (root / 'apk-feed.tar.gz').write_bytes(b'approved signed feed')
+        candidate = {'platform': selected, 'feed': {'bundle_sha256': sha(b'approved signed feed')}}
+        calls = []
+        def materialize(platform, approved, destination):
+            calls.append('materialize')
+            self.assertEqual(platform, selected)
+            self.assertEqual(approved, authority)
+            self.assertEqual(os.environ['GH_TOKEN'], 'platform-draft-fixture')
+            signatures.assert_called_once()
+            destination.mkdir()
+            for name, value in files.items():
+                (destination / name).write_bytes(value)
+        def staged(platform, source, destination, **kwargs):
+            self.assertEqual(kwargs, {'approved_signed_manifest': authority})
+            shutil.copytree(source, destination)
+            return manifest
+        module = SimpleNamespace(materialize_platform=materialize, load_staged_platform=staged)
+        transport = SimpleNamespace(CandidateUnavailable=self.Unavailable)
+        with patch.dict(sys.modules, {'materialize_platform_baseline': module}), \
+                patch.dict(os.environ, {'GH_TOKEN': 'source-read-fixture', 'PLATFORM_TOKEN': 'platform-draft-fixture'}), \
+                patch.object(candidate_inputs, 'platform_inputs', side_effect=failure or self.Unavailable('expired')), \
+                patch.object(candidate_inputs.apk_feed, 'unpack', return_value=authority), \
+                patch.object(candidate_inputs.apk_feed, 'verify_signatures', side_effect=ValueError('invalid signature') if invalid_signature else None) as signatures:
+            result = candidate_inputs.reusable_platform_inputs(candidate, root, transport, 'alpha', {'signing_key_sha256': 'f' * 64})
+            self.assertEqual(os.environ['GH_TOKEN'], 'source-read-fixture')
+        return result, calls
+
+    def test_expired_source_recovers_complete_assets_only_after_signed_authority_is_verified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result, calls = self.recover(root)
+            self.assertEqual(calls, ['materialize'])
+            self.assertEqual(set(result), set(candidate_inputs.PLATFORM_ASSETS))
+            for record in result.values():
+                self.assertEqual(sha((root / record['filename']).read_bytes()), record['sha256'])
+
+    def test_invalid_signature_cannot_authorize_durable_recovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(ValueError, 'invalid signature'):
+                self.recover(root, invalid_signature=True)
+            self.assertFalse((root / 'rootfs.tar').exists())
+
+    def test_forbidden_reads_do_not_trigger_release_fallback(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.recover(root, failure=subprocess.CalledProcessError(1, ['gh'], stderr='HTTP 403'))
+            self.assertFalse((root / 'rootfs.tar').exists())

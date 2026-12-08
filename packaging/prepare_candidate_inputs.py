@@ -1,7 +1,9 @@
 """Prepare firmware assembly inputs from verified CI candidate artifacts."""
 
 import argparse
+from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -122,6 +124,45 @@ def staged_inputs(candidate, destination, output, transport):
     return manifest
 
 
+@contextmanager
+def platform_release_access():
+    previous = os.environ.get('GH_TOKEN')
+    if os.environ.get('PLATFORM_TOKEN'):
+        os.environ['GH_TOKEN'] = os.environ['PLATFORM_TOKEN']
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop('GH_TOKEN', None)
+        else:
+            os.environ['GH_TOKEN'] = previous
+
+
+def reusable_platform_inputs(candidate, destination, transport, channel, registry):
+    selected = candidate['platform']
+    try:
+        return platform_inputs(selected, destination, transport, channel)
+    except ValueError as error:
+        if not isinstance(error, getattr(transport, 'CandidateUnavailable', ())):
+            raise
+    from materialize_platform_baseline import materialize_platform, load_staged_platform
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        approved = apk_feed.unpack(destination / 'apk-feed.tar.gz', work / 'verified-feed',
+                                   selected['version'], candidate['feed']['bundle_sha256'])
+        apk_feed.verify_signatures(work / 'verified-feed', approved, registry['signing_key_sha256'])
+        with platform_release_access():
+            materialize_platform(selected, approved, work / 'durable')
+        manifest = load_staged_platform(selected, work / 'durable', work / 'verified-platform',
+                                        approved_signed_manifest=approved)
+        validate_platform_manifest(manifest, selected['version'], selected['source']['source_commit'])
+        for name in PLATFORM_ASSETS.values():
+            shutil.copyfile(work / 'verified-platform' / name, destination / name)
+    return {role: {'repository': PLATFORM, 'branch': selected['source']['branch'],
+                   'revision': selected['source']['source_commit'], 'filename': name,
+                   'sha256': manifest['files'][name]} for role, name in PLATFORM_ASSETS.items()}
+
+
 def prepare(candidate, destination, output, transport, *, registry=None):
     candidate_version(candidate, required=False)
     if 'prepared_inputs' in candidate:
@@ -140,7 +181,6 @@ def prepare(candidate, destination, output, transport, *, registry=None):
     with tempfile.TemporaryDirectory(dir=destination.parent) as work:
         staging = Path(work) / 'inputs'
         staging.mkdir()
-        artifacts = platform_inputs(candidate['platform'], staging, transport, channel)
         source = candidate['feed']['source']
         expected_workflow = '.github/workflows/prepare-selected-release.yml' if source.get('repository') == 'carmanspb/k2-unlocked' else PREPARE_WORKFLOW
         require(source['workflow'] == expected_workflow, 'Use the verified feed preparation workflow')
@@ -158,6 +198,7 @@ def prepare(candidate, destination, output, transport, *, registry=None):
         with zipfile.ZipFile(archive_path) as archive:
             files = transport.members(archive)
             extract(archive, files, 'apk-feed.tar.gz', staging, entry['sha256'])
+        artifacts = reusable_platform_inputs(candidate, staging, transport, channel, registry)
         artifacts['apk-feed'] = {'repository': repository, 'branch': source['branch'],
                                  'revision': source['source_commit'], 'filename': 'apk-feed.tar.gz',
                                  'sha256': entry['sha256']}
