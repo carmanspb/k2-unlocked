@@ -14,6 +14,7 @@ import zipfile
 import apk_feed
 from prepare_candidate_inputs import validate_platform_manifest
 from prepare_ota import require
+from release_request_lock import delete_owned_ref
 
 REPOSITORY = 'carmanspb/k2-unlocked'
 PLATFORM = 'k2-unlocked-platform'
@@ -73,8 +74,7 @@ def finish_noop(plan):
     ref = f'heads/repo/release-request-{plan["request_id"]}'
     current = api(REPOSITORY, f'git/ref/{ref}', root=True)
     require(current['object']['sha'] == plan['workflow_commit'], 'Refusing to delete a changed request reference')
-    env = {**os.environ, 'GH_TOKEN': os.environ['ROOT_TOKEN']}
-    subprocess.run(['gh', 'api', '--method', 'DELETE', f'repos/{REPOSITORY}/git/refs/{ref}'], env=env, check=True)
+    delete_owned_ref(REPOSITORY, ref, plan['workflow_commit'], os.environ['ROOT_TOKEN'])
 
 
 def baseline_previous(registry, candidate, major):
@@ -267,8 +267,10 @@ def initialize(options, projects, checkout, output, stable_checkout):
     output.mkdir(parents=True)
     bundle = read_previous(previous, output / 'apk-feed.tar.gz')
     with tempfile.TemporaryDirectory() as directory:
-        manifest = apk_feed.unpack(bundle, Path(directory), apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
-        apk_feed.verify_signatures(Path(directory), manifest, registry['signing_key_sha256'])
+        verified = Path(directory) / 'verified'
+        manifest = apk_feed.unpack(bundle, verified, apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
+        require(set(manifest['packages']) == apk_feed.EXPECTED_PACKAGES, 'Approved feed lacks the complete package inventory')
+        apk_feed.verify_signatures(verified, manifest, registry['signing_key_sha256'])
     baseline_platform = candidate['platform'] if candidate and candidate['feed']['release_tag'] == previous['release_tag'] else {
         'version': manifest['platform_version'], 'release_tag': manifest['platform_release']}
     baseline = {'plan': plan, 'manifest': manifest, 'platform': baseline_platform,
