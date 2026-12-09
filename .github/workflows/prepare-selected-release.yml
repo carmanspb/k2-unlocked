@@ -151,49 +151,151 @@ jobs:
             baseline/baseline.json
             baseline/apk-feed.tar.gz
           if-no-files-found: error
+  # Keep secret-consuming jobs in the repository that owns the protected
+  # release-orchestration environment. Shared Feed scripts remain pinned.
   start:
     name: Prepare selected source repositories
     needs: initialize
     if: needs.initialize.outputs.active == 'true'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/start-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
-    with:
-      request-json: ${{ needs.initialize.outputs.plan }}
-      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.checkpoint.outputs.artifact-id }}
+      repositories: ${{ steps.selection.outputs.repositories }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          persist-credentials: false
+      - name: Validate the selected preparations and find previous checkpoints
+        id: selection
+        env:
+          REQUEST_JSON: ${{ needs.initialize.outputs.plan }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys, tomllib
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from preparation_batch import requests
+          plan = json.loads(os.environ['REQUEST_JSON'])
+          if plan['request_id'] != int(os.environ['GITHUB_RUN_ID']):
+              raise ValueError('The request must identify this coordinator run')
+          projects = tomllib.loads(Path('config/projects.toml').read_text())['projects']
+          selected = requests(plan, projects)
+          names = []
+          for request in selected:
+              owner, name = request['repository'].split('/')
+              if owner != os.environ['GITHUB_REPOSITORY_OWNER']:
+                  raise ValueError('Use repositories owned by the release organization')
+              names.append(name)
+          Path('release-request.json').write_text(json.dumps(plan))
+          artifacts = subprocess.check_output(['gh', 'api', '--paginate',
+              f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/artifacts",
+              '--jq', '.artifacts[].name'], text=True).splitlines()
+          previous = any(name.startswith('component-preparation-checkpoint-') for name in artifacts)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('repositories=' + ','.join(names) + '\n')
+              output.write('resume=' + str(previous).lower() + '\n')
+          PY
+      - name: Restore checkpoints from earlier attempts of this request
+        if: steps.selection.outputs.resume == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: component-preparation-checkpoint-*
+          path: previous-checkpoints
+      - name: Authorize dispatches only in selected source repositories
+        id: access
+        if: steps.selection.outputs.repositories != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ steps.selection.outputs.repositories }}
+          permission-actions: write
+      - name: Preserve dispatch intent and each accepted native run ID
+        env:
+          GH_TOKEN: ${{ steps.access.outputs.token || github.token }}
+        run: |
+          python3 -B scripts/preparation_batch.py start --plan release-request.json \
+            --previous previous-checkpoints --output current-checkpoint
+      - name: Retain accepted handles even when observation fails
+        if: always()
+        id: checkpoint
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: component-preparation-checkpoint-${{ github.run_attempt }}
+          path: current-checkpoint
+          if-no-files-found: ignore
   wait-1:
     name: Wait for selected builds (1/4)
     needs: start
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
-    with:
-      artifact-id: ${{ needs.start.outputs.artifact-id }}
-      repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.status.outputs.ready }}
+    steps: &wait-steps
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.start.outputs.artifact-id }}
+          path: preparation
+          merge-multiple: true
+      - name: Authorize status reads for this bounded wait
+        id: access
+        if: needs.start.outputs.repositories != ''
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ needs.start.outputs.repositories }}
+          permission-actions: read
+      - name: Observe exact run IDs without starting another build
+        id: status
+        env:
+          GH_TOKEN: ${{ steps.access.outputs.token || github.token }}
+        run: |
+          python3 -B scripts/preparation_batch.py wait \
+            --receipts preparation/preparation-receipts.json --seconds 2400
   wait-2:
     name: Wait for selected builds (2/4)
     needs: [start, wait-1]
     if: needs.wait-1.outputs.ready != 'true' && needs.wait-1.result == 'success'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
-    with:
-      artifact-id: ${{ needs.start.outputs.artifact-id }}
-      repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.status.outputs.ready }}
+    steps: *wait-steps
   wait-3:
     name: Wait for selected builds (3/4)
     needs: [start, wait-2]
     if: needs.wait-2.outputs.ready != 'true' && needs.wait-2.result == 'success'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
-    with:
-      artifact-id: ${{ needs.start.outputs.artifact-id }}
-      repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.status.outputs.ready }}
+    steps: *wait-steps
   wait-4:
     name: Wait for selected builds (4/4)
     needs: [start, wait-3]
     if: needs.wait-3.outputs.ready != 'true' && needs.wait-3.result == 'success'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
-    with:
-      artifact-id: ${{ needs.start.outputs.artifact-id }}
-      repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      ready: ${{ steps.status.outputs.ready }}
+    steps: *wait-steps
   ready:
     name: Require successful source preparation
     needs: [initialize, start, wait-1, wait-2, wait-3, wait-4]
