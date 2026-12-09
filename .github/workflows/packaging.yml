@@ -2,13 +2,19 @@ name: Packaging tests
 
 on:
   pull_request:
-    branches: [develop]
     paths:
       - 'packaging/**'
+      - 'installer/**'
       - 'assets/licenses/**'
       - 'config/**'
       - '.github/workflows/packaging.yml'
       - '.github/workflows/release.yml'
+      - '.github/workflows/assemble-candidate.yml'
+      - '.github/workflows/propose-release-candidate.yml'
+      - '.github/workflows/prepare-selected-release.yml'
+      - '.github/workflows/finalize-release.yml'
+      - '.github/workflows/main-candidate-ready.yml'
+      - '.github/actions/assemble-firmware/**'
   workflow_dispatch:
 
 permissions:

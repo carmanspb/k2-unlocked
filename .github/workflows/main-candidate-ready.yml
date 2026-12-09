@@ -1,0 +1,36 @@
+name: Check selected candidate before promotion
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  actions: read
+  statuses: write
+
+jobs:
+  candidate-ready:
+    name: Report exact selected candidate readiness
+    if: github.repository == 'carmanspb/k2-unlocked'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted readiness control code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Check out the pinned attempt-aware artifact selector
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          path: .release-tools
+          persist-credentials: false
+      - name: Verify the existing assembly without rebuilding firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTROL_TOKEN: ${{ github.token }}
+        run: python3 -B packaging/release_candidate_ready.py

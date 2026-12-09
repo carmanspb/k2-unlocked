@@ -1,0 +1,289 @@
+"""Check release selection, immutable baselines, and exact request ownership."""
+
+import copy
+import json
+import tempfile
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import release_request as coordinator
+
+FLUIDD = 'k2-unlocked-fluidd'
+SERVICES = 'k2-unlocked-platform-services'
+PROJECTS = {FLUIDD: {'repository': 'carmanspb/' + FLUIDD, 'package': FLUIDD},
+            SERVICES: {'repository': 'carmanspb/' + SERVICES, 'services': ['k2-system', 'k2-network']}}
+
+
+def options(**changes):
+    return {'channel': 'alpha', 'approved-platform-major': '',
+            **dict.fromkeys({'release-all-components', 'platform', 'full-firmware', 'force-rebuild', *coordinator.OPTIONS}, False),
+            **changes}
+
+
+def manifest():
+    return {'schema_version': 1, 'platform_version': '1.0.0', 'platform_release': 'v1.0.0',
+            'platform_rootfs_sha256': 'f' * 64,
+            'component_releases': {FLUIDD: 'v1.2.3', SERVICES: 'v2.0.0'},
+            'packages': {name: {'source_commit': 'a' * 40, 'inputs': {'version': version, 'source_sha256': 'b' * 64}}
+                         for name, version in [(FLUIDD, '1.2.3'), ('k2-system', '2.0.0'), ('k2-network', '1.0.0')]}}
+
+
+class ReleaseRequestTests(unittest.TestCase):
+    def test_selects_any_combination_and_all_components(self):
+        selected = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
+        self.assertEqual(selected['components'], [FLUIDD])
+        all_components = coordinator.make_plan(options(**{'release-all-components': True}), PROJECTS, 123, 'a' * 40)
+        self.assertEqual(set(all_components['components']), set(PROJECTS))
+
+    def test_full_firmware_can_use_existing_component_versions_without_dispatching_them(self):
+        selected = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
+        self.assertEqual(selected['components'], [])
+        self.assertTrue(selected['full_firmware'])
+        self.assertFalse(selected['platform'])
+
+    def test_rejects_empty_or_unconfigured_selection_and_implicit_major(self):
+        for value in [options(), options(camera=True), options(fluidd=True, **{'approved-platform-major': '2.0.0'})]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                coordinator.make_plan(value, PROJECTS, 123, 'a' * 40)
+
+    def test_request_reference_is_idempotent_and_cannot_take_over_another_request(self):
+        plan = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
+        responses = []
+        def request(repo, endpoint, payload=None, **kwargs):
+            responses.append((endpoint, payload))
+            return [] if payload is None else {}
+        coordinator.acquire_request(plan, request)
+        self.assertEqual(responses[-1], ('git/refs', {'ref': 'refs/heads/repo/release-request-123', 'sha': 'a' * 40}))
+        with self.assertRaisesRegex(ValueError, 'still active'):
+            coordinator.acquire_request(plan, lambda *args, **kwargs: [{'ref': 'refs/heads/repo/release-request-456', 'object': {'sha': 'a' * 40}}])
+
+    def test_legacy_baselines_are_exact_release_tags(self):
+        result = coordinator.baseline_components(manifest(), PROJECTS)
+        self.assertEqual(result[FLUIDD], {'release_tag': 'v1.2.3'})
+        self.assertEqual(result[SERVICES], {'release_tag': 'v2.0.0'})
+
+    def test_draft_baselines_preserve_exact_prepared_artifact_descriptors(self):
+        previous = manifest()
+        source = {'repository': 'carmanspb/' + FLUIDD, 'run_id': 123, 'artifact_id': 456, 'sha256': 'c' * 64}
+        previous['candidate_sources'] = {'packages': {FLUIDD: {'candidate_source': source}}}
+        result = coordinator.baseline_components(previous, PROJECTS)
+        self.assertEqual(result[FLUIDD], {**source, 'fallback_release_tag': 'v1.2.3'})
+        self.assertEqual(result[SERVICES], {'release_tag': 'v2.0.0'})
+
+    def test_root_relay_uses_original_feed_origin_for_durable_fallback(self):
+        registry = {'channels': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': 'a' * 64}}}
+        origin = {'repository': 'carmanspb/k2-unlocked-package-feed', 'source_commit': 'b' * 40}
+        candidate = {'feed': {'release_tag': 'platform-1.0.0-feed-3', 'bundle_sha256': 'a' * 64,
+                             'source': {'repository': coordinator.REPOSITORY}, 'origin_source': origin}}
+        self.assertEqual(coordinator.baseline_previous(registry, candidate, '1')['source'], origin)
+        del candidate['feed']['origin_source']
+        self.assertNotIn('source', coordinator.baseline_previous(registry, candidate, '1'))
+
+    def test_history_preserves_independent_versions_and_legacy_prerelease_source(self):
+        previous = manifest()
+        previous['packages'][FLUIDD]['inputs']['version'] = '1.2.3_alpha2'
+        result = coordinator.history(previous)
+        self.assertEqual(result[FLUIDD][0]['version'], '1.2.3-alpha.2')
+        self.assertEqual(result['k2-network'][0]['version'], '1.0.0')
+        previous['candidate_sources'] = {'history': result, 'packages': {FLUIDD: {'version': '1.2.3-alpha.2', 'source_commit': 'a' * 40}}}
+        self.assertEqual(coordinator.history(previous), result)
+
+    def select(self, plan, projects, platform=None, prior=None, diff=1):
+        previous = {'release_tag': 'platform-1.0.0-feed-3', 'sha256': 'c' * 64}
+        with patch.object(coordinator.subprocess, 'run', return_value=subprocess.CompletedProcess([], diff)):
+            return coordinator.select(plan, manifest(), {'version': '1.0.0', 'release_tag': 'v1.0.0'},
+                projects, platform, prior, Path('checkout'), previous, ['platform-0.1.0-feed-8'],
+                version_to_apk=lambda value: value.removeprefix('v'),
+                next_tag=lambda version, tags: f'platform-{version}-feed-4')
+
+    def test_unchanged_component_selection_is_noop_even_with_new_collection_source(self):
+        plan = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
+        projects = copy.deepcopy(PROJECTS)
+        projects[FLUIDD]['prepared'] = {'source': {'source_commit': 'd' * 40},
+            'release_required': False, 'packages': {FLUIDD: {'version': '1.2.3', 'sha256': 'b' * 64}}}
+        self.assertTrue(self.select(plan, projects)['no_op'])
+
+    def test_changed_component_keeps_every_other_component_at_approved_versions(self):
+        plan = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
+        projects = copy.deepcopy(PROJECTS)
+        projects[FLUIDD]['prepared'] = {'source': {'run_id': 321}, 'release_required': True,
+                                      'packages': {FLUIDD: {'version': '1.2.4', 'sha256': 'b' * 64}}}
+        result = self.select(plan, projects)
+        self.assertTrue(result['new_feed'])
+        self.assertEqual(result['components'][FLUIDD], {'run_id': 321})
+        self.assertEqual(result['components'][SERVICES], {'release_tag': 'v2.0.0'})
+        self.assertFalse(result['orchestration']['full_firmware'])
+
+    def test_new_platform_major_uses_old_package_baseline_without_updating_old_channel(self):
+        plan = coordinator.make_plan(options(platform=True, **{'approved-platform-major': '2.0.0'}), PROJECTS, 123, 'a' * 40)
+        result = self.select(plan, PROJECTS, {'version': '2.0.0', 'source': {'run_id': 321},
+                                            'rootfs_sha256': 'd' * 64, 'release_required': True})
+        self.assertEqual(result['platform']['version'], '2.0.0')
+        self.assertEqual(result['previous_feed']['release_tag'], 'platform-1.0.0-feed-3')
+        self.assertEqual(result['components'], coordinator.baseline_components(manifest(), PROJECTS))
+
+    def test_full_only_release_reuses_signed_feed_and_creates_no_component_releases(self):
+        plan = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
+        result = self.select(plan, PROJECTS)
+        self.assertFalse(result['new_feed'])
+        self.assertTrue(result['orchestration']['full_firmware'])
+        self.assertEqual(result['orchestration']['release_projects'], [])
+        self.assertEqual(result['orchestration']['feed_release_tag'], 'platform-1.0.0-feed-3')
+
+    def test_same_full_firmware_inputs_are_noop_after_finalized_release(self):
+        plan = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
+        prior = {'identity': {'channel': 'alpha', 'source_commit': 'd' * 40},
+                 'inputs': {'artifacts': {'apk-feed': {'sha256': 'c' * 64}}}}
+        self.assertTrue(self.select(plan, PROJECTS, prior=prior, diff=0)['no_op'])
+        self.assertFalse(self.select(plan, PROJECTS, prior=prior, diff=1).get('no_op', False))
+
+    def test_dependency_only_change_updates_feed_without_releasing_unchanged_payload(self):
+        plan = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
+        projects = copy.deepcopy(PROJECTS)
+        projects[FLUIDD]['prepared'] = {'source': {'run_id': 321}, 'release_required': False,
+            'requires': [{'consumer': FLUIDD, 'provider': SERVICES + '/k2-system', 'pull_request': 7}],
+            'packages': {FLUIDD: {'version': '1.2.3', 'sha256': 'b' * 64}}}
+        result = self.select(plan, projects)
+        self.assertTrue(result['new_feed'])
+        self.assertEqual(result['components'][FLUIDD], {'run_id': 321})
+        self.assertFalse(projects[FLUIDD]['prepared']['release_required'])
+
+
+class BaselineAndRelayTests(unittest.TestCase):
+    def test_stable_uses_main_config_while_alpha_and_beta_use_develop(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for branch in ['main', 'develop']:
+                path = root / branch / 'config'
+                path.mkdir(parents=True)
+                (path / 'release-candidate.json').write_text(json.dumps({'branch': branch}))
+            with patch.object(coordinator.apk_feed, 'load_registry', side_effect=lambda path: {'branch': path.parent.parent.name}):
+                for channel, branch in [('stable', 'main'), ('alpha', 'develop'), ('beta', 'develop')]:
+                    registry, candidate = coordinator.baseline_configuration(channel, root / 'develop', root / 'main')
+                    self.assertEqual(registry['branch'], branch)
+                    self.assertEqual(candidate['branch'], branch)
+
+    def test_full_only_relay_keeps_signed_feed_origin_and_creates_no_source_releases(self):
+        selection = {'channel': 'alpha', 'new_feed': False, 'platform': {'version': '1.0.0'},
+                     'components': {'component': {'release_tag': 'v1.0.0'}},
+                     'previous_feed': {'release_tag': 'platform-1.0.0-feed-4', 'sha256': 'a' * 64,
+                                       'source': {'repository': 'carmanspb/k2-unlocked-package-feed'}},
+                     'orchestration': {'request_id': 123, 'workflow_commit': 'b' * 40, 'full_firmware': True}}
+        source = {'repository': coordinator.REPOSITORY, 'artifact_id': 456}
+        candidate = coordinator.relay_candidate(selection, source)
+        self.assertEqual(candidate['feed']['source'], source)
+        self.assertEqual(candidate['feed']['origin_source'], selection['previous_feed']['source'])
+        self.assertEqual(candidate['release_projects'], [])
+        self.assertFalse(candidate['release_feed'])
+        self.assertFalse(candidate['release_platform'])
+        self.assertNotIn('version', candidate)
+
+
+class SelectionBoundaryTests(unittest.TestCase):
+    select = ReleaseRequestTests.select
+    def test_archived_platform_cannot_replace_active_feed(self):
+        plan = coordinator.make_plan(options(platform=True), PROJECTS, 123, 'a' * 40)
+        with self.assertRaisesRegex(ValueError, 'archived Platform major'):
+            self.select(plan, PROJECTS, {'version': '0.9.0', 'source': {},
+                                       'rootfs_sha256': 'b' * 64, 'release_required': True})
+
+    def test_one_service_change_keeps_other_service_versions_and_unselected_components(self):
+        plan = coordinator.make_plan(options(**{'platform-services': True}), PROJECTS, 123, 'a' * 40)
+        projects = copy.deepcopy(PROJECTS)
+        projects[SERVICES]['prepared'] = {'source': {'run_id': 321}, 'release_required': True,
+            'packages': {'k2-system': {'version': '2.0.1', 'sha256': 'c' * 64},
+                         'k2-network': {'version': '1.0.0', 'sha256': 'b' * 64}}}
+        result = self.select(plan, projects)
+        self.assertTrue(result['new_feed'])
+        self.assertEqual(result['components'][FLUIDD], {'release_tag': 'v1.2.3'})
+        self.assertEqual(result['history']['k2-network'], [{'version': '1.0.0', 'source_commit': 'a' * 40}])
+
+    def test_unchanged_platform_is_noop(self):
+        plan = coordinator.make_plan(options(platform=True), PROJECTS, 123, 'a' * 40)
+        result = self.select(plan, PROJECTS, {'version': '1.0.0', 'source': {},
+                                            'rootfs_sha256': 'f' * 64, 'release_required': False})
+        self.assertTrue(result['no_op'])
+
+
+class OperatorFixtureTests(unittest.TestCase):
+    def test_dispatch_examples_use_the_complete_current_interface(self):
+        projects = {name: {'repository': 'carmanspb/' + name} for name in coordinator.OPTIONS.values()}
+        folder = Path(__file__).parent / 'fixtures/release-requests'
+        for path in folder.glob('*.json'):
+            with self.subTest(path=path.name):
+                value = json.loads(path.read_text())
+                plan = coordinator.make_plan(value, projects, 123, 'a' * 40)
+                self.assertTrue(plan['components'] or plan['platform'] or plan['full_firmware'])
+
+
+class RequestCleanupTests(unittest.TestCase):
+    def test_noop_cleanup_uses_atomic_exact_source_precondition(self):
+        plan = {'request_id': 123, 'workflow_commit': 'a' * 40}
+        with patch.object(coordinator, 'api', return_value={'object': {'sha': 'a' * 40}}), \
+                patch.dict(coordinator.os.environ, {'ROOT_TOKEN': 'fixture-token'}), \
+                patch.object(coordinator, 'delete_owned_ref') as delete:
+            coordinator.finish_noop(plan)
+        delete.assert_called_once_with(coordinator.REPOSITORY, 'heads/repo/release-request-123', 'a' * 40, 'fixture-token')
+
+    def test_changed_request_is_never_deleted(self):
+        with patch.object(coordinator, 'api', return_value={'object': {'sha': 'b' * 40}}), \
+                patch.object(coordinator, 'delete_owned_ref') as delete, self.assertRaisesRegex(ValueError, 'changed request'):
+            coordinator.finish_noop({'request_id': 123, 'workflow_commit': 'a' * 40})
+        delete.assert_not_called()
+
+
+class InitialBaselineTests(unittest.TestCase):
+    def bundle(self, root):
+        import io
+        import tarfile
+        import hashlib
+        key = coordinator.apk_feed.PUBLIC_KEY.read_bytes()
+        digest = lambda value: hashlib.sha256(value).hexdigest()
+        files = {'keys/k2-unlocked.rsa.pub': key, 'armv7/Packages.adb': b'index'}
+        packages = {}
+        for name in coordinator.apk_feed.EXPECTED_PACKAGES:
+            asset = name + '-1.0.0-r0.apk'
+            payload = ('fixture:' + name).encode()
+            files['armv7/' + asset] = payload
+            packages[name] = {'asset': asset, 'sha256': digest(payload)}
+        value = {'schema_version': 1, 'platform_version': '1.0.0', 'platform_release': 'v1.0.0',
+                 'architecture': 'armv7', 'signed': True, 'signing_key_sha256': digest(key),
+                 'index_sha256': digest(b'index'), 'packages': packages}
+        files['manifest.json'] = json.dumps(value).encode()
+        bundle = root / 'signed-fixture.tar.gz'
+        with tarfile.open(bundle, 'w:gz') as archive:
+            for name, payload in files.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(payload)
+                archive.addfile(member, io.BytesIO(payload))
+        return bundle, value
+
+    def test_first_request_unpacks_a_real_bundle_before_acquiring_the_request(self):
+        import shutil
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, manifest = self.bundle(root)
+            registry = {'schema_version': 1, 'signing_key_sha256': manifest['signing_key_sha256'],
+                        'channels': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': coordinator.apk_feed.digest(bundle)}}}
+            for branch in ['main', 'develop']:
+                config = root / branch / 'config'
+                config.mkdir(parents=True)
+                (config / 'apk-feeds.json').write_text(json.dumps(registry))
+            reader = SimpleNamespace(read_previous=lambda prior, target: Path(shutil.copyfile(bundle, target)))
+            with patch.dict(sys.modules, {'read_previous_feed': reader}), \
+                    patch.dict(coordinator.os.environ, {'GITHUB_RUN_ID': '123', 'GITHUB_SHA': 'a' * 40}), \
+                    patch.object(coordinator.apk_feed, 'verify_signatures') as signatures, \
+                    patch.object(coordinator, 'previous_firmware', return_value=None), \
+                    patch.object(coordinator, 'acquire_request') as acquire:
+                coordinator.initialize(options(fluidd=True), PROJECTS, root / 'develop', root / 'baseline', root / 'main')
+            signatures.assert_called_once()
+            acquire.assert_called_once()
+            saved = json.loads((root / 'baseline/baseline.json').read_text())
+            self.assertEqual(saved['manifest'], manifest)
+            self.assertEqual(saved['plan']['components'], [FLUIDD])
+            self.assertEqual((root / 'baseline/apk-feed.tar.gz').read_bytes(), bundle.read_bytes())

@@ -60,6 +60,34 @@ def copy_component(overlay, role, artifact):
             overlay.regular(destination, archive, entry)
 
 
+CARTOGRAPHER_MODELS = ("cartographer-K2Plus.cfg", "cartographer-K2Pro.cfg")
+
+
+def cartographer_settings(files):
+    """Select one model overlay without installing both as runtime settings."""
+    sources = [DEFAULTS + "klipper/" + name for name in CARTOGRAPHER_MODELS]
+    if not any(source in files for source in sources):
+        return []  # Older Config payloads have only the shared overlay.
+    require(all(source in files for source in sources), "Missing Cartographer model default")
+    require(DEFAULTS + "klipper/cartographer-macros.cfg" in files, "Missing Cartographer macros default")
+    return [{"source": "klipper/cartographer-{model}.cfg", "target": "klipper/cartographer.cfg"}]
+
+
+def add_legacy_cartographer(overlay, members, checked_config):
+    sources = [(model, "printer/klipper/models/cartographer-" + filename + ".cfg")
+               for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro"))]
+    if not any(source in members for _, source in sources):
+        return []
+    files = set()
+    for model, source in sources:
+        destination = DEFAULTS + "klipper/cartographer-" + model + ".cfg"
+        overlay.contents(destination, checked_config(source, destination))
+        files.add(destination)
+    if "printer/klipper/cartographer-macros.cfg" in members:
+        files.add(DEFAULTS + "klipper/cartographer-macros.cfg")
+    return cartographer_settings(files)
+
+
 def add_configuration(overlay, config):
     archive, members = config
     def checked_config(source, destination):
@@ -79,6 +107,7 @@ def add_configuration(overlay, config):
     for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro")):
         destination = f"{DEFAULTS}klipper/{model}.cfg"
         overlay.contents(destination, checked_config(f"printer/klipper/models/{filename}.cfg", destination))
+    mappings.extend(add_legacy_cartographer(overlay, members, checked_config))
     for path, member in members.items():
         if (path.startswith("printer/klipper/") and path.count("/") == 2 and member.isfile()
                 and path.endswith(".cfg")):
@@ -102,20 +131,52 @@ def add_configuration(overlay, config):
             overlay.contents(destination, checked_config(path, destination))
 
 
+
+SETTINGS_SCOPES = {"printer": "klipper", "moonraker": "moonraker", "camera": "camera",
+                   "touchscreen": "touchscreen", "creality-bridge": "creality-bridge"}
+
+
+def packaged_settings(archive, members):
+    """Use APK-owned mappings as the source of truth, or None for older feeds."""
+    paths = {scope: DEFAULTS + "manifests/" + scope + ".json" for scope in SETTINGS_SCOPES}
+    if not any(path in members for path in paths.values()):
+        return None
+    rows = []
+    for scope, path in paths.items():
+        require(path in members and members[path].isfile(), f"Missing package settings manifest: {scope}")
+        entries = json.loads(read_member(archive, members, path))
+        prefix = SETTINGS_SCOPES[scope] + "/"
+        require(isinstance(entries, list) and entries, f"Empty settings scope: {scope}")
+        for row in entries:
+            require(set(row) == {"source", "target"}
+                    and row["source"].startswith(prefix) and row["target"].startswith(prefix),
+                    f"Invalid package settings scope: {scope}")
+            for model in ("K2Plus", "K2Pro"):
+                source = DEFAULTS + row["source"].replace("{model}", model)
+                require(source in members and members[source].isfile(), f"Missing package default: {source}")
+            rows.append(row)
+    require(len({row["target"] for row in rows}) == len(rows), "Duplicate package settings targets")
+    return rows
+
+
 def add_apk_configuration(overlay, installed):
     archive, members = installed
     mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
     for model in ("K2Plus", "K2Pro"):
         require(DEFAULTS + f"klipper/{model}.cfg" in members, f"Missing {model} package default")
+    mappings.extend(cartographer_settings({path for path, entry in members.items() if entry.isfile()}))
     for path, entry in sorted(members.items()):
         if (path.startswith(DEFAULTS + "klipper/") and path.count("/") == 4
                 and entry.isfile() and path.endswith(".cfg")
-                and not path.endswith(("/K2Plus.cfg", "/K2Pro.cfg"))):
+                and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
             mappings.append({"source": relative, "target": relative})
     for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": relative})
+    owned = packaged_settings(archive, members)
+    if owned is not None:
+        mappings = owned
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
     for path in (
         "etc/nginx/http.d/k2-unlocked.conf",

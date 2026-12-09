@@ -9,7 +9,7 @@ Follow the [shared operating rules](.agents/README.md). The human owner merges c
 ## Where to look
 
 - **GitHub issues** · Follow the [agent issue workflow](.agents/issues.md) when the user provides a GitHub issue or asks you to work with the tracker. For direct requests in chat, start with the request and the repository. An issue search is optional unless the user asks for one.
-- **Pull requests** · Follow the [PR workflow](.agents/pull-requests.md) when preparing or updating a PR. It routes you to the [branch, title, label, and description rules](.agents/pr-writing.md) when needed.
+- **Pull requests** · Follow the [PR workflow](.agents/pull-requests.md) when preparing or updating a PR. It routes you to the [branch, title, and description rules](.agents/pr-writing.md) when needed.
 - **PR reviews** · Follow the [review and handoff workflow](.agents/pr-review.md) after opening or pushing a PR, or when addressing feedback.
 - **Releases** · Follow the [release notes workflow](.agents/release-notes.md) when preparing a release draft.
 - **Code quality** · Follow the [shared code quality guide](.agents/code-quality.md) when writing, changing, or reviewing code.

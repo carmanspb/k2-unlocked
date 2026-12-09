@@ -61,6 +61,8 @@ import tarfile
 README_TEXT = "# fixture README"
 def installer_source(root):
     return "# fixture standalone installer"
+def cleanup_source(root):
+    return "# fixture installation cleanup"
 def switch_source(root):
     return (root / "platform/slot-trial/k2-switch.py").read_text()
 def export_licenses(rootfs, destination):
@@ -229,6 +231,7 @@ class AssembledTrial(unittest.TestCase):
         with zipfile.ZipFile(output) as bundled:
             manifest = json.loads(bundled.read("manifest.json"))
             self.assertEqual(manifest["layout"], "squashfs-overlay")
+            self.assertEqual(manifest["models"], ["k2-plus", "k2-pro"])
             self.assertIn("assembly_inputs", manifest)
             self.assertEqual(manifest["files"]["rootfs.ext4"], artifact_digest(slot))
             with bundled.open("rootfs.ext4") as image:
@@ -237,6 +240,7 @@ class AssembledTrial(unittest.TestCase):
             self.assertIn("k2-install.py", bundled.namelist())
             self.assertEqual(bundled.read("k2-switch.py"), b"# fixture slot switcher")
             self.assertIn("README.md", bundled.namelist())
+            self.assertEqual(bundled.read("k2-cleanup.py"), b"# fixture installation cleanup")
             self.assertFalse(any(name.startswith("support/") for name in bundled.namelist()))
             for path in sources:
                 self.assertEqual(bundled.read("licenses/" + path.relative_to(licenses).as_posix()), path.read_bytes())

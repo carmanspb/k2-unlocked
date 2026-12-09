@@ -73,8 +73,19 @@ jobs:
           fi
 
           if jq -e --arg repo "$GH_REPO" '.head.ref == "develop" and .head.repo.full_name == $repo' <<< "$pr" > /dev/null; then
-            conclusion=success
-            summary="This pull request promotes develop from this repository."
+            merge=$(gh api "repos/$GH_REPO/git/commits/$merge_sha")
+            source=$(gh api "repos/$GH_REPO/git/commits/$head")
+            base=$(jq -r '.base.sha' <<< "$pr")
+            if jq -e --arg head "$head" --arg base "$base" --arg tree "$(jq -r '.tree.sha' <<< "$source")" '
+              (.parents | length) == 2 and .parents[0].sha == $base and
+              .parents[1].sha == $head and .tree.sha == $tree
+            ' <<< "$merge" >/dev/null; then
+              conclusion=success
+              summary="This merge promotes the complete develop tree from this repository."
+            else
+              conclusion=failure
+              summary="Use a merge commit whose complete tree equals the develop head."
+            fi
           else
             conclusion=failure
             summary="Only develop from this repository can be merged into main."

@@ -1,0 +1,178 @@
+"""Reject invalid candidate proposals before producing integration files."""
+
+import copy
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import propose_release_candidate as proposal
+
+
+class ProposalTests(unittest.TestCase):
+    def setUp(self):
+        self.registry = {'schema_version': 1, 'signing_key_sha256': 'f' * 64,
+                         'channels': {'1': {'release_tag': 'platform-1.0.0-feed-2', 'sha256': 'b' * 64}}}
+        self.candidate = {'schema_version': 1, 'channel': 'beta', 'version': '2.0.0-beta.1',
+                          'full_firmware': True, 'platform': {'version': '1.1.0-beta.1'},
+                          'feed': {'release_tag': 'platform-1.1.0-beta.1-feed-3', 'bundle_sha256': 'a' * 64}}
+
+    def test_proposes_new_snapshot_without_mutating_registry(self):
+        original = copy.deepcopy(self.registry)
+        result = proposal.proposed_registry(self.candidate, self.registry)
+        self.assertEqual(self.registry, original)
+        self.assertEqual(result['channels']['1']['sha256'], 'a' * 64)
+        self.assertEqual(result['signing_key_sha256'], original['signing_key_sha256'])
+
+    def test_rejects_rollback_or_changed_bytes_at_existing_snapshot_number(self):
+        for tag in ['platform-1.0.0-feed-1', 'platform-1.0.0-feed-2']:
+            self.candidate['platform']['version'] = '1.0.0'
+            self.candidate['feed']['release_tag'] = tag
+            with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, 'advance the approved'):
+                proposal.proposed_registry(self.candidate, self.registry)
+
+    def test_rejects_feed_tag_for_different_platform(self):
+        self.candidate['platform']['version'] = '1.2.0'
+        with self.assertRaisesRegex(ValueError, 'differs from selected Platform'):
+            proposal.proposed_registry(self.candidate, self.registry)
+
+    def test_signature_failure_leaves_no_integration_files(self):
+        inputs = {'artifacts': {'platform': {'sha256': 'c' * 64}}}
+        manifest = {'candidate_channel': 'beta', 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES),
+                    'platform_rootfs_sha256': 'c' * 64}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'proposal'
+            with patch.object(proposal.apk_feed, 'load_registry', return_value=self.registry), \
+                    patch.object(proposal, 'prepare', return_value=inputs), \
+                    patch.object(proposal.apk_feed, 'unpack', return_value=manifest), \
+                    patch.object(proposal.apk_feed, 'verify_signatures', side_effect=ValueError('invalid signature')), \
+                    self.assertRaisesRegex(ValueError, 'invalid signature'):
+                proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
+            self.assertFalse(output.exists())
+
+    def test_verified_files_keep_exact_selection_and_develop_base(self):
+        inputs = {'artifacts': {'platform': {'sha256': 'c' * 64}}}
+        manifest = {'candidate_channel': 'beta', 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES),
+                    'platform_rootfs_sha256': 'c' * 64}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'proposal'
+            with patch.object(proposal.apk_feed, 'load_registry', return_value=self.registry), \
+                    patch.object(proposal, 'prepare', side_effect=lambda candidate, destination, output, transport, **kwargs: (destination.mkdir(), (destination / 'fixture').write_bytes(b'input'), inputs)[-1]), \
+                    patch.object(proposal.apk_feed, 'unpack', return_value=manifest), \
+                    patch.object(proposal.apk_feed, 'verify_signatures') as verify:
+                proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
+            verify.assert_called_once()
+            self.assertEqual(json.loads((output / 'release-candidate.json').read_text()), self.candidate)
+            self.assertEqual(json.loads((output / 'verification.json').read_text())['base_commit'], 'd' * 40)
+
+    def test_same_pending_selection_is_reused_and_different_one_is_rejected(self):
+        import base64
+        pull = {'number': 100, 'head': {'repo': {'full_name': 'carmanspb/k2-unlocked'},
+                                      'ref': 'repo/release-candidate-123-1'}}
+        for selection, expected in [(self.candidate, True), ({**self.candidate, 'version': '2.0.0-beta.2'}, False)]:
+            content = {'content': base64.b64encode(json.dumps(selection).encode()).decode()}
+            with self.subTest(expected=expected), patch.object(proposal, 'command', side_effect=[
+                    json.dumps(pull), json.dumps(content)]):
+                if expected:
+                    self.assertEqual(proposal.pending_proposal(self.candidate),
+                                     'https://github.com/carmanspb/k2-unlocked/pull/100')
+                else:
+                    with self.assertRaisesRegex(ValueError, 'different release candidate'):
+                        proposal.pending_proposal(self.candidate)
+
+    def test_develop_advance_rejects_publish_before_any_git_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'release-candidate.json').write_text(json.dumps(self.candidate))
+            (root / 'verification.json').write_text(json.dumps({'base_commit': 'c' * 40}))
+            with patch.object(proposal, 'pending_proposal', return_value=None), \
+                    patch.object(proposal, 'command', return_value='d' * 40) as command, \
+                    self.assertRaisesRegex(ValueError, 'Develop advanced'):
+                proposal.publish_proposal(root, root, 'repo/release-candidate-123-1')
+            self.assertEqual(command.call_count, 1)
+            self.assertEqual(command.call_args.args[-2:], ('rev-parse', 'HEAD'))
+
+    def test_channel_and_rootfs_mismatch_leave_no_integration_files(self):
+        inputs = {'artifacts': {'platform': {'sha256': 'c' * 64}}}
+        for channel, rootfs in [('alpha', 'c' * 64), ('beta', 'e' * 64)]:
+            manifest = {'candidate_channel': channel, 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES),
+                        'platform_rootfs_sha256': rootfs}
+            with self.subTest(channel=channel, rootfs=rootfs), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / 'proposal'
+                with patch.object(proposal.apk_feed, 'load_registry', return_value=self.registry), \
+                        patch.object(proposal, 'prepare', return_value=inputs), \
+                        patch.object(proposal.apk_feed, 'unpack', return_value=manifest), \
+                        patch.object(proposal.apk_feed, 'verify_signatures') as verify, self.assertRaises(ValueError):
+                    proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
+                verify.assert_not_called()
+                self.assertFalse(output.exists())
+
+    def test_publish_pushes_only_integration_branch_and_reviewed_files(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout, verified, remote = (root / name for name in ('checkout', 'verified', 'remote.git'))
+            checkout.mkdir()
+            verified.mkdir()
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(checkout), *args], text=True).strip()
+            git('init', '-q', '-b', 'develop')
+            git('config', 'user.name', 'CI fixture')
+            git('config', 'user.email', 'fixture@example.invalid')
+            (checkout / 'config').mkdir()
+            (checkout / 'config/apk-feeds.json').write_text(json.dumps(self.registry))
+            git('add', 'config/apk-feeds.json')
+            git('commit', '-q', '-m', 'baseline')
+            baseline = git('rev-parse', 'HEAD')
+            subprocess.check_call(['git', 'init', '-q', '--bare', str(remote)])
+            git('remote', 'add', 'origin', str(remote))
+            git('push', '-q', 'origin', 'develop')
+            (verified / 'apk-feeds.json').write_text(json.dumps(proposal.proposed_registry(self.candidate, self.registry)))
+            (verified / 'release-candidate.json').write_text(json.dumps(self.candidate))
+            (verified / 'verification.json').write_text(json.dumps({'base_commit': baseline}))
+            original = proposal.command
+            def command(*args):
+                return 'https://github.com/carmanspb/k2-unlocked/pull/100' if args[0] == 'gh' else original(*args)
+            with patch.object(proposal, 'pending_proposal', return_value=None), \
+                    patch.object(proposal, 'command', side_effect=command):
+                url = proposal.publish_proposal(verified, checkout, 'repo/release-candidate-123-1')
+            self.assertTrue(url.endswith('/100'))
+            self.assertEqual(git('rev-parse', 'origin/develop'), baseline)
+            self.assertEqual(git('branch', '--show-current'), 'repo/release-candidate-123-1')
+            self.assertEqual(set(git('diff', '--name-only', baseline, 'HEAD').splitlines()),
+                             {'config/apk-feeds.json', 'config/release-candidate.json'})
+
+    def test_archived_major_is_preserved_and_cannot_receive_new_updates(self):
+        registry = {**self.registry, 'channels': {**self.registry['channels'], '2': {
+            'release_tag': 'platform-2.0.0-feed-1', 'sha256': 'c' * 64}}}
+        with self.assertRaisesRegex(ValueError, 'newest Platform major'):
+            proposal.proposed_registry(self.candidate, registry)
+        self.candidate['platform']['version'] = '3.0.0'
+        self.candidate['feed']['release_tag'] = 'platform-3.0.0-feed-1'
+        result = proposal.proposed_registry(self.candidate, registry)
+        self.assertEqual(result['channels']['1'], registry['channels']['1'])
+        self.assertEqual(result['channels']['2'], registry['channels']['2'])
+
+    def test_completed_request_cannot_open_a_stale_integration_proposal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'proposal'
+            with patch.object(proposal, 'request_active', return_value=False), \
+                    patch.object(proposal, 'prepare') as retrieve, self.assertRaisesRegex(ValueError, 'complete or cancelled'):
+                proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
+            retrieve.assert_not_called()
+            self.assertFalse(output.exists())
+
+
+    def test_cancelled_restored_request_cannot_open_or_reuse_an_integration_pr(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'release-candidate.json').write_text(json.dumps(self.candidate))
+            with patch.object(proposal, 'request_active', return_value=False), \
+                    patch.object(proposal, 'pending_proposal') as pending, \
+                    patch.object(proposal, 'command') as command, self.assertRaisesRegex(ValueError, 'complete or cancelled'):
+                proposal.publish_proposal(root, root, 'repo/release-candidate-123-1')
+            pending.assert_not_called()
+            command.assert_not_called()

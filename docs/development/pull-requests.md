@@ -34,33 +34,25 @@ For issue-linked fixes, include the issue in the branch name (for example,
 Link the issue in the PR body; leave closure to the maintainer. Avoid renaming
 existing PR branches or including release versions in branch names.
 
-Write a short, past-tense title that describes the outcome,
-such as **Restored camera preview after reconnecting**. Aim for 72 characters
-or fewer. Omit category prefixes, issue numbers, and release versions.
-Follow any required title or branch syntax in the target repository; include
-release-ready wording in the summary if the title syntax differs.
+### Conventional PR titles
+
+Follow the [shared PR title rules](../../.agents/pr-writing.md#title).
+Use a Conventional Commit title such as `fix(camera): Restore preview after
+reconnecting`. Choose the prefix by the actual user-visible outcome. Keep your
+title within approximately 72 characters and put issue numbers and release
+versions in the PR description.
 
 ## User-facing release notes
 
-Choose one primary label based on the impact of your PR:
+The shared renderer categorizes PRs by conventional titles, not labels.
+`feat:`, `fix:`, and `perf:` generate features, bug fixes, and improvements.
+Breaking markers take precedence. Internal changes and promotion PRs are
+excluded. See the [release notes guide](release-notes.md) for the editorial
+workflow.
 
-| Label | Release notes |
-| --- | --- |
-| `breaking-change` | 🚨 Breaking Changes |
-| `feature` | ✨ New Features |
-| `enhancement` | ⚡ Improvements |
-| `bug` | 🐛 Bug Fixes |
-| `documentation`, `repository`, `ci`, `testing`, `refactoring`, `dependencies`, `maintenance` | Excluded |
-| `skip-changelog` | Excluded (promotion or duplicate entries) |
-
-Breaking changes take precedence. Classify by the user-visible outcome,
-not the files changed: for example, a dependency update that fixes a crash
-is a bug fix. Do not combine included and excluded classification labels.
-If you cannot apply a label, ask a maintainer.
-
-Keep user-facing titles suitable for release notes. Describe the verified
-benefit, not implementation details. See the [release notes guide](release-notes.md)
-for how releases are assembled.
+Use the repository's allowed merge method into `develop`, preserving
+conventional commit subjects. Promote `develop` to `main` with a merge commit
+titled `chore: promote develop to main`.
 
 ## PR format
 

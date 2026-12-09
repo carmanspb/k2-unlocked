@@ -17,66 +17,61 @@ For an issue-linked fix, use `fix/42-camera-reconnect` or
 plainly in the PR body; leave issue closure to the owner. Keep release versions
 out of task branch names. Do not rename branches used by existing PRs.
 
-## Classify
-
-Read the diff and validation results. Choose one primary GitHub label by the
-actual impact on printer owners, not the files changed.
-
-| Label | Release section | Use for |
-| --- | --- | --- |
-| `breaking-change` | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
-| `feature` | ✨ New Features | Adds a user-facing capability that was previously unavailable |
-| `enhancement` | ⚡ Improvements | Improves an existing capability that already works as expected |
-| `bug` | 🐛 Bug Fixes | Corrects existing user-visible behavior that deviates from its expected behavior |
-| `documentation` | Excluded | Documentation only |
-| `repository` | Excluded | Agent guidance, repository settings, contributor workflows |
-| `ci` | Excluded | Build and CI administration |
-| `testing` | Excluded | Tests only |
-| `refactoring` | Excluded | Internal restructuring |
-| `dependencies` | Excluded | Routine dependency updates |
-| `maintenance` | Excluded | Other internal upkeep |
-| `skip-changelog` | Excluded | Promotion PRs and duplicate release entries |
-
-- Breaking changes take precedence over other user-facing categories.
-- Before applying `bug`, identify what users could reasonably expect and how
-  the previous behavior failed that expectation. Use evidence such as a
-  documented behavior, an established workflow, or a regression from an
-  earlier release. Camera preview failing to reconnect as expected is a bug.
-  Making a working reconnect faster is an enhancement. Adding a camera
-  preview to a screen that previously had none is a feature.
-- If a dependency, config, or refactoring change delivers a verified benefit,
-  use its user-facing category. Related docs and tests do not change that category.
-- Split unrelated work where practical. Do not combine included and excluded
-  classification labels: an excluded label suppresses the entire PR.
-- Apply the label in GitHub and verify it before handoff. Report missing
-  labels or access instead of guessing. Reclassify when scope changes.
-
 ## Title
 
-GitHub uses the PR title as the entry text for eligible merged PRs in
-[generated release notes](release-notes.md). If the PR has a user-facing
-classification, write the title so a printer owner can understand what changed
-without opening the PR. Name the affected feature or behavior and, when it
-helps explain the change, state the benefit or the condition that triggers it.
+Use a Conventional Commit title, with an optional scope, such as
+`fix(camera): Restore preview after reconnecting`. Choose the prefix by the
+actual outcome shown in the diff and validation results, not the files changed.
+The title determines the release notes category; conventional commit subjects
+and payload changes determine semantic versioning. Do not apply or create release classification labels. Labels used for unrelated issue tracking do not affect versioning or release notes.
 
-Start with a past-tense verb and aim for 72 characters or fewer. Put category
-information in the PR label and keep issue references, release versions, and
-implementation details in the PR body.
+Use the following prefixes:
 
-| Technical change | Release-ready title |
-| --- | --- |
-| Changed camera reconnect handling | Restored camera preview after reconnecting |
-| Added a CFS slot display | Added CFS slot previews before selecting filament |
-| Reduced streaming buffer allocations | Reduced memory usage during camera streaming |
-| Improved JSON parse error handling | Added clearer errors for invalid configuration files |
+| Prefix | Version signal | Release notes | Use for |
+| --- | --- | --- | --- |
+| `feat:` | Minor | ✨ New Features | A user-facing capability that was previously unavailable |
+| `fix:` | Patch | 🐛 Bug Fixes | Corrected behavior or regressions |
+| `perf:` | Patch | ⚡ Improvements | Improvements to existing functionality |
+| `build:` | Patch when shipped | Excluded | Build or dependency changes affecting shipped payloads |
+| `refactor:` | Patch when shipped | Excluded | Internal code restructuring |
+| `chore:` | Patch when shipped | Excluded | Internal maintenance and release promotion |
+| `ci:` | Path-dependent | Excluded | CI/CD automation and repository administration |
+| `docs:` | Path-dependent | Excluded | Documentation |
+| `test:` | Path-dependent | Excluded | Tests |
+| `style:` | Path-dependent | Excluded | Formatting without behavior changes |
+| Type or scope followed by `!`, or `BREAKING CHANGE:` footer | Major | 🚨 Breaking Changes | Changed compatibility, removed behavior, or required upgrade action |
 
-Before publishing or handing off the PR, check the title against the final
-diff and primary label. Update the title if the outcome changes during review.
+Breaking changes take precedence over all other categories. For a breaking
+change, use a title such as `feat(config)!: Change the configuration format`
+and include a `BREAKING CHANGE:` footer in the commit body and PR description
+explaining the required upgrade action. Platform major releases require explicit
+owner selection. Kernel versions remain in `kernel/VERSION`.
 
-Examples are illustrative; do not invent benefits or capabilities. Use measured
-performance numbers only with evidence. Internal PRs still need descriptive
-titles. Follow required target repository title and branch syntax; if it
-differs, put the release-ready wording in the summary.
+- Classify by verified user impact. Camera preview failing to reconnect as
+  expected is a bug fix. Improving a working reconnect is an improvement.
+  Adding preview to a screen that previously had none is a feature.
+- If dependency, configuration, or refactoring work delivers a verified
+  user-facing benefit, use its user-facing prefix. Related docs and tests do
+  not change that category.
+- Build detection is path-based, not title-based. Documentation-only changes
+  are excluded from payload version calculation; relevant build input changes
+  can select a patch even when the title uses an internal prefix.
+- Aim for 72 characters or fewer. Name the affected behavior and practical
+  result. Keep issue references and release versions in the PR body.
+- Preserve conventional commit subjects and breaking-change footers when
+  merging into `develop`, using the target repository's allowed merge method.
+  Promote `develop` to `main` with a merge commit titled
+  `chore: promote develop to main`. Promotion itself is excluded from release
+  notes. Respect upstream synchronization requirements in forks.
+
+The shared [release notes renderer](release-notes.md) strips conventional
+prefixes from user-facing entries. Historical unprefixed PR titles remain
+eligible as features; do not rewrite historical PRs or commits. Each repository
+starts semantic versioning from an owner-selected baseline.
+
+Before handoff, check the title against the final diff and correct it if the
+outcome changes during review. Use measured performance figures only with
+evidence. Internal PRs still need descriptive titles.
 
 ## Description
 
@@ -104,10 +99,11 @@ Follow the [privacy policy](../docs/development/documentation-privacy.md).
 
 ### Cross-project release dependencies
 
-When your change requires a change from another K2 Unlocked repository, add one
-`Requires:` line per required change under **Risks & Deployment Notes** in the
-consuming PR description. Use the exact repository names and the provider's PR
-number.
+Use `Requires:` for runtime or version compatibility dependencies between
+installable packages. Add one line per required change under **Risks & Deployment
+Notes** in the consuming PR description. Use the exact repository names and the
+provider's PR number. The dependency collector uses these declarations to build
+the APK dependency map.
 
 ```text
 Requires: k2-unlocked-moonraker -> k2-unlocked-klipper#123
@@ -120,8 +116,18 @@ with `repository/package`.
 Requires: k2-unlocked-touchscreen -> k2-unlocked-platform-services/k2-system#456
 ```
 
-Use these declarations for changes the consumer needs to work. Keep related
-PRs and optional integrations as ordinary links. Declare a requirement when
-your PR introduces it. Routine version bumps and unchanged dependencies need
-no new declaration. The planned component release workflow will generate
-dependency metadata from merged PR descriptions at release time.
+Name the consumer service as well when Platform Services consumes a dependency.
+Do not use its aggregate repository name as an installable package.
+
+For shared Actions, build tooling, workflow rollout, or repository setup, use
+ordinary deployment links instead:
+
+```markdown
+Deployment prerequisite: [Shared preparation workflow](https://github.com/carmanspb/k2-unlocked-package-feed/pull/47).
+```
+
+These links identify implementation prerequisites before a workflow runs; they
+are not APK dependencies. Keep optional integrations as ordinary links too.
+Declare a runtime requirement when your PR introduces it. Routine version bumps
+and unchanged dependencies need no new declaration. The collector generates
+current dependency metadata from the merged PR descriptions during preparation.

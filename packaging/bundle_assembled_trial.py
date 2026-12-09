@@ -20,6 +20,7 @@ from verify_trial_inputs import artifact_digest, manifest_digest, verify
 SWITCH_SOURCE = "platform/slot-trial/k2-switch.py"
 INSTALLER_SOURCES = (
     "platform/slot-trial/k2-install.py", "platform/slot-trial/stock_wifi.py",
+    "platform/slot-trial/k2-cleanup.py", "platform/slot-trial/installation_files.py",
     "platform/update/boot-selection", "compatibility-check/runtime/stock-boot-template",
     "platform/build/support/installer_bundle.py",
     *(f"shared/{name}" for name in ("baseline.py", "pair_storage.py", "pair_transaction.py", "stock_helpers.py")),
@@ -38,14 +39,17 @@ def prepare_installer(tools, tool_files, scratch, rootfs):
     licenses = scratch / "licenses"
     builder["export_licenses"](rootfs, licenses)
     switcher = builder["switch_source"](source_root) if "switch_source" in builder else None
-    return installer, switcher, licenses, builder["README_TEXT"]
+    require(callable(builder.get("cleanup_source")), "Platform tools must provide the standalone installation cleanup builder")
+    cleanup = builder["cleanup_source"](source_root)
+    return installer, switcher, cleanup, licenses, builder["README_TEXT"]
 
 
-def write_package(release, slot, boot, data, installer, switcher, licenses, readme):
+def write_package(release, slot, boot, data, installer, switcher, cleanup, licenses, readme):
     with zipfile.ZipFile(release, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("k2-install.py", installer)
         if switcher is not None:
             archive.writestr("k2-switch.py", switcher)
+        archive.writestr("k2-cleanup.py", cleanup)
         archive.writestr("README.md", readme)
         archive.writestr("boot.img", boot)
         archive.writestr("manifest.json", data)
@@ -85,7 +89,7 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
         data = json.dumps({
             "schema": 1,
             "profile": "firmware" if manifest["schema"] == 2 else "minimal-linux",
-            "models": ["k2-plus"],
+            "models": ["k2-plus", "k2-pro"],
             "kernel_release": kernel_record["module_release"],
             "layout": "squashfs-overlay",
             "writable_image_bytes": receipt.get("writable_image_bytes"),
@@ -95,8 +99,8 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
         }, indent=2, sort_keys=True).encode() + b"\n"
 
         release = Path(scratch) / "trial.zip"
-        installer, switcher, licenses, readme = prepare_installer(tools, tool_files, Path(scratch), rootfs)
-        write_package(release, slot, boot, data, installer, switcher, licenses, readme)
+        installer, switcher, cleanup, licenses, readme = prepare_installer(tools, tool_files, Path(scratch), rootfs)
+        write_package(release, slot, boot, data, installer, switcher, cleanup, licenses, readme)
         require(artifact_digest(rootfs) == receipt["assembled_rootfs_sha256"], "Assembled root filesystem changed")
         require(artifact_digest(slot) == receipt["rootfs_sha256"], "Slot changed during bundle creation")
         release.chmod(0o600)
