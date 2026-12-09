@@ -53,18 +53,22 @@ def included_changes(repository, previous, current, renderer, api):
     if repository == DISTRIBUTION:
         display = 'K2 Unlocked'
     for pull in pull_requests(repository, api):
-        labels = {label['name'] for label in pull['labels']}
-        if not pull.get('merged_at') or renderer.EXCLUDED & labels or not (renderer.CATEGORIES.keys() & labels):
+        if not pull.get('merged_at'):
             continue
         commit = pull['merge_commit_sha']
         if not contains(repository, commit, current, api):
             continue
         if previous and contains(repository, commit, previous, api):
             continue
-        title = renderer.COMMIT_PREFIX.sub('', ' '.join(pull['title'].splitlines()), count=1)
+        title = ' '.join(pull['title'].splitlines())
+        header = renderer.COMMIT_HEADER.fullmatch(title)
+        # Put the component name inside the conventional header's description.
+        # The shared renderer must see the original kind, scope, breaking marker and body.
+        prefix = title[:header.start('title')] if header else ''
+        description = header['title'] if header else title
         url = pull.get('html_url') or f"https://github.com/{repository}/pull/{pull['number']}"
         reference = f" ([#{pull['number']}]({url}))"
-        result.append({**pull, 'title': display + ': ' + title + reference})
+        result.append({**pull, 'title': prefix + display + ': ' + description + reference})
     return result
 
 

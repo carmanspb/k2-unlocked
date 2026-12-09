@@ -20,17 +20,17 @@ class CombinedNotesTests(unittest.TestCase):
         self.current = {'candidate_sources': {'packages': {PROJECT: {'candidate_source': {'source_commit': 'new'}}}}}
         self.previous = {'component_releases': {PROJECT: 'v1.0.0'}}
         self.render = Mock(return_value='approved categorized notes')
-        self.renderer = SimpleNamespace(EXCLUDED={'ci', 'documentation', 'skip-changelog'},
-            CATEGORIES={'feature': 'Features', 'bug': 'Fixes'}, COMMIT_PREFIX=re.compile(r'^[a-z]+(?:\([^)]*\))?!?:\s+'),
+        self.renderer = SimpleNamespace(
+            COMMIT_HEADER=re.compile(r'^(?P<kind>[a-z]+)(?:\([^)\r\n]+\))?(?P<breaking>!)?:\s+(?P<title>.+)$'),
             TEMPLATE=SimpleNamespace(read_text=lambda: 'approved template'), render=self.render)
         self.pulls = [self.pull(1, 'old', 'fix: Old change'),
                       self.pull(2, 'independent', 'fix(camera): Fixed preview'),
                       self.pull(3, 'future', 'feat: Unselected future change'),
                       self.pull(4, 'docs', 'docs: Explain camera', 'documentation')]
 
-    def pull(self, number, source, title, label='bug'):
+    def pull(self, number, source, title, label=None):
         return {'number': number, 'merge_commit_sha': source, 'title': title,
-                'merged_at': '2026-12-07T00:00:00Z', 'labels': [{'name': label}]}
+                'merged_at': '2026-12-07T00:00:00Z', 'labels': [{'name': label}] if label else []}
 
     def api(self, repository, endpoint):
         if endpoint == 'commits/v1.0.0':
@@ -48,7 +48,7 @@ class CombinedNotesTests(unittest.TestCase):
                                 self.projects, self.renderer, self.api)
         self.assertEqual(result, 'approved categorized notes')
         pulls = self.render.call_args.args[1]
-        self.assertEqual([pull['title'] for pull in pulls], ['Camera: Fixed preview ([#2](https://github.com/carmanspb/k2-unlocked-camera/pull/2))'])
+        self.assertEqual([pull['title'] for pull in pulls], ['fix(camera): Camera: Fixed preview ([#2](https://github.com/carmanspb/k2-unlocked-camera/pull/2))'])
         self.assertEqual(self.render.call_args.args[0], 'approved template')
         self.assertEqual(self.render.call_args.args[2:5], (notes.DISTRIBUTION, 'v2.0.0', 'v1.0.0'))
 
@@ -57,6 +57,21 @@ class CombinedNotesTests(unittest.TestCase):
         notes.generate(self.current, self.previous, 'root-new', 'root-old', 'root-new', 'v1.0.0',
                        self.projects, self.renderer, self.api)
         self.assertFalse(self.render.call_args.args[1])
+
+    def test_conventional_headers_breaking_footer_and_historical_titles_are_preserved(self):
+        self.pulls = [
+            self.pull(1, 'independent', 'feat!: New protocol'),
+            {**self.pull(2, 'independent', 'fix(camera): Restore preview', 'skip-changelog'),
+             'body': 'BREAKING CHANGE: New camera API'},
+            self.pull(3, 'independent', 'docs: Explain setup'),
+            self.pull(4, 'independent', 'Historical change'),
+        ]
+        rows = notes.included_changes(CAMERA, 'previous', 'new', self.renderer, self.api)
+        self.assertEqual([row['title'].split(' ([#')[0] for row in rows], [
+            'feat!: Camera: New protocol', 'fix(camera): Camera: Restore preview',
+            'docs: Camera: Explain setup', 'Camera: Historical change',
+        ])
+        self.assertEqual(rows[1]['body'], 'BREAKING CHANGE: New camera API')
 
     def test_legacy_assembly_sources_remain_a_verifiable_baseline(self):
         sources = notes.source_map({'_source_revisions': {CAMERA: 'old'}}, self.projects, self.api)
