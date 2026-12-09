@@ -24,16 +24,26 @@ def proposed_registry(candidate, registry):
     require(version == candidate['platform']['version'], 'Feed tag differs from selected Platform')
     require(isinstance(feed['bundle_sha256'], str) and apk_feed.HASH.fullmatch(feed['bundle_sha256']),
             'Expected an exact signed bundle checksum')
-    require(not registry['channels'] or int(major) >= max(map(int, registry['channels'])),
+    entries = apk_feed.channel_entries(registry, candidate['channel'])
+    require(not entries or int(major) >= max(map(int, entries)),
             'Only the newest Platform major receives new feed updates')
-    previous = registry['channels'].get(major)
+    previous = entries.get(major)
     if previous:
         previous_number = apk_feed.parse_tag(previous['release_tag'])[2]
         require(number > previous_number or (number == previous_number
-                and previous == {'release_tag': feed['release_tag'], 'sha256': feed['bundle_sha256']}),
+                and previous.get('release_tag') == feed['release_tag']
+                and previous.get('sha256') == feed['bundle_sha256']),
                 'Candidate feed must advance the approved snapshot or match it exactly')
     proposed = copy.deepcopy(registry)
-    proposed['channels'][major] = {'release_tag': feed['release_tag'], 'sha256': feed['bundle_sha256']}
+    if candidate['channel'] == 'stable':
+        target = proposed['channels']
+    else:
+        target = proposed.setdefault('prerelease_channels', {}).setdefault(candidate['channel'], {})
+    target[major] = {'release_tag': feed['release_tag'], 'sha256': feed['bundle_sha256']}
+    if 'source' in feed:
+        target[major]['source'] = copy.deepcopy(feed.get('origin_source', feed['source']))
+    if 'source' in candidate['platform'] or 'release_tag' in candidate['platform']:
+        target[major]['platform'] = copy.deepcopy(candidate['platform'])
     return proposed
 
 

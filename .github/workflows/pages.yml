@@ -68,6 +68,8 @@ jobs:
             active=false
           fi
           if [[ "$active" == true ]]; then
+            channel=$(python3 -B -c 'import json; print(json.load(open("config/release-candidate.json"))["channel"])')
+            args+=(--channel "$channel")
             python3 -B packaging/prepare_candidate_inputs.py \
               --candidate config/release-candidate.json --artifacts "$RUNNER_TEMP/candidate-inputs" \
               --output "$RUNNER_TEMP/candidate-inputs.json"

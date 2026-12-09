@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import zipfile
 
-from apk_feed import parse_tag
+from apk_feed import parse_tag, channel_entries, RELEASE_CHANNELS
 from verify_trial_inputs import manifest_digest
 from finalization_state import REPOSITORY
 
@@ -65,7 +65,7 @@ def previous_feed(previous, destination, transport, gate):
         return legacy_sources(inputs)
     config = transport.github_json(REPOSITORY, f"contents/config/apk-feeds.json?ref={record['tag_name']}")
     registry = json.loads(base64.b64decode(config['content']))
-    selected = [entry for entry in registry['channels'].values()
+    selected = [entry for channel in RELEASE_CHANNELS for entry in channel_entries(registry, channel).values()
                 if entry['sha256'] == inputs['artifacts']['apk-feed']['sha256']]
     if len(selected) != 1:
         raise ValueError('Prior firmware feed differs from its approved registry')

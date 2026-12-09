@@ -329,6 +329,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
             overlay.contents("etc/k2-unlocked/apk-feed.json", encode({
                 "release_tag": approved["release_tag"], "sha256": approved["sha256"],
                 "repository": repository,
+                "channel": feed_manifest.get("candidate_channel", "stable"),
                 "packages": {name: entry["version"] for name, entry in feed_manifest["packages"].items()},
             }))
         else:

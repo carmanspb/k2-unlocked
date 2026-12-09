@@ -15,7 +15,8 @@ import propose_release_candidate as proposal
 class ProposalTests(unittest.TestCase):
     def setUp(self):
         self.registry = {'schema_version': 1, 'signing_key_sha256': 'f' * 64,
-                         'channels': {'1': {'release_tag': 'platform-1.0.0-feed-2', 'sha256': 'b' * 64}}}
+                         'channels': {'1': {'release_tag': 'platform-1.0.0-feed-2', 'sha256': 'd' * 64}},
+                         'prerelease_channels': {'beta': {'1': {'release_tag': 'platform-1.0.0-feed-2', 'sha256': 'b' * 64}}}}
         self.candidate = {'schema_version': 1, 'channel': 'beta', 'version': '2.0.0-beta.1',
                           'full_firmware': True, 'platform': {'version': '1.1.0-beta.1'},
                           'feed': {'release_tag': 'platform-1.1.0-beta.1-feed-3', 'bundle_sha256': 'a' * 64}}
@@ -24,8 +25,21 @@ class ProposalTests(unittest.TestCase):
         original = copy.deepcopy(self.registry)
         result = proposal.proposed_registry(self.candidate, self.registry)
         self.assertEqual(self.registry, original)
-        self.assertEqual(result['channels']['1']['sha256'], 'a' * 64)
+        self.assertEqual(result['prerelease_channels']['beta']['1']['sha256'], 'a' * 64)
         self.assertEqual(result['signing_key_sha256'], original['signing_key_sha256'])
+        self.assertEqual(result['channels'], original['channels'])
+
+    def test_updates_only_selected_channel_and_retains_exact_source(self):
+        registry = copy.deepcopy(self.registry)
+        registry['prerelease_channels']['alpha'] = {'1': {'release_tag': 'platform-1.0.0-alpha.1-feed-1', 'sha256': 'c' * 64}}
+        self.candidate['feed']['source'] = {'run_id': 8, 'repository': 'carmanspb/k2-unlocked-package-feed'}
+        self.candidate['platform']['source'] = {'run_id': 9}
+        result = proposal.proposed_registry(self.candidate, registry)
+        self.assertEqual(result['channels'], registry['channels'])
+        self.assertEqual(result['prerelease_channels']['alpha'], registry['prerelease_channels']['alpha'])
+        entry = result['prerelease_channels']['beta']['1']
+        self.assertEqual(entry['source'], self.candidate['feed']['source'])
+        self.assertEqual(entry['platform'], self.candidate['platform'])
 
     def test_rejects_rollback_or_changed_bytes_at_existing_snapshot_number(self):
         for tag in ['platform-1.0.0-feed-1', 'platform-1.0.0-feed-2']:
@@ -146,15 +160,15 @@ class ProposalTests(unittest.TestCase):
                              {'config/apk-feeds.json', 'config/release-candidate.json'})
 
     def test_archived_major_is_preserved_and_cannot_receive_new_updates(self):
-        registry = {**self.registry, 'channels': {**self.registry['channels'], '2': {
-            'release_tag': 'platform-2.0.0-feed-1', 'sha256': 'c' * 64}}}
+        registry = copy.deepcopy(self.registry)
+        registry['prerelease_channels']['beta']['2'] = {'release_tag': 'platform-2.0.0-feed-1', 'sha256': 'c' * 64}
         with self.assertRaisesRegex(ValueError, 'newest Platform major'):
             proposal.proposed_registry(self.candidate, registry)
         self.candidate['platform']['version'] = '3.0.0'
         self.candidate['feed']['release_tag'] = 'platform-3.0.0-feed-1'
         result = proposal.proposed_registry(self.candidate, registry)
-        self.assertEqual(result['channels']['1'], registry['channels']['1'])
-        self.assertEqual(result['channels']['2'], registry['channels']['2'])
+        self.assertEqual(result['prerelease_channels']['beta']['1'], registry['prerelease_channels']['beta']['1'])
+        self.assertEqual(result['prerelease_channels']['beta']['2'], registry['prerelease_channels']['beta']['2'])
 
     def test_completed_request_cannot_open_a_stale_integration_proposal(self):
         with tempfile.TemporaryDirectory() as directory:

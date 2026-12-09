@@ -145,11 +145,11 @@ def validate_apk_ownership(records, packages, members):
 def validate_apk_state(archive, members):
     if "etc/k2-unlocked/apk-feed.json" not in members:
         return
-    from apk_feed import PUBLIC_KEY, FEED_URL, parse_tag
+    from apk_feed import PUBLIC_KEY, repository_url, parse_tag
 
     feed = json.loads(read_member(archive, members, "etc/k2-unlocked/apk-feed.json"))
     major, _, _ = parse_tag(feed["release_tag"])
-    repository = f"{FEED_URL}/v{major}/armv7/Packages.adb"
+    repository = repository_url(feed.get("channel", "stable"), major)
     require(feed["repository"] == repository
             and read_member(archive, members, "etc/apk/k2-unlocked.repositories") == (repository + "\n").encode(),
             "Incorrect installed APK repository")
