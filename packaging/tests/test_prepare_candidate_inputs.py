@@ -31,7 +31,7 @@ class CandidateInputs(unittest.TestCase):
                      'platform': {'version': '1.2.0-beta.1', 'source': source},
                      'feed': {'release_tag': 'platform-1.2.0-beta.1-feed-9',
                               'bundle_sha256': sha(bundle), 'source': {**source, 'source_commit': 'b' * 40}}}
-        registry = {'channels': {'1': {'release_tag': candidate['feed']['release_tag'], 'sha256': sha(bundle)}}}
+        registry = {'channels': {}, 'prerelease_channels': {'beta': {'1': {'release_tag': candidate['feed']['release_tag'], 'sha256': sha(bundle)}}}}
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             downloads = []

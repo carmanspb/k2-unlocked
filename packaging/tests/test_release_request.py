@@ -284,7 +284,7 @@ class InitialBaselineTests(unittest.TestCase):
             files['armv7/' + asset] = payload
             packages[name] = {'asset': asset, 'sha256': digest(payload)}
         value = {'schema_version': 1, 'platform_version': '1.0.0', 'platform_release': 'v1.0.0',
-                 'architecture': 'armv7', 'signed': True, 'signing_key_sha256': digest(key),
+                 'architecture': 'armv7', 'signed': True, 'candidate_channel': 'alpha', 'signing_key_sha256': digest(key),
                  'index_sha256': digest(b'index'), 'packages': packages}
         files['manifest.json'] = json.dumps(value).encode()
         bundle = root / 'signed-fixture.tar.gz'
@@ -309,8 +309,8 @@ class InitialBaselineTests(unittest.TestCase):
             with patch.dict(sys.modules, {'read_previous_feed': SimpleNamespace(read_previous=read)}), \
                     patch.dict(coordinator.os.environ, {'GITHUB_RUN_ID': '123', 'GITHUB_SHA': 'a' * 40}), \
                     patch.object(coordinator, 'acquire_request') as acquire:
-                for invalid in (options(fluidd=True), options(channel='stable', platform=True, **{'release-all-components': True})):
-                    with self.assertRaisesRegex(ValueError, 'empty registry'):
+                for invalid in (options(fluidd=True), options(channel='stable', platform=True)):
+                    with self.assertRaisesRegex(ValueError, 'empty channel'):
                         coordinator.initialize(invalid, PROJECTS, root / 'develop', root / 'baseline', root / 'main')
                 acquire.assert_not_called()
                 coordinator.initialize(options(platform=True, **{'release-all-components': True}), PROJECTS,
@@ -341,7 +341,7 @@ class InitialBaselineTests(unittest.TestCase):
             root = Path(directory)
             bundle, manifest = self.bundle(root)
             registry = {'schema_version': 1, 'signing_key_sha256': manifest['signing_key_sha256'],
-                        'channels': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': coordinator.apk_feed.digest(bundle)}}}
+                        'channels': {}, 'prerelease_channels': {'alpha': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': coordinator.apk_feed.digest(bundle)}}}}
             for branch in ['main', 'develop']:
                 config = root / branch / 'config'
                 config.mkdir(parents=True)

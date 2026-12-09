@@ -172,7 +172,7 @@ def prepare(candidate, destination, output, transport, *, registry=None):
     registry = registry if registry is not None else apk_feed.load_registry()
     platform_version = candidate['platform']['version']
     major = platform_version.split('.', 1)[0]
-    entry = registry['channels'].get(major)
+    entry = apk_feed.channel_entries(registry, channel).get(major)
     require(entry is not None and entry['release_tag'] == candidate['feed']['release_tag']
             and entry['sha256'] == candidate['feed']['bundle_sha256'],
             'Candidate feed must be selected in the reviewed APK registry')
