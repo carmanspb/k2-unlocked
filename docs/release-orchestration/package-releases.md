@@ -117,8 +117,8 @@ packaging-only revisions can advance without changing component versions.
 For the manual steps and correction procedure, see
 [Review and approve APK dependencies](release.md#step-2-review-and-approve-apk-dependencies).
 For the dependency and source selection schemas, see Package Feed's
-[dependency review](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/dependency-review.md)
-and [candidate APK preparation](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/approved-candidate-feed.md).
+[dependency review](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/apk-packaging/dependency-review.md)
+and [candidate APK preparation](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/apk-packaging/approved-candidate-feed.md).
 
 ## Assemble and finalize
 
