@@ -100,49 +100,54 @@ for the detailed rules.
 
 ## Release workflow at a glance
 
-### Stable release
+The entire release follows the same process for stable, alpha and beta.
+Only the source branches and the final publication path differ. Bold borders
+identify manual actions; the highlighted nodes identify channel differences.
+Each node names the repository where you perform or monitor that step.
 
 ```mermaid
-flowchart TD
-    A["Run 01 Prepare selected release on main; select stable"] --> B["Prepare selected component main branches"]
-    B --> C["Review component draft release notes"]
-    C --> D{"APK repository changed?"}
-    D -->|Yes| E["Review dependencies; build and sign APK repository"]
-    D -->|No, firmware changed| F["Review and merge integration PR into develop"]
-    D -->|Nothing changed| X["Finish without a release"]
-    E --> F
-    F --> G["02 Assemble and validate on develop"]
-    G --> H["Review and merge the promotion PR into main"]
-    H --> I["03 Finalize and publish the approved stable releases"]
-    I --> J["Manually deploy stable APK repository"]
+flowchart LR
+    A["K2 Unlocked<br/>MANUAL: Run 01 Prepare selected release on main<br/>Choose channel and components"]
+    B["Component repositories<br/>AUTO: Prepare releases<br/>Stable: main<br/>Alpha / beta: develop"]
+    C["Component repositories → Releases<br/>MANUAL: Review and edit draft release notes"]
+    D{"APK repository<br/>changed?"}
+    E["Package Feed → Actions<br/>AUTO: Dispatch Prepare candidate APK feed<br/>Resolve dependencies"]
+    F["Package Feed → same workflow run<br/>MANUAL: Review dependency map<br/>Approve release-dependencies"]
+    G["Package Feed<br/>AUTO: Build, sign and verify APK repository"]
+    H["K2 Unlocked → Pull requests<br/>MANUAL: Review and merge integration PR into develop"]
+    I["K2 Unlocked → Actions<br/>AUTO: 02 Assemble selected firmware candidate<br/>Validate APKs; create ZIP if requested"]
+    J{"Release<br/>channel?"}
+    K["K2 Unlocked → Pull requests<br/>MANUAL: Merge develop → main<br/>Approve stable release"]
+    L["K2 Unlocked → Actions<br/>AUTO: 03 Finalize approved release<br/>Publish stable releases"]
+    M["K2 Unlocked → Actions<br/>AUTO: 03 Finalize approved release<br/>No main promotion; retain alpha / beta drafts"]
+    N["K2 Unlocked → Actions<br/>MANUAL: 04 Deploy GitHub Pages<br/>Stable APK repository"]
+    O["Package Feed → Actions<br/>MANUAL: 04 Deploy testing APK feeds<br/>Alpha / beta APK repositories"]
+    X["Finish without a release"]
+
+    A --> B --> C --> D
+    D -->|Yes| E --> F --> G --> H
+    D -->|No, firmware changed| H
+    D -->|No relevant changes| X
+    H --> I --> J
+    J -->|Stable| K --> L --> N
+    J -->|Alpha / beta| M --> O
+
+    classDef manual stroke-width:3px,stroke:#6366f1
+    classDef channel stroke-dasharray:5 3,stroke-width:2px,stroke:#d97706
+    class A,C,F,H,K,N,O manual
+    class B,J,L,M channel
 ```
 
-Stable firmware is assembled and validated in `develop` **before** you approve
-it for release. You then merge the reviewed `develop` → `main` promotion PR.
-The finalization workflow runs from `main` and publishes the exact verified
-release. It does not need to rebuild the firmware after approval.
+After starting the release in **K2 Unlocked**, review release notes in each
+changed component repository's **Releases** page. Next, open the separately
+dispatched workflow in **Package Feed** to review and approve APK dependencies.
+These are two different review locations.
 
-### Alpha or beta release
-
-```mermaid
-flowchart TD
-    A["Run 01 Prepare selected release on main; select alpha or beta"] --> B["Prepare selected component develop branches"]
-    B --> C["Review component draft release notes"]
-    C --> D{"APK repository changed?"}
-    D -->|Yes| E["Review dependencies; build and sign APK repository"]
-    D -->|No, firmware changed| F["Review and merge integration PR into develop"]
-    D -->|Nothing changed| X["Finish without a release"]
-    E --> F
-    F --> G["02 Assemble and validate on develop"]
-    G --> H["03 Finalize selected releases"]
-    H --> I["Manually deploy alpha and beta APK repositories"]
-```
-
-Alpha and beta do not require promoting the K2 Unlocked integration to
-`main`. The two channels retain independent versions and package repositories.
-For all channels, a component-only release validates the APK set without
-creating a firmware ZIP. A firmware-only release reuses the existing signed
-APK repository and skips dependency approval if its packages are unchanged.
+For stable, assembly on `develop` is the validation step before you approve
+the promotion to `main`. The finalizer publishes the verified release after
+that merge, without rebuilding the firmware. For alpha and beta, finalization
+starts after assembly without a main promotion. Deploy Pages manually only
+when the signed APK repository changed.
 
 ## Step 1: Review release preparation
 
@@ -170,7 +175,8 @@ release is created during finalization, not during preparation.
 ## Step 2: Review and approve APK dependencies
 
 When the APK repository needs an update, the release orchestration workflow
-starts [Prepare candidate APK feed](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/prepare-release.yml)
+automatically dispatches a separate workflow,
+[Prepare candidate APK feed](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/prepare-release.yml)
 in Package Feed. This workflow pauses before building APKs.
 
 1. Open the linked Package Feed run and review its dependency map in the job
