@@ -39,6 +39,20 @@ class ReleaseRequestTests(unittest.TestCase):
         all_components = coordinator.make_plan(options(**{'release-all-components': True}), PROJECTS, 123, 'a' * 40)
         self.assertEqual(set(all_components['components']), set(PROJECTS))
 
+    def test_omitted_optional_major_matches_explicit_empty_major(self):
+        explicit = options(**{'platform-services': True})
+        omitted = dict(explicit)
+        del omitted['approved-platform-major']
+        self.assertEqual(coordinator.make_plan(omitted, PROJECTS, 123, 'a' * 40),
+                         coordinator.make_plan(explicit, PROJECTS, 123, 'a' * 40))
+
+    def test_missing_required_selection_and_unknown_options_still_fail(self):
+        missing = options(fluidd=True)
+        del missing['force-rebuild']
+        for invalid in (missing, options(fluidd=True, unexpected=True)):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'Unknown or missing'):
+                coordinator.make_plan(invalid, PROJECTS, 123, 'a' * 40)
+
     def test_full_firmware_can_use_existing_component_versions_without_dispatching_them(self):
         selected = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
         self.assertEqual(selected['components'], [])
