@@ -1,7 +1,5 @@
 # Release orchestration
 
-Choose the guide for the task you are performing.
-
 ## Perform a release
 
 - [Release K2 Unlocked](release.md): Release Platform, one or more components,
