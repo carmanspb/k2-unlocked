@@ -152,6 +152,19 @@ def propose(registry):
     registry.write_text(json.dumps(publication, indent=2, sort_keys=True) + "\n")
 
 
+def pending_candidate(candidate, publication, lookup):
+    """Use staged inputs only for the active candidate matching the reviewed registry."""
+    if not candidate or 'orchestration' not in candidate or 'prepared_inputs' not in candidate:
+        return False
+    feed = candidate['feed']
+    major, _, _ = parse_tag(feed['release_tag'])
+    if publication['channels'].get(major) != {
+            "release_tag": feed['release_tag'], "sha256": feed['bundle_sha256']}:
+        return False
+    from release_candidate_identity import request_active
+    return request_active(candidate, lookup)
+
+
 def stage(registry, site, *, candidate_bundle=None):
     publication = load_registry(registry)
     channels = publication["channels"]

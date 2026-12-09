@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: python3 -B -m unittest discover -s packaging/tests -p test_apk_feed.py
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -40,11 +41,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PYTHONPATH: .release-tools/scripts
         run: |
           mkdir "$RUNNER_TEMP/feed-validation"
           args=()
-          if [[ "$EVENT_NAME" == pull_request && -f config/release-candidate.json ]]; then
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            if git diff --quiet "$BASE_SHA" HEAD -- config/apk-feeds.json config/release-candidate.json config/k2-unlocked.rsa.pub; then
+              python3 -B -c 'import sys; sys.path.insert(0, "packaging"); import apk_feed; apk_feed.load_registry()'
+              echo 'Approved feed registry is unchanged; no remote bundle retrieval needed.'
+              exit 0
+            fi
+            active=$(python3 -B - <<'PYCODE'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          import apk_feed
+          from release_candidate_identity import request_reference
+          path = Path('config/release-candidate.json')
+          candidate = json.loads(path.read_text()) if path.exists() else None
+          print(str(apk_feed.pending_candidate(candidate, apk_feed.load_registry(),
+                  lambda run_id: request_reference(os.environ['GITHUB_REPOSITORY'], run_id))).lower())
+          PYCODE
+            )
+          else
+            active=false
+          fi
+          if [[ "$active" == true ]]; then
             python3 -B packaging/prepare_candidate_inputs.py \
               --candidate config/release-candidate.json --artifacts "$RUNNER_TEMP/candidate-inputs" \
               --output "$RUNNER_TEMP/candidate-inputs.json"
