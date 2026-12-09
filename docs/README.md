@@ -24,7 +24,8 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
-- [Prepare a coordinated release](development/release-orchestration.md): select prepared main sources, review dependencies, and create integration PRs.
+- [Run the release pipeline](development/release-orchestration.md): full and partial alpha, beta, and stable releases, approvals, asset reuse, deployment, and recovery.
+- [Release workflow inputs and controls](development/release-workflow-options.md): every release-related dispatch and reusable workflow option.
 - [Validate coordinated releases](development/release-test-run.md): controlled test preparation and owner execution checklist.
 - [Coordinated release finalization](development/release-finalization.md): stable approval, prepared publication, and exact retries.
 - [Package releases](development/package-releases.md): target component packaging, release approval and publication process.

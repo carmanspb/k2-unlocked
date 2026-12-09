@@ -1,5 +1,6 @@
 # Coordinated release finalization
 
+For the operator workflow, see [Run the release pipeline](release-orchestration.md).
 The legacy manual `release.yml` draft publisher has been retired. The distribution finalizer publishes the prepared bytes selected by the coordinated
 release request. Component preparation creates durable draft releases for review.
 Platform publication creates its release during finalization.
@@ -89,7 +90,8 @@ checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 
 Combined notes use the prepared distribution notes and the reviewed GitHub
 release descriptions of components whose versions differ from the prior
-published full firmware. Each component has its own section; empty category
+published full firmware. Platform and its Compatibility Check share a single
+release. Each component has its own section; empty category
 headings are omitted. Edit component draft descriptions before finalization.
 Finalization does not rescan historical pull requests. Firmware ZIPs, APK bundles, signatures, and prepared component assets
 are published without rebuilding them.

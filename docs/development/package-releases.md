@@ -61,15 +61,16 @@ Platform-specific build information.
 
 ## Prepare release assets
 
-1. For an individual component, run **01 Prepare release assets** (or the
-   equivalent preparation workflow during migration) on its release branch.
-   For a combined release, select the components and channel in the central
-   release coordinator.
+1. Use the [central release coordinator](release-orchestration.md) for individual
+   or combined releases. Run **01 Prepare release assets** in a component
+   repository only for source preparation or diagnostics.
 2. The preparation workflow determines which releases are required, calculates
    versions, collects dependency declarations, generates categorized notes
    and builds or restores verified assets. Leave force rebuild disabled for
    routine preparation.
-3. Verify the resulting workflow summary and candidate assets. Component candidates are prepared for final publication; Platform preparation attaches verified assets without publishing a release.
+3. Verify the resulting workflow summary and candidate assets. Changed application components create durable reviewable drafts. Platform preparation
+   attaches verified assets without creating its release. Review component draft descriptions
+   before dependency approval.
    Preparation does not create Git tags or publish stable releases.
 
 Retain unchanged components at their existing versions. The coordinator
@@ -132,8 +133,9 @@ runtime archives and cross-component compatibility declarations.
 2. **Manual approval:** review the complete resolved dependency map in the
    workflow summary. Mutually dependent packages, such as Config and Klipper,
    are grouped and validated together. If a dependency needs correction,
-   reject the plan and submit the same asset selection with dependency
-   overrides; no component rebuild is needed.
+   reject the plan and follow [Correct a rejected dependency plan](release-orchestration.md#correct-a-rejected-dependency-plan).
+   The standalone override input can validate a revised plan, but automatic
+   coordinated handoff requires the original dispatch receipt.
 3. After approval, Package Feed generates or reuses the APKs, signs the feed
    and verifies fresh installation and supported upgrades. Packaging-only
    revisions can advance without changing the component version.
@@ -158,8 +160,9 @@ staged root filesystem.
   publishes changed stable component releases and the distribution release.
   Unchanged releases keep their existing versions and assets.
 
-**Manual publication:** run **04 Deploy GitHub Pages** on `main` to publish the
-approved feed. Update only the newest Platform major channel; keep the older
+**Manual publication:** run **04 Deploy GitHub Pages** on distribution `main`
+for stable, or **04 Deploy testing APK feeds** on Package Feed `main` for alpha
+and beta. See [deploy and verify the correct feed](release-orchestration.md#step-6-deploy-and-verify-the-correct-apk-feed). Update only the newest Platform major channel; keep the older
 major feeds available without adding new component versions to them.
 
 Do not replace published APK versions, commit private signing keys, or package

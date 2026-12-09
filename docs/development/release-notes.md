@@ -21,9 +21,9 @@ and excludes internal changes and promotion PRs.
    titles before generating notes. Exclude promotion PRs and internal
    changes. Check that each title describes an actual user-facing result.
 3. The shared release-notes action generates categorized notes from the merged PRs in the release range. It covers the current repository, not component repositories.
-   When preparing a distribution release, also include relevant changes from
-   the component release ranges identified in step 1; link to their PRs and
-   deduplicate changes already represented by distribution integration PRs.
+   During distribution finalization, the coordinator reuses prepared distribution
+   notes and the reviewed descriptions of changed component releases, grouped by
+   component. It does not regenerate component notes from PR history.
 4. Use the [release notes template](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/.github/actions/release-notes/template.md)
    to arrange the draft. Add one or two sentences under **Highlights** that
    explain the value of the release and who benefits. For breaking changes,
@@ -37,5 +37,10 @@ and excludes internal changes and promotion PRs.
 
 The shared action renders the Markdown template, including automatically categorized titles and the full changelog link. Supply highlights and migration instructions during the editorial review.
 
-Edit the GitHub release description directly. Finalization preserves your edits.
-The Markdown notes file remains internal to CI and is not a release attachment.
+Edit application component draft descriptions directly before approving the
+dependencies and merging the integration PR. Finalization preserves your edits
+and reads them when composing the distribution release. Platform and final
+distribution descriptions first appear during finalization; edit those directly
+afterward if needed. Editing a component description after finalization does not
+automatically update the distribution description. Markdown notes files remain
+internal to CI and are not release attachments.

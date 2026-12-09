@@ -39,7 +39,10 @@ cover request selection, checksum/signature verification, retained package
 ownership, checkpoint recovery, and release publication mocks. They do not
 create GitHub Releases or perform live printer operations.
 
-## Prepare the first alpha Services update
+## Prepare an alpha Services update
+
+Before this partial test, bootstrap and finalize the alpha channel using all
+components and Platform, as described in [Selection examples](release-orchestration.md#selection-examples).
 
 1. Confirm `alpha-services.json` selects only Platform Services and leaves
    Platform, full firmware, and force rebuild disabled.
@@ -68,13 +71,14 @@ create GitHub Releases or perform live printer operations.
    older major entries. This is the first stopping point for preparation-only
    testing.
 
-Do not merge the integration PR until you are ready for the alpha draft Releases
-that successful assembly and finalization create. Before that merge, preparation
-has produced CI artifacts and the reviewable PR, rather than published releases.
+The changed Services preparation already creates a reviewable draft with its
+assets and notes. Review it before dependency approval and integration. Do not
+merge the integration PR until you are ready for the assembly and finalization
+that verifies the draft and completes the Feed release.
 
-## Assemble and inspect the alpha drafts
+## Assemble and inspect the finalized alpha drafts
 
-1. Review and merge the integration PR into `develop` when ready to create drafts.
+1. Review and merge the integration PR into `develop` when ready to finalize the selected drafts.
 2. Check the distribution package-installation validation and finalization runs.
    A Services-only update must not allocate a firmware version or create a
    firmware release.
@@ -96,7 +100,7 @@ Use the following cases after the first alpha path passes:
 
 | Case | Selection | Required evidence |
 | --- | --- | --- |
-| Multiple components | `beta-components.json` selects Fluidd and Config | Both use develop; unselected packages and Platform are retained; beta Releases remain drafts |
+| Multiple components | `beta-components.json` selects Fluidd and Config | After bootstrapping beta, both use develop; unselected packages and Platform are retained; beta Releases remain drafts |
 | Full firmware | `alpha-full.json` checks all components and Platform | Firmware version comes from the actual integrated source; all required assets and combined notes match the assembly receipts |
 | Compatibility Check reuse | Full firmware with Platform changes and unchanged kernel/checker inputs | Platform updates; checker checksum and original identity are retained; no checker compilation |
 | Firmware-only changes | Full firmware enabled, no source component or Platform selected | Existing signed feed bytes are reused; no APK generation or dependency reapproval; only firmware is released |
