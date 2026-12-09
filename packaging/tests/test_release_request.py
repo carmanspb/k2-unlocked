@@ -53,6 +53,25 @@ class ReleaseRequestTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'Unknown or missing'):
                 coordinator.make_plan(invalid, PROJECTS, 123, 'a' * 40)
 
+    def test_post_wait_jobs_use_explicit_success_gates(self):
+        # Once one bounded wait succeeds, the later waits are intentionally skipped.
+        workflow = (Path(__file__).resolve().parents[2] /
+                    '.github/workflows/prepare-selected-release.yml').read_text()
+        for job, following, prerequisites in (
+            ('collect', 'finish-noop', ('initialize', 'start', 'ready')),
+            ('finish-noop', 'handoff', ('initialize', 'collect')),
+            ('handoff', None, ('initialize', 'collect')),
+        ):
+            block = workflow.split(f'\n  {job}:\n', 1)[1]
+            if following:
+                block = block.split(f'\n  {following}:\n', 1)[0]
+            condition = next((line for line in block.splitlines()
+                              if line.startswith('    if:')), '')
+            with self.subTest(job=job):
+                self.assertIn('!cancelled()', condition)
+                for prerequisite in prerequisites:
+                    self.assertIn(f"needs.{prerequisite}.result == 'success'", condition)
+
     def test_full_firmware_can_use_existing_component_versions_without_dispatching_them(self):
         selected = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
         self.assertEqual(selected['components'], [])

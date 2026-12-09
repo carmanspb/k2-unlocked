@@ -299,7 +299,7 @@ jobs:
   ready:
     name: Require successful source preparation
     needs: [initialize, start, wait-1, wait-2, wait-3, wait-4]
-    if: always() && needs.initialize.outputs.active == 'true' && needs.start.result == 'success'
+    if: ${{ !cancelled() && needs.initialize.result == 'success' && needs.initialize.outputs.active == 'true' && needs.start.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -314,6 +314,8 @@ jobs:
   collect:
     name: Select changed versions and retain unchanged assets
     needs: [initialize, start, ready]
+    # Later bounded waits are skipped after an earlier wait succeeds.
+    if: ${{ !cancelled() && needs.initialize.result == 'success' && needs.start.result == 'success' && needs.ready.result == 'success' }}
     environment: release-orchestration
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -407,7 +409,7 @@ jobs:
   finish-noop:
     name: Finish unchanged release request
     needs: [initialize, collect]
-    if: needs.collect.outputs.no-op == 'true'
+    if: ${{ !cancelled() && needs.initialize.result == 'success' && needs.collect.result == 'success' && needs.collect.outputs.no-op == 'true' }}
     environment: release-orchestration
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -438,7 +440,7 @@ jobs:
   handoff:
     name: Start dependency review or reuse the signed feed
     needs: [initialize, collect]
-    if: needs.collect.outputs.no-op != 'true'
+    if: ${{ !cancelled() && needs.initialize.result == 'success' && needs.collect.result == 'success' && needs.collect.outputs.no-op != 'true' }}
     environment: release-orchestration
     runs-on: ubuntu-24.04
     timeout-minutes: 15
