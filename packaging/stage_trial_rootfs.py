@@ -241,7 +241,7 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     for service, text in {
         "k2-network": "wifi_enabled=true\n",
         SPLASH: "display_gid=27\n",
-        "k2-system": f"socket_gid={groups['touchscreen']}\napproved_services=k2-klipper\n",
+        "k2-system": f"socket_gid={groups['touchscreen']}\napproved_services=k2-klipper,k2-creality-bridge\n",
         "networking": "rc_need=k2-network\ncfgfile=/run/k2-unlocked/interfaces\n",
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
