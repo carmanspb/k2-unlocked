@@ -1,6 +1,6 @@
 # Prepare a coordinated release
 
-Use **Prepare selected release** in the K2 Unlocked repository to release one
+Use **01 Prepare selected release** in the K2 Unlocked repository to release one
 component, a combination of components, Platform, or complete firmware. This
 procedure is for maintainers after the participating workflows and repository
 settings have been deployed.
@@ -32,7 +32,7 @@ branches.
 
 ## Select the release
 
-1. Open **Actions → Prepare selected release → Run workflow** and select `main`.
+1. Open **Actions → 01 Prepare selected release → Run workflow** and select `main`.
 2. Choose `alpha`, `beta`, or `stable`. Alpha and beta use component `develop`
    branches; stable uses component `main` branches.
 3. Select any component checkboxes, or **Check every component for changes**.
@@ -68,7 +68,7 @@ updating that older major.
    dependency approval; a firmware-only request proceeds to the proposal.
 3. Review and merge that integration PR into `develop`. It records the exact
    feed selection and verified assembly input artifact.
-4. Check **Assemble selected firmware candidate**. Component-only updates
+4. Check **02 Assemble selected firmware candidate**. Component-only updates
    validate APK installation; full firmware requests also build and validate the
    firmware archive. Develop assembly uses the distribution's read-only token.
 
@@ -84,7 +84,7 @@ drafts. For stable, review and merge the proposed `develop` to `main` promotion;
 the finalizer verifies the matching assembly and publishes the selected releases,
 optional firmware, and signed Feed. Unchanged source releases are skipped.
 
-Deploy GitHub Pages with its separate manual action after the release is ready.
+04 Deploy GitHub Pages with its separate manual action after the release is ready.
 The coordinator and finalizer do not deploy Pages.
 
 Confirm the published or draft asset checksums match the preparation and

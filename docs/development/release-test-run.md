@@ -17,7 +17,7 @@ Platform/kernel versions, current signing-key fingerprint, and current
 files to compare archived major entries after testing.
 
 Use the supplied JSON examples from a distribution checkout. They contain the
-complete **Prepare selected release** interface and are validated by the local
+complete **01 Prepare selected release** interface and are validated by the local
 packaging suite. Review the chosen components before dispatching; the workflow
 reads their actual channel branches, without synthetic versioning commits.
 
@@ -54,7 +54,7 @@ create GitHub Releases or perform live printer operations.
    The remaining inputs use the workflow defaults, matching the reviewed JSON
    example.
 
-3. Follow **Prepare selected release** and its linked source run. Confirm the
+3. Follow **01 Prepare selected release** and its linked source run. Confirm the
    exact run IDs and prepared artifact checksums appear in the retained
    checkpoints. Verify only the affected service payload builds; unaffected
    services retain their versions, hashes, and original build identities.

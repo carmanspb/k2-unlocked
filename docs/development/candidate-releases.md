@@ -1,6 +1,6 @@
 # Assemble a release candidate
 
-The **Assemble selected firmware candidate** workflow validates a signed APK
+The **02 Assemble selected firmware candidate** workflow validates a signed APK
 feed and optionally assembles complete firmware on K2 Unlocked `develop`.
 It consumes verified CI artifacts before their GitHub Releases are published.
 Start with [Prepare a coordinated release](release-orchestration.md) for the
@@ -86,7 +86,7 @@ adds no source commits and needs no separate review or merge.
 
 1. Review the dependency map in Package Feed before approving APK generation.
 2. Review and merge the proposed feed and candidate selection into `develop`.
-3. Check **Assemble selected firmware candidate**. For a component update, it
+3. Check **02 Assemble selected firmware candidate**. For a component update, it
    validates package installation against the selected Platform. For a full
    release, it stages the root filesystem, validates it, packs the slot image,
    and bundles the installer using the existing firmware packer.
@@ -118,7 +118,7 @@ own their respective layer and payload reuse.
 
 After a successful candidate assembly, alpha and beta GitHub Releases remain
 drafts. Stable publication follows approved `develop` to `main` promotion.
-Deploy the public feed with the separate manual **Deploy GitHub Pages** action
+Deploy the public feed with the separate manual **04 Deploy GitHub Pages** action
 on `main` after the stable release is ready.
 
 

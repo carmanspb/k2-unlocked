@@ -1,7 +1,7 @@
-name: Finalize approved release
+name: 03 Finalize approved release
 on:
   workflow_run:
-    workflows: [Assemble selected firmware candidate]
+    workflows: [02 Assemble selected firmware candidate]
     types: [completed]
   push:
     branches: [main]
@@ -35,21 +35,21 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 04e4f4dd912c0617f00fac28dd742fd96b215ffc
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
           path: .release-tools
           persist-credentials: false
       - name: Check out the native workflow dispatcher
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 2e2354f893860d8199de991183cb948a221d7394
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
           path: .dispatch-tools
           persist-credentials: false
       - name: Check out verified Platform publication tools
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: 443e9b5804edaa6d1d00847daf57f1df48181b7c
+          ref: cb68859013e392f022cd0b9a3030148bde85c3a3
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false
@@ -57,7 +57,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 296bc030e19919113b84bcf3ad1d2a4da8de47fd
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
           path: .notes-tools
           persist-credentials: false
       - name: Make the same renderer available to the Platform publisher

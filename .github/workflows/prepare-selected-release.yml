@@ -1,4 +1,4 @@
-name: Prepare selected release
+name: 01 Prepare selected release
 run-name: Prepare ${{ inputs.channel }} release
 on:
   workflow_dispatch:
@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 386b89a0d1e6783a0ab4cb39691c19802212706b
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
           path: .release-tools
           persist-credentials: false
       - name: Restore the same request baseline on retry
@@ -155,45 +155,45 @@ jobs:
     name: Prepare selected source repositories
     needs: initialize
     if: needs.initialize.outputs.active == 'true'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/start-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/start-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
     with:
       request-json: ${{ needs.initialize.outputs.plan }}
-      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
   wait-1:
     name: Wait for selected builds (1/4)
     needs: start
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
     with:
       artifact-id: ${{ needs.start.outputs.artifact-id }}
       repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
   wait-2:
     name: Wait for selected builds (2/4)
     needs: [start, wait-1]
     if: needs.wait-1.outputs.ready != 'true' && needs.wait-1.result == 'success'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
     with:
       artifact-id: ${{ needs.start.outputs.artifact-id }}
       repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
   wait-3:
     name: Wait for selected builds (3/4)
     needs: [start, wait-2]
     if: needs.wait-2.outputs.ready != 'true' && needs.wait-2.result == 'success'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
     with:
       artifact-id: ${{ needs.start.outputs.artifact-id }}
       repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
   wait-4:
     name: Wait for selected builds (4/4)
     needs: [start, wait-3]
     if: needs.wait-3.outputs.ready != 'true' && needs.wait-3.result == 'success'
-    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+    uses: carmanspb/k2-unlocked-package-feed/.github/workflows/wait-preparations.yml@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
     with:
       artifact-id: ${{ needs.start.outputs.artifact-id }}
       repositories: ${{ needs.start.outputs.repositories }}
-      tooling-ref: 35a4667dcea0b83bcb058371eaa4c7b13374f0a1
+      tooling-ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
   ready:
     name: Require successful source preparation
     needs: [initialize, start, wait-1, wait-2, wait-3, wait-4]
@@ -232,7 +232,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 386b89a0d1e6783a0ab4cb39691c19802212706b
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -347,7 +347,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 386b89a0d1e6783a0ab4cb39691c19802212706b
+          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -425,7 +425,7 @@ jobs:
           permission-actions: write
       - name: Start or resume the exact selected preparation
         id: dispatch
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@2e2354f893860d8199de991183cb948a221d7394
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
         with:
           repository: ${{ steps.target.outputs.repository }}
           workflow: ${{ steps.target.outputs.workflow }}

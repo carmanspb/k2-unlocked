@@ -277,7 +277,11 @@ class Finalizer:
         os.environ['ASSEMBLY_RUN_ATTEMPT'] = str(plan['assembly'].get('run_attempt', ''))
         with read_access():
             version, checksums, required = module.prepare(plan['selection']['platform']['source'], str(plan['assembly']['run_id']))
-        module.publish(version, plan['selection']['platform']['source'], checksums, required)
+        source = plan['selection']['platform']['source']
+        module.publish(version, source, checksums, required)
+        if required:
+            module.record_component_tags(version, source)
+            module.publish_compatibility(version, source)
 
     def root_and_feed(self):
         plan, notes = self.plan()

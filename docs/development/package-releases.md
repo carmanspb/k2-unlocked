@@ -119,9 +119,7 @@ Record shared Actions, workflow rollout, and repository setup as ordinary
 `Deployment prerequisite:` links. They must not become runtime APK requirements;
 Package Feed itself is build infrastructure rather than an installable provider.
 
-Use [Prepare a coordinated release](release-orchestration.md) for centralized
-preparation without per-component metadata PRs. The following metadata/publication
-procedures describe the legacy flow retained during rollout.
+Use [Prepare a coordinated release](release-orchestration.md) for centralized preparation without per-component metadata PRs.
 
 ## Review dependencies and generate the APK feed
 
@@ -160,7 +158,7 @@ staged root filesystem.
   publishes changed stable component releases and the distribution release.
   Unchanged releases keep their existing versions and assets.
 
-**Manual publication:** run **Deploy GitHub Pages** on `main` to publish the
+**Manual publication:** run **04 Deploy GitHub Pages** on `main` to publish the
 approved feed. Update only the newest Platform major channel; keep the older
 major feeds available without adding new component versions to them.
 
