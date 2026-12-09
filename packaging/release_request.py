@@ -83,9 +83,11 @@ def finish_noop(plan):
     delete_owned_ref(REPOSITORY, ref, plan['workflow_commit'], os.environ['ROOT_TOKEN'])
 
 
-def baseline_previous(registry, candidate, major):
-    entry = registry['channels'][major]
+def baseline_previous(registry, candidate, major, channel='stable'):
+    entry = apk_feed.channel_entries(registry, channel)[major]
     previous = {'release_tag': entry['release_tag'], 'sha256': entry['sha256']}
+    if 'source' in entry:
+        previous['source'] = entry['source']
     if candidate and candidate['feed']['release_tag'] == entry['release_tag']:
         require(candidate['feed']['bundle_sha256'] == entry['sha256'], 'Reviewed candidate feed differs from its registry')
         feed = candidate['feed']
@@ -182,8 +184,8 @@ def prepared(repository, receipt, project, folder, transport):
 
 
 def bootstrap_selection(plan, components, platform, tags, *, next_tag):
-    require(plan['channel'] == 'alpha' and plan['platform'] and set(plan['components']) == set(components),
-            'An empty registry requires an alpha request selecting Platform and every component')
+    require(plan['platform'] and set(plan['components']) == set(components),
+            'An empty channel requires Platform and every component')
     require(platform is not None and platform['release_required'], 'Initial Platform preparation is required')
     version = platform['version']
     return {'schema_version': 1, 'channel': plan['channel'],
@@ -280,13 +282,13 @@ def initialize(options, projects, checkout, output, stable_checkout):
     plan = make_plan(options, projects, int(os.environ['GITHUB_RUN_ID']), os.environ['GITHUB_SHA'])
     registry, candidate = baseline_configuration(plan['channel'], checkout, stable_checkout)
     development = apk_feed.load_registry(checkout / 'config/apk-feeds.json')
-    if not registry['channels']:
-        stable = apk_feed.load_registry(stable_checkout / 'config/apk-feeds.json')
-        require(not development['channels'] and not stable['channels'] and candidate is None
-                and not (stable_checkout / 'config/release-candidate.json').exists(),
-                'Initial release requires empty reviewed registries and no existing candidate')
-        require(plan['channel'] == 'alpha' and plan['platform'] and set(plan['components']) == set(projects),
-                'An empty registry requires an alpha request selecting Platform and every component')
+    channel = plan['channel']
+    entries = apk_feed.channel_entries(registry, channel)
+    development_entries = apk_feed.channel_entries(development, channel)
+    if not entries:
+        require(not development_entries, 'Initial release requires an empty reviewed channel on develop')
+        require(plan['platform'] and set(plan['components']) == set(projects),
+                'An empty channel requires Platform and every component')
         output.mkdir(parents=True)
         baseline = {'plan': plan, 'manifest': None, 'platform': None, 'previous_feed': None,
                     'active_major': None, 'prior_firmware': None}
@@ -294,19 +296,20 @@ def initialize(options, projects, checkout, output, stable_checkout):
         (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
         return
     # Older major channels stay archived at their last compatible package versions.
-    major = max(registry['channels'], key=int)
-    previous = baseline_previous(registry, candidate, major)
+    major = max(entries, key=int)
+    previous = baseline_previous(registry, candidate, major, channel)
     output.mkdir(parents=True)
     bundle = read_previous(previous, output / 'apk-feed.tar.gz')
     with tempfile.TemporaryDirectory() as directory:
         verified = Path(directory) / 'verified'
         manifest = apk_feed.unpack(bundle, verified, apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
         require(set(manifest['packages']) == apk_feed.EXPECTED_PACKAGES, 'Approved feed lacks the complete package inventory')
+        require(manifest.get('candidate_channel', 'stable') == channel, 'Approved baseline belongs to another release channel')
         apk_feed.verify_signatures(verified, manifest, registry['signing_key_sha256'])
-    baseline_platform = candidate['platform'] if candidate and candidate['feed']['release_tag'] == previous['release_tag'] else {
-        'version': manifest['platform_version'], 'release_tag': manifest['platform_release']}
+    baseline_platform = candidate['platform'] if candidate and candidate['feed']['release_tag'] == previous['release_tag'] else entries[major].get('platform', {
+        'version': manifest['platform_version'], 'release_tag': manifest['platform_release']})
     baseline = {'plan': plan, 'manifest': manifest, 'platform': baseline_platform,
-                'previous_feed': previous, 'active_major': max(map(int, development['channels'])),
+                'previous_feed': previous, 'active_major': max(map(int, development_entries or entries)),
                 'prior_firmware': previous_firmware(plan['channel'])}
     acquire_request(plan)
     (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')

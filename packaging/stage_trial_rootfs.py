@@ -241,7 +241,7 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     for service, text in {
         "k2-network": "wifi_enabled=true\n",
         SPLASH: "display_gid=27\n",
-        "k2-system": f"socket_gid={groups['touchscreen']}\napproved_services=k2-klipper\n",
+        "k2-system": f"socket_gid={groups['touchscreen']}\napproved_services=k2-klipper,k2-creality-bridge\n",
         "networking": "rc_need=k2-network\ncfgfile=/run/k2-unlocked/interfaces\n",
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
@@ -329,6 +329,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
             overlay.contents("etc/k2-unlocked/apk-feed.json", encode({
                 "release_tag": approved["release_tag"], "sha256": approved["sha256"],
                 "repository": repository,
+                "channel": feed_manifest.get("candidate_channel", "stable"),
                 "packages": {name: entry["version"] for name, entry in feed_manifest["packages"].items()},
             }))
         else:

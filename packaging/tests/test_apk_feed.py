@@ -63,6 +63,9 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(PUBLISHER.parse_tag("platform-0.1.0-alpha.1-feed-1"),
                          ("0", "0.1.0-alpha.1", 1))
         self.assertEqual(PUBLISHER.FEED_URL, "https://k2unlocked.org/apk")
+        self.assertEqual(PUBLISHER.repository_url("alpha", "0"), "https://dev.k2unlocked.org/alpha/v0/armv7/Packages.adb")
+        self.assertEqual(PUBLISHER.repository_url("beta", "0"), "https://dev.k2unlocked.org/beta/v0/armv7/Packages.adb")
+        self.assertEqual(PUBLISHER.repository_url("stable", "0"), "https://k2unlocked.org/apk/v0/armv7/Packages.adb")
         releases = [{"tag_name": "platform-0.1.0-alpha.1-feed-1", "draft": False}]
         self.assertEqual(PUBLISHER.select_candidates(releases, {})["0"], releases[0])
 
@@ -81,7 +84,7 @@ class PublicationTests(unittest.TestCase):
         candidate = {"channel": "alpha", "feed": {"release_tag": tag, "bundle_sha256": checksum},
                      "prepared_inputs": {"artifact_id": 123},
                      "orchestration": {"request_id": 7, "workflow_commit": "b" * 40}}
-        publication = {"channels": {"0": {"release_tag": tag, "sha256": checksum}}}
+        publication = {"channels": {}, "prerelease_channels": {"alpha": {"0": {"release_tag": tag, "sha256": checksum}}}}
         self.assertTrue(PUBLISHER.pending_candidate(candidate, publication, lambda _: "b" * 40))
         self.assertFalse(PUBLISHER.pending_candidate(candidate, publication, lambda _: None))
         self.assertFalse(PUBLISHER.pending_candidate(candidate, {"channels": {}}, lambda _: "b" * 40))
@@ -110,6 +113,29 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(signatures.call_count, 2)
             download.assert_called_once()
             self.assertIn("platform-1.2.3-feed-2", download.call_args.args)
+
+    def test_testing_site_stages_only_the_selected_channel(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1,
+                "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY),
+                "channels": {"0": {"release_tag": "platform-0.1.0-feed-3", "sha256": "c" * 64}},
+                "prerelease_channels": {"alpha": {"0": {"release_tag": "platform-0.1.0-alpha.1-feed-1", "sha256": "a" * 64}},
+                                        "beta": {"0": {"release_tag": "platform-0.1.0-beta.1-feed-2", "sha256": "b" * 64}}}}))
+            with patch.object(PUBLISHER, "run") as download, \
+                    patch.object(PUBLISHER, "unpack", return_value={"candidate_channel": "alpha"}), \
+                    patch.object(PUBLISHER, "verify_signatures"):
+                PUBLISHER.stage(registry, root, channel="alpha")
+            self.assertTrue((root / "alpha").is_dir())
+            self.assertFalse((root / "apk").exists())
+            self.assertFalse((root / "beta").exists())
+            download.assert_called_once()
+            self.assertIn("platform-0.1.0-alpha.1-feed-1", download.call_args.args)
+            with patch.object(PUBLISHER, "run"), \
+                    patch.object(PUBLISHER, "unpack", return_value={"candidate_channel": "alpha"}), \
+                    self.assertRaisesRegex(ValueError, "does not belong"):
+                PUBLISHER.stage(registry, root, channel="stable")
 
     def test_unreviewed_candidate_bundle_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
