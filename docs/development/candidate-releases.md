@@ -1,14 +1,14 @@
 # Assemble a release candidate
 
 The **02 Assemble selected firmware candidate** workflow validates a signed APK
-feed and optionally assembles complete firmware on K2 Unlocked `develop`.
+repository and optionally assembles complete firmware on K2 Unlocked `develop`.
 It consumes verified CI artifacts before their GitHub Releases are published.
-Start with [Prepare a coordinated release](release-orchestration.md) for the
+Start with [Release K2 Unlocked](release-orchestration.md) for the
 maintainer workflow and its manual approval steps.
 
-The release coordinator starts **Propose selected release candidate** on `main`.
+The release orchestration workflow starts **Propose selected release candidate** on `main`.
 That workflow proposes `config/release-candidate.json` together with
-the matching checksum-pinned feed entry in `config/apk-feeds.json`. The candidate
+the matching checksum-pinned APK repository entry in `config/apk-feeds.json`. The candidate
 selection records these fields.
 
 | Field | Meaning |
@@ -20,11 +20,11 @@ selection records these fields.
 | `platform.version` | Selected Platform version |
 | `platform.source` | Verified Platform preparation run and artifact descriptor |
 | `platform.release_tag` | Published Platform tag to reuse instead of a preparation artifact |
-| `feed.release_tag` | Proposed feed snapshot selected in the APK registry |
-| `feed.bundle_sha256` | Signed feed bundle checksum matching the registry |
+| `feed.release_tag` | Selected APK repository snapshot |
+| `feed.bundle_sha256` | Signed APK repository bundle checksum matching the registry |
 | `feed.source` | Verified Package Feed preparation run and artifact descriptor |
 | `prepared_inputs` | Immutable artifact from the trusted main proposal containing all verified assembly inputs |
-| `orchestration` | Coordinator run ID and workflow commit for an active release request |
+| `orchestration` | Release orchestration run ID and workflow commit for an active release request |
 
 Each artifact descriptor records its repository, branch, source commit, workflow
 path, run ID, artifact ID, and ZIP SHA-256. A separate `workflow_commit` identifies
@@ -36,17 +36,13 @@ artifact's successful emitting job in that attempt. A later failed rerun cannot
 replace those frozen successful inputs. Main proposal
 checkpoints retain their verified input artifact across proposal retries.
 
-## Configure preparation access
+## Verify release inputs
 
-Install the release GitHub App for the distribution, Platform, and Package Feed.
-Set `K2_RELEASE_APP_ID` as a repository variable and
-`K2_RELEASE_APP_PRIVATE_KEY` as an environment secret in
-`release-orchestration`. Restrict that environment to protected `main`; it needs
-no routine reviewer because dependency approval has its own environment. Candidate verification needs
-Actions, contents, and pull request read access on Platform and Feed. The
-separate PR job requests contents and pull request write access only on the
-distribution. Its App-authenticated push allows normal PR checks and the
-post-merge assembly workflow to run.
+For one-time credentials and repository settings, see
+[Set up the release pipeline](release-setup.md). The proposal workflow uses
+read access to verify Platform and component artifacts, then uses write
+access only in K2 Unlocked to open the integration PR. The App-authenticated
+push triggers normal PR checks and post-merge assembly.
 
 The proposal workflow verifies the exact artifact identities, checksums,
 complete package inventory, APK signatures, selected channel, and Platform
@@ -77,7 +73,7 @@ The `firmware-candidate` artifact also contains generated distribution notes for
 combination with the selected component notes during final publication.
 
 A coordinated request has an automatic `repo/release-request-<run-id>` reference
-pointing to its coordinator workflow commit. The coordinator owns this reference
+pointing to its release orchestration workflow commit. The release orchestration workflow owns this reference
 until completion or cancellation. After it is removed, later maintenance
 changes do not rebuild that completed candidate automatically. This reference
 adds no source commits and needs no separate review or merge.
@@ -125,9 +121,9 @@ on `main` after the stable release is ready.
 ## Recover expired Platform inputs
 
 If a selected Platform CI artifact has expired, the main proposal verifies the
-selected signed Feed before using it as recovery authority. It retrieves only
+selected signed APK repository before using it as recovery authority. It retrieves only
 the exact Platform version's durable release or draft, checks its source
-ancestry and full asset checksums, and verifies the signed Feed's rootfs hash.
+ancestry and full asset checksums, and verifies the signed APK repository's rootfs hash.
 The main job uses a separate Platform-scoped token for draft reads; develop
 assembly still receives only the verified distribution-owned artifact.
 

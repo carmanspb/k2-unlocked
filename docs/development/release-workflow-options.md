@@ -2,7 +2,7 @@
 
 This reference documents the GitHub Actions interfaces used by the coordinated
 K2 Unlocked release pipeline. For the end-to-end operator procedure, selection
-examples, and approvals, see [Run the release pipeline](release-orchestration.md).
+examples, and approvals, see [Release K2 Unlocked](release-orchestration.md).
 
 A workflow listed as **internal** is dispatched or called by the release orchestration workflow.
 Its settings are documented for maintenance and recovery, not as an alternative
@@ -59,9 +59,9 @@ immutable assembly inputs, and opens the distribution integration PR.
 
 | Input | Required | Meaning |
 | --- | --- | --- |
-| `candidate-json` | Yes | Complete verified candidate JSON, including the channel, requested firmware scope, Platform, component and signed Feed artifact descriptors, and original request identity. |
+| `candidate-json` | Yes | Complete verified candidate JSON, including the channel, requested firmware scope, Platform, component and signed APK repository artifact descriptors, and original request identity. |
 
-The release orchestration workflow or verified Feed handoff supplies this JSON. Do not construct
+The release orchestration workflow or verified Package Feed workflow supplies this JSON. Do not construct
 it by guessing source commits, run IDs, artifact IDs, or checksums. Use the
 original recorded dispatch receipt for recovery.
 
@@ -91,16 +91,15 @@ attempt and artifact ID remain unchanged.
 ### 04 Deploy GitHub Pages
 
 [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml)
-has no dispatch inputs. Run it on `main` only after the stable Feed has been
-finalized and the owner approves deployment. It stages only stable registry
-entries. Its pull-request event validates the feed without deploying.
+has no dispatch inputs. Run it on `main` only after the stable APK repository release has been
+finalized and the owner approves deployment. It stages only stable APK repository entries. Its pull-request event validates the feed without deploying.
 
 ### Other distribution workflows
 
 | Workflow | Inputs | Purpose |
 | --- | --- | --- |
 | [Packaging tests](https://github.com/carmanspb/k2-unlocked/actions/workflows/packaging.yml) | None | Run software and APK-transaction regression checks. |
-| [Propose signed APK feed](https://github.com/carmanspb/k2-unlocked/actions/workflows/propose-apk-feed.yml) | None | Scheduled or manual discovery of newer signed stable Feed snapshots. It proposes registry updates through a PR; it is not the primary coordinated release entry point. |
+| [Propose signed APK feed](https://github.com/carmanspb/k2-unlocked/actions/workflows/propose-apk-feed.yml) | None | Scheduled or manual discovery of newer signed stable APK repository snapshots. It proposes registry updates through a PR; it is not the primary coordinated release entry point. |
 | Check promotion to main | None; automatic | Verify the promotion source and merge tree. |
 | Check selected candidate before promotion | None; automatic | Report exact stable assembly readiness for the promotion. |
 
@@ -114,7 +113,7 @@ complete source selection automatically.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `selection-json` | Required | Complete JSON selection, not just the changed packages. Includes the Platform, every component, channel, prior signed feed when available, and coordinated request identity when dispatched by the release orchestration workflow. |
+| `selection-json` | Required | Complete JSON selection, not just the changed packages. Includes the Platform, every component, channel, prior signed APK repository when available, and coordinated request identity when dispatched by the release orchestration workflow. |
 | `dependency-overrides-json` | `{}` | Replacement dependency rows for specific packages. Leave empty for normal releases. |
 
 An override maps a package name to its complete replacement dependency list.
@@ -140,8 +139,8 @@ describe the detailed JSON contract.
 ### 04 Deploy testing APK feeds
 
 [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml)
-has no inputs. Run it on Package Feed's `main` after finalized prerelease
-Feed drafts are available. It reads the distribution's reviewed `develop`
+has no inputs. Run it on Package Feed's `main` after finalized alpha and beta APK repository
+drafts are available. It reads the distribution's reviewed `develop`
 registry with trusted `main` tooling, verifies the exact signed draft assets,
 and deploys the populated alpha and beta channels to the testing domain.
 

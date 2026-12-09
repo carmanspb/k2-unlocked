@@ -109,24 +109,24 @@ selected component and Platform repositories; alpha and beta use `develop`.
 
 ```mermaid
 flowchart LR
-    A["Run “01 Prepare selected release”<br/>K2 Unlocked → Actions (main)"]
-    B["Selected components and Platform<br/>Build or reuse release assets"]
-    V["Automatically create draft releases with notes<br/>Changed component repositories"]
-    C["You have time to review and edit draft release notes<br/>Across released components"]
+    A["Run “01 Prepare selected release” in K2 Unlocked GH Actions"]
+    B["Selected changed components are built. Release assets are reused for components without changes"]
+    V["Draft releases are automatically created in component repositories when needed"]
+    C["You have time to review and edit draft release notes across released components"]
     D{"APK repository changes?"}
-    E["Automatically start “Prepare candidate APK feed”<br/>Package Feed → Actions"]
-    F["Manually review and approve or reject APK dependencies<br/>Package Feed → “Prepare candidate APK feed”"]
-    G["Build and sign APK repository<br/>Package Feed"]
-    P["Integration PR opens automatically<br/>K2 Unlocked"]
-    H["Review and merge integration PR into develop<br/>K2 Unlocked"]
-    I["“02 Assemble selected firmware candidate”<br/>Automatically starts in K2 Unlocked → Actions"]
+    E["“Prepare candidate APK feed” GH Action is automatically triggered in Package Feed"]
+    F["You have to manually review and approve or reject APK dependencies in “Prepare candidate APK feed”"]
+    G["APK repository is built and signed in Package Feed"]
+    P["Integration PR opens automatically in K2 Unlocked"]
+    H["Review and merge integration PR into develop branch of K2 Unlocked"]
+    I["“02 Assemble selected firmware candidate” automatically starts in K2 Unlocked GH Actions"]
     J{"Channel?"}
-    Q["Promotion PR opens automatically<br/>K2 Unlocked"]
+    Q["Promotion PR opens automatically in K2 Unlocked"]
     K["Review and merge promotion PR into main<br/>K2 Unlocked"]
-    L["“03 Finalize approved release” starts automatically<br/>K2 Unlocked · Publish stable releases"]
-    M["“03 Finalize approved release” starts automatically<br/>K2 Unlocked · Finalize alpha / beta drafts"]
-    N["Manually run “04 Deploy GitHub Pages”<br/>K2 Unlocked"]
-    O["Manually run “04 Deploy testing APK feeds”<br/>Package Feed"]
+    L["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and publishes stable releases"]
+    M["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and finalizes alpha / beta drafts"]
+    N["Manually run “04 Deploy GitHub Pages” GH Action in K2 Unlocked"]
+    O["Manually run “04 Deploy testing APK feeds” in Package Feed GH Actions"]
     X["No release needed<br/>Workflow finishes"]
 
     A --> B --> V --> D
@@ -142,164 +142,164 @@ flowchart LR
     class A,C,F,H,K,N,O manual
 ```
 
-After source preparation, changed application components automatically create
-draft releases with assets and release notes. Review and edit these in each
-component repository's **Releases** page while APK preparation continues.
-This is a parallel activity, not an approval gate. Finish your edits before
-reviewing and merging the integration PR into `develop`. Platform creates its
-release later, during finalization. Dependency approval is separate: the dispatched workflow
-in **Package Feed** pauses until you approve its dependency map.
+## Step 1: Review and edit component draft release notes
 
-For stable, assembly on `develop` is the validation step before you approve
-the promotion to `main`. The finalizer publishes the verified release after
-that merge, without rebuilding the firmware. For alpha and beta, finalization
-starts after assembly without a main promotion. Deploy Pages manually only
-when the signed APK repository changed.
+After you run **01 Prepare selected release** in K2 Unlocked GitHub Actions,
+the selected components and Platform build or reuse their release assets.
 
-## Step 1: Review release preparation
+1. Open the workflow run summary in K2 Unlocked.
+2. Follow the links to the selected component repositories' GitHub Actions
+   runs. Verify that the expected versions have been selected and the builds
+   have succeeded. Unchanged components retain their existing versions.
+3. Open **Releases** in each changed component repository. Draft releases
+   are automatically created when needed.
+4. Review and edit the draft release notes. Verify features, improvements,
+   bug fixes and any required upgrade instructions.
 
-After starting **01 Prepare selected release**, open its run summary. Follow the
-links to each selected component's preparation run.
+You have time to review draft release notes across the released components
+while the APK repository is being prepared. The pipeline does not pause
+for this review. Finish your edits **before reviewing and merging the
+integration PR into `develop` in K2 Unlocked**.
 
-Confirm that:
+If Platform was selected, verify its Platform, kernel and Compatibility
+Check versions in its preparation run. Its draft release is created later,
+during finalization.
 
-- Each changed component has the intended version and source branch.
-- Unchanged components retain their existing versions.
-- Selected builds and artifact verification have succeeded.
-- If Platform was selected, its kernel, Compatibility Check and Platform
-  versions are correct.
-
-Changed application components create draft GitHub Releases during preparation.
-Open **Releases** in each changed component repository and review the
-description. Rearrange features, improvements and bug fixes, and add any
-required upgrade instructions. Edit the description directly in GitHub.
-Do not publish the draft yourself.
-
-Review these notes while preparation and dependency planning continue. The
-pipeline does not wait for release notes review; finish editing before merging
-the integration PR.
-See [Review release notes](release-notes.md) for examples. Platform's
-release is created during finalization, not during preparation.
+Keep the shared release note categories. Remove empty categories and internal CI
+changes as needed. Add required migration instructions for breaking changes;
+do not claim unverified compatibility or performance results.
 
 ## Step 2: Review and approve APK dependencies
 
-When the APK repository needs an update, the release orchestration workflow
-automatically dispatches a separate workflow,
+If the APK repository needs an update, K2 Unlocked automatically triggers
 [Prepare candidate APK feed](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/prepare-release.yml)
-in Package Feed. This workflow pauses before building APKs.
+in Package Feed GitHub Actions.
 
-1. Open the linked Package Feed run and review its dependency map in the job
-   summary.
-2. Confirm the Platform version, package versions and package dependencies.
-   Check that the selected provider versions satisfy consumer requirements.
-   Mutually dependent packages, such as Config and Klipper, can be installed
-   together; a circular dependency does not by itself indicate an error.
-3. On the waiting run, select **Review deployments**, select
-   `release-dependencies`, and approve the reviewed plan.
+1. Open the linked **Prepare candidate APK feed** run in Package Feed.
+2. Review the dependency map displayed in the workflow summary. Verify the
+   Platform version, package versions, and dependencies. Make sure the
+   selected versions provide the required functionality.
+3. In the same workflow run, select **Review deployments** and
+   `release-dependencies`.
+4. Approve the dependencies to proceed, or select **Reject** if a correction
+   is needed.
 
-If something is incorrect, choose **Reject** instead. Do not approve a plan just
-to unblock the release.
+This is a required manual approval. The APK build does not start until you
+approve the dependency map. Packages with mutual dependencies, such as
+Config and Klipper, can be installed together; that is not an error.
 
-After approval, the workflow builds the affected APKs, retains unchanged
-packages, verifies the APK repository and signs it. It then starts the
-distribution integration automatically. If there are no changes to the APK
-repository, this workflow and approval may be skipped.
+After approval, Package Feed automatically builds and signs the APK
+repository. It reuses unchanged APKs and verifies the completed repository.
+
+If the APK repository has no changes but firmware needs assembly, the
+pipeline skips dependency review and reuses the existing signed APK repository.
+If nothing needs updating, the workflow finishes without creating a release.
 
 ### Correct a rejected dependency plan
 
-Correct the dependency declaration or shared default dependencies in the
-responsible repository. Merge the correction into the appropriate release
-source branch. Abandon the rejected request safely, then start a new
-release request. The prepared drafts and matching build caches can be reused.
+If a dependency is incorrect, reject the approval. Correct the dependency
+in the responsible component repository or in Package Feed's shared default
+dependencies. Merge the correction into the appropriate source branch.
 
-Package Feed also provides `dependency-overrides-json` for a diagnostic run
-with the same source assets. However, a manually dispatched run with changed
-inputs cannot complete the automatic release handoff for the original
-request. See
+Abandon the rejected release request safely and run **01 Prepare selected
+release** again. Valid draft assets and matching build caches can be reused.
+
+Package Feed also has a diagnostic `dependency-overrides-json` option in
+**Prepare candidate APK feed**. It allows you to check a revised dependency
+map without rebuilding the component payloads. However, a manually started
+Feed run with altered inputs cannot automatically continue the original
+release request. See
 [Prepare candidate APK feed](release-workflow-options.md#prepare-candidate-apk-feed)
-for the override format and limitations.
+for the override format and limitation.
 
-## Step 3: Merge the integration PR
+## Step 3: Review and merge the integration PR into develop
 
-The verified APK repository triggers an integration PR in K2 Unlocked.
+After Package Feed builds and verifies the signed APK repository, an
+integration PR opens automatically in K2 Unlocked. For example,
+`chore: integrate alpha release candidate`.
 
-1. Review the PR to `develop`.
-2. Verify that it includes the intended Platform and component versions and
-   changes only the correct APK repository. Other channels and older Platform
-   major repositories must remain unchanged.
-3. Wait for the required checks to pass.
-4. Merge the PR into `develop`.
+1. Open **Pull requests** in K2 Unlocked and select the integration PR.
+2. Confirm the target branch is `develop`.
+3. Confirm the selected Platform and component versions are correct, and the
+   PR updates only the intended APK repository. Older Platform major
+   repositories and other channels must remain unchanged.
+4. Confirm you have finished reviewing and editing component release notes.
+5. Wait for the required checks to pass, then merge the PR into `develop`.
 
-Do not manually edit the recorded versions, checksums or artifact IDs. If the
-selected packages are wrong, correct the originating request instead.
+Do not manually edit recorded versions, checksums or artifact IDs in the PR.
+If the selected packages are wrong, correct the release request.
 
 ## Step 4: Verify assembly
 
-Merging the integration PR automatically starts
-[02 Assemble selected firmware candidate](https://github.com/carmanspb/k2-unlocked/actions/workflows/assemble-candidate.yml).
+Merging the integration PR into `develop` automatically starts
+[02 Assemble selected firmware candidate](https://github.com/carmanspb/k2-unlocked/actions/workflows/assemble-candidate.yml)
+in K2 Unlocked GitHub Actions.
 
-Wait for this workflow to succeed.
+Open the workflow run and wait for it to succeed:
 
-- **Full firmware:** CI installs the selected APKs into the Platform image,
-  validates the assembly and creates the firmware ZIP and checksum.
-- **Component-only release:** CI validates the APK installation without
-  creating or incrementing a firmware release.
+- **Full firmware:** CI installs the approved APKs into the Platform image,
+  verifies the assembled firmware, and creates the firmware ZIP and checksum.
+- **Component-only release:** CI verifies the APK installation without
+  creating a firmware ZIP or changing the K2 Unlocked firmware version.
 
-The successful assembly is the release candidate. Record its workflow run
-ID; you may need it if finalization fails.
+Record the successful assembly run ID. You may need it if **03 Finalize
+approved release** fails.
 
 ## Step 5: Finalize the release
 
 ### Stable
 
-After assembly succeeds, a promotion PR from `develop` to `main` is created
-or reused.
+After successful assembly, a promotion PR opens automatically in K2 Unlocked,
+unless a suitable promotion PR is already open.
 
-1. Verify the candidate-readiness check passed.
-2. Review the promotion PR and confirm the assembled release is correct.
-3. Merge the promotion PR into `main`.
+1. Open **Pull requests** in K2 Unlocked and select the promotion PR.
+2. Confirm the target branch is `main` and the source branch is `develop`.
+3. Verify the assembly and the candidate-readiness check have passed.
+4. Review and merge the promotion PR into `main`.
 
-This merge is the owner's manual approval to publish. The
+The merge is your manual approval of the stable release.
 [03 Finalize approved release](https://github.com/carmanspb/k2-unlocked/actions/workflows/finalize-release.yml)
-workflow publishes the selected stable releases automatically.
+then publishes the approved stable releases automatically in K2 Unlocked
+GitHub Actions.
 
 ### Alpha or beta
 
 After successful assembly, **03 Finalize approved release** starts
-automatically. No `develop` → `main` promotion is required.
+automatically in K2 Unlocked GitHub Actions. You do not need to merge
+`develop` into `main`. The current workflow finalizes alpha and beta
+releases as drafts.
 
-### Verify the results
+### Verify the completed releases
 
-Wait for finalization to finish successfully. Review the affected GitHub
-Releases:
+Wait for **03 Finalize approved release** to finish successfully. Open
+**Releases** in the repositories affected by your selection and verify:
 
-- Selected application releases contain the expected versions and assets.
-- If selected, Platform includes the complete Compatibility Check assets.
-- If full firmware was requested, K2 Unlocked contains the firmware ZIP and
-  its checksum.
-- If the APK repository changed, Package Feed contains the signed APK
-  repository and its checksum.
+- Each released component has its expected version, assets and release notes.
+- If Platform was released, its Compatibility Check assets are included.
+- If full firmware was selected, K2 Unlocked has the firmware ZIP and checksum.
+- If the APK repository changed, Package Feed has the signed APK repository
+  archive and checksum.
 
-K2 Unlocked's release description combines the reviewed component notes by
-component. Check the final description and edit it if necessary. Edits made
-to a component description after finalization do not automatically update
-the distribution description.
+K2 Unlocked's release description includes the reviewed release notes
+organized by component. Review the final description and edit it if needed.
+Subsequent edits to an individual component's release notes do not
+automatically update the K2 Unlocked description.
 
-For asset inventories and publication details, see
-[Coordinated release finalization](release-finalization.md).
+For the exact filenames attached to each release, see
+[Release assets](release-finalization.md#release-assets).
 
 ## Step 6: Deploy and verify the correct APK repository
 
-If the APK repository changed, perform the manual deployment after
-finalization succeeds.
+After **03 Finalize approved release** succeeds, manually run the workflow
+for your release channel if the APK repository changed.
 
 | Release channel | Repository | Run this workflow |
 | --- | --- | --- |
 | Stable | K2 Unlocked | [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml) |
 | Alpha or beta | Package Feed | [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml) |
 
-Select `main` in the GitHub branch dropdown for either workflow. Neither
-workflow has additional inputs.
+Open **Actions** in the repository listed in the table, select the workflow,
+then select **Run workflow** from `main`. No other inputs are required.
 
 After deployment, confirm that the index and packages are available at the
 expected address. For Platform major 1, the index paths are:

@@ -1,27 +1,9 @@
-# K2 Unlocked release pipeline
+# Package releases and APK packaging
 
-This guide describes release preparation across K2 Unlocked, Platform,
-Platform Services, applications, and Package Feed. Use the
-[release orchestration workflow](release-orchestration.md) for both individual
-and combined releases. Component preparation workflows are for source
-preparation or troubleshooting.
-
-**Rollout status:** the coordinated firmware workflow and component
-migrations are deployed separately. Use only the preparation and finalization
-workflows available on each repository's trusted release branches.
-
-## Release channels
-
-| Channel | Component source | GitHub release | Distribution |
-| --- | --- | --- | --- |
-| Alpha | `develop` | Draft, numbered `alpha.1`, `alpha.2`, and so on | Assemble on `develop` |
-| Beta | `develop` | Draft, numbered `beta.1`, `beta.2`, and so on | Assemble on `develop` |
-| Stable | Promoted `main` source | Published after successful finalization | Promote the reviewed assembly to `main` |
-
-Use merge commits for `develop` to `main` promotions so source history remains
-verifiable. Protect both branches against direct pushes, force pushes and
-deletion. Use pull requests for changes. The owner may bypass checks through a
-pull request when necessary, but not through a direct push.
+This reference describes versioning, build reuse, and APK packaging rules
+for developers. To release a component or a full firmware package, follow
+[Release K2 Unlocked](release-orchestration.md). Component preparation
+workflows are for source preparation or troubleshooting.
 
 ## Versioning and build reuse
 
@@ -42,10 +24,10 @@ Labels are not required for versioning, notes or build selection. Notes cover
 changes since the previous published stable release, including for alpha and
 beta candidates. The owner explicitly selects a new Platform major version.
 
-Set the initial version once in each component repository. Where required,
-use `K2_INITIAL_VERSION`; Platform uses `K2_INITIAL_PLATFORM_VERSION`, `K2_INITIAL_KERNEL_VERSION`, and `K2_INITIAL_COMPATIBILITY_VERSION`. Platform Services also supports the independent
-`K2_INITIAL_SERVICE_VERSIONS` map. Forks use the configured K2 tag prefix where
-applicable and retain upstream tags independently.
+Initial version variables are configured once during
+[release pipeline setup](release-setup.md#5-set-initial-versions).
+Forks use the configured K2 tag prefix where applicable and retain upstream
+tags independently.
 
 CI checks relevant changed paths, not PR titles. Reuse verified unchanged
 release payloads rather than rebuilding them. Caches speed up builds when
@@ -62,20 +44,16 @@ Platform-specific build information.
 
 ## Prepare release assets
 
-1. Use the [release orchestration workflow](release-orchestration.md) for individual
-   or combined releases. Run **01 Prepare release assets** in a component
-   repository only for source preparation or diagnostics.
-2. The preparation workflow determines which releases are required, calculates
-   versions, collects dependency declarations, generates categorized notes
-   and builds or restores verified assets. Leave force rebuild disabled for
-   routine preparation.
-3. Verify the resulting workflow summary and candidate assets. Changed application components create durable reviewable drafts. Platform preparation
-   attaches verified assets without creating its release. Review component draft descriptions
-   before dependency approval.
-   Preparation does not create Git tags or publish stable releases.
+Run **01 Prepare selected release** in K2 Unlocked GitHub Actions as described
+in the [main release guide](release-orchestration.md). The workflow selects
+the versions, builds or reuses release assets, and collects package dependency
+declarations. Changed application components automatically create draft
+releases with release notes. Platform creates its release during finalization.
 
-Retain unchanged components at their existing versions. The release orchestration workflow
-references their verified release assets alongside newly prepared assets.
+Review and edit component draft notes before reviewing and merging the
+integration PR into K2 Unlocked `develop`. Preparation does not publish stable
+releases or create their tags. Unchanged components retain their existing
+versions and assets.
 
 ## Application configuration lifecycle
 
@@ -100,7 +78,7 @@ the trigger restarts only affected running OpenRC services and propagates
 restart failures. Neither the settings service nor K2 System owns the
 package restart operation.
 
-The first feed using these manifests must include the scoped application
+The first APK repository using these manifests must include the scoped application
 settings and data layout versions from Platform Services. Existing APK-owned
 default paths remain unchanged.
 
@@ -121,53 +99,39 @@ Record shared Actions, workflow rollout, and repository setup as ordinary
 `Deployment prerequisite:` links. They must not become runtime APK requirements;
 Package Feed itself is build infrastructure rather than an installable provider.
 
-Use [Prepare a coordinated release](release-orchestration.md) for centralized preparation without per-component metadata PRs.
+The release orchestration workflow collects these declarations without
+requiring separate component metadata PRs.
 
-## Review dependencies and generate the APK feed
+## Review dependencies and generate the APK repository
 
 Package Feed owns package layouts, default runtime dependencies, signing,
 repository indexes and packaging revisions. Component repositories own their
-runtime archives and cross-component compatibility declarations.
+runtime archives and cross-component dependency declarations.
 
-1. Run **Prepare candidate APK feed** or let the release orchestration workflow dispatch it with
-   the selected component and Platform assets.
-2. **Manual approval:** review the complete resolved dependency map in the
-   workflow summary. Mutually dependent packages, such as Config and Klipper,
-   are grouped and validated together. If a dependency needs correction,
-   reject the plan and follow [Correct a rejected dependency plan](release-orchestration.md#correct-a-rejected-dependency-plan).
-   The standalone override input can validate a revised plan, but automatic
-   coordinated handoff requires the original dispatch receipt.
-3. After approval, Package Feed generates or reuses the APKs, signs the feed
-   and verifies fresh installation and supported upgrades. Packaging-only
-   revisions can advance without changing the component version.
-4. The signed feed is handed off to K2 Unlocked for a reviewed PR to `develop`.
+K2 Unlocked automatically starts **Prepare candidate APK feed** in Package
+Feed GitHub Actions when the APK repository changes. Review and approve or
+reject dependencies in that run. Only after approval does Package Feed build,
+sign and verify the APK repository. Unchanged packages can be reused, and
+packaging-only revisions can advance without changing component versions.
 
-See Package Feed's [dependency review](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/dependency-review.md)
-and [candidate feed preparation](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/approved-candidate-feed.md)
-for input schemas, setup and recovery procedures.
+For the manual steps and correction procedure, see
+[Review and approve APK dependencies](release-orchestration.md#step-2-review-and-approve-apk-dependencies).
+For the dependency and source selection schemas, see Package Feed's
+[dependency review](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/dependency-review.md)
+and [candidate APK preparation](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/approved-candidate-feed.md).
 
 ## Assemble and finalize
 
-For component-only releases and full firmware releases, merge the reviewed
-APK feed integration into `develop`. A component-only release need not
-rebuild Platform or unrelated applications. A full firmware release also
-assembles the selected Platform and installs the exact approved APK set in the
-staged root filesystem.
+After APK preparation, an integration PR opens automatically in K2 Unlocked.
+Follow [Release K2 Unlocked](release-orchestration.md) to review and merge
+the PR into `develop`, verify assembly, finalize the release, and manually
+deploy the correct APK repository. For stable releases, the owner approves
+a separate promotion to `main` before publication. Alpha and beta do not
+require that promotion.
 
-- **Alpha and beta:** assemble and verify on `develop`; keep the component and
-  distribution releases as drafts. Do not promote the feed to stable Pages.
-- **Stable:** the owner reviews and merges the `develop` to `main` promotion.
-  Finalization verifies the approved assembly, creates the applicable tags and
-  publishes changed stable component releases and the distribution release.
-  Unchanged releases keep their existing versions and assets.
-
-**Manual publication:** run **04 Deploy GitHub Pages** on distribution `main`
-for stable, or **04 Deploy testing APK feeds** on Package Feed `main` for alpha
-and beta. See [deploy and verify the correct feed](release-orchestration.md#step-6-deploy-and-verify-the-correct-apk-repository). Update only the newest Platform major channel; keep the older
-major feeds available without adding new component versions to them.
-
-Do not replace published APK versions, commit private signing keys, or package
-active printer settings and calibration. The feed uses transaction-end OpenRC
-restart triggers for running services, not boot-time one-shot services.
+Keep older Platform major APK repositories available at their last compatible
+version. Do not replace published APK versions, commit private signing keys,
+or package active printer settings and calibration. APKs use transaction-end
+OpenRC restart triggers for running services, not boot-time one-shot services.
 Validate firmware against the [OTA preparation rules](ota-package-preparation.md).
 Keep printer qualification separate from build and APK installation checks.

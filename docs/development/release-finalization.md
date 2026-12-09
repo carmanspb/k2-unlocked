@@ -1,27 +1,27 @@
-# Coordinated release finalization
+# Release finalization and recovery
 
-For the operator workflow, see [Run the release pipeline](release-orchestration.md).
-The legacy manual `release.yml` draft publisher has been retired. The distribution finalizer publishes the prepared bytes selected by the coordinated
-release request. Component preparation creates durable draft releases for review.
-Platform publication creates its release during finalization.
+For the operator workflow, see [Release K2 Unlocked](release-orchestration.md).
+**03 Finalize approved release** completes the selected releases using their
+verified assets. Changed application components create drafts during
+preparation. Platform creates its release during finalization.
 
 ## Approval and publication
 
-A successful `assemble-candidate.yml` run starts finalization automatically.
-Alpha and beta releases remain drafts in every participating repository. A stable
-assembly opens or reuses the same-repository `develop` → `main` promotion PR.
-The owner reviews and merges that PR. The successful assembly and approved
-promotion then start publication automatically, in this order:
+A successful **02 Assemble selected firmware candidate** run automatically
+starts **03 Finalize approved release** in K2 Unlocked GitHub Actions.
+For alpha or beta, the workflow completes the draft releases. For stable,
+it opens or reuses a promotion PR from `develop` to `main`. When the owner
+merges that PR, finalization publishes the selected releases in this order:
 
 1. Selected components and Services.
 2. Platform (including its Compatibility Check), when selected.
 3. Full distribution firmware, when requested.
-4. The new signed Feed, when requested.
+4. The new signed APK repository in Package Feed, when requested.
 
 Unchanged component and Platform preparations retain their previous releases.
-A reused signed Feed is not published again. Component-only requests do not
-allocate or publish a distribution version. Existing releases and older major
-version feeds remain available. This workflow does not deploy Pages.
+An unchanged signed APK repository is not released again. A component-only
+release does not change the K2 Unlocked firmware version. Existing releases
+and older Platform major APK repositories remain available. This workflow does not deploy Pages.
 
 Validation receipts and the reviewed candidate selection remain in the verified
 assembly artifact.
@@ -88,16 +88,17 @@ prepared artifacts expire.
 
 After every selected phase succeeds, finalization records a completion reference
 and removes only `repo/release-request-<request-id>` whose commit still equals
-the original release orchestration workflow commit. Cleanup uses an atomic Git lease
-precondition, so a concurrently reassigned request reference is preserved. A partial failure retains the lease
-and checkpoint. To resume an interrupted request, rerun the failed finalizer or
-dispatch `finalize-release.yml` on `main` with its existing `request-id`. If the
+the original release orchestration workflow commit. The cleanup verifies
+that the request reference has not changed. A partial failure retains the lease
+and checkpoint. To resume an interrupted request, rerun the failed jobs or
+run **03 Finalize approved release** from `main` with its existing `request-id`. If the
 checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 
 Combined notes use the prepared distribution notes and the reviewed GitHub
 release descriptions of components whose versions differ from the prior
 published full firmware. Platform and its Compatibility Check share a single
 release. Each component has its own section; empty category
-headings are omitted. Edit component draft descriptions before finalization.
+headings are omitted. Finish editing component draft release notes before reviewing and merging the
+K2 Unlocked integration PR into `develop`.
 Finalization does not rescan historical pull requests. Firmware ZIPs, APK bundles, signatures, and prepared component assets
 are published without rebuilding them.
