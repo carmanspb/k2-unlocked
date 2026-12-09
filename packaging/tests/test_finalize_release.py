@@ -273,15 +273,14 @@ class FinalizerTests(unittest.TestCase):
             self.finalizer.components()
             self.publisher.verify.assert_called_once_with(7, ['k2-unlocked-camera'], self.root / 'components', None, 8, 1)
 
-    def test_platform_finalization_records_component_baselines_and_compatibility(self):
+    def test_platform_finalization_records_internal_component_baselines_only(self):
         source = {'source_commit': 'a' * 40}
         self.plan['selection'].update(release_platform=True, platform={'source': source})
         module = SimpleNamespace(prepare=Mock(return_value=('1.2.3', {'rootfs.tar': 'digest'}, True)),
-                                 publish=Mock(), record_component_tags=Mock(), publish_compatibility=Mock())
+                                 publish=Mock(), record_component_tags=Mock())
         with (patch.object(self.finalizer, 'plan', return_value=(self.plan, self.notes)),
               patch.object(finalize, 'load_file', return_value=module),
               patch.dict('os.environ', {}, clear=False)):
             self.finalizer.platform()
         module.publish.assert_called_once_with('1.2.3', source, {'rootfs.tar': 'digest'}, True)
         module.record_component_tags.assert_called_once_with('1.2.3', source)
-        module.publish_compatibility.assert_called_once_with('1.2.3', source)

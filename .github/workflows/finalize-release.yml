@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: cb68859013e392f022cd0b9a3030148bde85c3a3
+          ref: 93795b29942f90de3969cd3e14e41b1c96a50c28
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false

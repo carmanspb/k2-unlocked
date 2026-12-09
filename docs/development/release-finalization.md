@@ -13,7 +13,7 @@ The owner reviews and merges that PR. The successful assembly and approved
 promotion then start publication automatically, in this order:
 
 1. Selected components and Services.
-2. Platform, when the request selects Platform publication.
+2. Platform (including its Compatibility Check), when selected.
 3. Full distribution firmware, when requested.
 4. The new signed Feed, when requested.
 
@@ -21,6 +21,13 @@ Unchanged component and Platform preparations retain their previous releases.
 A reused signed Feed is not published again. Component-only requests do not
 allocate or publish a distribution version. Existing releases and older major
 version feeds remain available. This workflow does not deploy Pages.
+
+The full firmware release attaches the installable ZIP, its SHA-256 checksum,
+the assembly inputs, the release identity, and the signed APK feed manifest.
+The component and Platform build files remain in their own releases.
+Validation receipts and the reviewed candidate selection remain in the verified
+assembly artifact; release notes appear in the GitHub release description.
+
 
 The `release/candidate-ready` status verifies an existing successful assembly
 against the exact candidate bytes before stable promotion. It permits only
