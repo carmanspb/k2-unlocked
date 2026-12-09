@@ -152,9 +152,15 @@ def propose(registry):
     registry.write_text(json.dumps(publication, indent=2, sort_keys=True) + "\n")
 
 
-def stage(registry, site):
+def stage(registry, site, *, candidate_bundle=None):
     publication = load_registry(registry)
     channels = publication["channels"]
+    candidate_major = None
+    if candidate_bundle is not None:
+        matches = [major for major, entry in channels.items() if entry["sha256"] == digest(candidate_bundle)]
+        if len(matches) != 1:
+            raise ValueError("Candidate bundle must match exactly one reviewed registry entry")
+        candidate_major = matches[0]
     if not channels:
         return
     trusted_key_sha256 = publication["signing_key_sha256"]
@@ -166,12 +172,16 @@ def stage(registry, site):
         for major, entry in sorted(channels.items()):
             tag = entry["release_tag"]
             _, platform, _ = parse_tag(tag)
-            download = Path(directory) / major
-            download.mkdir()
-            run("gh", "release", "download", tag, "--repo", FEED_REPOSITORY,
-                "--pattern", "apk-feed.tar.gz", "--dir", str(download))
+            if major == candidate_major:
+                bundle = candidate_bundle
+            else:
+                download = Path(directory) / major
+                download.mkdir()
+                run("gh", "release", "download", tag, "--repo", FEED_REPOSITORY,
+                    "--pattern", "apk-feed.tar.gz", "--dir", str(download))
+                bundle = download / "apk-feed.tar.gz"
             folder = apk_root / f"v{major}"
-            manifest = unpack(download / "apk-feed.tar.gz", folder, platform, entry["sha256"])
+            manifest = unpack(bundle, folder, platform, entry["sha256"])
             verify_signatures(folder, manifest, trusted_key_sha256)
             shutil.copyfile(PUBLIC_KEY, keys / "k2-unlocked.rsa.pub")
             print(f"Staged verified Platform v{major} from {tag}", flush=True)
@@ -244,8 +254,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--site", type=Path)
     mode.add_argument("--propose", action="store_true")
+    parser.add_argument("--candidate-bundle", type=Path, help="Verify a locally staged candidate feed against its registry pin")
     args = parser.parse_args()
     if args.propose:
         propose(args.registry)
     else:
-        stage(args.registry, args.site)
+        stage(args.registry, args.site, candidate_bundle=args.candidate_bundle)

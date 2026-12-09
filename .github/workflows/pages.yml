@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/pages.yml
       - packaging/apk_feed.py
+      - packaging/prepare_candidate_inputs.py
       - packaging/tests/test_apk_feed.py
       - config/**
   workflow_dispatch:
@@ -22,18 +23,35 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s packaging/tests -p test_apk_feed.py
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: github.event_name == 'pull_request'
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          path: .release-tools
+          persist-credentials: false
       - name: Validate approved feed bundle references
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PYTHONPATH: .release-tools/scripts
         run: |
           mkdir "$RUNNER_TEMP/feed-validation"
+          args=()
+          if [[ "$EVENT_NAME" == pull_request && -f config/release-candidate.json ]]; then
+            python3 -B packaging/prepare_candidate_inputs.py \
+              --candidate config/release-candidate.json --artifacts "$RUNNER_TEMP/candidate-inputs" \
+              --output "$RUNNER_TEMP/candidate-inputs.json"
+            args+=(--candidate-bundle "$RUNNER_TEMP/candidate-inputs/apk-feed.tar.gz")
+          fi
           python3 -B packaging/apk_feed.py \
-            --registry config/apk-feeds.json --site "$RUNNER_TEMP/feed-validation"
+            --registry config/apk-feeds.json --site "$RUNNER_TEMP/feed-validation" "${args[@]}"
   deploy:
     needs: validate-feeds
     if: github.ref == 'refs/heads/main'

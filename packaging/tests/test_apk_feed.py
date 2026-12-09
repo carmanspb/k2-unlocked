@@ -73,6 +73,40 @@ class PublicationTests(unittest.TestCase):
             PUBLISHER.stage(registry, root)
             self.assertFalse((root / "apk").exists())
 
+    def test_reviewed_candidate_uses_exact_local_bundle_and_validates_other_channels(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle = root / "candidate.tar.gz"
+            bundle.write_bytes(b"candidate")
+            checksum = PUBLISHER.digest(bundle)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1,
+                "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY), "channels": {
+                    "0": {"release_tag": "platform-0.1.0-alpha.1-feed-1", "sha256": checksum},
+                    "1": {"release_tag": "platform-1.2.3-feed-2", "sha256": "a" * 64}}}))
+            with patch.object(PUBLISHER, "run") as download, \
+                    patch.object(PUBLISHER, "unpack", return_value={}) as unpack, \
+                    patch.object(PUBLISHER, "verify_signatures") as signatures:
+                PUBLISHER.stage(registry, root, candidate_bundle=bundle)
+            self.assertEqual(unpack.call_args_list[0].args[0], bundle)
+            self.assertEqual(unpack.call_args_list[0].args[3], checksum)
+            self.assertEqual(signatures.call_count, 2)
+            download.assert_called_once()
+            self.assertIn("platform-1.2.3-feed-2", download.call_args.args)
+
+    def test_unreviewed_candidate_bundle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle = root / "candidate.tar.gz"
+            bundle.write_bytes(b"unknown")
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1,
+                "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY), "channels": {
+                    "0": {"release_tag": "platform-0.1.0-alpha.1-feed-1", "sha256": "a" * 64}}}))
+            with patch.object(PUBLISHER, "run") as download, self.assertRaisesRegex(ValueError, "exactly one"):
+                PUBLISHER.stage(registry, root, candidate_bundle=bundle)
+            download.assert_not_called()
+
     def test_newest_snapshot_is_per_major_and_drafts_are_ignored(self):
         releases = [{"tag_name": tag, "draft": draft} for tag, draft in (
             ("platform-1.0.0-feed-9", False), ("platform-1.1.0-feed-10", False),
