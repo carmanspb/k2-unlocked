@@ -114,7 +114,7 @@ jobs:
           CONTROL_TOKEN: ${{ github.token }}
           PROMOTION_TOKEN: ${{ steps.promotion.outputs.token }}
         run: python3 -B packaging/finalize_release.py promote
-      - name: Preserve exact combined notes and chosen assembly handles
+      - name: Preserve prepared distribution notes and chosen assembly handles
         if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.new-checkpoint == 'true'
         id: saved
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -163,11 +163,33 @@ jobs:
           owner: carmanspb
           repositories: ${{ steps.plan.outputs.final }}
           permission-contents: write
+      - name: Read exact reviewed component release descriptions
+        if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.final != ''
+        id: notes
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: |
+            k2-unlocked-platform
+            k2-unlocked-platform-services
+            k2-unlocked-camera
+            k2-unlocked-config
+            k2-unlocked-creality-bridge
+            k2-unlocked-fluidd
+            k2-unlocked-klipper
+            k2-unlocked-mainsail
+            k2-unlocked-moonraker
+            k2-unlocked-touchscreen
+          # GitHub requires push-authorized contents visibility for drafts.
+          permission-contents: write
       - name: Publish full firmware when requested, then publish the Feed last
         if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.final != ''
         env:
           GH_TOKEN: ${{ steps.final.outputs.token }}
           READ_TOKEN: ${{ steps.read.outputs.token }}
+          DRAFT_NOTES_TOKEN: ${{ steps.notes.outputs.token }}
         run: python3 -B packaging/finalize_release.py root-feed
       - name: Complete the request and remove only its owned lease
         if: steps.plan.outputs.selected == 'true'

@@ -1,7 +1,8 @@
 # Coordinated release finalization
 
 The legacy manual `release.yml` draft publisher has been retired. The distribution finalizer publishes the prepared bytes selected by the coordinated
-release request. Component and Platform preparation do not publish releases.
+release request. Component preparation creates durable draft releases for review.
+Platform publication creates its release during finalization.
 
 ## Approval and publication
 
@@ -51,20 +52,22 @@ the complete `develop` tree without reverse history merges.
 
 ## Checkpoints and recovery
 
-Before creating a release or tag, finalization uploads the exact combined notes
-and selected assembly handles as `release-finalization-plan`, then creates an
+Before final publication, finalization uploads the prepared distribution notes,
+prior release identities, and selected assembly handles as
+`release-finalization-plan`. It waits for the uploaded artifact to become visible, then creates an
 internal `repo/release-finalization-<request-id>/...` reference. The reference
 encodes the assembly run, artifact, approved promotion, and plan artifact IDs.
 The saved plan also retains the exact successful assembly attempt.
 It points to an existing assembly commit and creates no source commits.
 
-A retry uses these exact handles and notes, even if another assembly succeeds or
+A retry uses these exact handles and prepared distribution notes, even if another assembly succeeds or
 `main` advances or the assembly is rerun. New artifact discovery matches the
 successful emitting job of the exact run attempt, including inherited successful
 jobs on failed-job reruns. Saved IDs are downloaded directly without name-based
 selection or asset overwrites. The approved promotion must remain an ancestor of protected
-`main`. Existing tags, release bodies, and assets must match exactly; a retry can
-complete missing draft uploads but cannot retag or overwrite different bytes.
+`main`. Existing tags and assets must match exactly. A retry preserves edited release
+descriptions and can complete missing draft uploads, but cannot retag or overwrite
+different asset bytes.
 A checksum mismatch, expired artifact, or missing checkpoint stops publication.
 Plan artifacts are retained for 90 days; recover failed requests before their
 prepared artifacts expire.
@@ -74,10 +77,12 @@ and removes only `repo/release-request-<request-id>` whose commit still equals
 the original coordinator workflow commit. Cleanup uses an atomic Git lease
 precondition, so a concurrently reassigned request reference is preserved. A partial failure retains the lease
 and checkpoint. To resume an interrupted request, rerun the failed finalizer or
-dispatch `finalize-release.yml` on `main` with its existing `request-id`.
+dispatch `finalize-release.yml` on `main` with its existing `request-id`. If the
+checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 
-Combined notes compare the exact included component and Platform sources with
-the prior published full firmware. They include applicable component changes
-that were already released independently and use the approved categorized notes
-renderer. Firmware ZIPs, APK bundles, signatures, and prepared component assets
+Combined notes use the prepared distribution notes and the reviewed GitHub
+release descriptions of components whose versions differ from the prior
+published full firmware. Each component has its own section; empty category
+headings are omitted. Edit component draft descriptions before finalization.
+Finalization does not rescan historical pull requests. Firmware ZIPs, APK bundles, signatures, and prepared component assets
 are published without rebuilding them.

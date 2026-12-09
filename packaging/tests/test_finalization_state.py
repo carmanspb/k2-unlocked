@@ -62,6 +62,22 @@ class FinalizationCheckpointTests(unittest.TestCase):
             self.assertEqual(state.save(self.plan, 9, 10), name)
             self.assertEqual(len(self.writes), 1)
 
+    def test_checkpoint_waits_for_artifact_visibility(self):
+        calls = 0
+        def delayed(endpoint, **kwargs):
+            nonlocal calls
+            if endpoint == 'actions/artifacts/10':
+                calls += 1
+                if calls == 1:
+                    self.assertTrue(kwargs['missing'])
+                    return None
+            return self.api(endpoint, **kwargs)
+        with (patch.object(state, 'api', side_effect=delayed),
+              patch.object(state.time, 'sleep') as sleep):
+            state.save(self.plan, 9, 10)
+            self.assertEqual(calls, 2)
+            sleep.assert_called_once_with(5)
+
     def test_new_run_cannot_replace_saved_assembly_or_notes(self):
         with patch.object(state, 'api', side_effect=self.api):
             state.save(self.plan, 9, 10)
