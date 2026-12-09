@@ -3,6 +3,7 @@
 import importlib.util
 import os
 import subprocess
+import sys
 from unittest.mock import patch
 import json
 from pathlib import Path
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "apk_feed.py"
+sys.path.insert(0, str(SCRIPT.parent))
 SPEC = importlib.util.spec_from_file_location("publisher", SCRIPT)
 PUBLISHER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PUBLISHER)
@@ -72,6 +74,55 @@ class PublicationTests(unittest.TestCase):
                 "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY), "channels": {}}))
             PUBLISHER.stage(registry, root)
             self.assertFalse((root / "apk").exists())
+
+    def test_only_active_registry_matching_candidate_uses_staged_inputs(self):
+        tag = "platform-0.1.0-alpha.1-feed-1"
+        checksum = "a" * 64
+        candidate = {"channel": "alpha", "feed": {"release_tag": tag, "bundle_sha256": checksum},
+                     "prepared_inputs": {"artifact_id": 123},
+                     "orchestration": {"request_id": 7, "workflow_commit": "b" * 40}}
+        publication = {"channels": {"0": {"release_tag": tag, "sha256": checksum}}}
+        self.assertTrue(PUBLISHER.pending_candidate(candidate, publication, lambda _: "b" * 40))
+        self.assertFalse(PUBLISHER.pending_candidate(candidate, publication, lambda _: None))
+        self.assertFalse(PUBLISHER.pending_candidate(candidate, {"channels": {}}, lambda _: "b" * 40))
+        self.assertFalse(PUBLISHER.pending_candidate(None, publication, lambda _: "b" * 40))
+        self.assertFalse(PUBLISHER.pending_candidate({"feed": candidate["feed"]}, publication, lambda _: "b" * 40))
+        with self.assertRaisesRegex(ValueError, "reference differs"):
+            PUBLISHER.pending_candidate(candidate, publication, lambda _: "c" * 40)
+
+    def test_reviewed_candidate_uses_exact_local_bundle_and_validates_other_channels(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle = root / "candidate.tar.gz"
+            bundle.write_bytes(b"candidate")
+            checksum = PUBLISHER.digest(bundle)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1,
+                "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY), "channels": {
+                    "0": {"release_tag": "platform-0.1.0-alpha.1-feed-1", "sha256": checksum},
+                    "1": {"release_tag": "platform-1.2.3-feed-2", "sha256": "a" * 64}}}))
+            with patch.object(PUBLISHER, "run") as download, \
+                    patch.object(PUBLISHER, "unpack", return_value={}) as unpack, \
+                    patch.object(PUBLISHER, "verify_signatures") as signatures:
+                PUBLISHER.stage(registry, root, candidate_bundle=bundle)
+            self.assertEqual(unpack.call_args_list[0].args[0], bundle)
+            self.assertEqual(unpack.call_args_list[0].args[3], checksum)
+            self.assertEqual(signatures.call_count, 2)
+            download.assert_called_once()
+            self.assertIn("platform-1.2.3-feed-2", download.call_args.args)
+
+    def test_unreviewed_candidate_bundle_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            bundle = root / "candidate.tar.gz"
+            bundle.write_bytes(b"unknown")
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"schema_version": 1,
+                "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY), "channels": {
+                    "0": {"release_tag": "platform-0.1.0-alpha.1-feed-1", "sha256": "a" * 64}}}))
+            with patch.object(PUBLISHER, "run") as download, self.assertRaisesRegex(ValueError, "exactly one"):
+                PUBLISHER.stage(registry, root, candidate_bundle=bundle)
+            download.assert_not_called()
 
     def test_newest_snapshot_is_per_major_and_drafts_are_ignored(self):
         releases = [{"tag_name": tag, "draft": draft} for tag, draft in (
