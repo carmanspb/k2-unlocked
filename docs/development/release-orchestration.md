@@ -100,39 +100,40 @@ for the detailed rules.
 
 ## Release workflow at a glance
 
-The entire release follows the same process for stable, alpha and beta.
-Only the source branches and the final publication path differ. Bold borders
-identify manual actions; the highlighted nodes identify channel differences.
-Each node names the repository where you perform or monitor that step.
+The same workflow applies to all release channels.
+
+- **Blue border:** an action you perform.
+- **Orange dashed border:** a step that differs by release channel.
+- **Default border:** an automatic step.
 
 ```mermaid
 flowchart LR
-    A["K2 Unlocked<br/>MANUAL: Run 01 Prepare selected release on main<br/>Choose channel and components"]
-    B["Component repositories<br/>AUTO: Prepare releases<br/>Stable: main<br/>Alpha / beta: develop"]
-    C["Component repositories → Releases<br/>MANUAL: Review and edit draft release notes"]
-    D{"APK repository<br/>changed?"}
-    E["Package Feed → Actions<br/>AUTO: Dispatch Prepare candidate APK feed<br/>Resolve dependencies"]
-    F["Package Feed → same workflow run<br/>MANUAL: Review dependency map<br/>Approve release-dependencies"]
-    G["Package Feed<br/>AUTO: Build, sign and verify APK repository"]
-    H["K2 Unlocked → Pull requests<br/>MANUAL: Review and merge integration PR into develop"]
-    I["K2 Unlocked → Actions<br/>AUTO: 02 Assemble selected firmware candidate<br/>Validate APKs; create ZIP if requested"]
-    J{"Release<br/>channel?"}
-    K["K2 Unlocked → Pull requests<br/>MANUAL: Merge develop → main<br/>Approve stable release"]
-    L["K2 Unlocked → Actions<br/>AUTO: 03 Finalize approved release<br/>Publish stable releases"]
-    M["K2 Unlocked → Actions<br/>AUTO: 03 Finalize approved release<br/>No main promotion; retain alpha / beta drafts"]
-    N["K2 Unlocked → Actions<br/>MANUAL: 04 Deploy GitHub Pages<br/>Stable APK repository"]
-    O["Package Feed → Actions<br/>MANUAL: 04 Deploy testing APK feeds<br/>Alpha / beta APK repositories"]
-    X["Finish without a release"]
+    A["K2 Unlocked · main<br/>01 Prepare selected release"]
+    B["Components / Platform<br/>Prepare sources<br/>Stable: main<br/>Alpha / beta: develop"]
+    C["Component repositories → Releases<br/>Review draft notes"]
+    D{"APK changes?"}
+    E["Package Feed → Actions<br/>Prepare candidate APK feed"]
+    F["Package Feed → same run<br/>Approve dependencies"]
+    G["Package Feed<br/>Build and sign APKs"]
+    H["K2 Unlocked → PRs<br/>Merge into develop"]
+    I["K2 Unlocked<br/>02 Assemble and validate"]
+    J{"Channel?"}
+    K["K2 Unlocked → PRs<br/>Merge develop → main"]
+    L["K2 Unlocked<br/>03 Publish stable releases"]
+    M["K2 Unlocked<br/>03 Finalize alpha / beta drafts"]
+    N["K2 Unlocked<br/>04 Deploy GitHub Pages"]
+    O["Package Feed<br/>04 Deploy testing APK feeds"]
+    X["No release needed"]
 
     A --> B --> C --> D
-    D -->|Yes| E --> F --> G --> H
-    D -->|No, firmware changed| H
-    D -->|No relevant changes| X
+    D -->|Yes · auto-dispatch| E --> F --> G --> H
+    D -->|Firmware only| H
+    D -->|Nothing changed| X
     H --> I --> J
     J -->|Stable| K --> L --> N
     J -->|Alpha / beta| M --> O
 
-    classDef manual stroke-width:3px,stroke:#6366f1
+    classDef manual stroke-width:3px,stroke:#2563eb
     classDef channel stroke-dasharray:5 3,stroke-width:2px,stroke:#d97706
     class A,C,F,H,K,N,O manual
     class B,J,L,M channel
