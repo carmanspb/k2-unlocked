@@ -1,6 +1,6 @@
-"""Render combined notes from the exact sources included in full firmware."""
+"""Combine reviewed release descriptions for the components in a signed feed."""
 
-from subprocess import CalledProcessError
+import re
 
 DISTRIBUTION = 'carmanspb/k2-unlocked'
 PLATFORM = 'carmanspb/k2-unlocked-platform'
@@ -33,68 +33,67 @@ def source_map(feed, projects, api):
     return found
 
 
-def contains(repository, older, newer, api):
-    if older == newer:
-        return True
-    try:
-        return api(repository, f'compare/{older}...{newer}')['status'] in {'ahead', 'identical'}
-    except CalledProcessError as error:
-        # Historical PRs can belong to a disconnected predecessor of this repository.
-        message = error.stderr or ''
-        if (f'No common ancestor between {older} and {newer}' in message
-                and '(HTTP 404)' in message):
-            return False
-        raise
+def release_tags(feed, projects):
+    feed = feed or {}
+    tags = {project['repository']: feed['component_releases'][name]
+            for name, project in projects.items() if name in feed.get('component_releases', {})}
+    if feed.get('platform_release'):
+        tags[PLATFORM] = feed['platform_release']
+    return tags
 
 
-def pull_requests(repository, api):
+def baseline(feed, projects, api):
+    return {'tags': release_tags(feed, projects), 'sources': source_map(feed, projects, api)}
+
+
+def exact_release(repository, tag, source, api):
     page = 1
+    matches = []
     while True:
-        rows = api(repository, f'pulls?state=closed&per_page=100&page={page}')
-        yield from rows
-        if len(rows) < 100:
-            return
+        releases = api(repository, f'releases?per_page=100&page={page}')
+        matches.extend(release for release in releases if release['tag_name'] == tag)
+        if len(releases) < 100:
+            break
         page += 1
+    if len(matches) != 1:
+        raise ValueError(f'Expected one exact reviewed release for {repository} {tag}')
+    release = matches[0]
+    revision = (release['target_commitish'] if release['draft']
+                else api(repository, 'commits/' + tag)['sha'])
+    if revision != source:
+        raise ValueError(f'Reviewed release does not match the selected source: {repository} {tag}')
+    return release
 
 
-def included_changes(repository, previous, current, renderer, api):
-    if previous == current:
-        return []
-    result = []
-    display = repository.split('/')[1].removeprefix('k2-unlocked-').replace('-', ' ').title()
-    if repository == DISTRIBUTION:
-        display = 'K2 Unlocked'
-    for pull in pull_requests(repository, api):
-        if not pull.get('merged_at'):
+def section(title, body):
+    # Preserve reviewed prose, bullets, links and arbitrary nested headings.
+    # Empty shared-template headings are useful when editing drafts, not to readers.
+    body = re.sub(r'(?m)^<!-- k2-[^\n]* -->\s*$', '', body or '')
+    body = re.sub(r'(?m)^---\s*\n\s*\*\*Full Changelog\*\*: [^\n]+\s*$', '', body)
+    blocks = re.split(r'(?m)(^## [^\n]+\n)', body.strip() + '\n')
+    lines = [blocks[0].strip()]
+    for heading, content in zip(blocks[1::2], blocks[2::2]):
+        if content.strip():
+            lines.extend((heading.strip(), content.strip()))
+    cleaned = '\n\n'.join(line for line in lines if line)
+    cleaned = re.sub(r'(?m)^(#{1,5}) ', r'\1# ', cleaned)
+    return f'## {title}\n\n{cleaned}'.rstrip() if cleaned else ''
+
+
+def generate(feed, previous, distribution_notes, projects, api):
+    tags = release_tags(feed, projects)
+    sources = source_map(feed, projects, api)
+    sections = [section('K2 Unlocked', distribution_notes)]
+    order = [PLATFORM, 'carmanspb/k2-unlocked-platform-services',
+             *sorted(set(tags) - {PLATFORM, 'carmanspb/k2-unlocked-platform-services'})]
+    for repository in order:
+        if repository not in tags:
             continue
-        commit = pull['merge_commit_sha']
-        if not contains(repository, commit, current, api):
+        tag = tags[repository]
+        old_tag = previous['tags'].get(repository)
+        if old_tag == tag or (not old_tag and previous['sources'].get(repository) == sources[repository]):
             continue
-        if previous and contains(repository, commit, previous, api):
-            continue
-        title = ' '.join(pull['title'].splitlines())
-        header = renderer.COMMIT_HEADER.fullmatch(title)
-        # Put the component name inside the conventional header's description.
-        # The shared renderer must see the original kind, scope, breaking marker and body.
-        prefix = title[:header.start('title')] if header else ''
-        description = header['title'] if header else title
-        url = pull.get('html_url') or f"https://github.com/{repository}/pull/{pull['number']}"
-        reference = f" ([#{pull['number']}]({url}))"
-        result.append({**pull, 'title': prefix + display + ': ' + description + reference})
-    return result
-
-
-def generate(current_feed, previous_feed, distribution_source, previous_distribution_source,
-             tag, previous_root_tag, projects, renderer, api):
-    current = source_map(current_feed, projects, api)
-    previous = source_map(previous_feed, projects, api)
-    current[DISTRIBUTION] = distribution_source
-    if previous_distribution_source:
-        previous[DISTRIBUTION] = previous_distribution_source
-    changes = []
-    for repository, source in sorted(current.items()):
-        rows = included_changes(repository, previous.get(repository), source, renderer, api)
-        for row in sorted(rows, key=lambda pull: pull['number']):
-            changes.append({**row, 'number': len(changes) + 1})
-    return renderer.render(renderer.TEMPLATE.read_text(), changes, DISTRIBUTION,
-                           tag, previous_root_tag or '', '')
+        release = exact_release(repository, tag, sources[repository], api)
+        display = repository.split('/')[1].removeprefix('k2-unlocked-').replace('-', ' ').title()
+        sections.append(section(f'{display} — {tag}', release.get('body')))
+    return '\n\n'.join(part for part in sections if part) + '\n'

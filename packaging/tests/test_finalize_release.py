@@ -139,6 +139,32 @@ class FinalizerTests(unittest.TestCase):
             self.assertEqual([record['repository'] for record in records], expected)
             self.assertTrue(all(record['channel'] == 'alpha' for record in records))
 
+    def test_final_release_uses_reviewed_notes_with_separate_token(self):
+        self.plan['identity'] = {'version': '1.2.3-alpha.1', 'tag': 'v1.2.3-alpha.1'}
+        self.plan['notes_baseline'] = {'tags': {}, 'sources': {}}
+        self.selection.update(full_firmware=True, release_feed=False)
+        assembly = self.root / 'assembly'
+        assembly.mkdir()
+        (assembly / 'firmware.zip').write_bytes(b'original assembled firmware')
+        self.plan['assembly']['sha256'] = self.transport.digest(assembly / 'firmware.zip')
+        self.gate.signed_manifest = Mock(return_value={'signed': True})
+
+        def reviewed(*args):
+            import os
+            self.assertEqual(os.environ['GH_TOKEN'], 'notes-only')
+            self.assertEqual(args[2], self.notes.decode())
+            return 'owner-reviewed combined notes'
+
+        with (patch.object(self.finalizer, 'plan', return_value=(self.plan, self.notes)),
+              patch.object(finalize.combined, 'generate', side_effect=reviewed),
+              patch.object(finalize.assets, 'stage_root', return_value=None) as root,
+              patch.object(finalize.assets, 'stage_feed', return_value=None),
+              patch.dict('os.environ', GH_TOKEN='publication', DRAFT_NOTES_TOKEN='notes-only')):
+            self.finalizer.root_and_feed()
+            self.assertEqual(root.call_args.args[3], b'owner-reviewed combined notes')
+            import os
+            self.assertEqual(os.environ['GH_TOKEN'], 'publication')
+
     def test_checkpoint_selection_flags_cannot_be_ambiguous(self):
         for key in ('full_firmware', 'release_platform', 'release_feed'):
             with self.assertRaisesRegex(ValueError, 'explicit boolean'):
@@ -167,8 +193,7 @@ class FinalizerTests(unittest.TestCase):
               patch.object(self.finalizer, 'approved', return_value='d' * 40),
               patch.object(self.finalizer, 'read_assembly', return_value=(source, selected, {}, {}, identity)),
               patch.object(finalize.assets, 'previous_full_release', return_value=None),
-              patch.object(finalize.assets, 'previous_feed', return_value={}),
-              patch.object(finalize.combined, 'generate', return_value='notes')):
+              patch.object(finalize.assets, 'previous_feed', return_value={})):
             plan, _, fresh = self.finalizer.prepare('workflow_run', event)
             self.assertTrue(fresh)
             self.assertEqual(plan['promotion_sha'], 'd' * 40)

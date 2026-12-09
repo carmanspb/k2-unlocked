@@ -22,10 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def read_access():
+def read_access(token_variable='READ_TOKEN'):
     original = os.environ.get('GH_TOKEN')
-    if os.environ.get('READ_TOKEN'):
-        os.environ['GH_TOKEN'] = os.environ['READ_TOKEN']
+    if os.environ.get(token_variable):
+        os.environ['GH_TOKEN'] = os.environ[token_variable]
     try:
         yield
     finally:
@@ -201,13 +201,15 @@ class Finalizer:
         prior_feed = assets.previous_feed(previous, self.work, self.transport, self.gate)
         canonical = (self.transport.stable_source(state.REPOSITORY, promotion)
                      if promotion else source['source_commit'])
-        tag = identity['tag'] or canonical
-        notes = combined.generate(feed, prior_feed, source['source_commit'], previous['source'] if previous else None,
-                                  tag, previous['release']['tag_name'] if previous else '', self.projects,
-                                  self.renderer, self.transport.github_json).encode()
+        notes = b''
+        if actual['full_firmware']:
+            with zipfile.ZipFile(self.work / 'assembly/firmware.zip') as archive:
+                notes = archive.read('distribution-notes.md')
+        notes_baseline = combined.baseline(prior_feed, self.projects, self.transport.github_json)
         plan = {'schema_version': 1, 'assembly': source, 'selection': actual, 'identity': identity,
                 'promotion_sha': promotion, 'canonical_source': canonical,
                 'notes_sha256': hashlib.sha256(notes).hexdigest(),
+                'notes_baseline': notes_baseline,
                 'previous_full_release_id': previous['release']['id'] if previous else None}
         self.write(plan, notes)
         return plan, notes, True
@@ -313,6 +315,10 @@ class Finalizer:
         if self.transport.digest(folder / 'firmware.zip') != plan['assembly']['sha256']:
             raise ValueError('Staged firmware candidate changed before final publication')
         feed = self.gate.signed_manifest(folder / 'apk-feed.tar.gz')
+        if 'notes_baseline' in plan:
+            with read_access('DRAFT_NOTES_TOKEN'):
+                notes = combined.generate(feed, plan['notes_baseline'], notes.decode(),
+                                          self.projects, self.transport.github_json).encode()
         root = assets.stage_root(plan, folder / 'firmware.zip', self.work / 'root-assets', notes, self.transport)
         signed = assets.stage_feed(plan, folder / 'apk-feed.tar.gz', feed, self.work / 'feed-assets', notes, self.transport)
         records = []
