@@ -35,7 +35,7 @@ class PreparedSelectionTests(unittest.TestCase):
             download_candidate=download, members=lambda archive: {item.filename: item for item in archive.infolist()},
             read_json=lambda archive, files, name: json.loads(archive.read(name)),
             validate_manifest=lambda *args: packages)
-        module = SimpleNamespace(select_artifact=selected)
+        module = SimpleNamespace(select_artifact=selected, EMITTING_JOBS={'component-candidate': 'shared emitter contract'})
         with patch.dict(sys.modules, {'candidate_artifacts': module}):
             result = request.prepared(repository, receipt, project, root, transport)
         return result, source, selected
@@ -47,6 +47,7 @@ class PreparedSelectionTests(unittest.TestCase):
         self.assertEqual(result['source']['source_commit'], 'a' * 40)
         self.assertEqual(result['source']['run_attempt'], 2)
         self.assertEqual(result['source']['artifact_id'], 456)
+        self.assertEqual(selected.call_args.args[3], 'shared emitter contract')
         self.assertFalse(result['release_required'])
 
     def test_wrong_event_branch_or_workflow_cannot_reach_bootstrap_or_artifact_reads(self):

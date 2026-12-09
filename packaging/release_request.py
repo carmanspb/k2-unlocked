@@ -148,10 +148,8 @@ def prepared(repository, receipt, project, folder, transport):
             and run['head_branch'] == receipt['ref'] and run['path'] == WORKFLOW
             and run['head_repository']['full_name'] == repository, 'Preparation source changed after dispatch')
     expected = 'platform-release-assets' if repository.endswith('/' + PLATFORM) else 'service-release-assets' if 'services' in project else 'component-candidate'
-    from candidate_artifacts import select_artifact
-    jobs = ('Build and verify artifacts', 'Attach unchanged verified Platform assets') if repository.endswith('/' + PLATFORM) else (
-        'Collect metadata and prepare verified service assets' if 'services' in project else 'Prepare component payload')
-    record = select_artifact(repository, run, expected, jobs, request=transport.github_json)
+    from candidate_artifacts import EMITTING_JOBS, select_artifact
+    record = select_artifact(repository, run, expected, EMITTING_JOBS[expected], request=transport.github_json)
     digest = record['digest']
     require(isinstance(digest, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', digest), 'Preparation lacks an immutable artifact digest')
     workflow = receipt['workflow_commit']

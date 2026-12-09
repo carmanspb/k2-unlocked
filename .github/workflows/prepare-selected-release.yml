@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          ref: b08bee80cee8db24fd0e797b32740c8d647516fb
           path: .release-tools
           persist-credentials: false
       - name: Restore the same request baseline on retry
@@ -167,7 +167,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          ref: b08bee80cee8db24fd0e797b32740c8d647516fb
           persist-credentials: false
       - name: Validate the selected preparations and find previous checkpoints
         id: selection
@@ -242,7 +242,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          ref: b08bee80cee8db24fd0e797b32740c8d647516fb
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -336,7 +336,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          ref: b08bee80cee8db24fd0e797b32740c8d647516fb
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -451,7 +451,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+          ref: b08bee80cee8db24fd0e797b32740c8d647516fb
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -529,7 +529,7 @@ jobs:
           permission-actions: write
       - name: Start or resume the exact selected preparation
         id: dispatch
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@a606df18dab7fb8abdc5e0a133528d9ff8ac48b6
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@b08bee80cee8db24fd0e797b32740c8d647516fb
         with:
           repository: ${{ steps.target.outputs.repository }}
           workflow: ${{ steps.target.outputs.workflow }}
