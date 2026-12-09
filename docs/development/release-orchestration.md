@@ -115,10 +115,12 @@ flowchart LR
     E["Package Feed → Actions<br/>Prepare candidate APK feed"]
     F["Package Feed → same run<br/>Approve dependencies"]
     G["Package Feed<br/>Build and sign APKs"]
-    H["K2 Unlocked → PRs<br/>Merge into develop"]
+    P["K2 Unlocked<br/>Open integration PR"]
+    H["K2 Unlocked → PRs<br/>Review and merge into develop"]
     I["K2 Unlocked<br/>02 Assemble and validate"]
     J{"Channel?"}
-    K["K2 Unlocked → PRs<br/>Merge develop → main"]
+    Q["K2 Unlocked<br/>Open promotion PR"]
+    K["K2 Unlocked → PRs<br/>Review and merge develop → main"]
     L["K2 Unlocked<br/>03 Publish stable releases"]
     M["K2 Unlocked<br/>03 Finalize alpha / beta drafts"]
     N["K2 Unlocked<br/>04 Deploy GitHub Pages"]
@@ -126,11 +128,11 @@ flowchart LR
     X["No release needed"]
 
     A --> B --> C --> D
-    D -->|Yes · auto-dispatch| E --> F --> G --> H
-    D -->|Firmware only| H
+    D -->|Yes · auto-dispatch| E --> F --> G --> P --> H
+    D -->|Firmware only| P
     D -->|Nothing changed| X
     H --> I --> J
-    J -->|Stable| K --> L --> N
+    J -->|Stable| Q --> K --> L --> N
     J -->|Alpha / beta| M --> O
 
     classDef manual stroke-width:3px,stroke:#2563eb
