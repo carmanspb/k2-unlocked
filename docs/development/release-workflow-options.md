@@ -4,7 +4,7 @@ This reference documents the GitHub Actions interfaces used by the coordinated
 K2 Unlocked release pipeline. For the end-to-end operator procedure, selection
 examples, and approvals, see [Run the release pipeline](release-orchestration.md).
 
-A workflow listed as **internal** is dispatched or called by the coordinator.
+A workflow listed as **internal** is dispatched or called by the release orchestration workflow.
 Its settings are documented for maintenance and recovery, not as an alternative
 way to bypass the release approvals. Branch protection, environment approval,
 source identity, and checksum checks apply to manual dispatches as well.
@@ -14,7 +14,7 @@ source identity, and checksum checks apply to manual dispatches as well.
 ### 01 Prepare selected release
 
 Run [01 Prepare selected release](https://github.com/carmanspb/k2-unlocked/actions/workflows/prepare-selected-release.yml)
-on `main`. The [coordinator input table](release-orchestration.md#select-a-release)
+on `main`. The [release orchestration input table](release-orchestration.md#select-a-release)
 lists every input, its default, and its effect:
 
 - `channel`
@@ -57,7 +57,7 @@ immutable assembly inputs, and opens the distribution integration PR.
 | --- | --- | --- |
 | `candidate-json` | Yes | Complete verified candidate JSON, including the channel, requested firmware scope, Platform, component and signed Feed artifact descriptors, and original request identity. |
 
-The coordinator or verified Feed handoff supplies this JSON. Do not construct
+The release orchestration workflow or verified Feed handoff supplies this JSON. Do not construct
 it by guessing source commits, run IDs, artifact IDs, or checksums. Use the
 original recorded dispatch receipt for recovery.
 
@@ -105,12 +105,12 @@ entries. Its pull-request event validates the feed without deploying.
 ### Prepare candidate APK feed
 
 [Prepare candidate APK feed](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/prepare-release.yml)
-runs on Package Feed's `main` branch. The distribution coordinator supplies its
+runs on Package Feed's `main` branch. The distribution release orchestration workflow supplies its
 complete source selection automatically.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `selection-json` | Required | Complete JSON selection, not just the changed packages. Includes the Platform, every component, channel, prior signed feed when available, and coordinated request identity when dispatched by the coordinator. |
+| `selection-json` | Required | Complete JSON selection, not just the changed packages. Includes the Platform, every component, channel, prior signed feed when available, and coordinated request identity when dispatched by the release orchestration workflow. |
 | `dependency-overrides-json` | `{}` | Replacement dependency rows for specific packages. Leave empty for normal releases. |
 
 An override maps a package name to its complete replacement dependency list.
@@ -166,7 +166,7 @@ or a coordinated release retry.
 [Publish assembled component releases](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/publish-prepared-components.yml)
 is an internal or authorized recovery path. The normal coordinated finalizer
 uses verified publication tooling directly. Do not run this instead of the
-coordinator's review and promotion steps.
+release orchestration workflow's review and promotion steps.
 
 | Input | Manual dispatch | Reusable call | Meaning |
 | --- | --- | --- | --- |
@@ -186,8 +186,8 @@ from the calling workflow or its saved checkpoint.
 | --- | --- |
 | Prepare reusable component candidate | `channel` (required), `package` (required configured package name), `architecture` (required target architecture), `force-rebuild` (false), `initial-version` (empty), `request_id` (empty optional trace identifier). |
 | Review package dependencies | `sources-artifact` (required artifact containing the complete package source map), `builder-image` (required pinned Alpine image digest), `tooling-ref` (pinned shared dependency-planning implementation; retain the declared default unless intentionally updating tooling). |
-| Start selected component preparations | `request-json` (required exact versioned coordinator request), `tooling-ref` (pinned preparation implementation). |
-| Wait for selected component preparations | `artifact-id` (required exact checkpoint artifact ID from this coordinator run), `repositories` (required selected repository names for Actions read access), `tooling-ref` (pinned preparation implementation). |
+| Start selected component preparations | `request-json` (required exact versioned release request), `tooling-ref` (pinned preparation implementation). |
+| Wait for selected component preparations | `artifact-id` (required exact checkpoint artifact ID from this release orchestration run), `repositories` (required selected repository names for Actions read access), `tooling-ref` (pinned preparation implementation). |
 | Hand off approved candidate feed | None; triggered by a successful Feed preparation. Verifies the original dispatch receipt and approved signed sources. |
 | Check release branches | None; reusable protection checks. |
 | Verify shared version calculation | None; manual or automatic versioning regression checks. |
@@ -210,7 +210,7 @@ The following repositories expose **01 Prepare release assets**:
 - [Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker/actions/workflows/prepare-release.yml)
 - [Touchscreen](https://github.com/carmanspb/k2-unlocked-touchscreen/actions/workflows/prepare-release.yml)
 
-All eight use the same interface. The central coordinator supplies these
+All eight use the same interface. The release orchestration workflow supplies these
 inputs automatically; run an individual workflow only for preparation
 or recovery of its source assets.
 
@@ -219,7 +219,7 @@ or recovery of its source assets.
 | `channel` | `alpha` | Select alpha or beta on `develop`; `main` prepares stable. Select the branch appropriate to the requested release. |
 | `force-rebuild` | False | Rebuild instead of restoring a verified payload. Unchanged version checksums must still match. |
 | `initial-version` | Empty | One-time owner-selected initial semantic version, without the tag prefix. Leave empty after the baseline is configured. |
-| `request_id` | Empty | Optional orchestration trace identifier. The coordinator supplies it when applicable; leave empty for a standalone diagnostic. |
+| `request_id` | Empty | Optional orchestration trace identifier. The release orchestration workflow supplies it when applicable; leave empty for a standalone diagnostic. |
 
 The workflow prepares verified component assets and a reviewable draft for
 a changed component. It does not publish a stable release. A standalone

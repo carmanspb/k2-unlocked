@@ -21,7 +21,7 @@ and excludes internal changes and promotion PRs.
    titles before generating notes. Exclude promotion PRs and internal
    changes. Check that each title describes an actual user-facing result.
 3. The shared release-notes action generates categorized notes from the merged PRs in the release range. It covers the current repository, not component repositories.
-   During distribution finalization, the coordinator reuses prepared distribution
+   During distribution finalization, the finalizer reuses prepared distribution
    notes and the reviewed descriptions of changed component releases, grouped by
    component. It does not regenerate component notes from PR history.
 4. Use the [release notes template](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/.github/actions/release-notes/template.md)

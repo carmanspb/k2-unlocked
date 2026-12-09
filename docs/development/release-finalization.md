@@ -82,7 +82,7 @@ prepared artifacts expire.
 
 After every selected phase succeeds, finalization records a completion reference
 and removes only `repo/release-request-<request-id>` whose commit still equals
-the original coordinator workflow commit. Cleanup uses an atomic Git lease
+the original release orchestration workflow commit. Cleanup uses an atomic Git lease
 precondition, so a concurrently reassigned request reference is preserved. A partial failure retains the lease
 and checkpoint. To resume an interrupted request, rerun the failed finalizer or
 dispatch `finalize-release.yml` on `main` with its existing `request-id`. If the

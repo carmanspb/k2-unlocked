@@ -136,7 +136,7 @@ Confirm a later retry does not reopen a cancelled candidate integration PR.
 
 ## Record results
 
-For each case, retain the coordinator, source, Feed, assembly, and finalizer run
+For each case, retain the release orchestration, source, Feed, assembly, and finalization run
 URLs; exact commit and attempt identifiers; approved dependency-plan digest;
 selected and reused asset hashes; resulting PR/Release URLs; and the observed
 build/cache decisions. Distinguish local mocked checks from hosted workflow

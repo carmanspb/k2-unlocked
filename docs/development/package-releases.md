@@ -2,7 +2,7 @@
 
 This guide describes release preparation across K2 Unlocked, Platform,
 Platform Services, applications, and Package Feed. Use the component
-preparation workflows for individual releases or the central coordinator for a
+preparation workflows for individual releases or the release orchestration workflow for a
 combined release.
 
 **Rollout status:** the coordinated firmware workflow and component
@@ -61,7 +61,7 @@ Platform-specific build information.
 
 ## Prepare release assets
 
-1. Use the [central release coordinator](release-orchestration.md) for individual
+1. Use the [release orchestration workflow](release-orchestration.md) for individual
    or combined releases. Run **01 Prepare release assets** in a component
    repository only for source preparation or diagnostics.
 2. The preparation workflow determines which releases are required, calculates
@@ -73,7 +73,7 @@ Platform-specific build information.
    before dependency approval.
    Preparation does not create Git tags or publish stable releases.
 
-Retain unchanged components at their existing versions. The coordinator
+Retain unchanged components at their existing versions. The release orchestration workflow
 references their verified release assets alongside newly prepared assets.
 
 ## Application configuration lifecycle
@@ -128,7 +128,7 @@ Package Feed owns package layouts, default runtime dependencies, signing,
 repository indexes and packaging revisions. Component repositories own their
 runtime archives and cross-component compatibility declarations.
 
-1. Run **Prepare candidate APK feed** or let the coordinator dispatch it with
+1. Run **Prepare candidate APK feed** or let the release orchestration workflow dispatch it with
    the selected component and Platform assets.
 2. **Manual approval:** review the complete resolved dependency map in the
    workflow summary. Mutually dependent packages, such as Config and Klipper,

@@ -2,7 +2,7 @@
 
 This playbook is for developers and release engineers who prepare, review,
 publish, and troubleshoot K2 Unlocked releases. Start here for any component or
-firmware release. Use the central coordinator rather than starting individual
+firmware release. Use the release orchestration workflow rather than starting individual
 component workflows unless you are diagnosing a failure.
 
 The [workflow input reference](release-workflow-options.md) lists every
@@ -15,14 +15,20 @@ APK repository is updated, and whether GitHub Releases are published.
 
 | Decision | Alpha | Beta | Stable |
 | --- | --- | --- | --- |
-| Component and Platform source | `develop` | `develop` | `main` |
-| Coordinator workflow branch | `main` | `main` | `main` |
+| Source branches in the component and Platform repositories | `develop` | `develop` | `main` |
+| Release orchestration workflow branch (K2 Unlocked) | `main` | `main` | `main` |
 | Approved feed baseline | Distribution `develop`, alpha entry | Distribution `develop`, beta entry | Distribution `main`, stable entry |
 | Version example | `1.2.0-alpha.1`, then `alpha.2` | `1.2.0-beta.1`, then `beta.2` | `1.2.0` |
 | Firmware integration and assembly | `develop` | `develop` | `develop` |
 | Distribution promotion required for publication | No | No | Yes, `develop` → `main` |
 | GitHub Release visibility | Draft | Draft | Published after promotion |
 | APK publication | Manual testing Pages deployment | Manual testing Pages deployment | Manual stable Pages deployment |
+
+Always select `main` in the GitHub **Use workflow from** branch selector
+when running **01 Prepare selected release**. Select the release channel in
+the separate **Channel** input. The workflow uses this input to choose the
+component and Platform source branches; choosing `develop` in the GitHub
+branch selector skips release orchestration.
 
 Alpha and beta are separate channels, not steps that automatically promote a
 prerelease into stable. A stable request selects stable source versions and
@@ -252,8 +258,8 @@ and prerelease version sequences. Neither workflow deploys stable Pages.
 ## Step 1: Prepare and review source releases
 
 1. Start **01 Prepare selected release** using the chosen inputs.
-2. Open the coordinator job summary. Record the request run ID, the selected
-   components, and the links to their preparation runs. The coordinator does
+2. Open the release orchestration job summary. Record the request run ID, the selected
+   components, and the links to their preparation runs. The release orchestration workflow does
    not wait indefinitely for the downstream dependency approval.
 3. Check each selected source preparation. Confirm the channel, version, exact
    source commit, and artifact ID and checksum match the selection. Unchanged
@@ -279,7 +285,7 @@ Do not publish a component draft manually to turn a failed preparation green.
 
 ## Step 2: Review and approve dependencies
 
-For a new feed, the coordinator dispatches
+For a new feed, the release orchestration workflow dispatches
 [Prepare candidate APK feed](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/prepare-release.yml).
 Open the linked run and find the resolved dependency map in its job summary.
 APK generation waits for the separate `release-dependencies` environment.
@@ -306,7 +312,7 @@ After approval, CI re-verifies the exact selected inputs and approved plan,
 builds only affected APKs, reuses matching APKs, checks installation and
 applicable upgrades, then signs and verifies the complete feed. The resulting
 candidate contains `apk-feed.tar.gz` and its checksum. If the verified feed
-is unchanged, the coordinator can skip this step and proceed to firmware
+is unchanged, the release orchestration workflow can skip this step and proceed to firmware
 integration; no new dependency approval is needed.
 
 ### Correct a rejected dependency plan
@@ -322,7 +328,7 @@ prepared source artifacts and displays the revised map for fresh approval.
 See the [dependency review guide](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/approved-candidate-feed.md#correct-a-dependency-plan).
 
 > [!IMPORTANT]
-> The automatic coordinated handoff also requires an exact native coordinator
+> The automatic coordinated handoff also requires an exact native release orchestration
 > dispatch receipt. A manually dispatched Feed run with edited override inputs
 > does not match that receipt. Treat this as a diagnostic path, not a supported
 > way to complete an active coordinated release. To complete a corrected
@@ -338,7 +344,7 @@ correction.
 
 After the signed feed succeeds, Package Feed automatically hands off the exact
 candidate. The distribution verifies source and feed checksums and opens an
-integration PR to `develop`. For a firmware-only request, the coordinator
+integration PR to `develop`. For a firmware-only request, the release orchestration workflow
 proposes the unchanged feed directly.
 
 Review the PR and its checks:
@@ -474,7 +480,7 @@ recovery inputs.
 
 | Symptom | Action |
 | --- | --- |
-| Preparation fails or times out | Open the linked failed source run, correct the cause, and rerun failed jobs using the original inputs. Resume the original coordinator; it retains its selection and dispatch receipts. |
+| Preparation fails or times out | Open the linked failed source run, correct the cause, and rerun failed jobs using the original inputs. Resume the original release orchestration run; it retains its selection and dispatch receipts. |
 | A workflow dispatch reports 404 or an ambiguous response | Check whether GitHub accepted the target run; search for the exact recorded run ID or receipt. Do not dispatch a duplicate request blindly. |
 | Preparation is green but nothing is published | Inspect its summary; the next stage may be dependency approval, an integration PR, a firmware-only proposal, or a legitimate no-op. |
 | Dependencies are rejected | Follow [Correct a rejected dependency plan](#correct-a-rejected-dependency-plan). Do not approve incompatible rows to unblock release. |
