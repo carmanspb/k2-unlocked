@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 8d02b76c3a66d3568a614f14548a88a844763dc8
+          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
           path: .release-tools
           persist-credentials: false
       - name: Restore the same request baseline on retry
@@ -147,9 +147,7 @@ jobs:
         if: steps.restore.outputs.restored != 'true'
         with:
           name: release-request-baseline
-          path: |
-            baseline/baseline.json
-            baseline/apk-feed.tar.gz
+          path: baseline/
           if-no-files-found: error
   # Keep secret-consuming jobs in the repository that owns the protected
   # release-orchestration environment. Shared Feed scripts remain pinned.
@@ -167,7 +165,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 8d02b76c3a66d3568a614f14548a88a844763dc8
+          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
           persist-credentials: false
       - name: Validate the selected preparations and find previous checkpoints
         id: selection
@@ -242,7 +240,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 8d02b76c3a66d3568a614f14548a88a844763dc8
+          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -336,7 +334,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 8d02b76c3a66d3568a614f14548a88a844763dc8
+          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -451,7 +449,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 8d02b76c3a66d3568a614f14548a88a844763dc8
+          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -529,7 +527,7 @@ jobs:
           permission-actions: write
       - name: Start or resume the exact selected preparation
         id: dispatch
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@8d02b76c3a66d3568a614f14548a88a844763dc8
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@449dcd1a097a2f21607aabb239e47e1b2b5105c5
         with:
           repository: ${{ steps.target.outputs.repository }}
           workflow: ${{ steps.target.outputs.workflow }}

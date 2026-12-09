@@ -181,6 +181,20 @@ def prepared(repository, receipt, project, folder, transport):
         return {'source': source, 'packages': packages, 'requires': metadata['requires'], 'release_required': required}
 
 
+def bootstrap_selection(plan, components, platform, tags, *, next_tag):
+    require(plan['channel'] == 'alpha' and plan['platform'] and set(plan['components']) == set(components),
+            'An empty registry requires an alpha request selecting Platform and every component')
+    require(platform is not None and platform['release_required'], 'Initial Platform preparation is required')
+    version = platform['version']
+    return {'schema_version': 1, 'channel': plan['channel'],
+            'platform': {'version': version, 'source': platform['source']},
+            'components': {name: components[name]['prepared']['source'] for name in sorted(components)},
+            'history': {}, 'new_feed': True,
+            'orchestration': {'request_id': plan['request_id'], 'workflow_commit': plan['workflow_commit'],
+                              'full_firmware': plan['full_firmware'], 'feed_release_tag': next_tag(version, tags),
+                              'release_projects': plan['components'], 'release_platform': True}}
+
+
 def select(plan, manifest, baseline_platform, components, prepared_platform, prior_firmware, checkout, previous, tags, *, version_to_apk, next_tag):
     result = {'schema_version': 1, 'channel': plan['channel'], 'platform': copy.deepcopy(baseline_platform),
               'components': baseline_components(manifest, components), 'previous_feed': previous,
@@ -266,7 +280,19 @@ def initialize(options, projects, checkout, output, stable_checkout):
     plan = make_plan(options, projects, int(os.environ['GITHUB_RUN_ID']), os.environ['GITHUB_SHA'])
     registry, candidate = baseline_configuration(plan['channel'], checkout, stable_checkout)
     development = apk_feed.load_registry(checkout / 'config/apk-feeds.json')
-    require(registry['channels'], 'Configure an approved Platform feed before preparing releases')
+    if not registry['channels']:
+        stable = apk_feed.load_registry(stable_checkout / 'config/apk-feeds.json')
+        require(not development['channels'] and not stable['channels'] and candidate is None
+                and not (stable_checkout / 'config/release-candidate.json').exists(),
+                'Initial release requires empty reviewed registries and no existing candidate')
+        require(plan['channel'] == 'alpha' and plan['platform'] and set(plan['components']) == set(projects),
+                'An empty registry requires an alpha request selecting Platform and every component')
+        output.mkdir(parents=True)
+        baseline = {'plan': plan, 'manifest': None, 'platform': None, 'previous_feed': None,
+                    'active_major': None, 'prior_firmware': None}
+        acquire_request(plan)
+        (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
+        return
     # Older major channels stay archived at their last compatible package versions.
     major = max(registry['channels'], key=int)
     previous = baseline_previous(registry, candidate, major)
@@ -303,6 +329,8 @@ def collect(baseline, receipts, projects, checkout, tags):
         if plan['platform']:
             repository = f'carmanspb/{PLATFORM}'
             platform = prepared(repository, receipts[repository], {'repository': repository}, Path(directory) / PLATFORM, candidate_sources)
+        if manifest is None:
+            return bootstrap_selection(plan, projects, platform, tags, next_tag=next_feed_tag)
         result = select(plan, manifest, baseline['platform'], projects, platform,
                         baseline['prior_firmware'], checkout, baseline['previous_feed'], tags,
                         version_to_apk=apk_version, next_tag=next_feed_tag)
