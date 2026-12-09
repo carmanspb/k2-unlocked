@@ -109,32 +109,32 @@ The same workflow applies to all release channels.
 
 ```mermaid
 flowchart LR
-    A["K2 Unlocked · main<br/>01 Prepare selected release"]
-    B["Components / Platform<br/>Prepare sources<br/>Stable: main<br/>Alpha / beta: develop"]
-    V["Changed application components<br/>Create draft releases with notes"]
-    C["Component repositories → Releases<br/>Review and edit draft notes before merge"]
-    D{"APK changes?"}
-    E["Package Feed → Actions<br/>Prepare candidate APK feed"]
-    F["Package Feed → same run<br/>Approve dependencies"]
-    G["Package Feed<br/>Build and sign APKs"]
-    P["K2 Unlocked<br/>Open integration PR"]
-    H["K2 Unlocked → PRs<br/>Review and merge into develop"]
-    I["K2 Unlocked<br/>02 Assemble and validate"]
+    A["K2 Unlocked → Actions (main)<br/>Run: 01 Prepare selected release"]
+    B["Selected component repositories / Platform<br/>Build or reuse release assets<br/>Stable: main · Alpha / beta: develop"]
+    V["Changed application repositories<br/>Automatically create draft releases with notes"]
+    C["Component repositories → Releases<br/>You have time to review and edit draft release notes before merging"]
+    D{"APK repository changes?"}
+    E["Package Feed → Actions<br/>Automatically trigger: Prepare candidate APK feed"]
+    F["Package Feed → same Actions run<br/>Manually approve dependencies to proceed"]
+    G["Package Feed → same Actions run<br/>Build and sign APK repository"]
+    P["K2 Unlocked → Pull requests<br/>Automatically open integration PR<br/>Update APK repository and release candidate"]
+    H["K2 Unlocked → Pull requests<br/>Review and merge integration PR into develop"]
+    I["K2 Unlocked → Actions<br/>Automatically starts on merge:<br/>02 Assemble selected firmware candidate"]
     J{"Channel?"}
-    Q["K2 Unlocked<br/>Open promotion PR"]
-    K["K2 Unlocked → PRs<br/>Review and merge develop → main"]
-    L["K2 Unlocked<br/>03 Publish stable releases"]
-    M["K2 Unlocked<br/>03 Finalize alpha / beta drafts"]
-    N["K2 Unlocked<br/>04 Deploy GitHub Pages"]
-    O["Package Feed<br/>04 Deploy testing APK feeds"]
-    X["No release needed"]
+    Q["K2 Unlocked → Pull requests<br/>Automatically open develop-to-main PR"]
+    K["K2 Unlocked → Pull requests<br/>Review and merge promotion PR into main"]
+    L["K2 Unlocked → Actions<br/>Automatically starts: 03 Finalize approved release<br/>Publish stable releases"]
+    M["K2 Unlocked → Actions<br/>Automatically starts: 03 Finalize approved release<br/>Finalize alpha / beta drafts"]
+    N["K2 Unlocked → Actions<br/>Manually run: 04 Deploy GitHub Pages<br/>Deploy stable APK repository"]
+    O["Package Feed → Actions<br/>Manually run: 04 Deploy testing APK feeds<br/>Deploy alpha / beta APK repositories"]
+    X["No release needed<br/>Workflow finishes"]
 
     A --> B --> V --> D
     V -.-> C -.-> H
-    D -->|Yes · auto-dispatch| E --> F --> G --> P --> H
+    D -->|Yes| E --> F --> G --> P --> H
     D -->|Firmware only| P
     D -->|Nothing changed| X
-    H -->|Auto-start on merge| I --> J
+    H --> I --> J
     J -->|Stable| Q --> K --> L --> N
     J -->|Alpha / beta| M --> O
 
