@@ -39,12 +39,24 @@ class OwnerSetup(unittest.TestCase):
         self.assertEqual(SETUP['DEFAULT_DIRECTORY'], Path('/mnt/UDISK/k2-unlocked/installation/package'))
         with tempfile.TemporaryDirectory() as folder:
             destination = Path(folder) / 'data' / 'firmware'
+            selected = []
             with patch.dict(SETUP['main'].__globals__, DEFAULT_DIRECTORY=destination), \
                     patch('sys.argv', ['setup.py']), patch('os.geteuid', return_value=0), \
-                    patch('os.umask'), patch.dict(SETUP['main'].__globals__, prepare=lambda path: self.assertEqual(path, destination)):
+                    patch('os.umask'), patch.dict(SETUP['main'].__globals__, prepare=lambda path, tag: selected.append((path, tag))):
                 SETUP['main']()
+            self.assertEqual(selected, [(destination, None)])
             self.assertEqual(destination.parent.stat().st_mode & 0o777, 0o700)
             self.assertFalse(destination.exists())
+
+    def test_release_option_passes_exact_tag_to_setup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'firmware'
+            selected = []
+            with patch('sys.argv', ['setup.py', '--directory', str(destination), '--release', 'v0.1.0-alpha.1']), \
+                    patch('os.geteuid', return_value=0), \
+                    patch.dict(SETUP['main'].__globals__, prepare=lambda path, tag: selected.append((path, tag))):
+                SETUP['main']()
+            self.assertEqual(selected, [(destination, 'v0.1.0-alpha.1')])
 
     def test_only_public_stable_releases_are_accepted(self):
         self.assertEqual(SETUP['stable_assets'](self.release())[0], 'v1.2.3')
@@ -56,6 +68,56 @@ class OwnerSetup(unittest.TestCase):
         release['assets'][0]['browser_download_url'] = 'https://example.org/firmware.zip'
         with self.assertRaises(ValueError):
             SETUP['stable_assets'](release)
+
+    def test_exact_published_prerelease_uses_matching_assets(self):
+        tag = 'v0.1.0-alpha.1'
+        names = ['k2-unlocked-' + tag + '.zip', 'k2-unlocked-' + tag + '.zip.sha256']
+        release = self.release(tag_name=tag, prerelease=True, assets=[
+            dict(name=name, browser_download_url='https://github.com/carmanspb/k2-unlocked/releases/download/' + tag + '/' + name)
+            for name in names])
+        self.assertEqual(SETUP['stable_assets'](release, tag)[0], tag)
+        with self.assertRaisesRegex(ValueError, 'requested tag'):
+            SETUP['stable_assets'](release, 'v0.1.0-alpha.2')
+        with self.assertRaisesRegex(ValueError, 'requested tag'):
+            SETUP['stable_assets'](dict(release, draft=True), tag)
+        with self.assertRaisesRegex(ValueError, 'expected firmware'):
+            SETUP['stable_assets'](dict(release, assets=[]), tag)
+
+    def test_exact_release_downloads_by_tag_and_verifies_archive(self):
+        tag = 'v0.1.0-alpha.1'
+        name = 'k2-unlocked-' + tag + '.zip'
+        archive = self.archive()
+        release = self.release(tag_name=tag, prerelease=True, assets=[
+            dict(name=filename, browser_download_url='https://github.com/carmanspb/k2-unlocked/releases/download/' + tag + '/' + filename)
+            for filename in (name, name + '.sha256')])
+        seen = []
+
+        def fetch(url, target, limit):
+            seen.append(url)
+            if url == SETUP['RELEASES'] + tag:
+                data = json.dumps(release).encode()
+            elif url.endswith('.sha256'):
+                data = (hashlib.sha256(archive).hexdigest() + '  ' + name + '\n').encode()
+            else:
+                data = archive
+            target.write_bytes(data)
+            return hashlib.sha256(data).hexdigest()
+
+        with tempfile.TemporaryDirectory() as folder:
+            destination = Path(folder) / 'firmware'
+            with patch.dict(SETUP['prepare'].__globals__, fetch=fetch):
+                SETUP['prepare'](destination, tag)
+            self.assertEqual(seen, [SETUP['RELEASES'] + tag,
+                                    'https://github.com/carmanspb/k2-unlocked/releases/download/' + tag + '/' + name,
+                                    'https://github.com/carmanspb/k2-unlocked/releases/download/' + tag + '/' + name + '.sha256'])
+            self.assertEqual(set(p.name for p in destination.iterdir()), SETUP['REQUIRED'] | {'licenses'})
+
+    def test_missing_exact_release_leaves_no_download_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict(SETUP['prepare'].__globals__, fetch=lambda *_: (_ for _ in ()).throw(HTTPError('', 404, '', {}, None))):
+                with self.assertRaisesRegex(ValueError, 'Published firmware release v0.1.0-alpha.1 was not found'):
+                    SETUP['prepare'](Path(folder) / 'firmware', 'v0.1.0-alpha.1')
+            self.assertEqual(list(Path(folder).iterdir()), [])
 
     def test_download_is_verified_and_unpacked_privately(self):
         archive = self.archive()
