@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and unpack the latest public stable K2 Unlocked firmware."""
+"""Download and unpack verified K2 Unlocked firmware."""
 import argparse
 import hashlib
 import fcntl
@@ -17,6 +17,7 @@ import zipfile
 
 REPOSITORY = 'carmanspb/k2-unlocked'
 LATEST = 'https://api.github.com/repos/' + REPOSITORY + '/releases/latest'
+RELEASES = 'https://api.github.com/repos/' + REPOSITORY + '/releases/tags/'
 DEFAULT_DIRECTORY = Path('/mnt/UDISK/k2-unlocked/installation/package')
 MAX_BYTES = 512 * 1024 * 1024
 REQUIRED = {'boot.img', 'rootfs.ext4', 'manifest.json', 'k2-install.py', 'k2-switch.py', 'k2-cleanup.py', 'README.md'}
@@ -45,10 +46,13 @@ def fetch(url, target, limit):
     return digest.hexdigest()
 
 
-def stable_assets(release):
+def stable_assets(release, requested_tag=None):
     tag = release.get('tag_name', '')
-    require(release.get('draft') is False and release.get('prerelease') is False
-            and re.fullmatch(r'v\d+\.\d+\.\d+', tag), 'A public stable firmware release is required.')
+    require(release.get('draft') is False and
+            (tag == requested_tag if requested_tag else
+             release.get('prerelease') is False and re.fullmatch(r'v\d+\.\d+\.\d+', tag)),
+            'A published release with the requested tag is required.' if requested_tag else
+            'A public stable firmware release is required.')
     name = 'k2-unlocked-' + tag + '.zip'
     assets = release.get('assets', [])
     selected = []
@@ -108,7 +112,7 @@ def unpack(archive, destination):
                 'This is not a full K2 Unlocked firmware package.')
 
 
-def prepare(destination):
+def prepare(destination, release_tag=None):
     require(not os.path.lexists(destination), 'The firmware folder already exists. Keep it and use a new empty destination.')
     parent = destination.parent.resolve(strict=True)
     require(parent.is_dir(), 'The download destination must have an existing parent folder.')
@@ -127,14 +131,17 @@ def prepare(destination):
         finally:
             os.close(descriptor)
         metadata = scratch / 'release.json'
+        release_url = RELEASES + release_tag if release_tag else LATEST
         try:
-            fetch(LATEST, metadata, 1024 * 1024)
+            fetch(release_url, metadata, 1024 * 1024)
         except HTTPError as error:
             if error.code == 404:
                 error.close()
-                raise ValueError('No public stable firmware is available. Drafts and prereleases are not selected.') from error
+                message = (f'Published firmware release {release_tag} was not found.' if release_tag else
+                           'No public stable firmware is available. Drafts and prereleases are not selected.')
+                raise ValueError(message) from error
             raise
-        tag, name, urls = stable_assets(json.loads(metadata.read_text()))
+        tag, name, urls = stable_assets(json.loads(metadata.read_text()), release_tag)
         print('Downloading K2 Unlocked ' + tag + '...', flush=True)
         archive, checksum = scratch / name, scratch / (name + '.sha256')
         digest = fetch(urls[0], archive, MAX_BYTES)
@@ -150,8 +157,12 @@ def prepare(destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=None)
+    parser.add_argument('--release', help='Exact published firmware release tag, including prereleases')
     args = parser.parse_args()
     try:
+        if args.release is not None:
+            require(re.fullmatch(r'v\d+\.\d+\.\d+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?', args.release),
+                    'Use a full release tag such as v0.1.0-alpha.1.')
         require(os.geteuid() == 0, 'Run setup from a root SSH session on the printer.')
         os.umask(0o077)
         destination = args.directory
@@ -161,7 +172,7 @@ def main():
         descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            prepare(destination)
+            prepare(destination, args.release)
         finally:
             os.close(descriptor)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
