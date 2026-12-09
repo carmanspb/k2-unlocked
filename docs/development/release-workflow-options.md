@@ -14,24 +14,28 @@ source identity, and checksum checks apply to manual dispatches as well.
 ### 01 Prepare selected release
 
 Run [01 Prepare selected release](https://github.com/carmanspb/k2-unlocked/actions/workflows/prepare-selected-release.yml)
-on `main`. The [release orchestration input table](release-orchestration.md#select-a-release)
-lists every input, its default, and its effect:
+on `main`. Choose the channel and the following inputs.
 
-- `channel`
-- `full-firmware`
-- `release-all-components`
-- `platform`
-- `approved-platform-major`
-- `force-rebuild`
-- `camera`
-- `config`
-- `creality-bridge`
-- `fluidd`
-- `klipper`
-- `mainsail`
-- `moonraker`
-- `platform-services`
-- `touchscreen`
+| Input | Default | When to change it |
+| --- | --- | --- |
+| `channel` | `alpha` | Choose `alpha`, `beta`, or `stable`. |
+| `full-firmware` | Off | Enable to assemble an installable distribution ZIP in addition to package updates. |
+| `release-all-components` | Off | Enable to check all application components for changes. This does not select Platform. |
+| `platform` | Off | Enable to prepare Platform, including kernel and Compatibility Check as needed. |
+| `approved-platform-major` | Empty | Enter an exact owner-approved major, such as `2.0.0`, only with Platform selected. |
+| `force-rebuild` | Off | Bypass selected source build reuse for diagnostics. It does not force a version bump or a new release. |
+| `camera` | Off | Check Camera. |
+| `config` | Off | Check printer configurations. |
+| `creality-bridge` | Off | Check Creality Bridge. |
+| `fluidd` | Off | Check Fluidd. |
+| `klipper` | Off | Check Klipper. |
+| `mainsail` | Off | Check Mainsail. |
+| `moonraker` | Off | Check Moonraker. |
+| `platform-services` | Off | Check Platform Services and its individual services. |
+| `touchscreen` | Off | Check Touchscreen. |
+
+Select at least one component, Platform, or full firmware. All components
+includes the individual application checkboxes, but does not include Platform.
 
 For example, to check Fluidd and Config on the beta channel after the beta
 feed has been bootstrapped, use the following dispatch from a checkout with

@@ -6,7 +6,7 @@ integration and publication steps. It does not qualify installation on a printer
 
 ## Before you begin
 
-Complete the setup in [Prepare a coordinated release](release-orchestration.md).
+Complete [Set up the release pipeline](release-setup.md) before testing.
 Confirm the shared helpers, source producers, distribution proposal/assembly,
 and finalizer workflows have reached their intended protected branches. Apply
 protection checks only after those workflows are available.
@@ -131,7 +131,7 @@ shared artifacts. A fallback must use the exact selected tag/source/hash; it
 must not silently rebuild or choose the latest release.
 
 Cancel a test request through the owner procedure in
-[Resume interrupted preparation](release-orchestration.md#resume-interrupted-preparation).
+[Troubleshoot a release](release-orchestration.md#troubleshoot-a-release).
 Confirm a later retry does not reopen a cancelled candidate integration PR.
 
 ## Record results

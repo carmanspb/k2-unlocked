@@ -1,9 +1,10 @@
 # K2 Unlocked release pipeline
 
 This guide describes release preparation across K2 Unlocked, Platform,
-Platform Services, applications, and Package Feed. Use the component
-preparation workflows for individual releases or the release orchestration workflow for a
-combined release.
+Platform Services, applications, and Package Feed. Use the
+[release orchestration workflow](release-orchestration.md) for both individual
+and combined releases. Component preparation workflows are for source
+preparation or troubleshooting.
 
 **Rollout status:** the coordinated firmware workflow and component
 migrations are deployed separately. Use only the preparation and finalization
@@ -162,7 +163,7 @@ staged root filesystem.
 
 **Manual publication:** run **04 Deploy GitHub Pages** on distribution `main`
 for stable, or **04 Deploy testing APK feeds** on Package Feed `main` for alpha
-and beta. See [deploy and verify the correct feed](release-orchestration.md#step-6-deploy-and-verify-the-correct-apk-feed). Update only the newest Platform major channel; keep the older
+and beta. See [deploy and verify the correct feed](release-orchestration.md#step-6-deploy-and-verify-the-correct-apk-repository). Update only the newest Platform major channel; keep the older
 major feeds available without adding new component versions to them.
 
 Do not replace published APK versions, commit private signing keys, or package

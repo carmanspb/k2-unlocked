@@ -23,12 +23,8 @@ A reused signed Feed is not published again. Component-only requests do not
 allocate or publish a distribution version. Existing releases and older major
 version feeds remain available. This workflow does not deploy Pages.
 
-The full firmware release attaches the installable ZIP, its SHA-256 checksum,
-the assembly inputs, the release identity, and the signed APK feed manifest.
-The component and Platform build files remain in their own releases.
 Validation receipts and the reviewed candidate selection remain in the verified
-assembly artifact; release notes appear in the GitHub release description.
-
+assembly artifact.
 
 The `release/candidate-ready` status verifies an existing successful assembly
 against the exact candidate bytes before stable promotion. It permits only
@@ -36,27 +32,37 @@ root Markdown, `docs/`, and `.agents/` changes after assembly. Runtime Markdown,
 packaging, assets, and unknown code changes require a new assembly. Promotions
 without an active coordinated request can still proceed through normal checks.
 
+## Release assets
+
+A full K2 Unlocked firmware release, for example `v1.2.0`, attaches:
+
+- `k2-unlocked-v1.2.0.zip`
+- `k2-unlocked-v1.2.0.zip.sha256`
+- `apk-feed-manifest.json`
+- `assembly-inputs.json`
+- `release-identity.json`
+
+The Platform release includes its Compatibility Check and reusable build assets:
+
+- `rootfs.tar`
+- `kernel-bundle.tar`
+- `platform-tools.tar`
+- `diagnostic-userspace.tar.gz`
+- `distribution-assets.json`
+- `kernel-test.py`
+- `kernel-test.zip`
+- `kernel-test.zip.sha256`
+
+Package Feed attaches `apk-feed.tar.gz`, `apk-feed.tar.gz.sha256`, and
+`apk-feed-manifest.json`. GitHub provides source archives for published tags.
+Release notes remain in the GitHub release description.
+
 ## Credentials and deployment
 
-Configure the `release-orchestration` environment in the distribution and shared
-Feed repositories after the workflows reach protected `main`. Allow only `main`
-for this environment, with no required reviewers so routine finalization can run
-automatically. Store `K2_RELEASE_APP_PRIVATE_KEY` as an environment secret and
-`K2_RELEASE_APP_ID` as a repository variable.
-
-The App installation needs Actions read, Contents write, and Pull requests read
-in participating repositories. Root promotion additionally needs Actions write
-and Pull requests write. Feed dependency approval also needs Environments read.
-Pull requests write also covers the promotion PR label. Each job mints tokens
-only for the repositories and permissions its phase needs. A key stored as a repository-wide
-secret would also be available to feature-branch dispatch workflows; use the
-environment secret.
-
-Add `release/candidate-ready` to the main protection template only after the
-readiness workflow and finalizer are present on protected `main`. Preserve
-owner-only merges, merge commits, and the same-repository `develop` promotion
-check. Do not require an up-to-date branch: an approved promotion must preserve
-the complete `develop` tree without reverse history merges.
+For one-time administrator settings, see
+[Set up the release pipeline](release-setup.md). For the separate manual
+Pages deployment after publication, see
+[Deploy the APK repository](release-orchestration.md#step-6-deploy-and-verify-the-correct-apk-repository).
 
 ## Checkpoints and recovery
 

@@ -24,7 +24,8 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
-- [Run the release pipeline](development/release-orchestration.md): full and partial alpha, beta, and stable releases, approvals, asset reuse, deployment, and recovery.
+- [Release K2 Unlocked](development/release-orchestration.md): everyday full and partial releases, approvals, deployment, and recovery.
+- [Set up the release pipeline](development/release-setup.md): one-time administrator configuration of repositories, credentials, version baselines, signing, and Pages.
 - [Release workflow inputs and controls](development/release-workflow-options.md): every release-related dispatch and reusable workflow option.
 - [Validate coordinated releases](development/release-test-run.md): controlled test preparation and owner execution checklist.
 - [Coordinated release finalization](development/release-finalization.md): stable approval, prepared publication, and exact retries.
