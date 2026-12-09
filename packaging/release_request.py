@@ -37,7 +37,13 @@ def api(repository, endpoint, payload=None, *, root=False):
                                               text=True, env=env))
 
 
+def normalize_options(options):
+    # GitHub omits empty optional string inputs from the workflow inputs context.
+    return {'approved-platform-major': '', **options}
+
+
 def make_plan(options, projects, run_id, workflow_commit):
+    options = normalize_options(options)
     booleans = {'release-all-components', 'platform', 'full-firmware', 'force-rebuild', *OPTIONS}
     require(set(options) == booleans | {'channel', 'approved-platform-major'}, 'Unknown or missing release options')
     require(all(type(options[key]) is bool for key in booleans), 'Use explicit release selection checkboxes')
@@ -354,7 +360,8 @@ def main():
         from release_candidate_identity import request_active, request_reference
         baseline = json.loads((args.baseline / 'baseline.json').read_text())
         plan = baseline['plan']
-        require(plan['options'] == json.loads(args.options.read_text()) and plan['request_id'] == int(os.environ['GITHUB_RUN_ID'])
+        require(plan['options'] == normalize_options(json.loads(args.options.read_text()))
+                and plan['request_id'] == int(os.environ['GITHUB_RUN_ID'])
                 and plan['workflow_commit'] == os.environ['GITHUB_SHA'], 'Restored request differs from its original selection')
         outputs({'plan': plan, 'active': request_active({'orchestration': plan},
                  lambda run_id: request_reference(REPOSITORY, run_id))})
