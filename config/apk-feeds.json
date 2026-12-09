@@ -1,7 +1,36 @@
 {
   "channels": {},
   "prerelease_channels": {
-    "alpha": {},
+    "alpha": {
+      "0": {
+        "platform": {
+          "source": {
+            "artifact_id": 16336149185,
+            "branch": "develop",
+            "repository": "carmanspb/k2-unlocked-platform",
+            "run_attempt": 1,
+            "run_id": 48407186848,
+            "sha256": "d26fcd2f7c6168b9ed74ed910e67f86bf6160a56868c247d2a4fb352ed9ff60b",
+            "source_commit": "d3b8e223e629c7f1606f1adaaee4d449505c2067",
+            "workflow": ".github/workflows/prepare-release.yml",
+            "workflow_commit": "d3b8e223e629c7f1606f1adaaee4d449505c2067"
+          },
+          "version": "0.1.0-alpha.1"
+        },
+        "release_tag": "platform-0.1.0-alpha.1-feed-1",
+        "sha256": "178be4771ce878c1ab2d1d837a1b6d6a6919407a9bfb6765e74c67a34d1b8778",
+        "source": {
+          "artifact_id": 16337736556,
+          "branch": "main",
+          "repository": "carmanspb/k2-unlocked-package-feed",
+          "run_attempt": 1,
+          "run_id": 48408003147,
+          "sha256": "8ed906973306064c916d76b37a51cdec7e8b55b679e4bea902e1d787a89a6112",
+          "source_commit": "eb9b7a06f46a66ee53d1b6ac906ceef44fe480f0",
+          "workflow": ".github/workflows/prepare-release.yml"
+        }
+      }
+    },
     "beta": {}
   },
   "schema_version": 1,
