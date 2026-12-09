@@ -111,7 +111,8 @@ The same workflow applies to all release channels.
 flowchart LR
     A["K2 Unlocked · main<br/>01 Prepare selected release"]
     B["Components / Platform<br/>Prepare sources<br/>Stable: main<br/>Alpha / beta: develop"]
-    C["Component repositories → Releases<br/>Review draft notes"]
+    V["Changed application components<br/>Create draft releases with notes"]
+    C["Component repositories → Releases<br/>Review and edit draft notes before merge"]
     D{"APK changes?"}
     E["Package Feed → Actions<br/>Prepare candidate APK feed"]
     F["Package Feed → same run<br/>Approve dependencies"]
@@ -128,8 +129,8 @@ flowchart LR
     O["Package Feed<br/>04 Deploy testing APK feeds"]
     X["No release needed"]
 
-    A --> B --> D
-    B -.-> C -.-> H
+    A --> B --> V --> D
+    V -.-> C -.-> H
     D -->|Yes · auto-dispatch| E --> F --> G --> P --> H
     D -->|Firmware only| P
     D -->|Nothing changed| X
@@ -143,10 +144,12 @@ flowchart LR
     class B,J,L,M channel
 ```
 
-While component preparation and APK processing continue automatically, review
-release notes in each changed component repository's **Releases** page. This
-is a parallel activity, not an approval gate. Finish the review before merging
-the integration PR. Dependency approval is separate: the dispatched workflow
+After source preparation, changed application components automatically create
+draft releases with assets and release notes. Review and edit these in each
+component repository's **Releases** page while APK preparation continues.
+This is a parallel activity, not an approval gate. Finish your edits before
+reviewing and merging the integration PR into `develop`. Platform creates its
+release later, during finalization. Dependency approval is separate: the dispatched workflow
 in **Package Feed** pauses until you approve its dependency map.
 
 For stable, assembly on `develop` is the validation step before you approve
