@@ -105,6 +105,7 @@ The same workflow applies to all release channels.
 - **Blue border:** an action you perform.
 - **Orange dashed border:** a step that differs by release channel.
 - **Default border:** an automatic step.
+- **Dotted arrow:** parallel activity; the pipeline does not wait for it.
 
 ```mermaid
 flowchart LR
@@ -127,7 +128,8 @@ flowchart LR
     O["Package Feed<br/>04 Deploy testing APK feeds"]
     X["No release needed"]
 
-    A --> B --> C --> D
+    A --> B --> D
+    B -.-> C -.-> I
     D -->|Yes · auto-dispatch| E --> F --> G --> P --> H
     D -->|Firmware only| P
     D -->|Nothing changed| X
@@ -141,10 +143,11 @@ flowchart LR
     class B,J,L,M channel
 ```
 
-After starting the release in **K2 Unlocked**, review release notes in each
-changed component repository's **Releases** page. Next, open the separately
-dispatched workflow in **Package Feed** to review and approve APK dependencies.
-These are two different review locations.
+While component preparation and APK processing continue automatically, review
+release notes in each changed component repository's **Releases** page. This
+is a parallel activity, not an approval gate. Finish the review before merging
+the integration PR. Dependency approval is separate: the dispatched workflow
+in **Package Feed** pauses until you approve its dependency map.
 
 For stable, assembly on `develop` is the validation step before you approve
 the promotion to `main`. The finalizer publishes the verified release after
@@ -171,7 +174,9 @@ description. Rearrange features, improvements and bug fixes, and add any
 required upgrade instructions. Edit the description directly in GitHub.
 Do not publish the draft yourself.
 
-Review these notes before approving the dependencies in Step 2.
+Review these notes while preparation and dependency planning continue. The
+pipeline does not wait for release notes review; finish editing before merging
+the integration PR.
 See [Review release notes](release-notes.md) for examples. Platform's
 release is created during finalization, not during preparation.
 
