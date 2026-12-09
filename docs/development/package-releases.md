@@ -44,7 +44,28 @@ The first feed using these manifests must include the scoped application
 settings and data layout versions from Platform Services. Existing APK-owned
 default paths remain unchanged.
 
-## Component release
+## Declare package dependencies
+
+Use `Requires:` in a merged PR description for runtime/version compatibility
+between installable packages, for example:
+
+```text
+Requires: k2-unlocked-touchscreen -> k2-unlocked-platform-services/k2-system#456
+```
+
+Name the affected service on either side of a Platform Services dependency.
+The aggregate repository is not an installable service package. Package Feed's
+collector rescans the declarations before the consolidated dependency review.
+
+Record shared Actions, workflow rollout, and repository setup as ordinary
+`Deployment prerequisite:` links. They must not become runtime APK requirements;
+Package Feed itself is build infrastructure rather than an installable provider.
+
+Use [Prepare a coordinated release](release-orchestration.md) for centralized
+preparation without per-component metadata PRs. The following metadata/publication
+procedures describe the legacy flow retained during rollout.
+
+## Legacy component release
 
 1. Dispatch **Prepare release metadata**, select the target version and
    optionally the previous stable tag. Review the generated metadata PR.
@@ -54,7 +75,7 @@ default paths remain unchanged.
    workflow builds the component payload and attaches the reviewed metadata
    and manifest. Prereleases remain drafts until the owner publishes them.
 
-## Distribution approval and publication
+## Legacy distribution approval and publication
 
 1. Dispatch Package Feed **Build Platform APK feed** for the selected
    Platform release. The workflow resolves the latest published component

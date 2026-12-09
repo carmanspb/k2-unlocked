@@ -1,0 +1,186 @@
+name: Assemble selected firmware candidate
+on:
+  push:
+    branches: [develop]
+    paths:
+      - config/release-candidate.json
+      - config/apk-feeds.json
+      - packaging/**
+      - assets/licenses/**
+      - .github/actions/assemble-firmware/**
+      - .github/workflows/assemble-candidate.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: firmware-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  version:
+    name: Select the version of the integrated firmware
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Draft version enumeration requires push-authorized visibility.
+      actions: read
+      pull-requests: read
+    outputs:
+      selected: ${{ steps.selection.outputs.selected }}
+      full-firmware: ${{ steps.selection.outputs.full-firmware }}
+      version: ${{ steps.channel.outputs.version }}
+      channel: ${{ steps.selection.outputs.channel }}
+      identity-artifact-id: ${{ steps.identity.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the reviewed release selection
+        id: selection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, 'packaging')
+          from prepare_candidate_inputs import candidate_version
+          from release_candidate_identity import request_active, request_reference
+          from pathlib import Path
+          path = Path('config/release-candidate.json')
+          if not path.exists():
+              print('No release candidate is selected.')
+              raise SystemExit(0)
+          data = json.loads(path.read_text())
+          candidate_version(data, required=False)
+          if not request_active(data, lambda run_id: request_reference(os.environ['GITHUB_REPOSITORY'], run_id)):
+              print('This release request is already complete or cancelled.')
+              raise SystemExit(0)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('selected=true\n')
+              output.write('full-firmware=' + str(data['full_firmware']).lower() + '\n')
+              output.write('channel=' + data['channel'] + '\n')
+          PY
+      - name: Detect the stable distribution baseline
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        id: baseline
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          tags = subprocess.check_output(['git', 'tag', '--merged', 'HEAD'], text=True).splitlines()
+          found = any(re.fullmatch(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', tag) for tag in tags)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('exists=' + str(found).lower() + '\n')
+          PY
+      - name: Calculate semantic version from the actual integration commit
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        id: semantic
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@5ffedccbe11d6d6bcc177b798470d4ae86b24701
+      - name: Select the distribution channel and sequence
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        id: channel
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@175a36694e9e85e8fb6189f12cc36568ceedf1cc
+        with:
+          channel: ${{ steps.selection.outputs.channel }}
+          base-version: ${{ steps.semantic.outputs.version }}
+          previous-version: ${{ steps.baseline.outputs.exists == 'true' && steps.semantic.outputs.previous-version || '' }}
+          initial-version: ${{ steps.baseline.outputs.exists != 'true' && vars.K2_INITIAL_VERSION || '' }}
+      - name: Record the actual release identity
+        if: steps.selection.outputs.selected == 'true'
+        env:
+          VERSION: ${{ steps.channel.outputs.version }}
+        run: |
+          mkdir candidate-identity
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          from release_candidate_identity import identity
+          candidate = Path('config/release-candidate.json')
+          record = identity(candidate, os.environ['GITHUB_SHA'], os.environ['VERSION'])
+          Path('candidate-identity/release-identity.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n')
+          PY
+      - name: Generate categorized distribution notes
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@296bc030e19919113b84bcf3ad1d2a4da8de47fd
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          version: v${{ steps.channel.outputs.version }}
+          source-sha: ${{ github.sha }}
+      - name: Retain distribution notes with the selected version
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        run: cp release-notes.md candidate-identity/distribution-notes.md
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: steps.selection.outputs.selected == 'true'
+        id: identity
+        with:
+          name: candidate-release-identity
+          path: candidate-identity
+          if-no-files-found: error
+  assemble:
+    name: Validate the selected feed and assemble requested firmware
+    needs: version
+    if: needs.version.outputs.selected == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: needs.version.outputs.selected == 'true'
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 386b89a0d1e6783a0ab4cb39691c19802212706b
+          path: .release-tools
+          persist-credentials: false
+      - name: Retrieve and verify the exact candidate artifacts
+        if: needs.version.outputs.selected == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: .release-tools/scripts
+        run: |
+          mkdir work-release
+          python3 -B packaging/prepare_candidate_inputs.py \
+            --candidate config/release-candidate.json --artifacts work-release/artifacts \
+            --output work-release/inputs.json
+      - name: Verify candidate APK installation
+        if: needs.version.outputs.selected == 'true' && needs.version.outputs.full-firmware != 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, 'packaging')
+          import apk_feed
+          apk_feed.install(Path('work-release/artifacts/rootfs.tar'),
+                           Path('work-release/artifacts/apk-feed.tar.gz'),
+                           Path('work-release/package-check.tar'), Path('work-release').resolve())
+          PY
+          mkdir release-assets
+      - name: Assemble and validate firmware
+        if: needs.version.outputs.full-firmware == 'true'
+        uses: ./.github/actions/assemble-firmware
+        with:
+          version: ${{ needs.version.outputs.version }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.version.outputs.identity-artifact-id }}
+          path: release-assets
+          merge-multiple: true
+      - name: Preserve assembly inputs and candidate provenance
+        if: needs.version.outputs.selected == 'true'
+        run: |
+          cp work-release/inputs.json release-assets/assembly-inputs.json
+          cp config/release-candidate.json release-assets/candidate-selection.json
+          if [[ -f work-release/validated.json ]]; then
+            cp work-release/validated.json release-assets/rootfs-validation.json
+            cp work-release/slot.json release-assets/slot-validation.json
+          fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: needs.version.outputs.selected == 'true'
+        with:
+          name: firmware-candidate
+          path: release-assets
+          if-no-files-found: error

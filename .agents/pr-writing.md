@@ -99,10 +99,11 @@ Follow the [privacy policy](../docs/development/documentation-privacy.md).
 
 ### Cross-project release dependencies
 
-When your change requires a change from another K2 Unlocked repository, add one
-`Requires:` line per required change under **Risks & Deployment Notes** in the
-consuming PR description. Use the exact repository names and the provider's PR
-number.
+Use `Requires:` for runtime or version compatibility dependencies between
+installable packages. Add one line per required change under **Risks & Deployment
+Notes** in the consuming PR description. Use the exact repository names and the
+provider's PR number. The dependency collector uses these declarations to build
+the APK dependency map.
 
 ```text
 Requires: k2-unlocked-moonraker -> k2-unlocked-klipper#123
@@ -115,8 +116,18 @@ with `repository/package`.
 Requires: k2-unlocked-touchscreen -> k2-unlocked-platform-services/k2-system#456
 ```
 
-Use these declarations for changes the consumer needs to work. Keep related
-PRs and optional integrations as ordinary links. Declare a requirement when
-your PR introduces it. Routine version bumps and unchanged dependencies need
-no new declaration. The planned component release workflow will generate
-dependency metadata from merged PR descriptions at release time.
+Name the consumer service as well when Platform Services consumes a dependency.
+Do not use its aggregate repository name as an installable package.
+
+For shared Actions, build tooling, workflow rollout, or repository setup, use
+ordinary deployment links instead:
+
+```markdown
+Deployment prerequisite: [Shared preparation workflow](https://github.com/carmanspb/k2-unlocked-package-feed/pull/47).
+```
+
+These links identify implementation prerequisites before a workflow runs; they
+are not APK dependencies. Keep optional integrations as ordinary links too.
+Declare a runtime requirement when your PR introduces it. Routine version bumps
+and unchanged dependencies need no new declaration. The collector generates
+current dependency metadata from the merged PR descriptions during preparation.
