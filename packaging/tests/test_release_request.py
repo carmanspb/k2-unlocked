@@ -295,6 +295,45 @@ class InitialBaselineTests(unittest.TestCase):
                 archive.addfile(member, io.BytesIO(payload))
         return bundle, value
 
+    def test_empty_registry_requires_complete_alpha_and_writes_metadata_only_checkpoint(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            registry = {'schema_version': 1, 'signing_key_sha256': coordinator.apk_feed.digest(coordinator.apk_feed.PUBLIC_KEY),
+                        'channels': {}}
+            for branch in ('main', 'develop'):
+                config = root / branch / 'config'
+                config.mkdir(parents=True)
+                (config / 'apk-feeds.json').write_text(json.dumps(registry))
+            read = unittest.mock.Mock()
+            with patch.dict(sys.modules, {'read_previous_feed': SimpleNamespace(read_previous=read)}), \
+                    patch.dict(coordinator.os.environ, {'GITHUB_RUN_ID': '123', 'GITHUB_SHA': 'a' * 40}), \
+                    patch.object(coordinator, 'acquire_request') as acquire:
+                for invalid in (options(fluidd=True), options(channel='stable', platform=True, **{'release-all-components': True})):
+                    with self.assertRaisesRegex(ValueError, 'empty registry'):
+                        coordinator.initialize(invalid, PROJECTS, root / 'develop', root / 'baseline', root / 'main')
+                acquire.assert_not_called()
+                coordinator.initialize(options(platform=True, **{'release-all-components': True}), PROJECTS,
+                                       root / 'develop', root / 'baseline', root / 'main')
+                acquire.assert_called_once()
+            read.assert_not_called()
+            saved = json.loads((root / 'baseline/baseline.json').read_text())
+            self.assertIsNone(saved['manifest'])
+            self.assertIsNone(saved['previous_feed'])
+            self.assertFalse((root / 'baseline/apk-feed.tar.gz').exists())
+
+    def test_initial_selection_has_no_previous_feed_and_includes_every_source(self):
+        plan = coordinator.make_plan(options(platform=True, **{'release-all-components': True}), PROJECTS, 123, 'a' * 40)
+        components = {name: {**project, 'prepared': {'source': {'repository': project['repository']}}}
+                      for name, project in PROJECTS.items()}
+        platform = {'version': '0.1.0-alpha.1', 'release_required': True, 'source': {'run_id': 321}}
+        result = coordinator.bootstrap_selection(plan, components, platform, [], next_tag=lambda version, tags: f'platform-{version}-feed-1')
+        self.assertNotIn('previous_feed', result)
+        self.assertTrue(result['new_feed'])
+        self.assertEqual(set(result['components']), set(PROJECTS))
+        self.assertEqual(result['orchestration']['feed_release_tag'], 'platform-0.1.0-alpha.1-feed-1')
+        self.assertTrue(result['orchestration']['release_platform'])
+
     def test_first_request_unpacks_a_real_bundle_before_acquiring_the_request(self):
         import shutil
         from types import SimpleNamespace
