@@ -100,33 +100,33 @@ for the detailed rules.
 
 ## Release workflow at a glance
 
-The same workflow applies to all release channels.
+The same workflow applies to all release channels. Stable uses `main` in the
+selected component and Platform repositories; alpha and beta use `develop`.
 
 - **Blue border:** an action you perform.
-- **Orange dashed border:** a step that differs by release channel.
 - **Default border:** an automatic step.
 - **Dotted arrow:** parallel activity; the pipeline does not wait for it.
 
 ```mermaid
 flowchart LR
-    A["K2 Unlocked → Actions (main)<br/>Run: 01 Prepare selected release"]
-    B["Selected component repositories / Platform<br/>Build or reuse release assets<br/>Stable: main · Alpha / beta: develop"]
-    V["Changed application repositories<br/>Automatically create draft releases with notes"]
-    C["Component repositories → Releases<br/>You have time to review and edit draft release notes before merging"]
+    A["Run “01 Prepare selected release”<br/>K2 Unlocked → Actions (main)"]
+    B["Selected components and Platform<br/>Build or reuse release assets"]
+    V["Automatically create draft releases with notes<br/>Changed component repositories"]
+    C["You have time to review and edit draft release notes<br/>Across released components"]
     D{"APK repository changes?"}
-    E["Package Feed → Actions<br/>Automatically trigger: Prepare candidate APK feed"]
-    F["Package Feed → same Actions run<br/>Manually approve dependencies to proceed"]
-    G["Package Feed → same Actions run<br/>Build and sign APK repository"]
-    P["K2 Unlocked → Pull requests<br/>Automatically open integration PR<br/>Update APK repository and release candidate"]
-    H["K2 Unlocked → Pull requests<br/>Review and merge integration PR into develop"]
-    I["K2 Unlocked → Actions<br/>Automatically starts on merge:<br/>02 Assemble selected firmware candidate"]
+    E["Automatically start “Prepare candidate APK feed”<br/>Package Feed → Actions"]
+    F["Manually review and approve or reject APK dependencies<br/>Package Feed → “Prepare candidate APK feed”"]
+    G["Build and sign APK repository<br/>Package Feed"]
+    P["Integration PR opens automatically<br/>K2 Unlocked"]
+    H["Review and merge integration PR into develop<br/>K2 Unlocked"]
+    I["“02 Assemble selected firmware candidate”<br/>Automatically starts in K2 Unlocked → Actions"]
     J{"Channel?"}
-    Q["K2 Unlocked → Pull requests<br/>Automatically open develop-to-main PR"]
-    K["K2 Unlocked → Pull requests<br/>Review and merge promotion PR into main"]
-    L["K2 Unlocked → Actions<br/>Automatically starts: 03 Finalize approved release<br/>Publish stable releases"]
-    M["K2 Unlocked → Actions<br/>Automatically starts: 03 Finalize approved release<br/>Finalize alpha / beta drafts"]
-    N["K2 Unlocked → Actions<br/>Manually run: 04 Deploy GitHub Pages<br/>Deploy stable APK repository"]
-    O["Package Feed → Actions<br/>Manually run: 04 Deploy testing APK feeds<br/>Deploy alpha / beta APK repositories"]
+    Q["Promotion PR opens automatically<br/>K2 Unlocked"]
+    K["Review and merge promotion PR into main<br/>K2 Unlocked"]
+    L["“03 Finalize approved release” starts automatically<br/>K2 Unlocked · Publish stable releases"]
+    M["“03 Finalize approved release” starts automatically<br/>K2 Unlocked · Finalize alpha / beta drafts"]
+    N["Manually run “04 Deploy GitHub Pages”<br/>K2 Unlocked"]
+    O["Manually run “04 Deploy testing APK feeds”<br/>Package Feed"]
     X["No release needed<br/>Workflow finishes"]
 
     A --> B --> V --> D
@@ -139,9 +139,7 @@ flowchart LR
     J -->|Alpha / beta| M --> O
 
     classDef manual stroke-width:3px,stroke:#2563eb
-    classDef channel stroke-dasharray:5 3,stroke-width:2px,stroke:#d97706
     class A,C,F,H,K,N,O manual
-    class B,J,L,M channel
 ```
 
 After source preparation, changed application components automatically create
