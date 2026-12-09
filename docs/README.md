@@ -24,6 +24,9 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
+- [Prepare a coordinated release](development/release-orchestration.md): select prepared main sources, review dependencies, and create integration PRs.
+- [Validate coordinated releases](development/release-test-run.md): controlled test preparation and owner execution checklist.
+- [Coordinated release finalization](development/release-finalization.md): stable approval, prepared publication, and exact retries.
 - [Package releases](development/package-releases.md): target component packaging, release approval and publication process.
 - [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.

@@ -38,6 +38,10 @@
           {
             "context": "Develop promotion",
             "integration_id": 15368
+          },
+          {
+            "context": "release/candidate-ready",
+            "integration_id": 15368
           }
         ],
         "strict_required_status_checks_policy": false

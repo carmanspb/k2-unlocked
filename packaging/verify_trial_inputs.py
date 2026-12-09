@@ -66,8 +66,10 @@ def verify(manifest, directory):
         artifact = manifest["artifacts"][role]
         keys(artifact, {"repository", "branch", "revision", "filename", "sha256"}, role)
         repository = artifact["repository"]
-        require(isinstance(repository, str) and re.fullmatch(rf"[A-Za-z0-9_.-]+/{repo}", repository),
+        relay = manifest["schema"] == 2 and role == "apk-feed" and repository == "carmanspb/k2-unlocked"
+        require(relay or (isinstance(repository, str) and re.fullmatch(rf"[A-Za-z0-9_.-]+/{repo}", repository)),
                 f"Unexpected repository for {role}")
+        require(not relay or artifact["branch"] == "main", "Use the main coordinator for a Root feed relay")
         require(isinstance(artifact["branch"], str)
                 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", artifact["branch"]),
                 f"Invalid source branch for {role}")
