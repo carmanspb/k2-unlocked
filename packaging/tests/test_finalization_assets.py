@@ -64,6 +64,10 @@ class FinalizationAssetTests(unittest.TestCase):
         with zipfile.ZipFile(source) as archive:
             self.assertEqual((destination / 'k2-unlocked-v1.2.3.zip').read_bytes(), archive.read('k2-unlocked-v1.2.3.zip'))
         self.assertEqual((destination / 'release-notes.md').read_bytes(), b'Combined notes')
+        self.assertEqual({path.name for path in destination.iterdir()}, {
+            'k2-unlocked-v1.2.3.zip', 'k2-unlocked-v1.2.3.zip.sha256',
+            'assembly-inputs.json', 'release-identity.json', 'release-notes.md',
+        })
 
     def test_component_only_does_not_stage_or_publish_firmware(self):
         self.selection['full_firmware'] = False

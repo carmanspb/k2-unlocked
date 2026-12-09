@@ -121,6 +121,11 @@ def stage_root(plan, assembly_zip, destination, notes, transport):
     if len(expected) != 2 or expected[1] != firmware or expected[0] != transport.digest(destination / firmware):
         raise ValueError('Firmware ZIP differs from its exact assembly checksum')
     verify_root_receipts(destination, firmware, transport)
+    # These records validate the assembly, but later release requests do not
+    # consume them from GitHub Releases. Keep them in the immutable CI artifact.
+    for name in ('candidate-selection.json', 'distribution-notes.md',
+                 'rootfs-validation.json', 'slot-validation.json'):
+        (destination / name).unlink()
     (destination / 'release-notes.md').write_bytes(notes)
     return destination
 

@@ -307,7 +307,6 @@ class Finalizer:
         module.publish(version, source, checksums, required)
         if required:
             module.record_component_tags(version, source)
-            module.publish_compatibility(version, source)
 
     def root_and_feed(self):
         plan, notes = self.plan()
