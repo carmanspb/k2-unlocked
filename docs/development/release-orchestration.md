@@ -129,11 +129,11 @@ flowchart LR
     X["No release needed"]
 
     A --> B --> D
-    B -.-> C -.-> I
+    B -.-> C -.-> H
     D -->|Yes · auto-dispatch| E --> F --> G --> P --> H
     D -->|Firmware only| P
     D -->|Nothing changed| X
-    H --> I --> J
+    H -->|Auto-start on merge| I --> J
     J -->|Stable| Q --> K --> L --> N
     J -->|Alpha / beta| M --> O
 
