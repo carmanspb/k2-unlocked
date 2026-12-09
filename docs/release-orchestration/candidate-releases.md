@@ -3,7 +3,7 @@
 The **02 Assemble selected firmware candidate** workflow validates a signed APK
 repository and optionally assembles complete firmware on K2 Unlocked `develop`.
 It consumes verified CI artifacts before their GitHub Releases are published.
-Start with [Release K2 Unlocked](release-orchestration.md) for the
+Start with [Release K2 Unlocked](release.md) for the
 maintainer workflow and its manual approval steps.
 
 The release orchestration workflow starts **Propose selected release candidate** on `main`.
@@ -39,7 +39,7 @@ checkpoints retain their verified input artifact across proposal retries.
 ## Verify release inputs
 
 For one-time credentials and repository settings, see
-[Set up the release pipeline](release-setup.md). The proposal workflow uses
+[Set up the release pipeline](setup/release-setup.md). The proposal workflow uses
 read access to verify Platform and component artifacts, then uses write
 access only in K2 Unlocked to open the integration PR. The App-authenticated
 push triggers normal PR checks and post-merge assembly.

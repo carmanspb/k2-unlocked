@@ -21,15 +21,10 @@ All documentation and supporting artifacts must follow the privacy and portabili
 - [Software distribution](distribution%20and%20updates/distribution.md): package ownership, compatibility, signed repositories and firmware assembly.
 - [Software updates](distribution%20and%20updates/updates.md): component updates, major firmware upgrades and recovery.
 
-## Release guides
+## Release orchestration
 
-- [Release K2 Unlocked](development/release-orchestration.md): the main guide for full and partial releases, manual reviews, deployment, and troubleshooting.
-- [Release workflow inputs and controls](development/release-workflow-options.md): all workflow options and defaults.
-- [Set up the release pipeline](development/release-setup.md): one-time repository and release automation configuration.
-- [Test the release pipeline](development/release-test-run.md): release scenarios and expected verification results.
-- [Package releases and APK packaging](development/package-releases.md): versioning, build reuse, package ownership and dependencies.
-- [Assemble a release candidate](development/candidate-releases.md): technical reference for verified release inputs and firmware assembly.
-- [Release finalization and recovery](development/release-finalization.md): release assets, publication and exact recovery details.
+- [Release orchestration guides](release-orchestration/README.md): perform
+  a release, configure and test the pipeline, and maintain release automation.
 
 ## Development guides
 

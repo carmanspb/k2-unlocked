@@ -4,7 +4,7 @@ This guide is for maintainers who configure GitHub repositories, credentials,
 release permissions, package signing, and Pages. Complete this setup once
 before the first coordinated release.
 
-For everyday release operations, see [Release K2 Unlocked](release-orchestration.md).
+For everyday release operations, see [Release K2 Unlocked](../release.md).
 You do not need to repeat this setup for each release.
 
 ## 1. Configure the repositories and branches
@@ -17,7 +17,7 @@ Mainsail, Moonraker, and Touchscreen.
 2. Set up `main` and `develop` in the distribution, Platform and component
    repositories. Package Feed uses its protected `main` branch for
    orchestration and shared tooling.
-3. Protect the branches according to [Repository protection](repository-protection.md).
+3. Protect the branches according to [Repository protection](../../development/repository-protection.md).
    Preserve the upstream branches in forks and the reviewed `develop` →
    `main` promotion path. Do not require a new status before its workflow
    is available. Enable the `release/candidate-ready` check only after the
@@ -103,7 +103,7 @@ Secrets and variables → Actions → Variables**.
 | Platform | `K2_INITIAL_KERNEL_VERSION` | Initial kernel version |
 | Platform | `K2_INITIAL_COMPATIBILITY_VERSION` | Initial Compatibility Check version |
 
-See [Platform Services preparation](release-workflow-options.md#platform-services-preparation)
+See [Platform Services preparation](../workflow-options.md#platform-services-preparation)
 for a complete example of the service map. The shared actions compute later
 versions from the repository history. Do not increment these initial variables
 for each release.
@@ -138,5 +138,5 @@ Before the first release, confirm:
 - No previous release request is active.
 
 Run the [release pipeline validation guide](release-test-run.md) to exercise
-the configured release workflows. Then use [Release K2 Unlocked](release-orchestration.md)
+the configured release workflows. Then use [Release K2 Unlocked](../release.md)
 for the everyday release steps.

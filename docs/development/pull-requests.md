@@ -47,7 +47,7 @@ versions in the PR description.
 The shared renderer categorizes PRs by conventional titles, not labels.
 `feat:`, `fix:`, and `perf:` generate features, bug fixes, and improvements.
 Breaking markers take precedence. Internal changes and promotion PRs are
-excluded. See the [release notes review step](release-orchestration.md#step-1-review-and-edit-component-draft-release-notes) for the editorial
+excluded. See the [release notes review step](../release-orchestration/release.md#step-1-review-and-edit-component-draft-release-notes) for the editorial
 workflow.
 
 Use the repository's allowed merge method into `develop`, preserving

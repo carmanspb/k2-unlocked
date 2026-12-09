@@ -43,7 +43,7 @@ create GitHub Releases or perform live printer operations.
 
 Before this partial test, create the first alpha APK repository and finalize
 its releases with all components and Platform. See
-[Selection examples](release-orchestration.md#selection-examples).
+[Selection examples](../release.md#selection-examples).
 
 1. Confirm `alpha-services.json` selects only Platform Services and leaves
    Platform, full firmware, and force rebuild disabled.
@@ -135,7 +135,7 @@ shared artifacts. A fallback must use the exact selected tag/source/hash; it
 must not silently rebuild or choose the latest release.
 
 Cancel a test request through the owner procedure in
-[Troubleshoot a release](release-orchestration.md#troubleshoot-a-release).
+[Troubleshoot a release](../release.md#troubleshoot-a-release).
 Confirm a later retry does not reopen a cancelled candidate integration PR.
 
 ## Record results

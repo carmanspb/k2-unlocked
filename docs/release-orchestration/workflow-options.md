@@ -2,7 +2,7 @@
 
 This reference documents the GitHub Actions interfaces used by the coordinated
 K2 Unlocked release pipeline. For the end-to-end operator procedure, selection
-examples, and approvals, see [Release K2 Unlocked](release-orchestration.md).
+examples, and approvals, see [Release K2 Unlocked](release.md).
 
 A workflow listed as **internal** is dispatched or called by the release orchestration workflow.
 Its settings are documented for maintenance and recovery, not as an alternative
@@ -132,7 +132,7 @@ approval and must satisfy provider ancestry and compatibility checks.
 
 A manual Feed dispatch with altered inputs cannot satisfy the automatic
 coordinated handoff's original dispatch receipt. See
-[Correct a rejected dependency plan](release-orchestration.md#correct-a-rejected-dependency-plan)
+[Correct a rejected dependency plan](release.md#correct-a-rejected-dependency-plan)
 before using this input. The [source selection schema and diagnostics](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/approved-candidate-feed.md)
 describe the detailed JSON contract.
 

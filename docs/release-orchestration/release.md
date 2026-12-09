@@ -6,8 +6,8 @@ one or more applications through the APK repository, or rebuild selected
 components for troubleshooting.
 
 This guide assumes release automation is already configured. For initial setup,
-see [Set up the release pipeline](release-setup.md). For the meaning of every
-workflow option, see [Release workflow inputs](release-workflow-options.md).
+see [Set up the release pipeline](setup/release-setup.md). For the meaning of every
+workflow option, see [Release workflow inputs](workflow-options.md).
 
 ## Choose the release channel
 
@@ -80,7 +80,7 @@ want a new major version.
 **Force rebuild** bypasses source build reuse for the selected projects. It
 does not force a new version or prevent reuse of unchanged APKs. Use it to
 diagnose a build problem; leave it off for normal releases. See
-[all workflow options](release-workflow-options.md#01-prepare-selected-release)
+[all workflow options](workflow-options.md#01-prepare-selected-release)
 for the complete list and defaults.
 
 ### What happens to versions and builds?
@@ -209,7 +209,7 @@ Package Feed also has a diagnostic `dependency-overrides-json` option in
 map without rebuilding the component payloads. However, a manually started
 Feed run with altered inputs cannot automatically continue the original
 release request. See
-[Prepare candidate APK feed](release-workflow-options.md#prepare-candidate-apk-feed)
+[Prepare candidate APK feed](workflow-options.md#prepare-candidate-apk-feed)
 for the override format and limitation.
 
 ## Step 3: Review and merge the integration PR into develop
@@ -357,7 +357,7 @@ run **03 Finalize approved release** from `main`:
 
 This resumes the existing release rather than preparing components and
 dependencies again. For the underlying recovery contract, see
-[Coordinated release finalization](release-finalization.md#checkpoints-and-recovery).
+[Release finalization and recovery](release-finalization.md#checkpoints-and-recovery).
 
 ### Abandon a request
 
@@ -374,6 +374,6 @@ release or troubleshooting step.
 
 ## Test changes to the release pipeline
 
-Use [Validate coordinated releases](release-test-run.md) when making CI
+Use [Test the release pipeline](setup/release-test-run.md) when making CI
 changes or testing specific release cases. It lists the full and partial
 release scenarios, no-change and reuse checks, and evidence to capture.

@@ -2,7 +2,7 @@
 
 This reference describes versioning, build reuse, and APK packaging rules
 for developers. To release a component or a full firmware package, follow
-[Release K2 Unlocked](release-orchestration.md). Component preparation
+[Release K2 Unlocked](release.md). Component preparation
 workflows are for source preparation or troubleshooting.
 
 ## Versioning and build reuse
@@ -25,7 +25,7 @@ changes since the previous published stable release, including for alpha and
 beta candidates. The owner explicitly selects a new Platform major version.
 
 Initial version variables are configured once during
-[release pipeline setup](release-setup.md#5-set-initial-versions).
+[release pipeline setup](setup/release-setup.md#5-set-initial-versions).
 Forks use the configured K2 tag prefix where applicable and retain upstream
 tags independently.
 
@@ -45,7 +45,7 @@ Platform-specific build information.
 ## Prepare release assets
 
 Run **01 Prepare selected release** in K2 Unlocked GitHub Actions as described
-in the [main release guide](release-orchestration.md). The workflow selects
+in the [main release guide](release.md). The workflow selects
 the versions, builds or reuses release assets, and collects package dependency
 declarations. Changed application components automatically create draft
 releases with release notes. Platform creates its release during finalization.
@@ -115,7 +115,7 @@ sign and verify the APK repository. Unchanged packages can be reused, and
 packaging-only revisions can advance without changing component versions.
 
 For the manual steps and correction procedure, see
-[Review and approve APK dependencies](release-orchestration.md#step-2-review-and-approve-apk-dependencies).
+[Review and approve APK dependencies](release.md#step-2-review-and-approve-apk-dependencies).
 For the dependency and source selection schemas, see Package Feed's
 [dependency review](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/dependency-review.md)
 and [candidate APK preparation](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/docs/approved-candidate-feed.md).
@@ -123,7 +123,7 @@ and [candidate APK preparation](https://github.com/carmanspb/k2-unlocked-package
 ## Assemble and finalize
 
 After APK preparation, an integration PR opens automatically in K2 Unlocked.
-Follow [Release K2 Unlocked](release-orchestration.md) to review and merge
+Follow [Release K2 Unlocked](release.md) to review and merge
 the PR into `develop`, verify assembly, finalize the release, and manually
 deploy the correct APK repository. For stable releases, the owner approves
 a separate promotion to `main` before publication. Alpha and beta do not
@@ -133,5 +133,5 @@ Keep older Platform major APK repositories available at their last compatible
 version. Do not replace published APK versions, commit private signing keys,
 or package active printer settings and calibration. APKs use transaction-end
 OpenRC restart triggers for running services, not boot-time one-shot services.
-Validate firmware against the [OTA preparation rules](ota-package-preparation.md).
+Validate firmware against the [OTA preparation rules](../development/ota-package-preparation.md).
 Keep printer qualification separate from build and APK installation checks.

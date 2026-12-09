@@ -1,6 +1,6 @@
 # Release finalization and recovery
 
-For the operator workflow, see [Release K2 Unlocked](release-orchestration.md).
+For the operator workflow, see [Release K2 Unlocked](release.md).
 **03 Finalize approved release** completes the selected releases using their
 verified assets. Changed application components create drafts during
 preparation. Platform creates its release during finalization.
@@ -60,9 +60,9 @@ Release notes remain in the GitHub release description.
 ## Credentials and deployment
 
 For one-time administrator settings, see
-[Set up the release pipeline](release-setup.md). For the separate manual
+[Set up the release pipeline](setup/release-setup.md). For the separate manual
 Pages deployment after publication, see
-[Deploy the APK repository](release-orchestration.md#step-6-deploy-and-verify-the-correct-apk-repository).
+[Deploy the APK repository](release.md#step-6-deploy-and-verify-the-correct-apk-repository).
 
 ## Checkpoints and recovery
 

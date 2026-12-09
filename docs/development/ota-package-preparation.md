@@ -1,6 +1,6 @@
 # OTA package preparation
 
-The [package release process](package-releases.md) defines the target APK-based
+The [package release process](../release-orchestration/package-releases.md) defines the target APK-based
 assembly and publication workflow. The procedures below describe archive-based
 preparation until the APK workflow is implemented.
 
