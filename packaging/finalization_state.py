@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import zipfile
 
 from release_request_lock import delete_owned_ref
@@ -92,7 +93,13 @@ def checkpoint_name(plan, plan_run, plan_artifact):
 def save(plan, plan_run, plan_artifact):
     if lease(plan['selection']) is None:
         raise ValueError('Release request is no longer active')
-    artifact = api(f'actions/artifacts/{int(plan_artifact)}')
+    for _ in range(12):
+        artifact = api(f'actions/artifacts/{int(plan_artifact)}', control=True, missing=True)
+        if artifact is not None:
+            break
+        time.sleep(5)
+    else:
+        raise ValueError('Uploaded finalization plan did not become visible')
     if artifact['name'] != 'release-finalization-plan' or artifact['workflow_run']['id'] != int(plan_run):
         raise ValueError('Checkpoint plan artifact belongs to another workflow run')
     name = checkpoint_name(plan, plan_run, plan_artifact)
