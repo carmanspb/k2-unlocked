@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+from subprocess import CalledProcessError
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
@@ -76,3 +77,17 @@ class CombinedNotesTests(unittest.TestCase):
     def test_legacy_assembly_sources_remain_a_verifiable_baseline(self):
         sources = notes.source_map({'_source_revisions': {CAMERA: 'old'}}, self.projects, self.api)
         self.assertEqual(sources, {CAMERA: 'old'})
+
+    def test_disconnected_historical_pr_is_excluded(self):
+        def compare(repository, endpoint):
+            if endpoint == 'compare/old...new':
+                raise CalledProcessError(1, ['gh'], stderr='gh: No common ancestor between old and new. (HTTP 404)')
+            return self.api(repository, endpoint)
+        rows = notes.included_changes(CAMERA, 'previous', 'new', self.renderer, compare)
+        self.assertEqual([row['number'] for row in rows], [2])
+
+    def test_other_api_failures_are_not_hidden(self):
+        for message in ('gh: Not Found (HTTP 404)', 'gh: Forbidden (HTTP 403)'):
+            api = Mock(side_effect=CalledProcessError(1, ['gh'], stderr=message))
+            with self.assertRaises(CalledProcessError):
+                notes.contains(CAMERA, 'old', 'new', api)

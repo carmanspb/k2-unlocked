@@ -145,7 +145,31 @@ class Finalizer:
         self.flags(selected)
         return descriptor, selected, inputs, feed, identity
 
+    def recover_assembly_event(self, event):
+        inputs = event.get('inputs', {})
+        request = inputs.get('request-id', '')
+        assembly = inputs.get('assembly-run-id', '')
+        if not assembly:
+            return 'workflow_dispatch', event
+        if not all(re.fullmatch('[1-9][0-9]*', str(value)) for value in (request, assembly)):
+            raise ValueError('Recovery requires exact release request and assembly run IDs')
+        checkpoint = state.find(int(request))
+        if checkpoint is not None:
+            if checkpoint['assembly_run_id'] != int(assembly):
+                raise ValueError('Recovery assembly differs from the persisted checkpoint')
+            return 'workflow_dispatch', event
+        run = self.transport.github_json(state.REPOSITORY, 'actions/runs/' + str(assembly))
+        if (run['id'] != int(assembly) or run['status'] != 'completed'
+                or run['conclusion'] != 'success' or not readiness.trusted(run)):
+            raise ValueError('Recovery requires a successful trusted develop assembly')
+        candidate, _ = self.candidate_at(run['head_sha'])
+        if not candidate or self.flags(candidate)['request_id'] != int(request):
+            raise ValueError('Recovery assembly belongs to another release request')
+        return 'workflow_run', {'workflow_run': run}
+
     def prepare(self, name, event):
+        if name == 'workflow_dispatch':
+            name, event = self.recover_assembly_event(event)
         selected = self.event(name, event)
         if selected is None:
             return None

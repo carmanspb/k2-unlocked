@@ -8,8 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       request-id:
-        description: Existing release request ID to resume from its saved checkpoint
+        description: Existing release request ID to resume
         required: true
+        type: string
+      assembly-run-id:
+        description: Exact successful assembly run ID (only needed if no checkpoint exists)
+        required: false
         type: string
 permissions:
   contents: write

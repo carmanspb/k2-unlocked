@@ -55,6 +55,26 @@ class FinalizerTests(unittest.TestCase):
             select.assert_not_called()
             self.publisher.publish.assert_not_called()
 
+    def test_manual_recovery_uses_exact_trusted_assembly_before_checkpoint(self):
+        run = {'id': 7, 'status': 'completed', 'conclusion': 'success',
+               'head_repository': {'full_name': finalize.state.REPOSITORY}, 'head_branch': 'develop',
+               'path': finalize.readiness.WORKFLOW, 'event': 'push', 'head_sha': 'b' * 40}
+        self.transport.github_json.return_value = run
+        event = {'inputs': {'request-id': '123', 'assembly-run-id': '7'}}
+        with (patch.object(finalize.state, 'find', return_value=None),
+              patch.object(self.finalizer, 'candidate_at', return_value=(self.selection, 'f' * 64))):
+            self.assertEqual(self.finalizer.recover_assembly_event(event), ('workflow_run', {'workflow_run': run}))
+            with self.assertRaisesRegex(ValueError, 'another release request'):
+                self.finalizer.recover_assembly_event({'inputs': {'request-id': '124', 'assembly-run-id': '7'}})
+            run['head_branch'] = 'untrusted'
+            with self.assertRaisesRegex(ValueError, 'successful trusted'):
+                self.finalizer.recover_assembly_event(event)
+
+    def test_manual_recovery_cannot_replace_checkpoint_assembly(self):
+        with patch.object(finalize.state, 'find', return_value=self.checkpoint):
+            with self.assertRaisesRegex(ValueError, 'persisted checkpoint'):
+                self.finalizer.recover_assembly_event({'inputs': {'request-id': '123', 'assembly-run-id': '9'}})
+
     def test_failed_or_fork_assembly_event_does_not_finalize(self):
         for run in ({'conclusion': 'failure'}, {'conclusion': 'success', 'head_repository': {'full_name': 'fork/root'}}):
             self.assertIsNone(self.finalizer.prepare('workflow_run', {'workflow_run': run}))

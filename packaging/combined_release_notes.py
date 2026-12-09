@@ -1,5 +1,7 @@
 """Render combined notes from the exact sources included in full firmware."""
 
+from subprocess import CalledProcessError
+
 DISTRIBUTION = 'carmanspb/k2-unlocked'
 PLATFORM = 'carmanspb/k2-unlocked-platform'
 
@@ -32,7 +34,17 @@ def source_map(feed, projects, api):
 
 
 def contains(repository, older, newer, api):
-    return older == newer or api(repository, f'compare/{older}...{newer}')['status'] in {'ahead', 'identical'}
+    if older == newer:
+        return True
+    try:
+        return api(repository, f'compare/{older}...{newer}')['status'] in {'ahead', 'identical'}
+    except CalledProcessError as error:
+        # Historical PRs can belong to a disconnected predecessor of this repository.
+        message = error.stderr or ''
+        if (f'No common ancestor between {older} and {newer}' in message
+                and '(HTTP 404)' in message):
+            return False
+        raise
 
 
 def pull_requests(repository, api):
