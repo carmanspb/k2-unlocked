@@ -191,7 +191,7 @@ jobs:
           READ_TOKEN: ${{ steps.read.outputs.token }}
           DRAFT_NOTES_TOKEN: ${{ steps.notes.outputs.token }}
         run: python3 -B packaging/finalize_release.py root-feed
-      - name: Complete the request and remove only its owned lease
+      - name: Complete the request and remove its owned internal branches
         if: steps.plan.outputs.selected == 'true'
         env:
           GH_TOKEN: ${{ steps.read.outputs.token }}
