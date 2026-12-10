@@ -224,6 +224,9 @@ def account_ids(archive, members, path):
 
 def configure_platform(overlay, platform, platform_services, *, apk_managed=False):
     base, members = platform
+    ready = members.get("usr/libexec/k2-unlocked/network-ready")
+    require(ready is not None and ready.isfile() and ready.mode & 0o111,
+            "Platform archive is missing the executable network startup guard")
     services, entries = platform_services
     groups = account_ids(base, members, "etc/group")
     layout_path = "etc/k2-unlocked/data-layout.json"
@@ -242,7 +245,8 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
         "k2-network": "wifi_enabled=true\n",
         SPLASH: "display_gid=27\n",
         "k2-system": f"socket_gid={groups['touchscreen']}\napproved_services=k2-klipper,k2-creality-bridge\n",
-        "networking": "rc_need=k2-network\ncfgfile=/run/k2-unlocked/interfaces\n",
+        "networking": 'rc_after=k2-network\ncfgfile=/run/k2-unlocked/interfaces\n'
+                      'start_pre() { /usr/libexec/k2-unlocked/network-ready "$cfgfile"; }\n',
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
     dropbear_config = "etc/conf.d/dropbear"
