@@ -55,8 +55,8 @@ class ProposalTests(unittest.TestCase):
 
     def test_signature_failure_leaves_no_integration_files(self):
         inputs = {'artifacts': {'platform': {'sha256': 'c' * 64}}}
-        manifest = {'candidate_channel': 'beta', 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES),
-                    'platform_rootfs_sha256': 'c' * 64}
+        manifest = {'candidate_channel': 'beta', 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES, {'version': '1.0.0-r0'}),
+                    'platform_version': '1.1.0-beta.1', 'platform_rootfs_sha256': 'c' * 64}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'proposal'
             with patch.object(proposal.apk_feed, 'load_registry', return_value=self.registry), \
@@ -69,8 +69,8 @@ class ProposalTests(unittest.TestCase):
 
     def test_verified_files_keep_exact_selection_and_develop_base(self):
         inputs = {'artifacts': {'platform': {'sha256': 'c' * 64}}}
-        manifest = {'candidate_channel': 'beta', 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES),
-                    'platform_rootfs_sha256': 'c' * 64}
+        manifest = {'candidate_channel': 'beta', 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES, {'version': '1.0.0-r0'}),
+                    'platform_version': '1.1.0-beta.1', 'platform_rootfs_sha256': 'c' * 64}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'proposal'
             with patch.object(proposal.apk_feed, 'load_registry', return_value=self.registry), \
@@ -79,7 +79,8 @@ class ProposalTests(unittest.TestCase):
                     patch.object(proposal.apk_feed, 'verify_signatures') as verify:
                 proposal.verify_proposal(self.candidate, Path('registry'), output, 'd' * 40, None)
             verify.assert_called_once()
-            self.assertEqual(json.loads((output / 'release-candidate.json').read_text()), self.candidate)
+            self.assertEqual(json.loads((output / 'release-candidate.json').read_text()),
+                             {**self.candidate, 'version_inputs': proposal.snapshot(manifest)})
             self.assertEqual(json.loads((output / 'verification.json').read_text())['base_commit'], 'd' * 40)
 
     def test_same_pending_selection_is_reused_and_different_one_is_rejected(self):
@@ -112,7 +113,7 @@ class ProposalTests(unittest.TestCase):
     def test_channel_and_rootfs_mismatch_leave_no_integration_files(self):
         inputs = {'artifacts': {'platform': {'sha256': 'c' * 64}}}
         for channel, rootfs in [('alpha', 'c' * 64), ('beta', 'e' * 64)]:
-            manifest = {'candidate_channel': channel, 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES),
+            manifest = {'candidate_channel': channel, 'packages': dict.fromkeys(proposal.apk_feed.EXPECTED_PACKAGES, {'version': '1.0.0-r0'}),
                         'platform_rootfs_sha256': rootfs}
             with self.subTest(channel=channel, rootfs=rootfs), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory) / 'proposal'
