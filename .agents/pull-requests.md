@@ -18,7 +18,9 @@ or enable auto-merge.
    published. For docs, check links, factual claims, whitespace, and
    [privacy](../docs/development/documentation-privacy.md).
 5. **Write and publish:** follow [PR writing](pr-writing.md), use the target
-   repository's template and conventional title checks.
+   repository's template and conventional title checks. Validate every
+   `Requires:` line using the [dependency declaration checklist](pr-writing.md#validate-every-dependency-before-publishing-a-pr)
+   before creating or updating the PR.
 6. **Follow up:** complete the [review and handoff workflow](pr-review.md)
    after opening or pushing. Request review through GitHub controls when
    applicable. Changes to contribution policy or protections require owner
