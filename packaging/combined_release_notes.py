@@ -46,7 +46,21 @@ def baseline(feed, projects, api):
     return {'tags': release_tags(feed, projects), 'sources': source_map(feed, projects, api)}
 
 
-def exact_release(repository, tag, source, api):
+def release_payloads(feed, repository, tag):
+    """Return the exact component bytes recorded in the signed feed."""
+    recorded = feed.get('candidate_sources', {})
+    if repository == PLATFORM:
+        platform = recorded.get('platform', {})
+        return {'rootfs.tar': platform['sha256']} if platform.get('sha256') else {}
+    entries = [entry for entry in recorded.get('packages', {}).values()
+               if entry.get('repository') == repository]
+    if not entries or any(entry.get('release_tag') != tag or not entry.get('asset')
+                          or not entry.get('sha256') for entry in entries):
+        return {}
+    return {entry['asset']: entry['sha256'] for entry in entries}
+
+
+def exact_release(repository, tag, source, api, payloads=None):
     page = 1
     matches = []
     while True:
@@ -61,7 +75,18 @@ def exact_release(repository, tag, source, api):
     revision = (release['target_commitish'] if release['draft']
                 else api(repository, 'commits/' + tag)['sha'])
     if revision != source:
-        raise ValueError(f'Reviewed release does not match the selected source: {repository} {tag}')
+        # CI-only changes may produce a new collection receipt for an unchanged
+        # release. Require the old release to be on the selected source history
+        # and every selected payload to have its exact immutable release digest.
+        assets = release.get('assets', [])
+        valid = bool(payloads) and all(
+            re.fullmatch(r'[0-9a-f]{64}', checksum)
+            and [asset.get('digest') for asset in assets if asset['name'] == name]
+            == ['sha256:' + checksum]
+            for name, checksum in payloads.items())
+        if (not valid or not all(re.fullmatch(r'[0-9a-f]{40}', value) for value in (revision, source))
+                or api(repository, f'compare/{revision}...{source}')['status'] not in {'ahead', 'identical'}):
+            raise ValueError(f'Reviewed release does not match the selected source: {repository} {tag}')
     return release
 
 
@@ -93,7 +118,8 @@ def generate(feed, previous, distribution_notes, projects, api):
         old_tag = previous['tags'].get(repository)
         if old_tag == tag or (not old_tag and previous['sources'].get(repository) == sources[repository]):
             continue
-        release = exact_release(repository, tag, sources[repository], api)
+        release = exact_release(repository, tag, sources[repository], api,
+                                release_payloads(feed, repository, tag))
         display = repository.split('/')[1].removeprefix('k2-unlocked-').replace('-', ' ').title()
         sections.append(section(f'{display} — {tag}', release.get('body')))
     return '\n\n'.join(part for part in sections if part) + '\n'
