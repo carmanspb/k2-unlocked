@@ -65,8 +65,9 @@ jobs:
       - name: Calculate semantic version from the actual integration commit
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: semantic
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@6f9e2e3cd5e15febaf55da0c0c103ed3adf9b854
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@486696ffef81419c6288ca9058a8d704ba4056c1
         with:
+          include-drafts: 'true'
           change-path: '. :(exclude)docs/** :(exclude).agents/** :(exclude).github/workflows/** :(exclude).github/rulesets/** :(exclude).github/ISSUE_TEMPLATE/** :(exclude)tests/** :(top,exclude)README.md :(top,exclude)AGENTS.md :(top,exclude)CONTRIBUTING.md :(top,exclude)CHANGELOG.md :(top,exclude)CODE_OF_CONDUCT.md :(top,exclude).github/CODEOWNERS :(top,exclude).github/pull_request_template.md :(top,exclude).github/release.yml :(top,exclude)release-metadata.json :(top,exclude)config/release-candidate.json :(top,exclude)config/apk-feeds.json :(top,exclude)packaging/firmware_version.py :(top,exclude)packaging/propose_release_candidate.py'
       - name: Include component semantic changes
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
