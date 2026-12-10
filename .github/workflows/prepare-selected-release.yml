@@ -10,7 +10,7 @@ on:
         default: alpha
         required: true
       full-firmware:
-        description: Assemble full firmware using the selected updates and existing versions
+        description: Assemble full firmware; check all components unless specific components are selected
         type: boolean
         default: false
       release-all-components:

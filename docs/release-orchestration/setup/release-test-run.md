@@ -107,7 +107,7 @@ Use the following cases after the first alpha path passes:
 | Multiple components | `beta-components.json` selects Fluidd and Config | After bootstrapping beta, both use develop; unselected packages and Platform are retained; beta Releases remain drafts |
 | Full firmware | `alpha-full.json` checks all components and Platform | Firmware version comes from the actual integrated source; all required assets and combined notes match the assembly receipts |
 | Compatibility Check reuse | Full firmware with Platform changes and unchanged kernel/checker inputs | Platform updates; checker checksum and original identity are retained; no checker compilation |
-| Firmware-only changes | Full firmware enabled, no source component or Platform selected | Existing signed APK repository are reused; no APK generation or dependency reapproval; only firmware is released |
+| Firmware-only changes | Full firmware enabled, no individual component or Platform selected; all component payloads unchanged | Existing signed APK repository is reused; no APK generation or dependency reapproval; only firmware is released |
 | Requirements only | Selected source has unchanged payloads but a changed merged `Requires:` declaration | Current declaration is collected; component versions/assets stay unchanged; the APK repository updates only if its resolved inputs change |
 | Stable component | `stable-fluidd.json`, after a stable APK repository exists | Selected source uses main; unselected versions come from main; no alpha/beta packages enter the stable APK repository |
 | Full stable | Stable channel with full firmware and the required source selections | Assembly on develop; owner-reviewed promotion to main; matching stable releases publish after promotion |

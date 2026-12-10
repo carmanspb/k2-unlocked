@@ -19,7 +19,7 @@ on `main`. Choose the channel and the following inputs.
 | Input | Default | When to change it |
 | --- | --- | --- |
 | `channel` | `alpha` | Choose `alpha`, `beta`, or `stable`. |
-| `full-firmware` | Off | Enable to assemble an installable distribution ZIP in addition to package updates. |
+| `full-firmware` | Off | Enable to assemble an installable distribution ZIP. Checks all application components unless you select specific components. |
 | `release-all-components` | Off | Enable to check all application components for changes. This does not select Platform. |
 | `platform` | Off | Enable to prepare Platform, including kernel and Compatibility Check as needed. |
 | `approved-platform-major` | Empty | Enter an exact owner-approved major, such as `2.0.0`, only with Platform selected. |
