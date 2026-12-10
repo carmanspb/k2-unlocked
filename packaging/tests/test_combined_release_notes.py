@@ -59,6 +59,26 @@ class CombinedNotesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'does not match the selected source'):
             notes.generate(self.feed, self.previous, '', self.projects, self.api)
 
+    def test_reused_draft_requires_exact_payload_and_ancestor_source(self):
+        revision = 'b' * 40
+        self.release['target_commitish'] = revision
+        self.release['assets'] = [{'name': 'camera.tar.gz', 'digest': 'sha256:' + 'c' * 64}]
+        entry = self.feed['candidate_sources']['packages'][PROJECT]
+        entry.update(repository=CAMERA, release_tag=self.release['tag_name'],
+                     asset='camera.tar.gz', sha256='c' * 64)
+        def api(repository, endpoint):
+            if endpoint == f'compare/{revision}...{SOURCE}':
+                return {'status': 'ahead'}
+            return self.api(repository, endpoint)
+        self.assertIn('Owner-edited notes', notes.generate(self.feed, self.previous, '', self.projects, api))
+        self.release['assets'][0]['digest'] = 'sha256:' + 'd' * 64
+        with self.assertRaisesRegex(ValueError, 'does not match the selected source'):
+            notes.generate(self.feed, self.previous, '', self.projects, api)
+        self.release['assets'][0]['digest'] = 'sha256:' + 'c' * 64
+        with self.assertRaisesRegex(ValueError, 'does not match the selected source'):
+            notes.generate(self.feed, self.previous, '', self.projects,
+                           lambda repository, endpoint: {'status': 'diverged'} if endpoint.startswith('compare/') else self.api(repository, endpoint))
+
     def test_legacy_assembly_sources_remain_a_verifiable_baseline(self):
         self.assertEqual(notes.baseline({'_source_revisions': {CAMERA: SOURCE}}, self.projects, self.api),
                          {'tags': {}, 'sources': {CAMERA: SOURCE}})
