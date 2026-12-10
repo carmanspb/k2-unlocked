@@ -239,7 +239,7 @@ has additional service version inputs.
 | --- | --- | --- |
 | `channel` | `alpha` | Alpha or beta on `develop`; stable on `main`. |
 | `initial-version` | Empty | One-time initial aggregate Platform Services version, without `v`. |
-| `initial-versions` | `{}` | Initial semantic version map for services that have no stable baseline. Repository variable `K2_INITIAL_SERVICE_VERSIONS` supplies the configured defaults. |
+| `initial-versions` | `{}` | Initial semantic version map for services that have no release baseline. Repository variable `K2_INITIAL_SERVICE_VERSIONS` supplies the configured defaults. |
 | `highlights` | Empty | Optional user-facing highlights for the aggregate draft notes. |
 | `force-rebuild` | False | Rebuild service payloads rather than restoring cached ones. |
 
@@ -276,7 +276,7 @@ service identities; it does not publish releases.
 | `source-sha` | Empty | Effective exact source commit; defaults to the workflow commit. |
 | `baseline-artifact` | Empty | Optional verified service baseline artifact in this workflow run. |
 | `channel` | `stable` | Alpha, beta, or stable version selection. |
-| `initial-versions` | `{}` | Initial service-to-version map for services that have no stable baseline. |
+| `initial-versions` | `{}` | Initial service-to-version map for services that have no release baseline. |
 
 ## Platform preparation and publication
 
@@ -289,7 +289,7 @@ prepares the complete Platform inventory, including Compatibility Check.
 | --- | --- | --- |
 | `channel` | Required | Alpha or beta on `develop`, stable on `main`. |
 | `force-rebuild` | False | Rebuild all Platform layers without restoring cached or released artifacts. |
-| `initial-version` | Empty | Initial Platform semantic version before a stable baseline exists. |
+| `initial-version` | Empty | Initial Platform semantic version before any release baseline exists. |
 | `approved-major-version` | Empty | Exact owner-approved new major, such as `2.0.0`; select only deliberately. |
 | `version` | Empty | Expected full version selected by coordinated planning. A mismatch stops preparation. |
 | `source-sha` | Empty | Expected exact source commit from coordinated planning. A mismatch stops preparation. |

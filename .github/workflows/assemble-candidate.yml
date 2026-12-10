@@ -62,30 +62,31 @@ jobs:
               output.write('full-firmware=' + str(data['full_firmware']).lower() + '\n')
               output.write('channel=' + data['channel'] + '\n')
           PY
-      - name: Detect the stable distribution baseline
-        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
-        id: baseline
-        run: |
-          python3 - <<'PY'
-          import os, re, subprocess
-          tags = subprocess.check_output(['git', 'tag', '--merged', 'HEAD'], text=True).splitlines()
-          found = any(re.fullmatch(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', tag) for tag in tags)
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write('exists=' + str(found).lower() + '\n')
-          PY
       - name: Calculate semantic version from the actual integration commit
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: semantic
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@449dcd1a097a2f21607aabb239e47e1b2b5105c5
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@17e3ffeb848b8d771da87409afa08d4b258e0188
+        with:
+          include-drafts: 'true'
+          change-path: '. :(exclude)docs/** :(exclude).agents/** :(exclude).github/workflows/** :(exclude).github/rulesets/** :(exclude).github/ISSUE_TEMPLATE/** :(exclude)tests/** :(top,exclude)README.md :(top,exclude)AGENTS.md :(top,exclude)CONTRIBUTING.md :(top,exclude)CHANGELOG.md :(top,exclude)CODE_OF_CONDUCT.md :(top,exclude).github/CODEOWNERS :(top,exclude).github/pull_request_template.md :(top,exclude).github/release.yml :(top,exclude)release-metadata.json :(top,exclude)config/release-candidate.json :(top,exclude)config/apk-feeds.json :(top,exclude)packaging/firmware_version.py :(top,exclude)packaging/propose_release_candidate.py'
+      - name: Include component semantic changes
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        id: firmware-version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_VERSION: ${{ steps.semantic.outputs.previous-version }}
+          CALCULATED_VERSION: ${{ steps.semantic.outputs.version }}
+          ANCHOR_TAG: ${{ steps.semantic.outputs.anchor-tag }}
+        run: python3 -B packaging/firmware_version.py
       - name: Select the distribution channel and sequence
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: channel
         uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@449dcd1a097a2f21607aabb239e47e1b2b5105c5
         with:
           channel: ${{ steps.selection.outputs.channel }}
-          base-version: ${{ steps.semantic.outputs.version }}
-          previous-version: ${{ steps.baseline.outputs.exists == 'true' && steps.semantic.outputs.previous-version || '' }}
-          initial-version: ${{ steps.baseline.outputs.exists != 'true' && vars.K2_INITIAL_VERSION || '' }}
+          base-version: ${{ steps.firmware-version.outputs.version }}
+          previous-version: ${{ steps.semantic.outputs.previous-version }}
+          initial-version: ${{ steps.semantic.outputs.previous-version == '' && vars.K2_INITIAL_VERSION || '' }}
       - name: Record the actual release identity
         if: steps.selection.outputs.selected == 'true'
         env:

@@ -12,6 +12,7 @@ import tempfile
 from urllib.parse import quote
 
 import apk_feed
+from firmware_version import snapshot
 from prepare_candidate_inputs import candidate_version, prepare
 from prepare_ota import require
 from release_candidate_identity import request_active, request_reference
@@ -71,6 +72,7 @@ def verify_proposal(candidate, registry_path, output, base_commit, transport):
         require(manifest['platform_rootfs_sha256'] == inputs['artifacts']['platform']['sha256'],
                 'Candidate feed was validated against a different Platform rootfs')
         apk_feed.verify_signatures(root / 'verified-feed', manifest, registry['signing_key_sha256'])
+        candidate = {**candidate, 'version_inputs': snapshot(manifest)}
         output.mkdir(parents=True)
         shutil.copytree(root / 'artifacts', output / 'prepared-inputs')
         (output / 'prepared-inputs/assembly-inputs.json').write_text(json.dumps(inputs, indent=2, sort_keys=True) + '\n')
@@ -84,6 +86,13 @@ def verify_proposal(candidate, registry_path, output, base_commit, transport):
                                                               for name in ('apk-feeds.json', 'release-candidate.json')},
                                                'assembly_inputs': inputs})]:
         (output / name).write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
+
+
+def verify_restored_request(candidate, requested):
+    """Compare the original request without discarding verified derived fields."""
+    original = {key: value for key, value in candidate.items()
+                if key not in {'prepared_inputs', 'version_inputs'}}
+    require(original == requested, 'The restored proposal differs from the complete requested selection')
 
 
 def bind_prepared_inputs(verified, source):

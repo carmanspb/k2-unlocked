@@ -26,6 +26,22 @@ beta candidates. The owner explicitly selects a new Platform major version.
 
 Initial version variables are configured once during
 [release pipeline setup](setup/release-setup.md#5-set-initial-versions).
+Use the configured initial version only for the first release. Before the
+first stable release, calculate the highest change since the first alpha or
+beta source. After the first stable release, calculate from the latest stable
+source. Alpha and beta have independent counters for each numeric version.
+
+For example, an initial `0.1.0-alpha.1` becomes `0.1.1-alpha.1` after a
+fix, then `0.2.0-alpha.1` after a feature. Another feature or fix within
+that same prerelease cycle advances the counter rather than incrementing
+the numeric version again. The first stable release is `0.2.0` if no
+higher change occurs.
+
+A full firmware release uses the highest semantic change in K2 Unlocked
+or its selected components, measured against the last full stable release
+(or the first full prerelease before a stable release exists). A component-only
+APK repository update does not change the firmware version.
+
 Forks use the configured K2 tag prefix where applicable and retain upstream
 tags independently.
 

@@ -63,12 +63,12 @@ jobs:
           CANDIDATE_JSON: ${{ inputs.candidate-json }}
         run: |
           python3 - <<'PYCODE'
-          import json, os
+          import json, os, sys
           from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          from propose_release_candidate import verify_restored_request
           candidate = json.loads(Path('verified-proposal/release-candidate.json').read_text())
-          candidate.pop('prepared_inputs')
-          if candidate != json.loads(os.environ['CANDIDATE_JSON']):
-              raise ValueError('The restored proposal differs from the complete requested selection')
+          verify_restored_request(candidate, json.loads(os.environ['CANDIDATE_JSON']))
           PYCODE
       - name: Read exact durable Platform drafts only for verified recovery
         if: steps.restore.outputs.restored != 'true'
