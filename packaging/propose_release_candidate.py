@@ -88,6 +88,13 @@ def verify_proposal(candidate, registry_path, output, base_commit, transport):
         (output / name).write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
 
 
+def verify_restored_request(candidate, requested):
+    """Compare the original request without discarding verified derived fields."""
+    original = {key: value for key, value in candidate.items()
+                if key not in {'prepared_inputs', 'version_inputs'}}
+    require(original == requested, 'The restored proposal differs from the complete requested selection')
+
+
 def bind_prepared_inputs(verified, source):
     require(source['repository'] == 'carmanspb/k2-unlocked' and source['branch'] == 'main'
             and source['workflow'] == '.github/workflows/propose-release-candidate.yml',

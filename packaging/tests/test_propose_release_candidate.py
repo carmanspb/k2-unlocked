@@ -83,6 +83,19 @@ class ProposalTests(unittest.TestCase):
                              {**self.candidate, 'version_inputs': proposal.snapshot(manifest)})
             self.assertEqual(json.loads((output / 'verification.json').read_text())['base_commit'], 'd' * 40)
 
+
+    def test_restored_request_compares_original_selection_without_mutating_checkpoint(self):
+        restored = {**self.candidate, 'prepared_inputs': {'artifact_id': 123},
+                    'version_inputs': {'platform': '1.1.0-beta.1', 'packages': {}}}
+        before = copy.deepcopy(restored)
+        proposal.verify_restored_request(restored, self.candidate)
+        self.assertEqual(restored, before)
+        changed = {**self.candidate, 'feed': {**self.candidate['feed'], 'bundle_sha256': 'b' * 64}}
+        with self.assertRaisesRegex(ValueError, 'differs from the complete requested selection'):
+            proposal.verify_restored_request(restored, changed)
+        with self.assertRaisesRegex(ValueError, 'differs from the complete requested selection'):
+            proposal.verify_restored_request(restored, {**self.candidate, 'version_inputs': restored['version_inputs']})
+
     def test_same_pending_selection_is_reused_and_different_one_is_rejected(self):
         import base64
         pull = {'number': 100, 'head': {'repo': {'full_name': 'carmanspb/k2-unlocked'},
