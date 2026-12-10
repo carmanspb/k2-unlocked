@@ -1,4 +1,4 @@
-# Validate coordinated releases
+# Test the release pipeline
 
 Use this runbook to validate the coordinated release workflows after reviewing
 and deploying their PRs. It separates preparation from the owner-controlled
@@ -6,7 +6,7 @@ integration and publication steps. It does not qualify installation on a printer
 
 ## Before you begin
 
-Complete the setup in [Prepare a coordinated release](release-orchestration.md).
+Complete [Set up the release pipeline](release-setup.md) before testing.
 Confirm the shared helpers, source producers, distribution proposal/assembly,
 and finalizer workflows have reached their intended protected branches. Apply
 protection checks only after those workflows are available.
@@ -39,7 +39,11 @@ cover request selection, checksum/signature verification, retained package
 ownership, checkpoint recovery, and release publication mocks. They do not
 create GitHub Releases or perform live printer operations.
 
-## Prepare the first alpha Services update
+## Prepare an alpha Services update
+
+Before this partial test, create the first alpha APK repository and finalize
+its releases with all components and Platform. See
+[Selection examples](../release.md#selection-examples).
 
 1. Confirm `alpha-services.json` selects only Platform Services and leaves
    Platform, full firmware, and force rebuild disabled.
@@ -58,33 +62,37 @@ create GitHub Releases or perform live printer operations.
    exact run IDs and prepared artifact checksums appear in the retained
    checkpoints. Verify only the affected service payload builds; unaffected
    services retain their versions, hashes, and original build identities.
-4. At `release-dependencies`, inspect the consolidated map, current `Requires:`
-   declarations, selected Platform, service versions, and previous signed feed.
+4. In Package Feed, open **Prepare candidate APK feed**. Inspect the dependency
+   map, current `Requires:` declarations, selected Platform, service versions,
+   and previous signed APK repository.
    Confirm APK generation has not started before approval.
-5. Approve the dependency map. Verify only affected APKs rebuild and the complete
-   signed feed passes installation/compatibility checks.
-6. Review the automatically proposed distribution integration PR. Verify its
-   package inventory, feed checksum, unchanged Platform, signing-key pin, and
-   older major entries. This is the first stopping point for preparation-only
-   testing.
+5. Approve `release-dependencies` in that workflow run. Verify only affected
+   APKs rebuild and the signed APK repository passes installation and
+   compatibility checks.
+6. Review the integration PR opened automatically in K2 Unlocked. Verify its
+   package inventory, APK repository checksum, unchanged Platform, signing-key
+   pin and older Platform major APK repositories. You can stop here to test
+   preparation without assembly.
 
-Do not merge the integration PR until you are ready for the alpha draft Releases
-that successful assembly and finalization create. Before that merge, preparation
-has produced CI artifacts and the reviewable PR, rather than published releases.
+Platform Services preparation automatically creates a draft release when needed.
+Review and edit its release notes while APK preparation continues. Finish the
+review before merging the integration PR into `develop`.
 
-## Assemble and inspect the alpha drafts
+## Assemble and inspect the finalized alpha drafts
 
-1. Review and merge the integration PR into `develop` when ready to create drafts.
-2. Check the distribution package-installation validation and finalization runs.
+1. Review and merge the integration PR into K2 Unlocked `develop` when ready
+   to assemble and finalize the selected drafts.
+2. Check **02 Assemble selected firmware candidate** and **03 Finalize approved
+   release** in K2 Unlocked GitHub Actions.
    A Services-only update must not allocate a firmware version or create a
    firmware release.
-3. Confirm the new Services and Feed Releases remain drafts, include categorized
-   notes for the actual selected sources, and attach complete assets containing
+3. Confirm the Platform Services and Package Feed releases remain drafts,
+   include the reviewed release notes, and attach complete assets containing
    both changed and retained service payloads.
 4. Compare every selected asset with its preparation receipt. Confirm the active
    request reference is removed only after all required finalization succeeds.
 5. Repeat the selection after finalization. With no further changes, expect no
-   new service version, APK feed, integration PR, or Release. Source collection
+   new service version, APK repository, integration PR, or release. Source collection
    can still run to check current dependency declarations.
 
 A repeat before finalization is a retry of the active request. Use its original
@@ -96,18 +104,18 @@ Use the following cases after the first alpha path passes:
 
 | Case | Selection | Required evidence |
 | --- | --- | --- |
-| Multiple components | `beta-components.json` selects Fluidd and Config | Both use develop; unselected packages and Platform are retained; beta Releases remain drafts |
+| Multiple components | `beta-components.json` selects Fluidd and Config | After bootstrapping beta, both use develop; unselected packages and Platform are retained; beta Releases remain drafts |
 | Full firmware | `alpha-full.json` checks all components and Platform | Firmware version comes from the actual integrated source; all required assets and combined notes match the assembly receipts |
 | Compatibility Check reuse | Full firmware with Platform changes and unchanged kernel/checker inputs | Platform updates; checker checksum and original identity are retained; no checker compilation |
-| Firmware-only changes | Full firmware enabled, no source component or Platform selected | Existing signed feed bytes are reused; no APK generation or dependency reapproval; only firmware is released |
-| Requirements only | Selected source has unchanged payloads but a changed merged `Requires:` declaration | Current declaration is collected; component versions/assets stay unchanged; feed updates only if its resolved inputs change |
-| Stable component | `stable-fluidd.json`, after a stable baseline exists | Selected source uses main; unselected versions come from main; no alpha/beta packages enter the stable feed |
+| Firmware-only changes | Full firmware enabled, no source component or Platform selected | Existing signed APK repository are reused; no APK generation or dependency reapproval; only firmware is released |
+| Requirements only | Selected source has unchanged payloads but a changed merged `Requires:` declaration | Current declaration is collected; component versions/assets stay unchanged; the APK repository updates only if its resolved inputs change |
+| Stable component | `stable-fluidd.json`, after a stable APK repository exists | Selected source uses main; unselected versions come from main; no alpha/beta packages enter the stable APK repository |
 | Full stable | Stable channel with full firmware and the required source selections | Assembly on develop; owner-reviewed promotion to main; matching stable releases publish after promotion |
-| Platform major | Platform selected with an explicit approved major | Planned major survives alpha/beta to stable; only the newest major feed changes; older major entries and packages remain intact |
+| Platform major | Platform selected with an explicit approved major | Planned major survives alpha/beta to stable; only the newest Platform major APK repository changes; older major entries and packages remain intact |
 | Documentation only | A normal documentation-only PR in each repository | Required statuses succeed; expensive application/kernel/APK stages skip |
 | Troubleshooting rebuild | Force rebuild with unchanged selected inputs | Builds run where requested; unchanged-version outputs must match retained bytes; mismatches remain diagnostic failures |
 
-For firmware-only cases, start from a compatible finalized feed. For stable cases,
+For firmware-only cases, start from a compatible finalized APK repository. For stable cases,
 all retained package and Platform versions must be stable. Use the corresponding
 approved source changes to exercise each case; do not alter release history just
 to force a result.
@@ -127,17 +135,17 @@ shared artifacts. A fallback must use the exact selected tag/source/hash; it
 must not silently rebuild or choose the latest release.
 
 Cancel a test request through the owner procedure in
-[Resume interrupted preparation](release-orchestration.md#resume-interrupted-preparation).
+[Troubleshoot a release](../release.md#troubleshoot-a-release).
 Confirm a later retry does not reopen a cancelled candidate integration PR.
 
 ## Record results
 
-For each case, retain the coordinator, source, Feed, assembly, and finalizer run
+For each case, retain the release orchestration, component, Package Feed, assembly, and finalization run
 URLs; exact commit and attempt identifiers; approved dependency-plan digest;
 selected and reused asset hashes; resulting PR/Release URLs; and the observed
 build/cache decisions. Distinguish local mocked checks from hosted workflow
 results and live printer qualification.
 
 Keep GitHub Pages publication separate and manual. After its owner-triggered
-run, check the current feed and archived major URLs. The coordinated workflows
+run, check the current APK repository and archived Platform major URLs. The coordinated workflows
 must not deploy Pages by themselves.

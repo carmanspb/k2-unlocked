@@ -38,6 +38,6 @@ gh api --method PUT "repos/${REPOSITORY}/rulesets/${RULESET_ID}" \
 3. Confirm a non-admin cannot merge into `main`, and both branches reject direct pushes, force pushes, and deletion. Use temporary branches with equivalent protection for destructive tests.
 4. Record the observed results and any remaining gaps in the relevant PR.
 
-The [coordinated finalizer](release-finalization.md) automatically opens stable promotion PRs after assembly. The readiness status verifies the exact existing assembly; promotions without an active request remain possible. Apply templates only after these workflows are available on the protected head.
+The [coordinated finalizer](../release-orchestration/release-finalization.md) automatically opens stable promotion PRs after assembly. The readiness status verifies the exact existing assembly; promotions without an active request remain possible. Apply templates only after these workflows are available on the protected head.
 
 See [GitHub's ruleset documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) and the [REST ruleset schema](https://docs.github.com/en/rest/repos/rules).

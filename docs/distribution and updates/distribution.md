@@ -113,6 +113,6 @@ Package updates persist in the active slot's writable layer. Replacing
 that slot with a new firmware image replaces its package state; shared
 printer data remains separate.
 
-See [package releases](../development/package-releases.md) for the
+See [package releases](../release-orchestration/package-releases.md) for the
 publication workflow and [software updates](updates.md) for
 installation and recovery on a printer.
