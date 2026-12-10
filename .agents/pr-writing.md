@@ -116,8 +116,40 @@ with `repository/package`.
 Requires: k2-unlocked-touchscreen -> k2-unlocked-platform-services/k2-system#456
 ```
 
-Name the consumer service as well when Platform Services consumes a dependency.
-Do not use its aggregate repository name as an installable package.
+**Platform Services is a collection, not an installable package.** Always name
+the exact affected service on either side of a `Requires:` declaration.
+For example, a Touchscreen dependency on the K2 System backlight API uses
+`k2-unlocked-platform-services/k2-system`, not
+`k2-unlocked-platform-services`. The dependency resolver rejects the bare
+collection name.
+
+For a Platform Services consumer, use the corresponding service name too:
+
+```text
+Requires: k2-unlocked-platform-services/k2-system -> k2-unlocked-platform#123
+```
+
+#### Validate every dependency before publishing a PR
+
+For each new or edited `Requires:` line:
+
+1. Check the exact consumer and provider package names against Package Feed's
+   [package inventory](https://github.com/carmanspb/k2-unlocked-package-feed/blob/main/config/projects.toml).
+   For Platform Services, inspect the provider PR's changes to identify the
+   service that owns the required functionality. Do not guess the service from
+   the repository name. If several services are required, add a separate line
+   for each.
+2. Verify that the provider PR number belongs to the named repository and
+   introduces the required functionality. Do not substitute a collection PR
+   for an individual service identity.
+3. Check the provider PR's target branch and, if merged, its merge commit.
+   Alpha and beta use `develop`; stable uses `main`. A fix merged only into
+   `main` is not available to alpha or beta until synchronized into
+   `develop`. Identify that synchronization as a prerequisite instead of
+   assuming the fix is already present.
+4. Review the proposed PR description before submitting it. Verify the saved
+   `Requires:` lines on GitHub after creating or updating the PR. Do not rely
+   on the downstream dependency approval workflow to catch malformed lines.
 
 For shared Actions, build tooling, workflow rollout, or repository setup, use
 ordinary deployment links instead:
