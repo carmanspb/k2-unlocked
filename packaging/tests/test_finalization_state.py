@@ -96,16 +96,32 @@ class FinalizationCheckpointTests(unittest.TestCase):
             self.assertIsNotNone(state.find(123))
             self.assertFalse(any(method == 'DELETE' for method, _, _ in self.writes))
 
-    def test_complete_removes_only_the_owned_lease_after_audit_marker(self):
-        def delete(name, expected):
-            self.assertEqual(self.refs[name], expected)
-            del self.refs[name]
-            self.writes.append(('DELETE', name, None))
-        with patch.object(state, 'api', side_effect=self.api), patch.object(state, 'delete_owned_lease', side_effect=delete):
+    def test_complete_removes_all_owned_references_without_creating_a_marker(self):
+        def delete(repository, references, token):
+            self.assertEqual(repository, state.REPOSITORY)
+            for name, expected in references.items():
+                name = name.removeprefix('refs/')
+                self.assertEqual(self.refs[name], expected)
+                del self.refs[name]
+        with patch.object(state, 'api', side_effect=self.api), \
+                patch.object(state, 'delete_completed_refs', side_effect=delete), \
+                patch.dict('os.environ', CONTROL_TOKEN='fixture-token'):
+            state.save(self.plan, 9, 10)
             state.complete(self.plan)
-        self.assertNotIn('heads/repo/release-request-123', self.refs)
-        self.assertEqual(self.refs['heads/repo/release-finalized-123'], 'b' * 40)
-        self.assertEqual([method for method, _, _ in self.writes], ['POST', 'DELETE'])
+        self.assertEqual(self.refs, {})
+        self.assertEqual([method for method, _, _ in self.writes], ['POST'])
+
+    def test_complete_removes_matching_legacy_completion_marker(self):
+        self.refs['heads/repo/release-finalized-123'] = 'b' * 40
+        with patch.object(state, 'api', side_effect=self.api), \
+                patch.object(state, 'delete_completed_refs') as delete, \
+                patch.dict('os.environ', CONTROL_TOKEN='fixture-token'):
+            checkpoint = state.save(self.plan, 9, 10)
+            state.complete(self.plan)
+        delete.assert_called_once_with(state.REPOSITORY, {
+            'heads/repo/release-request-123': 'a' * 40,
+            checkpoint: 'b' * 40,
+            'heads/repo/release-finalized-123': 'b' * 40}, 'fixture-token')
 
     def test_changed_lease_is_never_deleted(self):
         self.refs['heads/repo/release-request-123'] = 'f' * 40
@@ -185,6 +201,31 @@ class FinalizationCheckpointTests(unittest.TestCase):
                 self.assertTrue(git('ls-remote', str(remote), 'refs/' + reference).startswith(current))
                 state.delete_owned_lease(reference, current, remote=str(remote))
                 self.assertEqual(git('ls-remote', str(remote), 'refs/' + reference), '')
+
+    def test_completed_reference_cleanup_is_atomic_when_one_checkpoint_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            remote, source = root / 'remote.git', root / 'source'
+            subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True)
+            subprocess.run(['git', 'init', '-q', str(source)], check=True)
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(source), *args], text=True).strip()
+            git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'first')
+            old = git('rev-parse', 'HEAD')
+            request = 'refs/heads/repo/release-request-123'
+            checkpoint = 'refs/heads/repo/release-finalization-123/a-7-8/p-none/n-9-10'
+            git('push', '-q', str(remote), 'HEAD:' + request, 'HEAD:' + checkpoint)
+            git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'updated checkpoint')
+            current = git('rev-parse', 'HEAD')
+            git('push', '-q', str(remote), 'HEAD:' + checkpoint)
+            with self.assertRaises(subprocess.CalledProcessError):
+                state.delete_completed_refs(state.REPOSITORY, {request: old, checkpoint: old},
+                                            'fixture-token', remote=str(remote))
+            self.assertTrue(git('ls-remote', str(remote), request).startswith(old))
+            self.assertTrue(git('ls-remote', str(remote), checkpoint).startswith(current))
+            state.delete_completed_refs(state.REPOSITORY, {request: old, checkpoint: current},
+                                        'fixture-token', remote=str(remote))
+            self.assertEqual(git('ls-remote', str(remote), request, checkpoint), '')
 
     def test_atomic_cleanup_cannot_target_source_branches_or_accept_a_non_exact_sha(self):
         for reference, source in [('refs/heads/main', 'a' * 40),

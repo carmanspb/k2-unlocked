@@ -9,7 +9,7 @@ import subprocess
 import time
 import zipfile
 
-from release_request_lock import delete_owned_ref
+from release_request_lock import delete_completed_refs, delete_owned_ref
 
 REPOSITORY = 'carmanspb/k2-unlocked'
 WORKFLOW = '.github/workflows/finalize-release.yml'
@@ -164,14 +164,18 @@ def complete(plan):
     name = lease(plan['selection'])
     if name is None:
         raise ValueError('Release request lease disappeared before finalization completed')
+    checkpoint = find(owner['request_id'])
+    if (checkpoint is None or checkpoint['assembly_source'] != plan['assembly']['source_commit']
+            or checkpoint['assembly_run_id'] != plan['assembly']['run_id']
+            or checkpoint['assembly_artifact_id'] != plan['assembly']['artifact_id']
+            or checkpoint['promotion_sha'] != plan.get('promotion_sha')):
+        raise ValueError('Finalization checkpoint differs from the completed release')
+    references = {name: owner['workflow_commit'], checkpoint['ref']: checkpoint['assembly_source']}
+    # Older finalizers may have created a completion marker before removing the lease.
     done = f"heads/repo/release-finalized-{owner['request_id']}"
     prior = api('git/ref/' + done, missing=True)
-    if prior is not None and prior['object']['sha'] != plan['assembly']['source_commit']:
-        raise ValueError('Completion marker identifies another assembly source')
-    if prior is None:
-        api('git/refs', method='POST', control=True,
-            body={'ref': 'refs/' + done, 'sha': plan['assembly']['source_commit']})
-    # Recheck ownership after creating the audit marker, immediately before deletion.
-    if lease(plan['selection']) != name:
-        raise ValueError('Release request lease changed before cleanup')
-    delete_owned_lease(name, owner['workflow_commit'])
+    if prior is not None:
+        if prior['object']['type'] != 'commit' or prior['object']['sha'] != checkpoint['assembly_source']:
+            raise ValueError('Completion marker identifies another assembly source')
+        references[done] = checkpoint['assembly_source']
+    delete_completed_refs(REPOSITORY, references, os.environ['CONTROL_TOKEN'])

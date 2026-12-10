@@ -86,11 +86,7 @@ A checksum mismatch, expired artifact, or missing checkpoint stops publication.
 Plan artifacts are retained for 90 days; recover failed requests before their
 prepared artifacts expire.
 
-After every selected phase succeeds, finalization records a completion reference
-and removes only `repo/release-request-<request-id>` whose commit still equals
-the original release orchestration workflow commit. The cleanup verifies
-that the request reference has not changed. A partial failure retains the lease
-and checkpoint. To resume an interrupted request, rerun the failed jobs or
+After every selected phase succeeds, finalization removes the exact request and checkpoint references in one atomic operation. The cleanup checks both expected commits and leaves no internal release branches behind. A partial failure retains the lease and checkpoint. To resume an interrupted request, rerun the failed jobs or
 run **03 Finalize approved release** from `main` with its existing `request-id`. If the
 checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 

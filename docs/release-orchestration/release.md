@@ -57,14 +57,14 @@ CI and no other release request is active.
 
 | What you want to release | Options to enable |
 | --- | --- |
-| Full firmware, including all components and Platform | **Full firmware**, **Release all components**, **Platform** |
+| Full firmware, including all components and Platform | **Full firmware**, **Platform** |
 | A single component, such as Fluidd | **Fluidd** |
 | Several components, such as Fluidd and Config | **Fluidd**, **Config** |
 | All application components, without a firmware ZIP | **Release all components** |
 | Platform, including Compatibility Check | **Platform** |
 | Fluidd and Config, including a full firmware ZIP | **Fluidd**, **Config**, **Full firmware** |
-| Firmware only, using existing Platform and packages | **Full firmware** |
-| A new Platform major with full firmware | **Platform**, **Release all components**, **Full firmware**; enter the owner-approved version in **Approved Platform major** |
+| Full firmware using the existing Platform and checking all components | **Full firmware** |
+| A new Platform major with full firmware | **Platform**, **Full firmware**; enter the owner-approved version in **Approved Platform major** |
 | Rebuild all source components and Platform for troubleshooting | **Platform**, **Release all components**, **Force rebuild**; select **Full firmware** if you also need firmware |
 | Rebuild a single application for troubleshooting | The relevant application, **Force rebuild** |
 
@@ -73,7 +73,7 @@ and **Platform**. Select **Full firmware** if you also want the installable
 firmware ZIP. After the first signed APK repository is ready, you can perform
 partial releases for that channel.
 
-**Release all components** does not include Platform. Select Platform
+**Full firmware** checks all application components when no individual component is selected. Select individual components to limit preparation to those components. **Release all components** overrides individual selections. Neither option selects Platform. Select Platform
 separately, and leave **Approved Platform major** empty unless you explicitly
 want a new major version.
 

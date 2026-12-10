@@ -72,11 +72,16 @@ class ReleaseRequestTests(unittest.TestCase):
                 for prerequisite in prerequisites:
                     self.assertIn(f"needs.{prerequisite}.result == 'success'", condition)
 
-    def test_full_firmware_can_use_existing_component_versions_without_dispatching_them(self):
+    def test_full_firmware_checks_all_components_by_default(self):
         selected = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
-        self.assertEqual(selected['components'], [])
+        self.assertEqual(set(selected['components']), set(PROJECTS))
         self.assertTrue(selected['full_firmware'])
         self.assertFalse(selected['platform'])
+        with_platform = coordinator.make_plan(options(platform=True, **{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
+        self.assertEqual(set(with_platform['components']), set(PROJECTS))
+        self.assertTrue(with_platform['platform'])
+        specific = coordinator.make_plan(options(fluidd=True, **{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
+        self.assertEqual(specific['components'], [FLUIDD])
 
     def test_rejects_empty_or_unconfigured_selection_and_implicit_major(self):
         for value in [options(), options(camera=True), options(fluidd=True, **{'approved-platform-major': '2.0.0'})]:
@@ -159,9 +164,17 @@ class ReleaseRequestTests(unittest.TestCase):
         self.assertEqual(result['previous_feed']['release_tag'], 'platform-1.0.0-feed-3')
         self.assertEqual(result['components'], coordinator.baseline_components(manifest(), PROJECTS))
 
+    def unchanged_components(self):
+        projects = copy.deepcopy(PROJECTS)
+        for name, packages in [(FLUIDD, {FLUIDD: '1.2.3'}), (SERVICES, {'k2-system': '2.0.0', 'k2-network': '1.0.0'})]:
+            projects[name]['prepared'] = {'source': {'run_id': 321}, 'release_required': False,
+                                          'packages': {package: {'version': version, 'sha256': 'b' * 64}
+                                                       for package, version in packages.items()}}
+        return projects
+
     def test_full_only_release_reuses_signed_feed_and_creates_no_component_releases(self):
         plan = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
-        result = self.select(plan, PROJECTS)
+        result = self.select(plan, self.unchanged_components())
         self.assertFalse(result['new_feed'])
         self.assertTrue(result['orchestration']['full_firmware'])
         self.assertEqual(result['orchestration']['release_projects'], [])
@@ -171,8 +184,8 @@ class ReleaseRequestTests(unittest.TestCase):
         plan = coordinator.make_plan(options(**{'full-firmware': True}), PROJECTS, 123, 'a' * 40)
         prior = {'identity': {'channel': 'alpha', 'source_commit': 'd' * 40},
                  'inputs': {'artifacts': {'apk-feed': {'sha256': 'c' * 64}}}}
-        self.assertTrue(self.select(plan, PROJECTS, prior=prior, diff=0)['no_op'])
-        self.assertFalse(self.select(plan, PROJECTS, prior=prior, diff=1).get('no_op', False))
+        self.assertTrue(self.select(plan, self.unchanged_components(), prior=prior, diff=0)['no_op'])
+        self.assertFalse(self.select(plan, self.unchanged_components(), prior=prior, diff=1).get('no_op', False))
 
     def test_dependency_only_change_updates_feed_without_releasing_unchanged_payload(self):
         plan = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
