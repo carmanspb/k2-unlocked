@@ -42,9 +42,10 @@ def bump(base, before, after):
 
 
 def released_snapshot(repository, tag):
-    records = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
-                                                 f'repos/{repository}/releases?per_page=100']))
-    matches = [record for page in records for record in page if record['tag_name'] == tag]
+    lines = subprocess.check_output(['gh', 'api', '--paginate',
+                                     f'repos/{repository}/releases?per_page=100',
+                                     '--jq', '.[] | @json'], text=True)
+    matches = [record for line in lines.splitlines() if (record := json.loads(line))['tag_name'] == tag]
     if len(matches) != 1:
         raise ValueError(f'Expected one full firmware baseline release for {tag}')
     assets = [asset for asset in matches[0]['assets'] if asset['name'] == 'apk-feed-manifest.json']
