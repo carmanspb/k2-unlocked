@@ -50,7 +50,9 @@ def make_plan(options, projects, run_id, workflow_commit):
     require(options['channel'] in {'alpha', 'beta', 'stable'}, 'Select alpha, beta, or stable')
     require(type(run_id) is int and run_id > 0 and re.fullmatch(r'[0-9a-f]{40}', workflow_commit),
             'Use this coordinator workflow run and exact source')
-    selected = set(projects) if options['release-all-components'] else {project for key, project in OPTIONS.items() if options[key]}
+    selected = {project for key, project in OPTIONS.items() if options[key]}
+    if options['release-all-components'] or (options['full-firmware'] and not selected):
+        selected = set(projects)
     require(selected <= set(projects), 'Selected component is not configured in Package Feed')
     require(selected or options['platform'] or options['full-firmware'], 'Select components, Platform, or full firmware')
     major = options['approved-platform-major']
