@@ -38,14 +38,14 @@ class CartographerSettings(unittest.TestCase):
             return json.load(overlay.entries[DEFAULTS + 'settings.json'][1]())
 
     def check_selection(self, rows):
-        selected = [row for row in rows if row['target'] == 'klipper/cartographer.cfg']
+        selected = [row for row in rows if row['target'] == 'cartographer.cfg']
         self.assertEqual(selected, [{'source': 'klipper/cartographer-{model}.cfg',
-                                     'target': 'klipper/cartographer.cfg'}])
+                                     'target': 'cartographer.cfg'}])
         for model in ('K2Plus', 'K2Pro'):
             self.assertEqual(selected[0]['source'].replace('{model}', model),
                              'klipper/cartographer-' + model + '.cfg')
         self.assertIn({'source': 'klipper/cartographer-macros.cfg',
-                       'target': 'klipper/cartographer-macros.cfg'}, rows)
+                       'target': 'cartographer-macros.cfg'}, rows)
         self.assertFalse(any('cartographer-model' in row['target'] for row in rows))
         self.assertFalse(any(row['target'].endswith(('cartographer-K2Plus.cfg', 'cartographer-K2Pro.cfg'))
                              for row in rows))
@@ -58,11 +58,11 @@ class CartographerSettings(unittest.TestCase):
         files[DEFAULTS + 'creality-bridge/creality-bridge.json'] = b'bridge'
         scopes = {
             'printer': [
-                {'source': 'klipper/{model}.cfg', 'target': 'klipper/printer.cfg'},
-                {'source': 'klipper/cartographer-{model}.cfg', 'target': 'klipper/cartographer.cfg'},
-                {'source': 'klipper/cartographer-macros.cfg', 'target': 'klipper/cartographer-macros.cfg'},
+                {'source': 'klipper/{model}.cfg', 'target': 'printer.cfg'},
+                {'source': 'klipper/cartographer-{model}.cfg', 'target': 'cartographer.cfg'},
+                {'source': 'klipper/cartographer-macros.cfg', 'target': 'cartographer-macros.cfg'},
             ],
-            'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker/moonraker.conf'}],
+            'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker.conf'}],
             'camera': [{'source': 'camera/camera.json', 'target': 'camera/camera.json'}],
             'touchscreen': [{'source': 'touchscreen/native-screen.cfg', 'target': 'touchscreen/native-screen.cfg'}],
             'creality-bridge': [{'source': 'creality-bridge/creality-bridge.json',
@@ -94,7 +94,7 @@ class CartographerSettings(unittest.TestCase):
                  if 'cartographer-' not in name}
         files[DEFAULTS + 'klipper/cartographer.cfg'] = b'shared legacy profile'
         rows = self.stage(files, add_apk_configuration)
-        self.assertIn({'source': 'klipper/cartographer.cfg', 'target': 'klipper/cartographer.cfg'}, rows)
+        self.assertIn({'source': 'klipper/cartographer.cfg', 'target': 'cartographer.cfg'}, rows)
 
     def test_legacy_assembly_uses_the_same_selection(self):
         files = {f'services/init.d/{name}': b'#!/bin/sh\n' for name in APP_SERVICES}

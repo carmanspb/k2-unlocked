@@ -135,8 +135,11 @@ def fixture_manifest(directory):
     services.update({f"usr/sbin/{name}": ARM_ELF for name in STARTUP})
     manifest_path = "etc/k2-unlocked/data-layout-assembled.json"
     modes = {
-        **{f"printer_data/config/printer/{app}": "2770"
-           for app in ("klipper", "moonraker", "camera", "touchscreen")},
+        "printer_data/config": "2770",
+        "printer_data/backups": "0750",
+        "printer_data/upload-tmp": "2770",
+        **{f"printer_data/config/{app}": "2770"
+           for app in ("camera", "touchscreen")},
         "system/platform/private": "0700",
         "printer_data/database": "0700",
         "scratch/nginx": "0700",

@@ -21,9 +21,10 @@ defines the paths and symlink targets.
 | --- | --- | --- | --- |
 | `/mnt/UDISK/.k2-unlocked` | `root:root` | `0711` | Services traverse to their assigned directories |
 | `/mnt/UDISK/.k2-unlocked/printer_data` | `root:root` | `0755` | Services traverse to application data |
-| `/mnt/UDISK/.k2-unlocked/printer_data/config`, `/mnt/UDISK/.k2-unlocked/printer_data/config/printer` | `moonraker:k2-config` | `2770` | Shared configuration parents and web editor access |
-| Component directories under `/mnt/UDISK/.k2-unlocked/printer_data/config/printer/` | `<service>:k2-config` | `2770` | The service and config editors can update live settings |
-| `/mnt/UDISK/.k2-unlocked/printer_data/config/backups` | `root:k2-config` | `0750` | Root creates archives. Moonraker can serve them |
+| `/mnt/UDISK/.k2-unlocked/printer_data/config` | `moonraker:k2-config` | `2770` | Klipper and Moonraker settings and web editor access |
+| `touchscreen`, `camera`, and `creality-bridge` under `config/` | `<service>:k2-config` | `2770` | Service settings remain editable by config editors |
+| `/mnt/UDISK/.k2-unlocked/printer_data/backups` | `root:k2-config` | `0750` | Root creates archives outside the web config browser |
+| `/mnt/UDISK/.k2-unlocked/printer_data/upload-tmp` | `moonraker:k2-config` | `2770` | Moonraker stages uploads on the config filesystem |
 | `/mnt/UDISK/.k2-unlocked/printer_data/database` | `moonraker:moonraker` | `0700` | Moonraker owns its database |
 | `/mnt/UDISK/.k2-unlocked/printer_data/state` | `klipper:klipper` | `0700` | Klipper writes filament-box state |
 | `/mnt/UDISK/printer_data/gcodes` | `root:klipper` | `2775` | Moonraker writes uploads. Klipper reads print files |
