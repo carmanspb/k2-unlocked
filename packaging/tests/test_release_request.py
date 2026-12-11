@@ -347,13 +347,20 @@ class InitialBaselineTests(unittest.TestCase):
         plan = coordinator.make_plan(options(platform=True, **{'release-all-components': True}), PROJECTS, 123, 'a' * 40)
         components = {name: {**project, 'prepared': {'source': {'repository': project['repository']}}}
                       for name, project in PROJECTS.items()}
-        platform = {'version': '0.1.0-alpha.1', 'release_required': True, 'source': {'run_id': 321}}
-        result = coordinator.bootstrap_selection(plan, components, platform, [], next_tag=lambda version, tags: f'platform-{version}-feed-1')
-        self.assertNotIn('previous_feed', result)
-        self.assertTrue(result['new_feed'])
-        self.assertEqual(set(result['components']), set(PROJECTS))
-        self.assertEqual(result['orchestration']['feed_release_tag'], 'platform-0.1.0-alpha.1-feed-1')
-        self.assertTrue(result['orchestration']['release_platform'])
+        for release_required in (True, False):
+            with self.subTest(release_required=release_required):
+                platform = {'version': '0.1.0-alpha.1', 'release_required': release_required, 'source': {'run_id': 321}}
+                result = coordinator.bootstrap_selection(
+                    plan, components, platform, [], next_tag=lambda version, tags: f'platform-{version}-feed-1',
+                )
+                self.assertNotIn('previous_feed', result)
+                self.assertTrue(result['new_feed'])
+                self.assertEqual(result['platform']['source'], platform['source'])
+                self.assertEqual(set(result['components']), set(PROJECTS))
+                self.assertEqual(result['orchestration']['feed_release_tag'], 'platform-0.1.0-alpha.1-feed-1')
+                self.assertIs(result['orchestration']['release_platform'], release_required)
+        with self.assertRaisesRegex(ValueError, 'verified Platform preparation'):
+            coordinator.bootstrap_selection(plan, components, None, [], next_tag=None)
 
     def test_first_request_unpacks_a_real_bundle_before_acquiring_the_request(self):
         import shutil
