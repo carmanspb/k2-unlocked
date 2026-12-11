@@ -7,14 +7,18 @@ from pathlib import Path
 import re
 import subprocess
 
-VERSION = re.compile(r'(\d+)\.(\d+)\.(\d+)(?:(?:-|-?_|\.)(?:alpha|beta|pre|rc)\.?\d+)?(?:-r(\d+))?')
+VERSION = re.compile(
+    r'(\d+)\.(\d+)\.(\d+)(?:(?:-|-?_|\.)(alpha|beta|pre|rc)\.?\d+)?(?:-r(\d+))?'
+)
+FIRMWARE_TAG = re.compile(r'v(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.([1-9][0-9]*))?')
+SHA = re.compile(r'[0-9a-f]{40}')
 
 
 def parts(version):
     match = VERSION.fullmatch(version)
     if not match:
         raise ValueError(f'Invalid component version: {version}')
-    return tuple(map(int, match.groups(default='0')))
+    return (*map(int, match.groups()[:3]), int(match[5] or 0))
 
 
 def snapshot(manifest):
@@ -28,7 +32,8 @@ def bump(base, before, after):
     severity = 1 if set(old) - set(new) else 2 if set(new) - set(old) else 4
     for name in old.keys() & new.keys():
         a, b = parts(old[name]), parts(new[name])
-        if a == b:
+        if a == b or (a[:3] == b[:3] and VERSION.fullmatch(old[name])[4] != VERSION.fullmatch(new[name])[4]):
+            # A channel promotion can reset the APK revision.
             continue
         if b[:3] < a[:3]:
             raise ValueError(f'Component {name} would downgrade from {old[name]} to {new[name]}')
@@ -41,35 +46,82 @@ def bump(base, before, after):
     return tuple(version)
 
 
-def released_snapshot(repository, tag):
-    lines = subprocess.check_output(['gh', 'api', '--paginate',
-                                     f'repos/{repository}/releases?per_page=100',
-                                     '--jq', '.[] | @json'], text=True)
-    matches = [record for line in lines.splitlines() if (record := json.loads(line))['tag_name'] == tag]
-    if len(matches) != 1:
-        raise ValueError(f'Expected one full firmware baseline release for {tag}')
-    assets = [asset for asset in matches[0]['assets'] if asset['name'] == 'apk-feed-manifest.json']
-    if len(assets) != 1:
-        raise ValueError(f'Baseline {tag} lacks its feed manifest')
-    asset, = assets
+def read_release_json(repository, asset):
     if not 0 < asset['size'] <= 4 * 1024 * 1024:
-        raise ValueError('Invalid baseline manifest size')
+        raise ValueError('Invalid firmware baseline metadata size')
     data = subprocess.check_output(['gh', 'api', '-H', 'Accept: application/octet-stream',
                                     f"repos/{repository}/releases/assets/{asset['id']}"])
     if len(data) != asset['size'] or 'sha256:' + hashlib.sha256(data).hexdigest() != asset.get('digest'):
-        raise ValueError('Baseline manifest checksum differs')
-    return snapshot(json.loads(data))
+        raise ValueError('Firmware baseline metadata checksum differs')
+    return json.loads(data)
+
+
+def firmware_baseline(repository, source):
+    lines = subprocess.check_output([
+        'gh', 'api', '--paginate', f'repos/{repository}/releases?per_page=100', '--jq', '.[] | @json',
+    ], text=True)
+    releases = []
+    seen = set()
+    for line in lines.splitlines():
+        release = json.loads(line)
+        tag = release['tag_name']
+        match = FIRMWARE_TAG.fullmatch(tag)
+        if not match:
+            continue
+        channel = match[4] or 'stable'
+        if release['prerelease'] != (channel != 'stable') or (channel == 'stable' and release['draft']):
+            continue
+        firmware = f'k2-unlocked-{tag}.zip'
+        assets = {asset['name']: asset for asset in release['assets']}
+        required = {firmware, firmware + '.sha256', 'assembly-inputs.json',
+                    'apk-feed-manifest.json', 'release-identity.json'}
+        if not required <= assets.keys():
+            continue
+        if tag in seen:
+            raise ValueError(f'Multiple complete firmware releases use {tag}')
+        seen.add(tag)
+        order = (*map(int, match.groups()[:3]), {'alpha': 0, 'beta': 1, 'stable': 2}[channel],
+                 int(match[5] or 0))
+        releases.append((order, tag, channel, assets))
+
+    for _, tag, channel, assets in sorted(releases, key=lambda item: item[0], reverse=True):
+        identity = read_release_json(repository, assets['release-identity.json'])
+        commit = identity.get('source_commit', '')
+        if (identity.get('repository') != repository or identity.get('tag') != tag
+                or identity.get('version') != tag[1:] or identity.get('channel') != channel
+                or not SHA.fullmatch(commit)):
+            raise ValueError(f'Firmware baseline identity differs for {tag}')
+        ancestor = subprocess.run(['git', 'merge-base', '--is-ancestor', commit, source],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if ancestor.returncode == 0:
+            return identity, snapshot(read_release_json(repository, assets['apk-feed-manifest.json']))
+    return None
+
+
+def select_version(calculated, previous, baseline, candidate, source, checksum):
+    base = parts(calculated)[:3]
+    existing = ''
+    if baseline:
+        identity, before = baseline
+        previous = '.'.join(map(str, parts(identity['version'])[:3]))
+        if (identity['source_commit'] == source and identity.get('candidate_sha256') == checksum
+                and identity['channel'] == candidate['channel']):
+            base = parts(previous)[:3]
+            existing = identity['version']
+        else:
+            base = max(base, bump(previous, before, candidate['version_inputs']))
+    return {'version': '.'.join(map(str, base)), 'previous-version': previous, 'existing-version': existing}
 
 
 def main():
-    candidate = json.loads(Path('config/release-candidate.json').read_text())
-    previous = os.environ['PREVIOUS_VERSION']
-    calculated = parts(os.environ['CALCULATED_VERSION'])[:3]
-    if previous:
-        before = released_snapshot(os.environ['GITHUB_REPOSITORY'], os.environ['ANCHOR_TAG'] or 'v' + previous)
-        calculated = max(calculated, bump(previous, before, candidate['version_inputs']))
+    payload = Path('config/release-candidate.json').read_bytes()
+    source = os.environ['GITHUB_SHA']
+    baseline = firmware_baseline(os.environ['GITHUB_REPOSITORY'], source)
+    selected = select_version(os.environ['CALCULATED_VERSION'], os.environ['PREVIOUS_VERSION'], baseline,
+                              json.loads(payload), source, hashlib.sha256(payload).hexdigest())
     with Path(os.environ['GITHUB_OUTPUT']).open('a') as output:
-        output.write('version=' + '.'.join(map(str, calculated)) + '\n')
+        for key, value in selected.items():
+            output.write(f'{key}={value}\n')
 
 
 if __name__ == '__main__':
