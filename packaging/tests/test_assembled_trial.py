@@ -97,6 +97,7 @@ def platform_files():
     return {
         "etc/passwd": ids, "etc/group": ids, "etc/rc.conf": b"# fixture\n",
         "etc/k2-unlocked/default-root.sha512": b"fixture\n",
+        "usr/libexec/k2-unlocked/network-ready": b"#!/bin/sh\nexit 0\n",
         "etc/init.d/nginx": SERVICE + b"start_pre() {\n}\n",
         "etc/init.d/dropbear": SERVICE, "etc/conf.d/nginx": b"# fixture\n",
         "etc/conf.d/dropbear": b'DROPBEAR_OPTS=""\n',
@@ -192,6 +193,22 @@ class AssembledTrial(unittest.TestCase):
         self.command("stage_trial_rootfs", *inputs, "--output", rootfs, *options)
         return inputs, rootfs
 
+    def test_assembly_rejects_platform_without_network_startup_guard(self):
+        inputs = fixture_manifest(self.root)
+        manifest_path = self.root / 'inputs.json'
+        manifest = json.loads(manifest_path.read_text())
+        data = platform_files()
+        del data['usr/libexec/k2-unlocked/network-ready']
+        platform = self.root / manifest['artifacts']['platform']['filename']
+        archive(platform, data)
+        manifest['artifacts']['platform']['sha256'] = artifact_digest(platform)
+        manifest_path.write_text(json.dumps(manifest))
+        result = subprocess.run([sys.executable, SCRIPTS / 'stage_trial_rootfs.py',
+                                 *map(str, inputs), '--output', str(self.root / 'rootfs.tar')],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('network startup guard', result.stderr)
+
     def test_cli_assembles_validates_packs_and_bundles(self):
         inputs, rootfs = self.stage()
         licenses = SCRIPTS.parent / "assets/licenses"
@@ -210,6 +227,10 @@ class AssembledTrial(unittest.TestCase):
                              b'DROPBEAR_OPTS=""\nrc_need=k2-ssh-prepare\n')
             network = staged.extractfile("etc/conf.d/k2-network").read()
             self.assertIn(b"wifi_enabled=true\n", network)
+            startup = staged.extractfile("etc/conf.d/networking").read()
+            self.assertIn(b"rc_after=k2-network\n", startup)
+            self.assertNotIn(b"rc_need=", startup)
+            self.assertIn(b'network-ready "$cfgfile"', startup)
             self.assertNotIn(b"ssh_enabled=true", network)
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge\n", system)

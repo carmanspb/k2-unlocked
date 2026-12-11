@@ -282,6 +282,20 @@ those settings. For OpenKlipper compatibility, the touchscreen can read
 existing values when supplied. Missing or empty values do not delay startup
 or opt into legacy RFID reading or auto refill.
 
+## Network startup and package updates
+
+Firmware assembly orders Alpine networking after `k2-network` without a hard
+runtime dependency. Before starting interfaces, its `start_pre` hook calls the
+Platform's `network-ready` guard. The guard requires successful preparation and
+a protected, parseable runtime interface profile. Assembly rejects a Platform
+archive that does not supply the executable guard.
+
+Startup ordering does not request a networking restart when network preparation
+is restarted. Package Feed keeps `k2-network` reboot-required without an
+automatic restart trigger. K2 System retains its own restart trigger; its
+relationship with preparation must also be ordering-only, as defined by
+Platform Services. Explicitly restarting Alpine networking remains disruptive.
+
 ## Network ports
 
 ### Printer listeners
