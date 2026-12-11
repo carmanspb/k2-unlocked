@@ -8,7 +8,7 @@ runs:
   using: composite
   steps:
     - name: Restore verified packing toolchain download
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: work-release/toolchain.tar.xz
         key: firmware-bootlin-armv7-2024.05-1-5b34157a4c9f53064002f12f57c42836cd551c591a4be6a99b3ee201add506aa
