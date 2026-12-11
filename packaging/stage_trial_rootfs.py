@@ -70,7 +70,11 @@ def cartographer_settings(files):
         return []  # Older Config payloads have only the shared overlay.
     require(all(source in files for source in sources), "Missing Cartographer model default")
     require(DEFAULTS + "klipper/cartographer-macros.cfg" in files, "Missing Cartographer macros default")
-    return [{"source": "klipper/cartographer-{model}.cfg", "target": "klipper/cartographer.cfg"}]
+    return [{"source": "klipper/cartographer-{model}.cfg", "target": "cartographer.cfg"}]
+
+
+def settings_target(source):
+    return source.removeprefix("klipper/").removeprefix("moonraker/")
 
 
 def add_legacy_cartographer(overlay, members, checked_config):
@@ -103,7 +107,7 @@ def add_configuration(overlay, config):
                 f"Config contains legacy startup dependencies: {path}")
         overlay.contents(f"etc/init.d/{service}", data, 0o755)
 
-    mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
+    mappings = [{"source": "klipper/{model}.cfg", "target": "printer.cfg"}]
     for model, filename in (("K2Plus", "k2-plus"), ("K2Pro", "k2-pro")):
         destination = f"{DEFAULTS}klipper/{model}.cfg"
         overlay.contents(destination, checked_config(f"printer/klipper/models/{filename}.cfg", destination))
@@ -114,10 +118,10 @@ def add_configuration(overlay, config):
             relative = path.removeprefix("printer/")
             destination = DEFAULTS + relative
             overlay.contents(destination, checked_config(path, destination))
-            mappings.append({"source": relative, "target": relative})
+            mappings.append({"source": relative, "target": settings_target(relative)})
     for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
         overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
-        mappings.append({"source": relative, "target": relative})
+        mappings.append({"source": relative, "target": settings_target(relative)})
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
 
     for web in ("fluidd", "mainsail"):
@@ -148,9 +152,13 @@ def packaged_settings(archive, members):
         prefix = SETTINGS_SCOPES[scope] + "/"
         require(isinstance(entries, list) and entries, f"Empty settings scope: {scope}")
         for row in entries:
+            target = row.get("target", "")
+            target_valid = ("/" not in target and target.endswith(".cfg")
+                            if scope == "printer" else target == "moonraker.conf"
+                            if scope == "moonraker" else target.startswith(prefix))
             require(set(row) == {"source", "target"}
-                    and row["source"].startswith(prefix) and row["target"].startswith(prefix),
-                    f"Invalid package settings scope: {scope}")
+                        and row["source"].startswith(prefix) and target_valid,
+                        f"Invalid package settings scope: {scope}")
             for model in ("K2Plus", "K2Pro"):
                 source = DEFAULTS + row["source"].replace("{model}", model)
                 require(source in members and members[source].isfile(), f"Missing package default: {source}")
@@ -161,7 +169,7 @@ def packaged_settings(archive, members):
 
 def add_apk_configuration(overlay, installed):
     archive, members = installed
-    mappings = [{"source": "klipper/{model}.cfg", "target": "klipper/printer.cfg"}]
+    mappings = [{"source": "klipper/{model}.cfg", "target": "printer.cfg"}]
     for model in ("K2Plus", "K2Pro"):
         require(DEFAULTS + f"klipper/{model}.cfg" in members, f"Missing {model} package default")
     mappings.extend(cartographer_settings({path for path, entry in members.items() if entry.isfile()}))
@@ -170,10 +178,10 @@ def add_apk_configuration(overlay, installed):
                 and entry.isfile() and path.endswith(".cfg")
                 and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
-            mappings.append({"source": relative, "target": relative})
+            mappings.append({"source": relative, "target": settings_target(relative)})
     for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
-        mappings.append({"source": relative, "target": relative})
+        mappings.append({"source": relative, "target": settings_target(relative)})
     owned = packaged_settings(archive, members)
     if owned is not None:
         mappings = owned
