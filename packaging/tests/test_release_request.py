@@ -321,11 +321,19 @@ class InitialBaselineTests(unittest.TestCase):
             read = unittest.mock.Mock()
             with patch.dict(sys.modules, {'read_previous_feed': SimpleNamespace(read_previous=read)}), \
                     patch.dict(coordinator.os.environ, {'GITHUB_RUN_ID': '123', 'GITHUB_SHA': 'a' * 40}), \
+                    patch('release_preflight.preflight') as preflight, \
                     patch.object(coordinator, 'acquire_request') as acquire:
                 for invalid in (options(fluidd=True), options(channel='stable', platform=True)):
                     with self.assertRaisesRegex(ValueError, 'empty channel'):
                         coordinator.initialize(invalid, PROJECTS, root / 'develop', root / 'baseline', root / 'main')
                 acquire.assert_not_called()
+                preflight.side_effect = ValueError('Release dependency preflight failed')
+                with self.assertRaisesRegex(ValueError, 'dependency preflight failed'):
+                    coordinator.initialize(options(platform=True, **{'release-all-components': True}), PROJECTS,
+                                           root / 'develop', root / 'rejected', root / 'main')
+                acquire.assert_not_called()
+                self.assertFalse((root / 'rejected/baseline.json').exists())
+                preflight.side_effect = None
                 coordinator.initialize(options(platform=True, **{'release-all-components': True}), PROJECTS,
                                        root / 'develop', root / 'baseline', root / 'main')
                 acquire.assert_called_once()
@@ -364,6 +372,7 @@ class InitialBaselineTests(unittest.TestCase):
                     patch.dict(coordinator.os.environ, {'GITHUB_RUN_ID': '123', 'GITHUB_SHA': 'a' * 40}), \
                     patch.object(coordinator.apk_feed, 'verify_signatures') as signatures, \
                     patch.object(coordinator, 'previous_firmware', return_value=None), \
+                    patch('release_preflight.preflight'), \
                     patch.object(coordinator, 'acquire_request') as acquire:
                 coordinator.initialize(options(fluidd=True), PROJECTS, root / 'develop', root / 'baseline', root / 'main')
             signatures.assert_called_once()

@@ -361,12 +361,24 @@ dependencies again. For the underlying recovery contract, see
 
 ### Abandon a request
 
-Only one release request can be active at a time. If you must change its
-selection, have the owner cancel its running workflows and close outstanding
-integration or promotion PRs. Review the saved artifacts and drafts before
-retiring the exact active request reference. Keep valid drafts and published
-assets. See [release request recovery](release-finalization.md#checkpoints-and-recovery)
-for the implementation details.
+Only one release request can be active at a time. If a workflow failed and
+you can keep the same source commits and release options, rerun the failed jobs
+in that request. Start a fresh request when you need different options or newer
+source commits.
+
+1. Cancel any running component or Package Feed jobs linked from the original
+   request. Wait for the coordinator and its component runs to finish.
+2. In K2 Unlocked Actions, run **Retire a failed release request** from
+   `main`. Enter the run ID from the original **01 Prepare selected release**
+   URL.
+3. After the retirement workflow succeeds, run **01 Prepare selected release**
+   again. It checks new PR dependencies against the selected source branches
+   before starting any component builds.
+
+If retirement reports a missing receipt or a firmware integration already in
+progress, review the linked runs, integration PR, and saved artifacts before
+retiring the exact request reference manually. Keep valid drafts and published
+assets. See [Release finalization and recovery](release-finalization.md#checkpoints-and-recovery).
 
 Clearing releases, tags or APK repository entries is reserved for deliberately
 resetting a pre-production test with owner approval. It is not a normal
