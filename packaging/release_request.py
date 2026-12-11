@@ -195,7 +195,8 @@ def prepared(repository, receipt, project, folder, transport):
 def bootstrap_selection(plan, components, platform, tags, *, next_tag):
     require(plan['platform'] and set(plan['components']) == set(components),
             'An empty channel requires Platform and every component')
-    require(platform is not None and platform['release_required'], 'Initial Platform preparation is required')
+    require(platform is not None and type(platform.get('release_required')) is bool,
+            'An empty channel requires a verified Platform preparation')
     version = platform['version']
     return {'schema_version': 1, 'channel': plan['channel'],
             'platform': {'version': version, 'source': platform['source']},
@@ -203,7 +204,8 @@ def bootstrap_selection(plan, components, platform, tags, *, next_tag):
             'history': {}, 'new_feed': True,
             'orchestration': {'request_id': plan['request_id'], 'workflow_commit': plan['workflow_commit'],
                               'full_firmware': plan['full_firmware'], 'feed_release_tag': next_tag(version, tags),
-                              'release_projects': plan['components'], 'release_platform': True}}
+                              'release_projects': plan['components'],
+                              'release_platform': platform['release_required']}}
 
 
 def select(plan, manifest, baseline_platform, components, prepared_platform, prior_firmware, checkout, previous, tags, *, version_to_apk, next_tag):

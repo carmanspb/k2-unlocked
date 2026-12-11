@@ -111,7 +111,7 @@ jobs:
         id: root
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: k2-unlocked
@@ -121,7 +121,7 @@ jobs:
         id: feed
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: k2-unlocked-package-feed
@@ -149,7 +149,7 @@ jobs:
         id: preflight-access
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ steps.preflight-repositories.outputs.names }}
@@ -238,7 +238,7 @@ jobs:
         if: steps.selection.outputs.repositories != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ steps.selection.outputs.repositories }}
@@ -281,7 +281,7 @@ jobs:
         if: needs.start.outputs.repositories != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ needs.start.outputs.repositories }}
@@ -389,7 +389,7 @@ jobs:
         id: sources
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: ${{ needs.start.outputs.repositories || 'k2-unlocked-platform' }}
@@ -401,7 +401,7 @@ jobs:
         id: feed
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: k2-unlocked-package-feed
@@ -453,7 +453,7 @@ jobs:
         id: root
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: k2-unlocked
@@ -549,7 +549,7 @@ jobs:
         id: dispatch-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
           owner: carmanspb
           repositories: ${{ steps.target.outputs.name }}

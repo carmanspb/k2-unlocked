@@ -4,7 +4,7 @@ import importlib.util
 import os
 import subprocess
 import sys
-from unittest.mock import patch
+from unittest.mock import call, patch
 import json
 from pathlib import Path
 import tarfile
@@ -16,6 +16,76 @@ sys.path.insert(0, str(SCRIPT.parent))
 SPEC = importlib.util.spec_from_file_location("publisher", SCRIPT)
 PUBLISHER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PUBLISHER)
+
+
+class BuilderImageTests(unittest.TestCase):
+    digest = "sha256:" + "a" * 64
+    image = "alpine@" + digest
+    mirror = "mirror.gcr.io/library/alpine@" + digest
+
+    def test_reuse_pinned_local_image_or_mirror_without_pulling(self):
+        for statuses, reference in (([0], self.image), ([1, 0], self.mirror)):
+            with self.subTest(reference=reference), patch.object(
+                PUBLISHER.subprocess, "run",
+                side_effect=[subprocess.CompletedProcess([], status) for status in statuses],
+            ), patch.object(PUBLISHER, "run") as pull:
+                self.assertEqual(PUBLISHER.local_builder_image(self.image), reference)
+                pull.assert_not_called()
+
+    def test_registry_failure_falls_back_to_the_exact_digest(self):
+        failure = subprocess.CalledProcessError(1, ("docker", "pull", self.image))
+        with patch.object(PUBLISHER.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)), \
+                patch.object(PUBLISHER, "run", side_effect=[failure, ""]) as pull:
+            self.assertEqual(PUBLISHER.local_builder_image(self.image), self.mirror)
+            self.assertEqual(pull.call_args_list, [
+                call("docker", "pull", self.image),
+                call("docker", "pull", self.mirror),
+            ])
+
+    def test_verify_uses_the_selected_local_reference_for_every_signature(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / PUBLISHER.ARCH).mkdir()
+            (root / PUBLISHER.ARCH / "fixture.apk").touch()
+            manifest = {"signing_key_sha256": "key", "builder_image": self.image}
+            with patch.object(PUBLISHER, "local_builder_image", return_value=self.mirror), \
+                    patch.object(PUBLISHER, "run") as docker:
+                self.assertEqual(PUBLISHER.verify_signatures(root, manifest, "key"), self.mirror)
+                self.assertEqual(docker.call_count, 2)
+                for command in docker.call_args_list:
+                    self.assertIn(self.mirror, command.args)
+                    self.assertIn("--pull=never", command.args)
+
+    def test_install_keeps_docker_options_and_their_values_together(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            approved = {"sha256": "feed", "release_tag": "platform-1.0.0-feed-1"}
+            registry = {"channels": {"1": approved}, "signing_key_sha256": "key"}
+            manifest = {
+                "platform_version": "1.0.0",
+                "platform_rootfs_sha256": "base",
+                "packages": {name: {"version": "1.0.0-r0"} for name in PUBLISHER.EXPECTED_PACKAGES},
+            }
+            output = root / "rootfs.tar"
+            with patch.object(PUBLISHER, "load_registry", return_value=registry), \
+                    patch.object(PUBLISHER, "digest", side_effect=["feed", "base"]), \
+                    patch.object(PUBLISHER, "unpack", return_value=manifest), \
+                    patch.object(PUBLISHER, "verify_signatures", return_value=self.mirror), \
+                    patch.object(PUBLISHER, "run", side_effect=lambda *_: (root / "installed-platform.tar").touch()) as docker:
+                PUBLISHER.install(root / "platform.tar", root / "apk-feed.tar.gz", output, root)
+            args = docker.call_args.args
+            self.assertEqual(args[:8], (
+                "docker", "run", "--rm", "--pull=never", "--network", "none",
+                "-e", f"K2_REPOSITORY={PUBLISHER.repository_url('stable', '1')}",
+            ))
+            self.assertIn(self.mirror, args)
+            self.assertTrue(output.is_file())
+
+    def test_unpinned_images_fail_before_any_docker_command(self):
+        with patch.object(PUBLISHER.subprocess, "run") as docker:
+            with self.assertRaisesRegex(ValueError, "Invalid pinned Alpine"):
+                PUBLISHER.local_builder_image("alpine:latest")
+            docker.assert_not_called()
 
 
 class PublicationTests(unittest.TestCase):
