@@ -56,6 +56,31 @@ class BuilderImageTests(unittest.TestCase):
                     self.assertIn(self.mirror, command.args)
                     self.assertIn("--pull=never", command.args)
 
+    def test_install_keeps_docker_options_and_their_values_together(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            approved = {"sha256": "feed", "release_tag": "platform-1.0.0-feed-1"}
+            registry = {"channels": {"1": approved}, "signing_key_sha256": "key"}
+            manifest = {
+                "platform_version": "1.0.0",
+                "platform_rootfs_sha256": "base",
+                "packages": {name: {"version": "1.0.0-r0"} for name in PUBLISHER.EXPECTED_PACKAGES},
+            }
+            output = root / "rootfs.tar"
+            with patch.object(PUBLISHER, "load_registry", return_value=registry), \
+                    patch.object(PUBLISHER, "digest", side_effect=["feed", "base"]), \
+                    patch.object(PUBLISHER, "unpack", return_value=manifest), \
+                    patch.object(PUBLISHER, "verify_signatures", return_value=self.mirror), \
+                    patch.object(PUBLISHER, "run", side_effect=lambda *_: (root / "installed-platform.tar").touch()) as docker:
+                PUBLISHER.install(root / "platform.tar", root / "apk-feed.tar.gz", output, root)
+            args = docker.call_args.args
+            self.assertEqual(args[:8], (
+                "docker", "run", "--rm", "--pull=never", "--network", "none",
+                "-e", f"K2_REPOSITORY={PUBLISHER.repository_url('stable', '1')}",
+            ))
+            self.assertIn(self.mirror, args)
+            self.assertTrue(output.is_file())
+
     def test_unpinned_images_fail_before_any_docker_command(self):
         with patch.object(PUBLISHER.subprocess, "run") as docker:
             with self.assertRaisesRegex(ValueError, "Invalid pinned Alpine"):

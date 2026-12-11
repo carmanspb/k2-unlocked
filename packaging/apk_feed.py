@@ -270,6 +270,7 @@ def install(platform_tar, bundle, destination, scratch):
     repository = repository_url(channel, major)
     recipe = (
         "docker", "run", "--rm", "--pull=never", "--network", "none",
+        "-e", f"K2_REPOSITORY={repository}",
         "-v", f"{platform_tar.resolve()}:/platform.tar:ro",
         "-v", f"{folder}:/feed:ro", "-v", f"{scratch}:/output",
         image, "sh", "-ec",
@@ -297,8 +298,6 @@ def install(platform_tar, bundle, destination, scratch):
         """,
         "install", *sorted(EXPECTED_PACKAGES),
     )
-    # Pass only the derived repository URL; no production signing credentials.
-    recipe = recipe[:5] + ("-e", f"K2_REPOSITORY={repository}") + recipe[5:]
     run(*recipe)
     (scratch / "installed-platform.tar").rename(destination)
     return manifest, repository, approved
