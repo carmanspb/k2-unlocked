@@ -116,19 +116,36 @@ def unpack(bundle, folder, expected_platform, expected_hash):
     return manifest
 
 
+def local_builder_image(image):
+    pinned = re.fullmatch(r"(?:docker.io/library/)?alpine@(sha256:[0-9a-f]{64})", image)
+    if not pinned:
+        raise ValueError("Invalid pinned Alpine builder image")
+    mirror = f"mirror.gcr.io/library/alpine@{pinned[1]}"
+    for reference in (image, mirror):
+        local = subprocess.run(("docker", "image", "inspect", reference),
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if local.returncode == 0:
+            return reference
+    try:
+        run("docker", "pull", image)
+    except subprocess.CalledProcessError:
+        print(f"Alpine pull failed. Trying the same digest at {mirror}", flush=True)
+        run("docker", "pull", mirror)
+        return mirror
+    return image
+
+
 def verify_signatures(folder, manifest, trusted_key_sha256):
     if manifest["signing_key_sha256"] != trusted_key_sha256:
         raise ValueError("Feed signing key does not match the approved public key")
-    image = manifest["builder_image"]
-    if not re.fullmatch(r"(?:docker.io/library/)?alpine@sha256:[0-9a-f]{64}", image):
-        raise ValueError("Invalid pinned Alpine builder image")
-    run("docker", "pull", image)
-    prefix = ("docker", "run", "--rm", "--network", "none",
+    image = local_builder_image(manifest["builder_image"])
+    prefix = ("docker", "run", "--rm", "--pull=never", "--network", "none",
               "-v", f"{folder}:/feed:ro", image,
               "apk", "--keys-dir", "/feed/keys", "verify")
     for package in sorted((folder / ARCH).glob("*.apk")):
         run(*prefix, f"/feed/{ARCH}/{package.name}")
     run(*prefix, f"/feed/{ARCH}/Packages.adb")
+    return image
 
 
 def select_candidates(releases, channels):
@@ -238,7 +255,7 @@ def install(platform_tar, bundle, destination, scratch):
     manifest = unpack(bundle, folder, platform, approved["sha256"])
     if manifest.get("candidate_channel", "stable") != channel:
         raise ValueError("Signed feed channel differs from the approved registry")
-    verify_signatures(folder, manifest, publication["signing_key_sha256"])
+    image = verify_signatures(folder, manifest, publication["signing_key_sha256"])
     actual_base_hash = digest(platform_tar)
     compatible = manifest.get("compatible_platforms", {
         manifest["platform_version"]: manifest["platform_rootfs_sha256"]
@@ -252,10 +269,11 @@ def install(platform_tar, bundle, destination, scratch):
                                 for name, entry in sorted(manifest["packages"].items())))
     repository = repository_url(channel, major)
     recipe = (
-        "docker", "run", "--rm", "--network", "none",
+        "docker", "run", "--rm", "--pull=never", "--network", "none",
+        "-e", f"K2_REPOSITORY={repository}",
         "-v", f"{platform_tar.resolve()}:/platform.tar:ro",
         "-v", f"{folder}:/feed:ro", "-v", f"{scratch}:/output",
-        manifest["builder_image"], "sh", "-ec",
+        image, "sh", "-ec",
         """
         mkdir /target
         tar -xpf /platform.tar -C /target
@@ -280,8 +298,6 @@ def install(platform_tar, bundle, destination, scratch):
         """,
         "install", *sorted(EXPECTED_PACKAGES),
     )
-    # Pass only the derived repository URL; no production signing credentials.
-    recipe = recipe[:5] + ("-e", f"K2_REPOSITORY={repository}") + recipe[5:]
     run(*recipe)
     (scratch / "installed-platform.tar").rename(destination)
     return manifest, repository, approved
