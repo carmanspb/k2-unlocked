@@ -109,7 +109,7 @@ jobs:
       - name: Authorize only the distribution request reference
         if: steps.restore.outputs.restored != 'true'
         id: root
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -119,7 +119,7 @@ jobs:
       - name: Read approved feed artifacts and exact durable drafts
         if: steps.restore.outputs.restored != 'true'
         id: feed
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -127,11 +127,40 @@ jobs:
           repositories: k2-unlocked-package-feed
           permission-actions: read
           permission-contents: write
+      - name: List repositories for dependency preflight
+        if: steps.restore.outputs.restored != 'true'
+        id: preflight-repositories
+        run: |
+          python3 - <<'PYCODE'
+          import os, tomllib
+          from pathlib import Path
+          projects = tomllib.loads(Path('.release-tools/config/projects.toml').read_text())['projects']
+          names = {'k2-unlocked-platform'}
+          for project in projects.values():
+              owner, name = project['repository'].split('/')
+              if owner != os.environ['GITHUB_REPOSITORY_OWNER']:
+                  raise ValueError('Dependency repositories must belong to the release owner')
+              names.add(name)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('names=' + ','.join(sorted(names)) + '\n')
+          PYCODE
+      - name: Read source branch and pull request metadata
+        if: steps.restore.outputs.restored != 'true'
+        id: preflight-access
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ steps.preflight-repositories.outputs.names }}
+          permission-contents: read
+          permission-pull-requests: read
       - name: Preserve and verify the complete selection
         id: request
         env:
           GH_TOKEN: ${{ steps.feed.outputs.token || github.token }}
           ROOT_TOKEN: ${{ steps.root.outputs.token }}
+          PREFLIGHT_TOKEN: ${{ steps.preflight-access.outputs.token }}
           PYTHONPATH: .release-tools/scripts
           OPTIONS_JSON: ${{ toJSON(inputs) }}
           RESTORED: ${{ steps.restore.outputs.restored }}
@@ -207,7 +236,7 @@ jobs:
       - name: Authorize dispatches only in selected source repositories
         id: access
         if: steps.selection.outputs.repositories != ''
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -250,7 +279,7 @@ jobs:
       - name: Authorize status reads for this bounded wait
         id: access
         if: needs.start.outputs.repositories != ''
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -358,7 +387,7 @@ jobs:
       - name: Read selected preparation artifacts
         if: steps.restore.outputs.restored != 'true' && needs.start.outputs.repositories != ''
         id: sources
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -370,7 +399,7 @@ jobs:
       - name: Read exact feed snapshot tags and drafts
         if: steps.restore.outputs.restored != 'true'
         id: feed
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -422,7 +451,7 @@ jobs:
           path: baseline
       - name: Authorize cleanup of only the owned request reference
         id: root
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
@@ -518,7 +547,7 @@ jobs:
           if-no-files-found: error
       - name: Authorize only the selected downstream workflow dispatch
         id: dispatch-token
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.K2_RELEASE_APP_ID }}
           private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}

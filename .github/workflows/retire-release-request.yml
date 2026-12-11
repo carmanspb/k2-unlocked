@@ -1,0 +1,54 @@
+name: Retire a failed release request
+on:
+  workflow_dispatch:
+    inputs:
+      request-id:
+        description: Run ID of the stopped 01 Prepare selected release request
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: selected-release-preparation
+  cancel-in-progress: false
+jobs:
+  retire:
+    if: github.ref == 'refs/heads/main'
+    environment: release-orchestration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: main
+          path: .release-tools
+          persist-credentials: false
+      - name: Authorize removal of the exact request reference
+        id: root
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked
+          permission-contents: write
+      - name: Read release workflow status and checkpoints
+        id: access
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-actions: read
+      - name: Verify stopped runs and retire the request
+        env:
+          GH_TOKEN: ${{ steps.access.outputs.token }}
+          ROOT_TOKEN: ${{ steps.root.outputs.token }}
+          REQUEST_ID: ${{ inputs.request-id }}
+          PYTHONPATH: .release-tools/scripts
+        run: python3 -B packaging/retire_release_request.py

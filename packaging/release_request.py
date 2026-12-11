@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -26,13 +27,15 @@ OPTIONS = {name.removeprefix('k2-unlocked-'): name for name in (
 WORKFLOW = '.github/workflows/prepare-release.yml'
 
 
-def api(repository, endpoint, payload=None, *, root=False):
+def api(repository, endpoint, payload=None, *, root=False, token=None):
     args = ['gh', 'api', f'repos/{repository}/{endpoint}']
     if payload is not None:
         args += ['--method', 'POST', '--input', '-']
     env = dict(os.environ)
     if root:
         env['GH_TOKEN'] = env['ROOT_TOKEN']
+    elif token:
+        env['GH_TOKEN'] = token
     return json.loads(subprocess.check_output(args, input=json.dumps(payload) if payload is not None else None,
                                               text=True, env=env))
 
@@ -72,7 +75,11 @@ def acquire_request(plan, request=api):
     for record in refs:
         if record['ref'] != expected:
             identifier = record['ref'].removeprefix(prefix)
-            raise ValueError(f'Release request is still active: https://github.com/{REPOSITORY}/actions/runs/{identifier}')
+            raise ValueError(
+                f'Release request is still active: https://github.com/{REPOSITORY}/actions/runs/{identifier}. '
+                'Retry that request to keep its exact inputs. To change inputs after all work stops, '
+                'run Retire a failed release request with that run ID.'
+            )
         require(record['object']['sha'] == plan['workflow_commit'], 'Active request has a different workflow source')
     if not refs:
         request(REPOSITORY, 'git/refs', {'ref': expected, 'sha': plan['workflow_commit']}, root=True)
@@ -281,6 +288,9 @@ def baseline_configuration(channel, checkout, stable_checkout):
 
 def initialize(options, projects, checkout, output, stable_checkout):
     from read_previous_feed import read_previous
+    from release_preflight import preflight
+    token = os.environ.get('PREFLIGHT_TOKEN')
+    check = partial(preflight, api=partial(api, token=token), token=token)
     plan = make_plan(options, projects, int(os.environ['GITHUB_RUN_ID']), os.environ['GITHUB_SHA'])
     registry, candidate = baseline_configuration(plan['channel'], checkout, stable_checkout)
     development = apk_feed.load_registry(checkout / 'config/apk-feeds.json')
@@ -294,6 +304,7 @@ def initialize(options, projects, checkout, output, stable_checkout):
         output.mkdir(parents=True)
         baseline = {'plan': plan, 'manifest': None, 'platform': None, 'previous_feed': None,
                     'active_major': None, 'prior_firmware': None}
+        check(plan, projects, None)
         acquire_request(plan)
         (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
         return
@@ -313,6 +324,7 @@ def initialize(options, projects, checkout, output, stable_checkout):
     baseline = {'plan': plan, 'manifest': manifest, 'platform': baseline_platform,
                 'previous_feed': previous, 'active_major': max(map(int, development_entries or entries)),
                 'prior_firmware': previous_firmware(plan['channel'])}
+    check(plan, projects, manifest, platform=baseline_platform)
     acquire_request(plan)
     (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
 

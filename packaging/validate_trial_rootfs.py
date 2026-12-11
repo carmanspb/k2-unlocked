@@ -109,13 +109,18 @@ def validate_settings(archive, members):
     for row in settings:
         target = PurePosixPath(row["target"])
         require(not target.is_absolute() and ".." not in target.parts, "Unsafe settings target")
-        parent = ".k2-unlocked/printer_data/config/printer/" + target.parent.as_posix()
+        parent = ".k2-unlocked/printer_data/config"
+        if target.parent.as_posix() != ".":
+            parent += "/" + target.parent.as_posix()
         require(parent in directories and directories[parent]["mode"] == "2770",
                 f"Settings parent is absent or has wrong permissions: {parent}")
         for model in ("K2Plus", "K2Pro"):
             source = DEFAULTS + row["source"].replace("{model}", model)
             require(source in members and members[source].isfile(), f"Missing bundled default: {source}")
     for name, mode in (
+        (".k2-unlocked/printer_data/config", "2770"),
+        (".k2-unlocked/printer_data/backups", "0750"),
+        (".k2-unlocked/printer_data/upload-tmp", "2770"),
         (".k2-unlocked/system/platform/private", "0700"),
         (".k2-unlocked/printer_data/database", "0700"),
         (".k2-unlocked/scratch/nginx", "0700"),
