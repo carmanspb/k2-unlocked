@@ -46,18 +46,24 @@ def baseline(feed, projects, api):
     return {'tags': release_tags(feed, projects), 'sources': source_map(feed, projects, api)}
 
 
-def release_payloads(feed, repository, tag):
+def release_payloads(feed, repository, tag, project):
     """Return the exact component bytes recorded in the signed feed."""
     recorded = feed.get('candidate_sources', {})
     if repository == PLATFORM:
         platform = recorded.get('platform', {})
         return {'rootfs.tar': platform['sha256']} if platform.get('sha256') else {}
-    entries = [entry for entry in recorded.get('packages', {}).values()
-               if entry.get('repository') == repository]
-    if not entries or any(entry.get('release_tag') != tag or not entry.get('asset')
-                          or not entry.get('sha256') for entry in entries):
+    packages = recorded.get('packages', {})
+    service_names = project.get('services')
+    names = service_names if service_names is not None else [project['package']]
+    entries = [packages.get(name, {}) for name in names]
+    # A Services collection carries assets at their individual release versions.
+    if not entries or any(entry.get('repository') != repository or not entry.get('asset')
+                          or not entry.get('sha256')
+                          or (service_names is None and entry.get('release_tag') != tag)
+                          for entry in entries):
         return {}
-    return {entry['asset']: entry['sha256'] for entry in entries}
+    payloads = {entry['asset']: entry['sha256'] for entry in entries}
+    return payloads if len(payloads) == len(entries) else {}
 
 
 def exact_release(repository, tag, source, api, payloads=None):
@@ -108,6 +114,7 @@ def section(title, body):
 def generate(feed, previous, distribution_notes, projects, api):
     tags = release_tags(feed, projects)
     sources = source_map(feed, projects, api)
+    by_repository = {project['repository']: project for project in projects.values()}
     sections = [section('K2 Unlocked', distribution_notes)]
     order = [PLATFORM, 'carmanspb/k2-unlocked-platform-services',
              *sorted(set(tags) - {PLATFORM, 'carmanspb/k2-unlocked-platform-services'})]
@@ -119,7 +126,7 @@ def generate(feed, previous, distribution_notes, projects, api):
         if old_tag == tag or (not old_tag and previous['sources'].get(repository) == sources[repository]):
             continue
         release = exact_release(repository, tag, sources[repository], api,
-                                release_payloads(feed, repository, tag))
+                                release_payloads(feed, repository, tag, by_repository.get(repository, {})))
         display = repository.split('/')[1].removeprefix('k2-unlocked-').replace('-', ' ').title()
         sections.append(section(f'{display} — {tag}', release.get('body')))
     return '\n\n'.join(part for part in sections if part) + '\n'
