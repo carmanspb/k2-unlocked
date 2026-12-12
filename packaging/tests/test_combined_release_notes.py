@@ -79,6 +79,36 @@ class CombinedNotesTests(unittest.TestCase):
             notes.generate(self.feed, self.previous, '', self.projects,
                            lambda repository, endpoint: {'status': 'diverged'} if endpoint.startswith('compare/') else self.api(repository, endpoint))
 
+    def test_reused_services_collection_verifies_every_independently_versioned_asset(self):
+        repository = 'carmanspb/k2-unlocked-platform-services'
+        project = repository.split('/')[-1]
+        tag = self.release['tag_name']
+        revision = 'b' * 40
+        projects = {project: {'repository': repository, 'services': ['settings', 'network']}}
+        packages = {
+            'settings': {'release_tag': tag, 'asset': 'settings.tar.gz', 'sha256': 'c' * 64},
+            'network': {'release_tag': 'v1.0.0-alpha.1', 'asset': 'network.tar.gz', 'sha256': 'd' * 64},
+        }
+        for entry in packages.values():
+            entry.update(repository=repository, candidate_source={'source_commit': SOURCE})
+        feed = {'component_releases': {project: tag}, 'candidate_sources': {'packages': packages}}
+        release = dict(self.release, target_commitish=revision, assets=[
+            {'name': entry['asset'], 'digest': 'sha256:' + entry['sha256']}
+            for entry in packages.values()
+        ])
+
+        def api(repo, endpoint):
+            self.assertEqual(repo, repository)
+            if endpoint.startswith('releases?'):
+                return [release]
+            self.assertEqual(endpoint, f'compare/{revision}...{SOURCE}')
+            return {'status': 'ahead'}
+
+        self.assertIn('Owner-edited notes', notes.generate(feed, self.previous, '', projects, api))
+        release['assets'].pop()
+        with self.assertRaisesRegex(ValueError, 'does not match the selected source'):
+            notes.generate(feed, self.previous, '', projects, api)
+
     def test_legacy_assembly_sources_remain_a_verifiable_baseline(self):
         self.assertEqual(notes.baseline({'_source_revisions': {CAMERA: SOURCE}}, self.projects, self.api),
                          {'tags': {}, 'sources': {CAMERA: SOURCE}})
