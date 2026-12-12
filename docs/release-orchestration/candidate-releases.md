@@ -59,9 +59,11 @@ can proceed against the recorded configuration baseline.
 
 ## Calculate the firmware version
 
-The firmware version is calculated after the integration PR merges into
-`develop`, using the pinned Git Semantic Version action on that actual commit.
-The channel action allocates the alpha or beta sequence. Set the distribution's
+After the integration PR merges into `develop`, Git Semantic Version
+calculates the minimum version for the K2 Unlocked source. The workflow compares
+the selected packages with the latest complete firmware release in that
+source history to account for new component changes. The channel action
+allocates the alpha or beta sequence. Set the distribution's
 `K2_INITIAL_VERSION` variable once during migration, before a stable tag exists.
 The explicit candidate `version` field remains available as an assertion; it
 must match the calculated result.
