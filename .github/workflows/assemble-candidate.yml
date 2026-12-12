@@ -29,7 +29,7 @@ jobs:
     outputs:
       selected: ${{ steps.selection.outputs.selected }}
       full-firmware: ${{ steps.selection.outputs.full-firmware }}
-      version: ${{ steps.channel.outputs.version }}
+      version: ${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
       channel: ${{ steps.selection.outputs.channel }}
       identity-artifact-id: ${{ steps.identity.outputs.artifact-id }}
     steps:
@@ -76,21 +76,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS_VERSION: ${{ steps.semantic.outputs.previous-version }}
           CALCULATED_VERSION: ${{ steps.semantic.outputs.version }}
-          ANCHOR_TAG: ${{ steps.semantic.outputs.anchor-tag }}
         run: python3 -B packaging/firmware_version.py
       - name: Select the distribution channel and sequence
-        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true' && steps.firmware-version.outputs.existing-version == ''
         id: channel
         uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@449dcd1a097a2f21607aabb239e47e1b2b5105c5
         with:
           channel: ${{ steps.selection.outputs.channel }}
           base-version: ${{ steps.firmware-version.outputs.version }}
-          previous-version: ${{ steps.semantic.outputs.previous-version }}
-          initial-version: ${{ steps.semantic.outputs.previous-version == '' && vars.K2_INITIAL_VERSION || '' }}
+          previous-version: ${{ steps.firmware-version.outputs.previous-version }}
+          initial-version: ${{ steps.firmware-version.outputs.previous-version == '' && vars.K2_INITIAL_VERSION || '' }}
       - name: Record the actual release identity
         if: steps.selection.outputs.selected == 'true'
         env:
-          VERSION: ${{ steps.channel.outputs.version }}
+          VERSION: ${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
         run: |
           mkdir candidate-identity
           python3 - <<'PY'
@@ -108,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         with:
-          version: v${{ steps.channel.outputs.version }}
+          version: v${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
           source-sha: ${{ github.sha }}
       - name: Retain distribution notes with the selected version
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
