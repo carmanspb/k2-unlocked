@@ -236,7 +236,9 @@ class AssembledTrial(unittest.TestCase):
             self.assertIn(b'network-ready "$cfgfile"', startup)
             self.assertNotIn(b"ssh_enabled=true", network)
             system = staged.extractfile("etc/conf.d/k2-system").read()
+            self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n", system)
             interfaces = staged.extractfile("etc/k2-unlocked/network/interfaces").read()
             self.assertEqual(interfaces, b"auto lo\niface lo inet loopback\n")
             for path in sources:
@@ -332,7 +334,9 @@ class AssembledTrial(unittest.TestCase):
             self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
             self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
             system = staged.extractfile("etc/conf.d/k2-system").read()
+            self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n", system)
             self.assertEqual(staged.extractfile("etc/nginx/http.d/k2-unlocked.conf").read(),
                              b"# package-owned nginx config")
 
