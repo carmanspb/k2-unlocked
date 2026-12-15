@@ -268,7 +268,7 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
         SPLASH: "display_gid=27\n",
         "k2-system": (f"socket_gid={groups['touchscreen']}\n"
                       f"service_socket_gid={groups['moonraker']}\n"
-                      "approved_services=k2-klipper,k2-creality-bridge\n"
+                      "approved_services=k2-klipper,k2-creality-bridge,dropbear\n"
                       "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n"),
         "networking": networking_configuration(members),
     }.items():
