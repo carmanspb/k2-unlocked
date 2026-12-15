@@ -59,7 +59,7 @@ class CartographerSettings(unittest.TestCase):
         for model in ('K2Plus', 'K2Pro'):
             files[DEFAULTS + f'camera/{model}.json'] = model.encode()
         rows = self.stage(files, add_apk_configuration)
-        self.assertIn({'source': 'camera/{model}.json', 'target': 'camera/camera.json'}, rows)
+        self.assertIn({'source': 'camera/{model}.json', 'target': 'k2-unlocked-services/camera.json'}, rows)
         del files[DEFAULTS + 'camera/K2Pro.json']
         with self.assertRaisesRegex(ValueError, 'Missing camera model default'):
             self.stage(files, add_apk_configuration)
@@ -77,10 +77,10 @@ class CartographerSettings(unittest.TestCase):
                 {'source': 'klipper/cartographer-macros.cfg', 'target': 'cartographer-macros.cfg'},
             ],
             'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker.conf'}],
-            'camera': [{'source': 'camera/{model}.json', 'target': 'camera/camera.json'}],
-            'touchscreen': [{'source': 'touchscreen/native-screen.cfg', 'target': 'touchscreen/native-screen.cfg'}],
+            'camera': [{'source': 'camera/{model}.json', 'target': 'k2-unlocked-services/camera.json'}],
+            'touchscreen': [{'source': 'touchscreen/native-screen.cfg', 'target': 'k2-unlocked-services/native-screen.cfg'}],
             'creality-bridge': [{'source': 'creality-bridge/creality-bridge.json',
-                                'target': 'creality-bridge/creality-bridge.json'}],
+                                'target': 'k2-unlocked-services/creality-bridge.json'}],
         }
         for scope, rows in scopes.items():
             files[DEFAULTS + 'manifests/' + scope + '.json'] = json.dumps(rows).encode()

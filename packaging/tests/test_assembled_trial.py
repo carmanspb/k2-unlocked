@@ -131,6 +131,10 @@ def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services["etc/init.d/k2-ssh-prepare"] = SERVICE
     services["etc/init.d/k2-bootsplash"] = SERVICE
+    services["etc/init.d/k2-print-watch"] = SERVICE
+    services["usr/sbin/k2-print-watch"] = ARM_ELF
+    services["etc/k2-unlocked/defaults/print-watch/print-watch.cfg"] = b'[print_watch]\nenabled=false\n'
+    services["usr/lib/k2-unlocked/print-watch/runner"] = ARM_ELF
     services["usr/sbin/k2-bootsplash"] = ARM_ELF
     services["usr/share/k2-unlocked/boot-splash.gif"] = b"GIF89a"
     services.update({f"usr/sbin/{name}": ARM_ELF for name in STARTUP})
@@ -139,8 +143,7 @@ def fixture_manifest(directory):
         "printer_data/config": "2770",
         "printer_data/backups": "0750",
         "printer_data/upload-tmp": "2770",
-        **{f"printer_data/config/{app}": "2770"
-           for app in ("camera", "touchscreen")},
+        "printer_data/config/k2-unlocked-services": "2770",
         "system/platform/private": "0700",
         "printer_data/database": "0700",
         "scratch/nginx": "0700",
@@ -298,6 +301,9 @@ class AssembledTrial(unittest.TestCase):
         })
         files.update({
             "etc/init.d/k2-creality-bridge": SERVICE,
+            "etc/init.d/k2-print-watch": SERVICE,
+            "etc/k2-unlocked/defaults/print-watch/print-watch.cfg": b'[print_watch]\nenabled=false\n',
+            "usr/lib/k2-unlocked/print-watch/runner": ARM_ELF,
             "usr/lib/k2-unlocked/creality-bridge/creality-bridge": ARM_ELF,
             "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so": ARM_ELF,
             "usr/lib/k2-unlocked/camera/k2-camera": ARM_ELF,
@@ -332,6 +338,8 @@ class AssembledTrial(unittest.TestCase):
             self.assertEqual(staged.extractfile("etc/conf.d/k2-data-layout").read(),
                              b"layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n")
             self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
+            self.assertEqual(staged.getmember("etc/runlevels/default/k2-print-watch").linkname,
+                             "/etc/init.d/k2-print-watch")
             self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
