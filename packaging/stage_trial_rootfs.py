@@ -179,7 +179,16 @@ def add_apk_configuration(overlay, installed):
                 and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "touchscreen/native-screen.cfg"):
+        require(DEFAULTS + relative in members, f"Missing package default: {relative}")
+        mappings.append({"source": relative, "target": settings_target(relative)})
+    camera_models = (DEFAULTS + "camera/K2Plus.json", DEFAULTS + "camera/K2Pro.json")
+    if any(path in members for path in camera_models):
+        require(all(path in members and members[path].isfile() for path in camera_models),
+                "Missing camera model default")
+        mappings.append({"source": "camera/{model}.json", "target": "camera/camera.json"})
+    else:
+        relative = "camera/camera.json"
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
     owned = packaged_settings(archive, members)
