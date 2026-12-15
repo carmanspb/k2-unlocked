@@ -1,148 +1,148 @@
 {
-  "channel": "alpha",
+  "channel": "beta",
   "components": {
     "k2-unlocked-camera": {
-      "artifact_id": 16594731712,
+      "artifact_id": 16697579421,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-camera",
       "run_attempt": 1,
-      "run_id": 48923583121,
-      "sha256": "804350ac6c60c6caf9ec80504076b7d23ceae1bf5ff9fbe0af0cf4b9d4b7b3c1",
+      "run_id": 49165815793,
+      "sha256": "d1c4c6d9038e7db576c46624d7325134c01a9f7a6348ad7016ab7e61f8ed1974",
       "source_commit": "eeec7614bdfb2ec30284fe750570147acd042a52",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "eeec7614bdfb2ec30284fe750570147acd042a52"
     },
     "k2-unlocked-config": {
-      "artifact_id": 16594428961,
+      "artifact_id": 16698141294,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-config",
       "run_attempt": 1,
-      "run_id": 48923585809,
-      "sha256": "8ad72adbe1e527a890d8e64f9034ad84f70ab6cd553df8bba98ba4f88110e2d9",
-      "source_commit": "53ce6459c8ab15e2f23731912e07e129d74bbb69",
+      "run_id": 49165818781,
+      "sha256": "0e4ff31b9d886be62a18f060a8245e148c310dea1d97f0b9ed63be40271862df",
+      "source_commit": "4f032fb29e13872269cb3e64f5475a417f7041df",
       "workflow": ".github/workflows/prepare-release.yml",
-      "workflow_commit": "53ce6459c8ab15e2f23731912e07e129d74bbb69"
+      "workflow_commit": "4f032fb29e13872269cb3e64f5475a417f7041df"
     },
     "k2-unlocked-creality-bridge": {
-      "artifact_id": 16593828295,
+      "artifact_id": 16697753596,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-creality-bridge",
       "run_attempt": 1,
-      "run_id": 48923590558,
-      "sha256": "6acbd741069e26a37c2ed22e551e88614f292749a9112b08c22351af96e8faf3",
+      "run_id": 49165821899,
+      "sha256": "55c734c7a4eeac758967f876bcfa43c8871b95f87f0e30eb3eeafab1e302122e",
       "source_commit": "8f2e43765680db8365c3fa601a3036ea33adaf0f",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "8f2e43765680db8365c3fa601a3036ea33adaf0f"
     },
     "k2-unlocked-fluidd": {
-      "artifact_id": 16594751124,
+      "artifact_id": 16698201065,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-fluidd",
       "run_attempt": 1,
-      "run_id": 48923593399,
-      "sha256": "3797b41b9a219b88b00381e240928ac257276969dd9189f581d7266d7bde524a",
+      "run_id": 49165825008,
+      "sha256": "958fdb7227bee59ef113286e45e92b148de1690aec65a5f888cbd8317d82563a",
       "source_commit": "8029f8d9de62179b74843385ae7c76d6604e3974",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "8029f8d9de62179b74843385ae7c76d6604e3974"
     },
     "k2-unlocked-klipper": {
-      "artifact_id": 16593324409,
+      "artifact_id": 16697657225,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-klipper",
       "run_attempt": 1,
-      "run_id": 48923596075,
-      "sha256": "1b18af72b98d420e680df42e2b7f66fdf408c42c1eaf82bbfa27c65dc05628fc",
-      "source_commit": "f2581134cc116d71022dc867c5a6812992769e0c",
+      "run_id": 49165827771,
+      "sha256": "f30adb0f11b55ce4495c076446b3f254f05a5fde93ff8d7a293038dacb113783",
+      "source_commit": "745b0a4651299eb9164f085f9e019e78fbf3579d",
       "workflow": ".github/workflows/prepare-release.yml",
-      "workflow_commit": "f2581134cc116d71022dc867c5a6812992769e0c"
+      "workflow_commit": "745b0a4651299eb9164f085f9e019e78fbf3579d"
     },
     "k2-unlocked-mainsail": {
-      "artifact_id": 16594379391,
+      "artifact_id": 16698280341,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-mainsail",
       "run_attempt": 1,
-      "run_id": 48923598759,
-      "sha256": "a2003453727a2cb0ef469888326ba1a8427bb99d28b6eac396d35b558d018e65",
+      "run_id": 49165830704,
+      "sha256": "718d3981c2784e6b198a12a4963d257d82036df9cee38c5c35456e105d1799ec",
       "source_commit": "737265b39d4bff0e488829607b7892dbddb7c50f",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "737265b39d4bff0e488829607b7892dbddb7c50f"
     },
     "k2-unlocked-moonraker": {
-      "artifact_id": 16594875625,
+      "artifact_id": 16697702131,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-moonraker",
       "run_attempt": 1,
-      "run_id": 48923601766,
-      "sha256": "0f8d1c321a3d3dbc0be3eed35e2f6eb16ca99dc4465605f47d15ac44e6b4a6d8",
+      "run_id": 49165833972,
+      "sha256": "0ab18efd8d4f1ca3095f1e9c56db03959a19e02a869ae71fe053709a48927431",
       "source_commit": "bc4985bd41ed2d51fa8d987a00eb6b34c86c06e4",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "bc4985bd41ed2d51fa8d987a00eb6b34c86c06e4"
     },
     "k2-unlocked-platform-services": {
-      "artifact_id": 16594574003,
+      "artifact_id": 16697684181,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-platform-services",
       "run_attempt": 1,
-      "run_id": 48923604916,
-      "sha256": "042141b0e6c056f2117cca167cdd13ba3b5a02887b6d57188db7cabb8905103c",
+      "run_id": 49165836287,
+      "sha256": "5b50f5add31d24f0f45d0949aeef1b0d63a719a6e3538444bdd9272e203913fb",
       "source_commit": "9664b6a2cedfb4ebcb77c095b6639784c29999ae",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "9664b6a2cedfb4ebcb77c095b6639784c29999ae"
     },
     "k2-unlocked-touchscreen": {
-      "artifact_id": 16594865857,
+      "artifact_id": 16697183468,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-touchscreen",
       "run_attempt": 1,
-      "run_id": 48923607551,
-      "sha256": "5b0e122e15f5498da87426a45ab653af4184396c73d8c361bd048049aa32c8c4",
+      "run_id": 49165839039,
+      "sha256": "3af4fa849169a46cb360c61d7609ed2824af81b6886905c7f3a5d1589afaf9fd",
       "source_commit": "35b311beffab0714d472fea3d7da01ffdd3b5fe9",
       "workflow": ".github/workflows/prepare-release.yml",
       "workflow_commit": "35b311beffab0714d472fea3d7da01ffdd3b5fe9"
     }
   },
   "feed": {
-    "bundle_sha256": "d49caea63103b084ea6796d4992dc41f7d7791b49f4e4a46f46dc93b9c4f4d56",
-    "release_tag": "platform-0.2.0-alpha.1-feed-5",
+    "bundle_sha256": "b9e3b78db816fc8e593f614b073d054edac4d567224cb7114924d164f939fd77",
+    "release_tag": "platform-0.2.0-beta.3-feed-6",
     "source": {
-      "artifact_id": 16594764181,
+      "artifact_id": 16699319564,
       "branch": "main",
       "repository": "carmanspb/k2-unlocked-package-feed",
       "run_attempt": 1,
-      "run_id": 48924002545,
-      "sha256": "690d8ce9a6e9fe4035211439a0b3583fe7026e981750f6bebfaaff6ece75d708",
-      "source_commit": "63a7e1397c1802ba00578df5f7b3e611279e5ee2",
+      "run_id": 49171472774,
+      "sha256": "abb0b19c32cc44ffea0363be0f7174fe53c324d8ba3a9b1929343fbac63be21d",
+      "source_commit": "c78494d1c84679b2b5083dd9ff5daaf9f7f2fd3b",
       "workflow": ".github/workflows/prepare-release.yml"
     }
   },
   "full_firmware": true,
   "orchestration": {
-    "request_id": 48923450760,
-    "workflow_commit": "672441f6e74e53f71a4752a858e4122a9137a384"
+    "request_id": 49165685710,
+    "workflow_commit": "f58c271bf65aa09d78df1e9c926e061b0c4ccf89"
   },
   "platform": {
     "source": {
-      "artifact_id": 16594683555,
+      "artifact_id": 16698721578,
       "branch": "develop",
       "repository": "carmanspb/k2-unlocked-platform",
-      "run_attempt": 1,
-      "run_id": 48923609807,
-      "sha256": "bef1d7671044aae3bc74098ece0bca5b2fedbb67a85dcd86acf15ccce66f8e99",
-      "source_commit": "ab5244856c52782ddf30ab09e46eda8aefbc1cea",
+      "run_attempt": 2,
+      "run_id": 49165841408,
+      "sha256": "68cc7fe1a1228f27978115c4382fe69bd8b1909489f3c75b09de47cb14e5e161",
+      "source_commit": "9836041ac06ee7162964a15a86c3c9904b79037f",
       "workflow": ".github/workflows/prepare-release.yml",
-      "workflow_commit": "ab5244856c52782ddf30ab09e46eda8aefbc1cea"
+      "workflow_commit": "9836041ac06ee7162964a15a86c3c9904b79037f"
     },
-    "version": "0.2.0-alpha.1"
+    "version": "0.2.0-beta.3"
   },
   "prepared_inputs": {
-    "artifact_id": 16595606048,
+    "artifact_id": 16700403166,
     "branch": "main",
     "repository": "carmanspb/k2-unlocked",
-    "run_id": 48925225617,
-    "sha256": "81758dc66744cebba3ebe8d674b7c9ebb5866c4a8f7c9b2d722b8ab0f4844d20",
-    "source_commit": "672441f6e74e53f71a4752a858e4122a9137a384",
+    "run_id": 49172167938,
+    "sha256": "41f63a12928312c9dd6defeb62107622e863f582921d4a02176043a17702d2dd",
+    "source_commit": "f58c271bf65aa09d78df1e9c926e061b0c4ccf89",
     "workflow": ".github/workflows/propose-release-candidate.yml",
-    "workflow_commit": "672441f6e74e53f71a4752a858e4122a9137a384"
+    "workflow_commit": "f58c271bf65aa09d78df1e9c926e061b0c4ccf89"
   },
   "release_feed": true,
   "release_platform": true,
@@ -160,22 +160,22 @@
   "schema_version": 1,
   "version_inputs": {
     "packages": {
-      "k2-application-settings": "1.0.1_alpha1-r0",
-      "k2-boot-cleanup": "1.0.1_alpha1-r0",
-      "k2-bootsplash": "1.0.0_alpha1-r2",
-      "k2-data-layout": "1.0.1_alpha1-r0",
-      "k2-network": "1.0.1_alpha1-r0",
-      "k2-system": "1.1.0_alpha1-r0",
-      "k2-unlocked-camera": "1.1.0_alpha1-r0",
-      "k2-unlocked-config": "0.2.0_alpha1-r0",
-      "k2-unlocked-creality-bridge": "0.1.1_alpha1-r0",
-      "k2-unlocked-fluidd": "1.38.1_alpha1-r2",
-      "k2-unlocked-klipper": "1.14.1_alpha2-r0",
-      "k2-unlocked-mainsail": "2.19.1_alpha1-r0",
-      "k2-unlocked-moonraker": "0.11.1_alpha1-r0",
-      "k2-unlocked-ngnix-config": "1.0.0_alpha1-r2",
-      "k2-unlocked-touchscreen": "1.2.0_alpha4-r0"
+      "k2-application-settings": "1.0.1_beta1-r1",
+      "k2-boot-cleanup": "1.0.1_beta1-r1",
+      "k2-bootsplash": "1.0.0_beta1-r1",
+      "k2-data-layout": "1.0.1_beta1-r1",
+      "k2-network": "1.0.1_beta1-r1",
+      "k2-system": "1.1.0_beta1-r1",
+      "k2-unlocked-camera": "1.1.0_beta1-r1",
+      "k2-unlocked-config": "0.2.0_beta2-r0",
+      "k2-unlocked-creality-bridge": "0.1.1_beta1-r1",
+      "k2-unlocked-fluidd": "1.38.1_beta1-r1",
+      "k2-unlocked-klipper": "1.15.0_beta1-r0",
+      "k2-unlocked-mainsail": "2.19.1_beta1-r1",
+      "k2-unlocked-moonraker": "0.11.1_beta1-r1",
+      "k2-unlocked-ngnix-config": "1.0.0_beta1-r1",
+      "k2-unlocked-touchscreen": "1.2.0_beta2-r1"
     },
-    "platform": "0.2.0-alpha.1"
+    "platform": "0.2.0-beta.3"
   }
 }

@@ -179,7 +179,16 @@ def add_apk_configuration(overlay, installed):
                 and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "touchscreen/native-screen.cfg"):
+        require(DEFAULTS + relative in members, f"Missing package default: {relative}")
+        mappings.append({"source": relative, "target": settings_target(relative)})
+    camera_models = (DEFAULTS + "camera/K2Plus.json", DEFAULTS + "camera/K2Pro.json")
+    if any(path in members for path in camera_models):
+        require(all(path in members and members[path].isfile() for path in camera_models),
+                "Missing camera model default")
+        mappings.append({"source": "camera/{model}.json", "target": "camera/camera.json"})
+    else:
+        relative = "camera/camera.json"
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
     owned = packaged_settings(archive, members)
@@ -257,7 +266,10 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     for service, text in {
         "k2-network": "wifi_enabled=true\n",
         SPLASH: "display_gid=27\n",
-        "k2-system": f"socket_gid={groups['touchscreen']}\napproved_services=k2-klipper,k2-creality-bridge\n",
+        "k2-system": (f"socket_gid={groups['touchscreen']}\n"
+                      f"service_socket_gid={groups['moonraker']}\n"
+                      "approved_services=k2-klipper,k2-creality-bridge\n"
+                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n"),
         "networking": networking_configuration(members),
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())

@@ -53,8 +53,22 @@ class CartographerSettings(unittest.TestCase):
     def test_apk_installs_one_selected_profile_under_the_shared_name(self):
         self.check_selection(self.stage(self.packaged_files(), add_apk_configuration))
 
+    def test_apk_selects_camera_resolution_from_factory_model(self):
+        files = self.packaged_files()
+        del files[DEFAULTS + 'camera/camera.json']
+        for model in ('K2Plus', 'K2Pro'):
+            files[DEFAULTS + f'camera/{model}.json'] = model.encode()
+        rows = self.stage(files, add_apk_configuration)
+        self.assertIn({'source': 'camera/{model}.json', 'target': 'camera/camera.json'}, rows)
+        del files[DEFAULTS + 'camera/K2Pro.json']
+        with self.assertRaisesRegex(ValueError, 'Missing camera model default'):
+            self.stage(files, add_apk_configuration)
+
     def test_assembly_uses_package_owned_manifests(self):
         files = self.packaged_files()
+        del files[DEFAULTS + 'camera/camera.json']
+        for model in ('K2Plus', 'K2Pro'):
+            files[DEFAULTS + f'camera/{model}.json'] = model.encode()
         files[DEFAULTS + 'creality-bridge/creality-bridge.json'] = b'bridge'
         scopes = {
             'printer': [
@@ -63,7 +77,7 @@ class CartographerSettings(unittest.TestCase):
                 {'source': 'klipper/cartographer-macros.cfg', 'target': 'cartographer-macros.cfg'},
             ],
             'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker.conf'}],
-            'camera': [{'source': 'camera/camera.json', 'target': 'camera/camera.json'}],
+            'camera': [{'source': 'camera/{model}.json', 'target': 'camera/camera.json'}],
             'touchscreen': [{'source': 'touchscreen/native-screen.cfg', 'target': 'touchscreen/native-screen.cfg'}],
             'creality-bridge': [{'source': 'creality-bridge/creality-bridge.json',
                                 'target': 'creality-bridge/creality-bridge.json'}],
