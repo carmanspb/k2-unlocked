@@ -25,7 +25,36 @@ Native touchscreen                GPL-3.0.txt. See Touchscreen-LVGL-LICENSE.txt,
                                   Touchscreen-Lucide-LICENSE.txt.
 Camera service                    Camera-MIT.txt and
                                   Camera-THIRD-PARTY-NOTICES.md, which links to
-                                  the bundled dependency license files.
+                                  the bundled dependency license files. The
+                                  snapshot helpers use system FFmpeg,
+                                  libjpeg-turbo, and GStreamer libraries;
+                                  use the shipped package notices for their
+                                  exact builds.
+Print Watch runner                GPL-3.0.txt. See Print-Watch-ncnn-LICENSE.txt,
+                                  Print-Watch-libjpeg-turbo-LICENSE.md, and
+                                  Print-Watch-libjpeg-turbo-README.ijg.
+                                  The service package also installs these
+                                  under /usr/share/licenses/k2-print-watch/.
+Print Watch bed-debris model      Model weights: CC BY-NC-SA 4.0; commercial
+model                             use requires a separate paid written license.
+                                  Credit carman-spb / K2 Unlocked, link to
+                                  the model source and license, and indicate
+                                  changes when sharing the model. Include its
+                                  full license at
+                                  /usr/share/licenses/k2-print-watch-model-
+                                  bed-debris/LICENSE. Its training code is
+                                  GPL-3.0.txt; the separately published
+                                  dataset is CC BY-SA 4.0.
+Failed-print detection model      PrintGuard Light-derived weights use
+                                  AGPL-3.0-only with required PrintGuard and
+                                  Oliver Bravery attribution, or a separate
+                                  written commercial license from Oliver Bravery.
+                                  See Failed-Print-LICENSE.md,
+                                  Failed-Print-AGPL-3.0.txt,
+                                  Failed-Print-THIRD_PARTY_NOTICES.md, and
+                                  Failed-Print-APACHE-2.0.txt for its starting
+                                  checkpoint. Include these notices with the
+                                  model weights in the firmware and package.
 
 Before distributing a firmware build, include the applicable license
 texts and notices for the exact versions and build options it contains.
