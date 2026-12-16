@@ -33,8 +33,6 @@ Camera service                    Camera-MIT.txt and
 Print Watch runner                GPL-3.0.txt. See Print-Watch-ncnn-LICENSE.txt,
                                   Print-Watch-libjpeg-turbo-LICENSE.md, and
                                   Print-Watch-libjpeg-turbo-README.ijg.
-                                  The service package also installs these
-                                  under /usr/share/licenses/k2-print-watch/.
 Print Watch bed-debris model      Model weights: CC BY-NC-SA 4.0; commercial
 model                             use requires a separate paid written license.
                                   Credit carman-spb / K2 Unlocked, link to
