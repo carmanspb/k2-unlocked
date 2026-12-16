@@ -75,7 +75,7 @@ def cartographer_settings(files):
 
 
 def settings_target(source):
-    for prefix, name in (("touchscreen/", "native-screen.cfg"),
+    for prefix, name in (("touchscreen/", "touchscreen.cfg"),
                          ("camera/", "camera.json"),
                          ("creality-bridge/", "creality-bridge.json")):
         if source == prefix + name:
@@ -125,7 +125,7 @@ def add_configuration(overlay, config):
             destination = DEFAULTS + relative
             overlay.contents(destination, checked_config(path, destination))
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
         overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
         mappings.append({"source": relative, "target": settings_target(relative)})
     mappings.append({"source": "print-watch/print-watch.cfg",
@@ -190,7 +190,7 @@ def add_apk_configuration(overlay, installed):
                 and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "touchscreen/native-screen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "touchscreen/touchscreen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
     camera_models = (DEFAULTS + "camera/K2Plus.json", DEFAULTS + "camera/K2Pro.json")

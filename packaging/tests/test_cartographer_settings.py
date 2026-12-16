@@ -18,7 +18,7 @@ class CartographerSettings(unittest.TestCase):
                       for model in ('K2Plus', 'K2Pro')})
         files[DEFAULTS + 'klipper/cartographer-macros.cfg'] = b'shared macros'
         files.update({DEFAULTS + name: b'fixture' for name in (
-            'moonraker/moonraker.conf', 'camera/camera.json', 'touchscreen/native-screen.cfg')})
+            'moonraker/moonraker.conf', 'camera/camera.json', 'touchscreen/touchscreen.cfg')})
         files.update({'etc/nginx/' + name: b'fixture' for name in (
             'http.d/k2-unlocked.conf', 'snippets/k2-creality-print.conf',
             'snippets/k2-proxy.conf', 'snippets/k2-web.conf')})
@@ -78,7 +78,7 @@ class CartographerSettings(unittest.TestCase):
             ],
             'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker.conf'}],
             'camera': [{'source': 'camera/{model}.json', 'target': 'k2-unlocked-services/camera.json'}],
-            'touchscreen': [{'source': 'touchscreen/native-screen.cfg', 'target': 'k2-unlocked-services/native-screen.cfg'}],
+            'touchscreen': [{'source': 'touchscreen/touchscreen.cfg', 'target': 'k2-unlocked-services/touchscreen.cfg'}],
             'creality-bridge': [{'source': 'creality-bridge/creality-bridge.json',
                                 'target': 'k2-unlocked-services/creality-bridge.json'}],
         }
@@ -118,6 +118,6 @@ class CartographerSettings(unittest.TestCase):
         files['printer/klipper/cartographer-macros.cfg'] = b'shared macros'
         files.update({name: b'fixture' for name in (
             'printer/moonraker/moonraker.conf', 'printer/camera/camera.json',
-            'printer/touchscreen/native-screen.cfg', 'services/fluidd/config.json',
+            'printer/touchscreen/touchscreen.cfg', 'services/fluidd/config.json',
             'services/mainsail/config.json', 'services/nginx/k2-unlocked.conf')})
         self.check_selection(self.stage(files, add_configuration))
