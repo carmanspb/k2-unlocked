@@ -61,6 +61,10 @@ on:
         description: Check Platform Services for release changes
         type: boolean
         default: false
+      print-watch:
+        description: Check the Print Watch bed-debris model for release changes
+        type: boolean
+        default: false
       touchscreen:
         description: Check Touchscreen for release changes
         type: boolean
@@ -95,7 +99,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .release-tools
           persist-credentials: false
       - name: Restore the same request baseline on retry
@@ -194,7 +198,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           persist-credentials: false
       - name: Validate the selected preparations and find previous checkpoints
         id: selection
@@ -269,7 +273,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -363,7 +367,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -478,7 +482,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .release-tools
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131

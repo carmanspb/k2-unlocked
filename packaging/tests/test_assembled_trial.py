@@ -314,7 +314,19 @@ class AssembledTrial(unittest.TestCase):
         for name in ("klipper/K2Plus.cfg", "klipper/K2Pro.cfg", "klipper/cfs.cfg",
                      "moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
             files["etc/k2-unlocked/defaults/" + name] = b"# fixture"
-        packages = apk_feed.EXPECTED_PACKAGES
+        import hashlib
+
+        packages = apk_feed.EXPECTED_PACKAGES | {apk_feed.BED_DEBRIS_MODEL}
+        model_files = {"bed-debris.param": b"verified graph", "bed-debris.bin": b"verified weights"}
+        model_dir = "usr/share/k2-unlocked/print-watch/"
+        checksums = {name: hashlib.sha256(data).hexdigest() for name, data in model_files.items()}
+        files.update({model_dir + name: data for name, data in model_files.items()})
+        files[model_dir + "bed-debris-manifest.json"] = json.dumps({
+            "schema": 1,
+            "model_id": "k2-plus-bed-debris",
+            "assets": {name: {"bytes": len(data), "sha256": checksums[name]}
+                       for name, data in model_files.items()},
+        }).encode()
         repository = apk_feed.FEED_URL + "/v1/armv7/Packages.adb"
         files.update({
             "etc/apk/k2-unlocked.repositories": (repository + "\n").encode(),
@@ -331,7 +343,14 @@ class AssembledTrial(unittest.TestCase):
         rootfs = self.root / "apk-rootfs.tar"
         with patch.object(apk_feed, "install", side_effect=install):
             assemble(manifest, self.root, rootfs)
-        validate_trial_rootfs.validate(rootfs)
+        receipt = validate_trial_rootfs.validate(rootfs)
+        self.assertEqual(receipt["model_sha256"], {model_dir + name: value for name, value in checksums.items()})
+        files[model_dir + "bed-debris.bin"] = b"modified weights"
+        broken = self.root / "corrupted-model.tar"
+        with patch.object(apk_feed, "install", side_effect=install):
+            assemble(manifest, self.root, broken)
+        with self.assertRaisesRegex(ValueError, "model asset checksum mismatch"):
+            validate_trial_rootfs.validate(broken)
         with tarfile.open(rootfs) as staged:
             self.assertEqual(staged.extractfile("etc/k2-unlocked/data-layout.json").read(),
                              b"original package data-layout file")
