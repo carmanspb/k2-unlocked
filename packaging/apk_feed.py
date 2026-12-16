@@ -21,12 +21,18 @@ VERSION = re.compile(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|rc)\.?\d*)?")
 HASH = re.compile(r"[0-9a-f]{64}")
 TAG = re.compile(rf"platform-({VERSION.pattern})-feed-([1-9][0-9]*)")
 
+BED_DEBRIS_MODEL = "k2-print-watch-model-bed-debris"
+
 EXPECTED_PACKAGES = {
     "k2-application-settings", "k2-boot-cleanup", "k2-bootsplash", "k2-data-layout",
-    "k2-network", "k2-system", "k2-unlocked-ngnix-config", "k2-unlocked-fluidd", "k2-unlocked-mainsail",
+    "k2-network", "k2-system", "k2-print-watch", "k2-unlocked-ngnix-config", "k2-unlocked-fluidd", "k2-unlocked-mainsail",
     "k2-unlocked-klipper", "k2-unlocked-moonraker", "k2-unlocked-touchscreen",
     "k2-unlocked-camera", "k2-unlocked-creality-bridge", "k2-unlocked-config",
 }
+
+def valid_inventory(packages):
+    return set(packages) in (EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL})
+
 
 
 def parse_tag(tag):
@@ -184,7 +190,7 @@ def propose(registry):
             sha = digest(bundle)
             manifest = unpack(bundle, directory / "verified", platform, sha)
             verify_signatures(directory / "verified", manifest, publication["signing_key_sha256"])
-            if set(manifest["packages"]) != EXPECTED_PACKAGES:
+            if not valid_inventory(manifest["packages"]):
                 raise ValueError(f"Candidate {tag} does not include all firmware packages")
             channels[major] = {"release_tag": tag, "sha256": sha}
     registry.write_text(json.dumps(publication, indent=2, sort_keys=True) + "\n")
@@ -262,7 +268,7 @@ def install(platform_tar, bundle, destination, scratch):
     })
     if actual_base_hash not in compatible.values():
         raise ValueError("Feed was not validated against the selected Platform rootfs")
-    if set(manifest["packages"]) != EXPECTED_PACKAGES:
+    if not valid_inventory(manifest["packages"]):
         raise ValueError("Approved feed lacks the complete firmware package inventory")
     expected = scratch / "expected.txt"
     expected.write_text("".join(f"{name}-{entry['version']}\n"
@@ -296,7 +302,7 @@ def install(platform_tar, bundle, destination, scratch):
         rm -f /target/var/log/apk.log
         tar -C /target -cpf /output/installed-platform.tar .
         """,
-        "install", *sorted(EXPECTED_PACKAGES),
+        "install", *sorted(manifest["packages"]),
     )
     run(*recipe)
     (scratch / "installed-platform.tar").rename(destination)

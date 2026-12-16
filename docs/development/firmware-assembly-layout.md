@@ -39,6 +39,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │   ├── k2-touchscreen-backend
 │   │   ├── k2-camera
 │   │   ├── k2-creality-bridge
+│   │   ├── k2-print-watch
 │   │   ├── nginx
 │   │   └── [packaged device, network, time and logging services]
 │   ├── conf.d/                      # Service launch settings
@@ -56,6 +57,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │       ├── touchscreen/
 │   │       ├── camera/
 │   │       ├── creality-bridge/
+│   │       ├── print-watch/
 │   │       └── venvs/
 │   │           ├── klipper/         # Includes Cartographer requirements
 │   │           └── moonraker/
@@ -113,9 +115,12 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   │   ├── printer.cfg         # Klipper profile and saved calibration
     │   │   ├── moonraker.conf      # Moonraker settings
     │   │   ├── *.cfg               # Klipper includes and local overrides
-    │   │   ├── touchscreen/        # Native screen configuration
-    │   │   ├── camera/             # Camera configuration
-    │   │   ├── creality-bridge/    # Bridge configuration
+    │   │   └── k2-unlocked-services/
+    │   │       ├── touchscreen.cfg
+    │   │       ├── touchscreen-preferences.cfg
+    │   │       ├── camera.json
+    │   │       ├── creality-bridge.json
+    │   │       └── print-watch.cfg
     │   ├── backups/               # Pre-update config archives
     │   ├── upload-tmp/            # Moonraker upload staging on UDISK
     │   ├── database/moonraker-sql.db # Moonraker-owned state outside config/
@@ -163,18 +168,31 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | Selected profile in `klipper/models/` | `printer.cfg` |
 | Shared files in `klipper/` | Directly in `config/`, with their original filenames |
 | `moonraker/moonraker.conf` | `moonraker.conf` |
-| `camera/camera.json` | `camera/camera.json` |
-| `touchscreen/native-screen.cfg` | `touchscreen/native-screen.cfg` |
-| `creality-bridge/bridge.json` | `creality-bridge/creality-bridge.json` |
+| `camera/camera.json` | `k2-unlocked-services/camera.json` |
+| `touchscreen/touchscreen.cfg` | `k2-unlocked-services/touchscreen.cfg` |
+| `creality-bridge/creality-bridge.json` | `k2-unlocked-services/creality-bridge.json` |
+| `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
+
+The touchscreen backend writes an editable `[preferences]` section in
+`touchscreen-preferences.cfg`. Generated `screen-resources.json` and cached
+images keep their existing names.
+
+The four native service configs share one flat `k2-unlocked-services/`
+directory. `print-watch.cfg` uses CFG syntax; the camera and Creality Bridge
+files keep their existing JSON formats. Existing files in the former
+`touchscreen/`, `camera/`, and `creality-bridge/` directories must be archived
+and moved without overwriting a file already present at the new path before
+service launch paths change.
 
 | Component | Configuration |
 | --- | --- |
 | Klipper | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer.cfg` as the startup argument. |
 | Moonraker | Set the data directory with `-d /mnt/UDISK/.k2-unlocked/printer_data`. Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/moonraker.conf` with `-c`. |
-| Touchscreen | Read `native-screen.cfg` and `native-screen-settings.json` from `printer_data/config/touchscreen/`. |
+| Touchscreen | Read `touchscreen.cfg` and `touchscreen-preferences.cfg` from `printer_data/config/k2-unlocked-services/`. |
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
-| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/camera/camera.json` to the service. |
-| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/creality-bridge/creality-bridge.json` to the service. |
+| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.json` to the service. |
+| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.json` to the service. |
+| Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 
 The config repository groups editable defaults under `printer/`. Component
 packages install those defaults under `/etc/k2-unlocked/defaults/`.
@@ -257,7 +275,7 @@ OpenRC supervises the touchscreen frontend and backend as separate services.
 Enabling `k2-touchscreen` starts its backend dependency. Both use the
 `touchscreen` account and share its private runtime socket. The frontend uses
 the packaged launcher in managed mode. OpenRC passes
-`--config /mnt/UDISK/.k2-unlocked/printer_data/config/touchscreen/native-screen.cfg`
+`--config /mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/touchscreen.cfg`
 to both processes. Managed startup uses that exact path and exits if the
 file cannot be loaded. The assembled touchscreen receives its live settings
 from UDISK and ships the generic defaults under `/etc/k2-unlocked/defaults/`.
@@ -266,7 +284,7 @@ config. Provision framebuffer and input access for the touchscreen account.
 
 The K2 Unlocked touchscreen configuration sets
 `cache_dir = /mnt/UDISK/.k2-unlocked/cache/touchscreen` in the `[screen]`
-section of `native-screen.cfg`. The assembled layout grants the
+section of `touchscreen.cfg`. The assembled layout grants the
 `touchscreen` account write access before the backend starts. The backend
 writes generated screen resources and material catalogue data in this
 directory and stores generated thumbnails in its `thumbnails/` subdirectory.
@@ -280,7 +298,7 @@ editor and configuration backup scope. Original G-code and source images
 remain in their existing locations.
 
 K2 Unlocked does not seed or require `cfs_startup_read`, `cfs_insertion_read`,
-or `cfs_auto_refill` in `native-screen-settings.json`. The native driver owns
+or `cfs_auto_refill` in `touchscreen-preferences.cfg`. The native driver owns
 those settings. For OpenKlipper compatibility, the touchscreen can read
 existing values when supplied. Missing or empty values do not delay startup
 or opt into legacy RFID reading or auto refill.

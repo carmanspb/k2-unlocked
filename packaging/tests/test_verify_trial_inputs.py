@@ -91,7 +91,7 @@ class TrialInputs(unittest.TestCase):
             *(f"services/init.d/{service}" for service in APP_SERVICES),
             "printer/klipper/models/k2-plus.cfg", "printer/klipper/models/k2-pro.cfg",
             "printer/moonraker/moonraker.conf", "printer/camera/camera.json",
-            "printer/touchscreen/native-screen.cfg", "services/fluidd/config.json",
+            "printer/touchscreen/touchscreen.cfg", "services/fluidd/config.json",
             "services/mainsail/config.json", "services/nginx/k2-unlocked.conf",
         ]
         for filename, error in (("server.key", "credential filename"), ("server.conf", "Private key content")):

@@ -18,6 +18,7 @@ from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, artifact_digest, manifes
 
 STARTUP = ("k2-system", "k2-data-layout", "k2-network", "k2-application-settings", "k2-boot-cleanup")
 SPLASH = "k2-bootsplash"
+PRINT_WATCH = "k2-print-watch"
 APPLICATIONS = ("klipper", "moonraker", "touchscreen", "camera")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
@@ -74,6 +75,11 @@ def cartographer_settings(files):
 
 
 def settings_target(source):
+    for prefix, name in (("touchscreen/", "touchscreen.cfg"),
+                         ("camera/", "camera.json"),
+                         ("creality-bridge/", "creality-bridge.json")):
+        if source == prefix + name:
+            return "k2-unlocked-services/" + name
     return source.removeprefix("klipper/").removeprefix("moonraker/")
 
 
@@ -119,9 +125,11 @@ def add_configuration(overlay, config):
             destination = DEFAULTS + relative
             overlay.contents(destination, checked_config(path, destination))
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
         overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
         mappings.append({"source": relative, "target": settings_target(relative)})
+    mappings.append({"source": "print-watch/print-watch.cfg",
+                     "target": "k2-unlocked-services/print-watch.cfg"})
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
 
     for web in ("fluidd", "mainsail"):
@@ -137,7 +145,8 @@ def add_configuration(overlay, config):
 
 
 SETTINGS_SCOPES = {"printer": "klipper", "moonraker": "moonraker", "camera": "camera",
-                   "touchscreen": "touchscreen", "creality-bridge": "creality-bridge"}
+                   "touchscreen": "touchscreen", "creality-bridge": "creality-bridge",
+                   "print-watch": "print-watch"}
 
 
 def packaged_settings(archive, members):
@@ -147,6 +156,8 @@ def packaged_settings(archive, members):
         return None
     rows = []
     for scope, path in paths.items():
+        if scope == "print-watch" and path not in members and DEFAULTS + "print-watch/print-watch.cfg" not in members:
+            continue
         require(path in members and members[path].isfile(), f"Missing package settings manifest: {scope}")
         entries = json.loads(read_member(archive, members, path))
         prefix = SETTINGS_SCOPES[scope] + "/"
@@ -155,7 +166,7 @@ def packaged_settings(archive, members):
             target = row.get("target", "")
             target_valid = ("/" not in target and target.endswith(".cfg")
                             if scope == "printer" else target == "moonraker.conf"
-                            if scope == "moonraker" else target.startswith(prefix))
+                            if scope == "moonraker" else target.startswith("k2-unlocked-services/"))
             require(set(row) == {"source", "target"}
                         and row["source"].startswith(prefix) and target_valid,
                         f"Invalid package settings scope: {scope}")
@@ -179,18 +190,21 @@ def add_apk_configuration(overlay, installed):
                 and not path.endswith(tuple("/" + name for name in ("K2Plus.cfg", "K2Pro.cfg", *CARTOGRAPHER_MODELS)))):
             relative = path.removeprefix(DEFAULTS)
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "touchscreen/native-screen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "touchscreen/touchscreen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
     camera_models = (DEFAULTS + "camera/K2Plus.json", DEFAULTS + "camera/K2Pro.json")
     if any(path in members for path in camera_models):
         require(all(path in members and members[path].isfile() for path in camera_models),
                 "Missing camera model default")
-        mappings.append({"source": "camera/{model}.json", "target": "camera/camera.json"})
+        mappings.append({"source": "camera/{model}.json", "target": "k2-unlocked-services/camera.json"})
     else:
         relative = "camera/camera.json"
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
+    if DEFAULTS + "print-watch/print-watch.cfg" in members:
+        mappings.append({"source": "print-watch/print-watch.cfg",
+                         "target": "k2-unlocked-services/print-watch.cfg"})
     owned = packaged_settings(archive, members)
     if owned is not None:
         mappings = owned
@@ -220,10 +234,13 @@ def archive_kernel_modules(kernel, directory):
 def add_startup_services(overlay, sources, *, apk_managed=False):
     if not apk_managed:
         services, entries = sources["platform-services"]
-        for service in (*STARTUP, SPLASH):
+        for service in (*STARTUP, SPLASH, PRINT_WATCH):
             for parent in ("usr/sbin", "etc/init.d"):
                 path = f"{parent}/{service}"
                 overlay.regular(path, services, entries[path], 0o755)
+        for path, mode in (("etc/k2-unlocked/defaults/print-watch/print-watch.cfg", 0o644),
+                           ("usr/lib/k2-unlocked/print-watch/runner", 0o755)):
+            overlay.regular(path, services, entries[path], mode)
         splash_asset = "usr/share/k2-unlocked/boot-splash.gif"
         overlay.regular(splash_asset, services, entries[splash_asset], 0o644)
         ssh_prepare = "etc/init.d/k2-ssh-prepare"
@@ -268,7 +285,7 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
         SPLASH: "display_gid=27\n",
         "k2-system": (f"socket_gid={groups['touchscreen']}\n"
                       f"service_socket_gid={groups['moonraker']}\n"
-                      "approved_services=k2-klipper,k2-creality-bridge\n"
+                      "approved_services=k2-klipper,k2-creality-bridge,dropbear\n"
                       "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n"),
         "networking": networking_configuration(members),
     }.items():
@@ -294,7 +311,9 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     if not any(line.strip().startswith(b"rc_need=") for line in nginx_defaults.splitlines()):
         nginx_defaults = nginx_defaults.rstrip(b"\n") + b'\nrc_need="k2-data-layout"\n'
     overlay.contents(nginx_config, nginx_defaults)
-    for service in (*STARTUP, *APP_SERVICES, "dropbear", "nginx"):
+    require(f"etc/init.d/{PRINT_WATCH}" in (members if apk_managed else entries),
+            f"Missing required service: {PRINT_WATCH}")
+    for service in (*STARTUP, *APP_SERVICES, PRINT_WATCH, "dropbear", "nginx"):
         overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
     return {"etc/init.d/dropbear", dropbear_config, "etc/rc.conf", nginx_init_path, nginx_config}
 

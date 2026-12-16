@@ -34,7 +34,7 @@ jobs:
         if: github.event_name == 'pull_request'
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .release-tools
           persist-credentials: false
       - name: Validate approved feed bundle references

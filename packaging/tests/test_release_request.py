@@ -283,7 +283,7 @@ class RequestCleanupTests(unittest.TestCase):
 
 
 class InitialBaselineTests(unittest.TestCase):
-    def bundle(self, root):
+    def bundle(self, root, *, missing=()):
         import io
         import tarfile
         import hashlib
@@ -291,7 +291,7 @@ class InitialBaselineTests(unittest.TestCase):
         digest = lambda value: hashlib.sha256(value).hexdigest()
         files = {'keys/k2-unlocked.rsa.pub': key, 'armv7/Packages.adb': b'index'}
         packages = {}
-        for name in coordinator.apk_feed.EXPECTED_PACKAGES:
+        for name in coordinator.apk_feed.EXPECTED_PACKAGES.difference(missing):
             asset = name + '-1.0.0-r0.apk'
             payload = ('fixture:' + name).encode()
             files['armv7/' + asset] = payload
@@ -367,7 +367,13 @@ class InitialBaselineTests(unittest.TestCase):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            bundle, manifest = self.bundle(root)
+            model = 'k2-unlocked-print-watch'
+            projects = {
+                **PROJECTS,
+                SERVICES: {**PROJECTS[SERVICES], 'services': ['k2-system', 'k2-network', 'k2-print-watch']},
+                model: {'repository': 'carmanspb/' + model, 'package': coordinator.apk_feed.BED_DEBRIS_MODEL},
+            }
+            bundle, manifest = self.bundle(root, missing={'k2-print-watch'})
             registry = {'schema_version': 1, 'signing_key_sha256': manifest['signing_key_sha256'],
                         'channels': {}, 'prerelease_channels': {'alpha': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': coordinator.apk_feed.digest(bundle)}}}}
             for branch in ['main', 'develop']:
@@ -381,10 +387,10 @@ class InitialBaselineTests(unittest.TestCase):
                     patch.object(coordinator, 'previous_firmware', return_value=None), \
                     patch('release_preflight.preflight'), \
                     patch.object(coordinator, 'acquire_request') as acquire:
-                coordinator.initialize(options(fluidd=True), PROJECTS, root / 'develop', root / 'baseline', root / 'main')
+                coordinator.initialize(options(fluidd=True), projects, root / 'develop', root / 'baseline', root / 'main')
             signatures.assert_called_once()
             acquire.assert_called_once()
             saved = json.loads((root / 'baseline/baseline.json').read_text())
             self.assertEqual(saved['manifest'], manifest)
-            self.assertEqual(saved['plan']['components'], [FLUIDD])
+            self.assertEqual(saved['plan']['components'], sorted([FLUIDD, SERVICES, model]))
             self.assertEqual((root / 'baseline/apk-feed.tar.gz').read_bytes(), bundle.read_bytes())

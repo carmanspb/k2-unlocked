@@ -109,7 +109,7 @@ def config_files():
     files.update({name: b"# fixture\n" for name in (
         "printer/klipper/models/k2-plus.cfg", "printer/klipper/models/k2-pro.cfg",
         "printer/klipper/cfs.cfg", "printer/moonraker/moonraker.conf",
-        "printer/camera/camera.json", "printer/touchscreen/native-screen.cfg",
+        "printer/camera/camera.json", "printer/touchscreen/touchscreen.cfg",
         "services/fluidd/config.json", "services/mainsail/config.json",
         "services/nginx/k2-unlocked.conf",
     )})
@@ -131,6 +131,10 @@ def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services["etc/init.d/k2-ssh-prepare"] = SERVICE
     services["etc/init.d/k2-bootsplash"] = SERVICE
+    services["etc/init.d/k2-print-watch"] = SERVICE
+    services["usr/sbin/k2-print-watch"] = ARM_ELF
+    services["etc/k2-unlocked/defaults/print-watch/print-watch.cfg"] = b'[print_watch]\nenabled=false\n'
+    services["usr/lib/k2-unlocked/print-watch/runner"] = ARM_ELF
     services["usr/sbin/k2-bootsplash"] = ARM_ELF
     services["usr/share/k2-unlocked/boot-splash.gif"] = b"GIF89a"
     services.update({f"usr/sbin/{name}": ARM_ELF for name in STARTUP})
@@ -139,8 +143,7 @@ def fixture_manifest(directory):
         "printer_data/config": "2770",
         "printer_data/backups": "0750",
         "printer_data/upload-tmp": "2770",
-        **{f"printer_data/config/{app}": "2770"
-           for app in ("camera", "touchscreen")},
+        "printer_data/config/k2-unlocked-services": "2770",
         "system/platform/private": "0700",
         "printer_data/database": "0700",
         "scratch/nginx": "0700",
@@ -237,7 +240,7 @@ class AssembledTrial(unittest.TestCase):
             self.assertNotIn(b"ssh_enabled=true", network)
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
-            self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge\n", system)
+            self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
             self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n", system)
             interfaces = staged.extractfile("etc/k2-unlocked/network/interfaces").read()
             self.assertEqual(interfaces, b"auto lo\niface lo inet loopback\n")
@@ -298,6 +301,9 @@ class AssembledTrial(unittest.TestCase):
         })
         files.update({
             "etc/init.d/k2-creality-bridge": SERVICE,
+            "etc/init.d/k2-print-watch": SERVICE,
+            "etc/k2-unlocked/defaults/print-watch/print-watch.cfg": b'[print_watch]\nenabled=false\n',
+            "usr/lib/k2-unlocked/print-watch/runner": ARM_ELF,
             "usr/lib/k2-unlocked/creality-bridge/creality-bridge": ARM_ELF,
             "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so": ARM_ELF,
             "usr/lib/k2-unlocked/camera/k2-camera": ARM_ELF,
@@ -306,9 +312,21 @@ class AssembledTrial(unittest.TestCase):
             "var/www/mainsail/index.html": b"<html>", "var/www/mainsail/config.json": b"{}",
         })
         for name in ("klipper/K2Plus.cfg", "klipper/K2Pro.cfg", "klipper/cfs.cfg",
-                     "moonraker/moonraker.conf", "camera/camera.json", "touchscreen/native-screen.cfg"):
+                     "moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
             files["etc/k2-unlocked/defaults/" + name] = b"# fixture"
-        packages = apk_feed.EXPECTED_PACKAGES
+        import hashlib
+
+        packages = apk_feed.EXPECTED_PACKAGES | {apk_feed.BED_DEBRIS_MODEL}
+        model_files = {"bed-debris.param": b"verified graph", "bed-debris.bin": b"verified weights"}
+        model_dir = "usr/share/k2-unlocked/print-watch/"
+        checksums = {name: hashlib.sha256(data).hexdigest() for name, data in model_files.items()}
+        files.update({model_dir + name: data for name, data in model_files.items()})
+        files[model_dir + "bed-debris-manifest.json"] = json.dumps({
+            "schema": 1,
+            "model_id": "k2-plus-bed-debris",
+            "assets": {name: {"bytes": len(data), "sha256": checksums[name]}
+                       for name, data in model_files.items()},
+        }).encode()
         repository = apk_feed.FEED_URL + "/v1/armv7/Packages.adb"
         files.update({
             "etc/apk/k2-unlocked.repositories": (repository + "\n").encode(),
@@ -325,17 +343,26 @@ class AssembledTrial(unittest.TestCase):
         rootfs = self.root / "apk-rootfs.tar"
         with patch.object(apk_feed, "install", side_effect=install):
             assemble(manifest, self.root, rootfs)
-        validate_trial_rootfs.validate(rootfs)
+        receipt = validate_trial_rootfs.validate(rootfs)
+        self.assertEqual(receipt["model_sha256"], {model_dir + name: value for name, value in checksums.items()})
+        files[model_dir + "bed-debris.bin"] = b"modified weights"
+        broken = self.root / "corrupted-model.tar"
+        with patch.object(apk_feed, "install", side_effect=install):
+            assemble(manifest, self.root, broken)
+        with self.assertRaisesRegex(ValueError, "model asset checksum mismatch"):
+            validate_trial_rootfs.validate(broken)
         with tarfile.open(rootfs) as staged:
             self.assertEqual(staged.extractfile("etc/k2-unlocked/data-layout.json").read(),
                              b"original package data-layout file")
             self.assertEqual(staged.extractfile("etc/conf.d/k2-data-layout").read(),
                              b"layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n")
             self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
+            self.assertEqual(staged.getmember("etc/runlevels/default/k2-print-watch").linkname,
+                             "/etc/init.d/k2-print-watch")
             self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
-            self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge\n", system)
+            self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
             self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n", system)
             self.assertEqual(staged.extractfile("etc/nginx/http.d/k2-unlocked.conf").read(),
                              b"# package-owned nginx config")

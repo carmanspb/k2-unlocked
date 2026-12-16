@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 
 from prepare_ota import check_payload_content, check_protected_path, require
-from stage_trial_rootfs import APP_SERVICES, DEFAULTS, STARTUP
+from stage_trial_rootfs import APP_SERVICES, DEFAULTS, PRINT_WATCH, STARTUP
 from trial_tree import names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, open_artifact
 
@@ -41,7 +41,7 @@ def audit_credentials(archive, members):
 
 
 def validate_services(archive, members):
-    services = (*STARTUP, *APP_SERVICES, "k2-bootsplash", "dropbear", "nginx")
+    services = (*STARTUP, *APP_SERVICES, PRINT_WATCH, "k2-bootsplash", "dropbear", "nginx")
     ssh_prepare = members.get("etc/init.d/k2-ssh-prepare")
     require(ssh_prepare and ssh_prepare.isfile() and ssh_prepare.mode & 0o111,
             "Missing executable SSH preparation service")
@@ -84,6 +84,7 @@ def validate_payloads(archive, members):
     for path in ("usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
                  "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
                  "usr/lib/k2-unlocked/camera/k2-camera",
+                 "usr/lib/k2-unlocked/print-watch/runner",
                  "usr/lib/k2-unlocked/touchscreen/k2-unlocked-screen"):
         entry = members.get(path)
         require(entry is not None and entry.isfile(), f"Missing ARMv7 executable or library: {path}")
@@ -150,7 +151,7 @@ def validate_apk_ownership(records, packages, members):
 def validate_apk_state(archive, members):
     if "etc/k2-unlocked/apk-feed.json" not in members:
         return
-    from apk_feed import PUBLIC_KEY, repository_url, parse_tag
+    from apk_feed import BED_DEBRIS_MODEL, PUBLIC_KEY, repository_url, parse_tag
 
     feed = json.loads(read_member(archive, members, "etc/k2-unlocked/apk-feed.json"))
     major, _, _ = parse_tag(feed["release_tag"])
@@ -171,8 +172,25 @@ def validate_apk_state(archive, members):
                                     for name, version in feed["packages"].items()),
             "APK package database or world state differs from approved feed")
     validate_apk_ownership(records, feed["packages"], members)
+    model_digests = {}
+    if BED_DEBRIS_MODEL in feed["packages"]:
+        prefix = "usr/share/k2-unlocked/print-watch/"
+        model = json.loads(read_member(archive, members, prefix + "bed-debris-manifest.json"))
+        assets = model.get("assets", {})
+        require(model.get("schema") == 1 and model.get("model_id") == "k2-plus-bed-debris"
+                and set(assets) == {"bed-debris.param", "bed-debris.bin"},
+                "Invalid Print Watch model manifest")
+        for name, expected in assets.items():
+            entry = members.get(prefix + name)
+            require(entry is not None and entry.isfile() and entry.size == expected["bytes"] > 0,
+                    f"Missing or incomplete Print Watch model asset: {name}")
+            with archive.extractfile(entry) as stream:
+                require(hashlib.file_digest(stream, "sha256").hexdigest() == expected["sha256"],
+                        f"Print Watch model asset checksum mismatch: {name}")
+            model_digests[prefix + name] = expected["sha256"]
     require("usr/lib/k2-unlocked/creality-bridge/creality-bridge" in members,
             "Missing Bridge package runtime")
+    return model_digests
 
 
 def artifact_identity(info):
@@ -190,14 +208,17 @@ def validate(rootfs_tar):
             validate_services(archive, members)
             validate_payloads(archive, members)
             validate_settings(archive, members)
-            validate_apk_state(archive, members)
+            model_digests = validate_apk_state(archive, members)
         # Hash the descriptor we inspected and reject writes or replacement during validation.
         stream.seek(0)
         rootfs_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
         require(original == artifact_identity(os.fstat(stream.fileno())) ==
                 artifact_identity(rootfs_tar.stat(follow_symlinks=False)),
                 "Root filesystem changed during validation")
-    return {"schema": 1, "inputs_sha256": digest.decode().strip(), "rootfs_sha256": rootfs_sha256}
+    receipt = {"schema": 1, "inputs_sha256": digest.decode().strip(), "rootfs_sha256": rootfs_sha256}
+    if model_digests:
+        receipt["model_sha256"] = model_digests
+    return receipt
 
 
 def publish_receipt(receipt, output):
