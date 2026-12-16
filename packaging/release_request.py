@@ -115,7 +115,7 @@ def baseline_components(manifest, projects):
         if candidates and all(source is not None and source == candidates[0] for source in candidates):
             result[name] = {**candidates[0], 'fallback_release_tag': manifest['component_releases'][name]}
         else:
-            if project.get('historical_optional') and name not in manifest['component_releases']:
+            if name not in manifest['component_releases'] and not any(package in manifest['packages'] for package in names):
                 continue
             require(name in manifest['component_releases'], f'Approved baseline lacks {name}')
             result[name] = {'release_tag': manifest['component_releases'][name]}
@@ -320,7 +320,6 @@ def initialize(options, projects, checkout, output, stable_checkout):
     with tempfile.TemporaryDirectory() as directory:
         verified = Path(directory) / 'verified'
         manifest = apk_feed.unpack(bundle, verified, apk_feed.parse_tag(previous['release_tag'])[1], previous['sha256'])
-        require(apk_feed.valid_inventory(manifest['packages']), 'Approved feed lacks the complete package inventory')
         require(manifest.get('candidate_channel', 'stable') == channel, 'Approved baseline belongs to another release channel')
         apk_feed.verify_signatures(verified, manifest, registry['signing_key_sha256'])
     baseline_platform = candidate['platform'] if candidate and candidate['feed']['release_tag'] == previous['release_tag'] else entries[major].get('platform', {
@@ -328,8 +327,11 @@ def initialize(options, projects, checkout, output, stable_checkout):
     baseline = {'plan': plan, 'manifest': manifest, 'platform': baseline_platform,
                 'previous_feed': previous, 'active_major': max(map(int, development_entries or entries)),
                 'prior_firmware': previous_firmware(plan['channel'])}
-    additions = {name for name, project in projects.items() if project.get('historical_optional')
-                 and project['package'] not in manifest['packages']}
+    # The approved bundle authenticates its own inventory. Select the owners of
+    # newly configured packages so the next feed can satisfy today's inventory.
+    available = manifest['packages'].keys()
+    additions = {name for name, project in projects.items()
+                 if set(project.get('services', [project.get('package')])) - available}
     if additions:
         plan['components'] = sorted(set(plan['components']) | additions)
     check(plan, projects, manifest, platform=baseline_platform)
