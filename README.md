@@ -35,7 +35,6 @@ All tuned for efficiency.
 + [**K2 Config**](https://github.com/carmanspb/k2-unlocked-config) | Model-specific Klipper profiles, print macros, and application defaults. |
 + [**K2 Print Watch**](https://github.com/carmanspb/k2-unlocked-print-watch) Bed debris and failed print detection right on the K2
 
-+ 
 
 ## Licenses and third-party notices
 
@@ -51,7 +50,7 @@ Each component retains its own license and copyright notices.
 | Cartographer integration | [Bundled Cartographer GPL version 3 license](https://github.com/carmanspb/k2-unlocked-klipper/blob/master/lib/cartographer/LICENSE) |
 | Native touchscreen | GNU GPL version 3. LVGL, cJSON, fonts, and icons retain their own terms. [Touchscreen license](https://github.com/carmanspb/k2-unlocked-touchscreen/blob/main/LICENSE) · [Packaged third-party notices](https://github.com/carmanspb/k2-unlocked-touchscreen/tree/main/precompiled/armv7/licenses) |
 | Camera service | MIT for project code. Compiled dependencies retain their own terms, including MPL 2.0 for libjuice. [Camera third-party notices](https://github.com/carmanspb/k2-unlocked-camera/blob/main/THIRD_PARTY_NOTICES.md) |
-| Print Watch bed-debris model | Model weights: CC BY-SA 4.0; training code: GPL-3.0. The separately published K2 Plus bed-debris dataset is CC BY-SA 4.0. [Model license](https://github.com/carmanspb/k2-unlocked-print-watch/blob/develop/models/bed_debris/LICENSE) · [Source code license](https://github.com/carmanspb/k2-unlocked-print-watch/blob/develop/LICENSE) · [Dataset](https://huggingface.co/datasets/carman-spb/k2-plus-bed-debris) |
+| Print Watch bed-debris model | Model weights: CC BY-NC-SA 4.0 for noncommercial use; commercial use requires a separate paid written license. Training code: GPL-3.0. The separately published K2 Plus bed-debris dataset is CC BY-SA 4.0. [Model license](https://github.com/carmanspb/k2-unlocked-print-watch/blob/main/models/bed_debris/LICENSE) · [Source code license](https://github.com/carmanspb/k2-unlocked-print-watch/blob/main/LICENSE) · [Dataset](https://huggingface.co/datasets/carman-spb/k2-plus-bed-debris) |
 
 If you redistribute a firmware build, include the license texts and notices
 for the versions it contains and provide corresponding source where the
