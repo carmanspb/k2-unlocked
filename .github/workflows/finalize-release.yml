@@ -39,14 +39,14 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .release-tools
           persist-credentials: false
       - name: Check out the native workflow dispatcher
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .dispatch-tools
           persist-credentials: false
       - name: Check out verified Platform publication tools
@@ -61,7 +61,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 449dcd1a097a2f21607aabb239e47e1b2b5105c5
+          ref: main
           path: .notes-tools
           persist-credentials: false
       - name: Make the same renderer available to the Platform publisher
@@ -86,6 +86,7 @@ jobs:
             k2-unlocked-mainsail
             k2-unlocked-moonraker
             k2-unlocked-touchscreen
+            k2-unlocked-print-watch
           permission-actions: read
           permission-contents: read
           permission-pull-requests: read
@@ -182,6 +183,7 @@ jobs:
             k2-unlocked-mainsail
             k2-unlocked-moonraker
             k2-unlocked-touchscreen
+            k2-unlocked-print-watch
           # GitHub requires push-authorized contents visibility for drafts.
           permission-contents: write
       - name: Publish full firmware when requested, then publish the Feed last

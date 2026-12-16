@@ -67,7 +67,7 @@ def verify_proposal(candidate, registry_path, output, base_commit, transport):
                 'Signed feed channel differs from selected release channel')
         require(candidate['channel'] != 'stable' or not any(re.search(r'_(?:alpha|beta|pre|rc)', package['version'])
                 for package in manifest['packages'].values()), 'Stable firmware cannot contain prerelease packages')
-        require(set(manifest['packages']) == apk_feed.EXPECTED_PACKAGES,
+        require(apk_feed.valid_inventory(manifest['packages']),
                 'Candidate feed lacks the complete firmware package inventory')
         require(manifest['platform_rootfs_sha256'] == inputs['artifacts']['platform']['sha256'],
                 'Candidate feed was validated against a different Platform rootfs')

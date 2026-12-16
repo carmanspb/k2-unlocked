@@ -2,6 +2,7 @@
 """Pack a validated assembled trial tree into the Platform SquashFS slot format."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -60,6 +61,15 @@ def pack(manifest, artifacts, rootfs, receipt, compiler, output):
         with slot.open("rb") as stream:
             require(slot.stat().st_size == SLOT_SIZE and ext4_geometry(stream) == SLOT_SIZE,
                     "Slot image does not match the 300 MiB partition")
+        model_digests = receipt.get("model_sha256", {})
+        if model_digests:
+            subprocess.run(["debugfs", "-R", "dump /base.squashfs base.squashfs", str(slot)],
+                           cwd=work, check=True, capture_output=True)
+            for path, checksum in model_digests.items():
+                model_bytes = subprocess.check_output(["unsquashfs", "-cat", "base.squashfs", path],
+                                                      cwd=work)
+                require(hashlib.sha256(model_bytes).hexdigest() == checksum,
+                        f"Packed Print Watch model differs from validated inputs: {path}")
         output.hardlink_to(slot)
     return {**layout, "inputs_sha256": inputs_sha256, "assembled_rootfs_sha256": expected}
 
