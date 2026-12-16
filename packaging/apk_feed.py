@@ -23,7 +23,7 @@ TAG = re.compile(rf"platform-({VERSION.pattern})-feed-([1-9][0-9]*)")
 
 EXPECTED_PACKAGES = {
     "k2-application-settings", "k2-boot-cleanup", "k2-bootsplash", "k2-data-layout",
-    "k2-network", "k2-system", "k2-unlocked-ngnix-config", "k2-unlocked-fluidd", "k2-unlocked-mainsail",
+    "k2-network", "k2-system", "k2-print-watch", "k2-unlocked-ngnix-config", "k2-unlocked-fluidd", "k2-unlocked-mainsail",
     "k2-unlocked-klipper", "k2-unlocked-moonraker", "k2-unlocked-touchscreen",
     "k2-unlocked-camera", "k2-unlocked-creality-bridge", "k2-unlocked-config",
 }

@@ -39,6 +39,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │   ├── k2-touchscreen-backend
 │   │   ├── k2-camera
 │   │   ├── k2-creality-bridge
+│   │   ├── k2-print-watch
 │   │   ├── nginx
 │   │   └── [packaged device, network, time and logging services]
 │   ├── conf.d/                      # Service launch settings
@@ -56,6 +57,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │       ├── touchscreen/
 │   │       ├── camera/
 │   │       ├── creality-bridge/
+│   │       ├── print-watch/
 │   │       └── venvs/
 │   │           ├── klipper/         # Includes Cartographer requirements
 │   │           └── moonraker/
@@ -113,9 +115,12 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   │   ├── printer.cfg         # Klipper profile and saved calibration
     │   │   ├── moonraker.conf      # Moonraker settings
     │   │   ├── *.cfg               # Klipper includes and local overrides
-    │   │   ├── touchscreen/        # Native screen configuration
-    │   │   ├── camera/             # Camera configuration
-    │   │   ├── creality-bridge/    # Bridge configuration
+    │   │   └── k2-unlocked-services/
+    │   │       ├── native-screen.cfg
+    │   │       ├── native-screen-settings.json
+    │   │       ├── camera.json
+    │   │       ├── creality-bridge.json
+    │   │       └── print-watch.cfg
     │   ├── backups/               # Pre-update config archives
     │   ├── upload-tmp/            # Moonraker upload staging on UDISK
     │   ├── database/moonraker-sql.db # Moonraker-owned state outside config/
@@ -163,18 +168,27 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | Selected profile in `klipper/models/` | `printer.cfg` |
 | Shared files in `klipper/` | Directly in `config/`, with their original filenames |
 | `moonraker/moonraker.conf` | `moonraker.conf` |
-| `camera/camera.json` | `camera/camera.json` |
-| `touchscreen/native-screen.cfg` | `touchscreen/native-screen.cfg` |
-| `creality-bridge/bridge.json` | `creality-bridge/creality-bridge.json` |
+| `camera/camera.json` | `k2-unlocked-services/camera.json` |
+| `touchscreen/native-screen.cfg` | `k2-unlocked-services/native-screen.cfg` |
+| `creality-bridge/creality-bridge.json` | `k2-unlocked-services/creality-bridge.json` |
+| `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
+
+The four native service configs share one flat `k2-unlocked-services/`
+directory. `print-watch.cfg` uses CFG syntax; the camera and Creality Bridge
+files keep their existing JSON formats. Existing files in the former
+`touchscreen/`, `camera/`, and `creality-bridge/` directories must be archived
+and moved without overwriting a file already present at the new path before
+service launch paths change.
 
 | Component | Configuration |
 | --- | --- |
 | Klipper | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/printer.cfg` as the startup argument. |
 | Moonraker | Set the data directory with `-d /mnt/UDISK/.k2-unlocked/printer_data`. Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/moonraker.conf` with `-c`. |
-| Touchscreen | Read `native-screen.cfg` and `native-screen-settings.json` from `printer_data/config/touchscreen/`. |
+| Touchscreen | Read `native-screen.cfg` and `native-screen-settings.json` from `printer_data/config/k2-unlocked-services/`. |
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
-| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/camera/camera.json` to the service. |
-| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/creality-bridge/creality-bridge.json` to the service. |
+| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.json` to the service. |
+| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.json` to the service. |
+| Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 
 The config repository groups editable defaults under `printer/`. Component
 packages install those defaults under `/etc/k2-unlocked/defaults/`.
@@ -257,7 +271,7 @@ OpenRC supervises the touchscreen frontend and backend as separate services.
 Enabling `k2-touchscreen` starts its backend dependency. Both use the
 `touchscreen` account and share its private runtime socket. The frontend uses
 the packaged launcher in managed mode. OpenRC passes
-`--config /mnt/UDISK/.k2-unlocked/printer_data/config/touchscreen/native-screen.cfg`
+`--config /mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/native-screen.cfg`
 to both processes. Managed startup uses that exact path and exits if the
 file cannot be loaded. The assembled touchscreen receives its live settings
 from UDISK and ships the generic defaults under `/etc/k2-unlocked/defaults/`.
