@@ -173,11 +173,9 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | `creality-bridge/creality-bridge.json` | `k2-unlocked-services/creality-bridge.json` |
 | `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
 
-On upgrade, Application Settings moves an existing `native-screen.cfg` to
-`k2-unlocked-services/touchscreen.cfg`. The touchscreen backend imports
-`native-screen-settings.json` into an editable `[preferences]` section in
-`touchscreen-preferences.cfg` and keeps the JSON file as a backup. Generated
-`screen-resources.json` and cached images keep their existing names.
+The touchscreen backend writes an editable `[preferences]` section in
+`touchscreen-preferences.cfg`. Generated `screen-resources.json` and cached
+images keep their existing names.
 
 The four native service configs share one flat `k2-unlocked-services/`
 directory. `print-watch.cfg` uses CFG syntax; the camera and Creality Bridge
