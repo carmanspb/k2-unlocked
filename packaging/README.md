@@ -27,7 +27,12 @@ public key, and have been validated against the selected Platform rootfs.
 
 Assembly installs the signed packages offline in Docker with APK and
 --no-scripts, verifies unchanged Alpine packages, and preserves APK state.
-It provisions the public key and Platform-major repository configuration.
+For schema 2, use Platform tools that accept `--upper-tar`. The slot packer
+receives a compressed-base input and a separate archive containing installed
+K2 files and APK state. The original merged tar remains the input to validation
+and license export. Model checks read back the writable image before bundling.
+Each slot owns its own application installation and updates.
+Assembly provisions the public key and Platform-major repository configuration.
 The standard startup selection remains unchanged: Creality Bridge is
 installed but not enabled by default pending Platform account/layout support.
 

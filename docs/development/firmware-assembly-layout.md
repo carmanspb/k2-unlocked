@@ -403,10 +403,12 @@ inactive slot directly. The installer doesn't back up or restore the
 overwritten inactive slot. The prior default remains available after a trial;
 a slot switch does not undo shared-data changes.
 
-Future independently upgradeable K2 APKs should be preinstalled into the
-compressed base and registered with APK. The writable overlay can retain
-package upgrades. Distribution setup for the signed APK repository and public
-signing key is separate future work.
+For schema 2, install signed K2 packages offline and validate the merged
+tree first. Split files by APK ownership during packing. Put the K2 payloads,
+APK database and world file in the slot's writable layer. Leave Alpine,
+kernel modules and shared dependencies in SquashFS. Package upgrades replace
+the writable files in that slot. Keep system logs on tmpfs and persistent
+Klipper and Moonraker logs on UDISK.
 
 ### Signed maintenance updates and rollback
 
