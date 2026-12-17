@@ -212,7 +212,7 @@ Use absolute paths in service launch settings. Seed missing files from the image
 defaults while preserving existing settings. Keep Wi-Fi and SSH credentials and application-managed
 state in their dedicated storage paths.
 
-For first Cloud registration, place `RespberryKey.tk` beside `creality-bridge.cfg`
+For first Cloud registration, place one exported `.tk` file beside `creality-bridge.cfg`
 in `printer_data/config/k2-unlocked-services/`. Run Bridge with `-register` as
 the service account and remove the exported key after success. Startup provisioning
 does not register the bridge. Keep the key out of logs and configuration backups.
