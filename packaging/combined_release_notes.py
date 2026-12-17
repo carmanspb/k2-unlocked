@@ -6,6 +6,11 @@ DISTRIBUTION = 'carmanspb/k2-unlocked'
 PLATFORM = 'carmanspb/k2-unlocked-platform'
 
 
+def source_key(project):
+    # Keep the original repository key for existing release checkpoints.
+    return project['repository'] + ('-' + project['model'] if 'model' in project else '')
+
+
 def source_map(feed, projects, api):
     if not feed:
         return {}
@@ -21,10 +26,10 @@ def source_map(feed, projects, api):
         if selected is not None:
             if any(source != selected for source in sources):
                 raise ValueError('Combined notes require one exact component collection source')
-            found[project['repository']] = selected['source_commit']
+            found[source_key(project)] = selected['source_commit']
         elif name in feed.get('component_releases', {}):
             tag = feed['component_releases'][name]
-            found[project['repository']] = api(project['repository'], 'commits/' + tag)['sha']
+            found[source_key(project)] = api(project['repository'], 'commits/' + tag)['sha']
     platform = recorded.get('platform', {})
     if platform.get('source_commit'):
         found[PLATFORM] = platform['source_commit']
@@ -35,7 +40,7 @@ def source_map(feed, projects, api):
 
 def release_tags(feed, projects):
     feed = feed or {}
-    tags = {project['repository']: feed['component_releases'][name]
+    tags = {source_key(project): feed['component_releases'][name]
             for name, project in projects.items() if name in feed.get('component_releases', {})}
     if feed.get('platform_release'):
         tags[PLATFORM] = feed['platform_release']
@@ -114,19 +119,22 @@ def section(title, body):
 def generate(feed, previous, distribution_notes, projects, api):
     tags = release_tags(feed, projects)
     sources = source_map(feed, projects, api)
-    by_repository = {project['repository']: project for project in projects.values()}
+    by_source = {source_key(project): project for project in projects.values()}
     sections = [section('K2 Unlocked', distribution_notes)]
     order = [PLATFORM, 'carmanspb/k2-unlocked-platform-services',
              *sorted(set(tags) - {PLATFORM, 'carmanspb/k2-unlocked-platform-services'})]
-    for repository in order:
-        if repository not in tags:
+    for key in order:
+        if key not in tags:
             continue
-        tag = tags[repository]
-        old_tag = previous['tags'].get(repository)
-        if old_tag == tag or (not old_tag and previous['sources'].get(repository) == sources[repository]):
+        tag = tags[key]
+        old_tag = previous['tags'].get(key)
+        if old_tag == tag or (not old_tag and previous['sources'].get(key) == sources[key]):
             continue
-        release = exact_release(repository, tag, sources[repository], api,
-                                release_payloads(feed, repository, tag, by_repository.get(repository, {})))
-        display = repository.split('/')[1].removeprefix('k2-unlocked-').replace('-', ' ').title()
+        project = by_source.get(key, {})
+        repository = project.get('repository', key)
+        release = exact_release(repository, tag, sources[key], api, release_payloads(feed, repository, tag, project))
+        display = key.split('/')[1].removeprefix('k2-unlocked-').replace('-', ' ').title()
+        if tag.startswith('bed-debris-v'):
+            display = 'Print Watch Bed Debris'
         sections.append(section(f'{display} — {tag}', release.get('body')))
     return '\n\n'.join(part for part in sections if part) + '\n'

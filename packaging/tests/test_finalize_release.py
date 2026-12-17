@@ -16,6 +16,17 @@ import finalize_release as finalize
 
 
 class FinalizerTests(unittest.TestCase):
+    def test_beta_notes_compare_against_prior_complete_beta_draft(self):
+        rows = [{'tag_name': tag, 'draft': True, 'prerelease': True, 'created_at': tag,
+                 'target_commitish': 'a' * 40,
+                 'assets': [{'name': f'k2-unlocked-{tag}.zip'}, {'name': 'apk-feed-manifest.json'}]}
+                for tag in ('v1.0.0-beta.1', 'v1.0.0-beta.2', 'v1.1.0-alpha.1')]
+        with patch.object(finalize.assets.subprocess, 'check_output', return_value=json.dumps([rows])):
+            prior = finalize.assets.previous_full_release('b' * 40, Mock(), 'beta', 'v1.0.0-beta.2')
+            self.assertEqual(prior['release'], rows[0])
+            self.assertIsNone(finalize.assets.previous_full_release('b' * 40, Mock()))
+
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)

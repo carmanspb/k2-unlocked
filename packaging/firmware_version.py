@@ -37,7 +37,12 @@ def bump(base, before, after):
             continue
         if b[:3] < a[:3]:
             raise ValueError(f'Component {name} would downgrade from {old[name]} to {new[name]}')
-        severity = min(severity, 3, next(index for index, pair in enumerate(zip(a, b), 1) if pair[0] != pair[1]))
+        change = next(index for index, pair in enumerate(zip(a, b), 1) if pair[0] != pair[1])
+        # An application can change its own API without breaking firmware
+        # upgrades. Platform majors and package removals still count as major.
+        if name != 'platform' and change == 1:
+            change = 2
+        severity = min(severity, 3, change)
     version = list(parts(base)[:3])
     if severity <= 3:
         pos = min(severity, 3) - 1

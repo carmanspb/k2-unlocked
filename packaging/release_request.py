@@ -23,7 +23,8 @@ FEED = 'k2-unlocked-package-feed'
 OPTIONS = {name.removeprefix('k2-unlocked-'): name for name in (
     'k2-unlocked-camera', 'k2-unlocked-config', 'k2-unlocked-creality-bridge',
     'k2-unlocked-fluidd', 'k2-unlocked-klipper', 'k2-unlocked-mainsail',
-    'k2-unlocked-moonraker', 'k2-unlocked-platform-services', 'k2-unlocked-touchscreen', 'k2-unlocked-print-watch')}
+    'k2-unlocked-moonraker', 'k2-unlocked-platform-services', 'k2-unlocked-touchscreen', 'k2-unlocked-print-watch',
+    'k2-unlocked-print-watch-failed-print')}
 WORKFLOW = '.github/workflows/prepare-release.yml'
 
 
@@ -42,7 +43,7 @@ def api(repository, endpoint, payload=None, *, root=False, token=None):
 
 def normalize_options(options):
     # GitHub omits empty optional string inputs from the workflow inputs context.
-    return {'approved-platform-major': '', 'print-watch': False, **options}
+    return {'approved-platform-major': '', 'print-watch': False, 'print-watch-failed-print': False, **options}
 
 
 def make_plan(options, projects, run_id, workflow_commit):
@@ -332,6 +333,10 @@ def initialize(options, projects, checkout, output, stable_checkout):
     available = manifest['packages'].keys()
     additions = {name for name, project in projects.items()
                  if set(project.get('services', [project.get('package')])) - available}
+    # The first probability model needs the updated Print Watch runner,
+    # even when the previous feed already contained the logit-only service.
+    if OPTIONS['print-watch-failed-print'] in additions:
+        additions.add(OPTIONS['platform-services'])
     if additions:
         plan['components'] = sorted(set(plan['components']) | additions)
     check(plan, projects, manifest, platform=baseline_platform)
@@ -339,12 +344,17 @@ def initialize(options, projects, checkout, output, stable_checkout):
     (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
 
 
+def receipt_key(project):
+    suffix = '-' + project['model'] if 'model' in project else ''
+    return project['repository'] + suffix
+
+
 def collect(baseline, receipts, projects, checkout, tags):
     import candidate_sources
     from build_feed import apk_version
     from next_feed_tag import next_feed_tag
     plan, manifest = baseline['plan'], baseline['manifest']
-    expected = {projects[name]['repository'] for name in plan['components']}
+    expected = {receipt_key(projects[name]) for name in plan['components']}
     if plan['platform']:
         expected.add(f'carmanspb/{PLATFORM}')
     require(set(receipts) == expected, 'Preparation receipts differ from the complete selected batch')
@@ -352,7 +362,10 @@ def collect(baseline, receipts, projects, checkout, tags):
         platform = None
         for name in plan['components']:
             repository = projects[name]['repository']
-            projects[name]['prepared'] = prepared(repository, receipts[repository], projects[name], Path(directory) / name, candidate_sources)
+            receipt = receipts[receipt_key(projects[name])]
+            require(receipt.get('inputs', {}).get('model') == projects[name].get('model'),
+                    'Preparation model differs from the selected component')
+            projects[name]['prepared'] = prepared(repository, receipt, projects[name], Path(directory) / name, candidate_sources)
         if plan['platform']:
             repository = f'carmanspb/{PLATFORM}'
             platform = prepared(repository, receipts[repository], {'repository': repository}, Path(directory) / PLATFORM, candidate_sources)

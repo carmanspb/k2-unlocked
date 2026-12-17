@@ -19,6 +19,16 @@ workflow option, see [Release workflow inputs](workflow-options.md).
 | Example version | `1.2.0-alpha.1` | `1.2.0-beta.1` | `1.2.0` |
 | GitHub release after finalization | Draft (current CI) | Draft (current CI) | Published after you merge the promotion PR |
 
+An unchanged alpha, beta and stable promotion share one numeric version.
+The latest reachable release in the same component family supplies the
+baseline. A payload fix, performance change or build change increments the
+patch. A feature increments the minor version. A breaking change increments
+the major version. New numeric versions start their own channel counters.
+
+An application major update counts as a firmware minor update. A Platform
+major update, a package removal or an explicitly breaking distribution
+change still increments the firmware major. Existing release tags stay intact.
+
 **Current behavior:** alpha and beta GitHub Releases remain drafts. The
 release team can access them, but public users cannot download them from
 GitHub. Their APK repositories can be published for testing. Publishing alpha
