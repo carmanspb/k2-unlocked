@@ -22,6 +22,7 @@ HASH = re.compile(r"[0-9a-f]{64}")
 TAG = re.compile(rf"platform-({VERSION.pattern})-feed-([1-9][0-9]*)")
 
 BED_DEBRIS_MODEL = "k2-print-watch-model-bed-debris"
+FAILED_PRINT_MODEL = "k2-print-watch-model-failed-print"
 
 EXPECTED_PACKAGES = {
     "k2-application-settings", "k2-boot-cleanup", "k2-bootsplash", "k2-data-layout",
@@ -31,7 +32,9 @@ EXPECTED_PACKAGES = {
 }
 
 def valid_inventory(packages):
-    return set(packages) in (EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL})
+    # Keep pre-model and bed-only feeds readable during upgrades.
+    return set(packages) in (EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL},
+                             EXPECTED_PACKAGES | {BED_DEBRIS_MODEL, FAILED_PRINT_MODEL})
 
 
 

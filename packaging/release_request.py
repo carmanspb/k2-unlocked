@@ -23,7 +23,8 @@ FEED = 'k2-unlocked-package-feed'
 OPTIONS = {name.removeprefix('k2-unlocked-'): name for name in (
     'k2-unlocked-camera', 'k2-unlocked-config', 'k2-unlocked-creality-bridge',
     'k2-unlocked-fluidd', 'k2-unlocked-klipper', 'k2-unlocked-mainsail',
-    'k2-unlocked-moonraker', 'k2-unlocked-platform-services', 'k2-unlocked-touchscreen', 'k2-unlocked-print-watch')}
+    'k2-unlocked-moonraker', 'k2-unlocked-platform-services', 'k2-unlocked-touchscreen', 'k2-unlocked-print-watch',
+    'k2-unlocked-print-watch-failed-print')}
 WORKFLOW = '.github/workflows/prepare-release.yml'
 
 
@@ -42,7 +43,7 @@ def api(repository, endpoint, payload=None, *, root=False, token=None):
 
 def normalize_options(options):
     # GitHub omits empty optional string inputs from the workflow inputs context.
-    return {'approved-platform-major': '', 'print-watch': False, **options}
+    return {'approved-platform-major': '', 'print-watch': False, 'print-watch-failed-print': False, **options}
 
 
 def make_plan(options, projects, run_id, workflow_commit):
@@ -210,6 +211,17 @@ def bootstrap_selection(plan, components, platform, tags, *, next_tag):
                               'release_platform': platform['release_required']}}
 
 
+def prior_requirements(manifest, name, project):
+    rows = manifest.get('candidate_sources', {}).get('requires', [])
+    if project.get('package') in (apk_feed.BED_DEBRIS_MODEL, apk_feed.FAILED_PRINT_MODEL):
+        repo = project['repository'].split('/')[-1]
+        allowed = {repo + '/' + project['package']}
+        if project['package'] == apk_feed.BED_DEBRIS_MODEL:
+            allowed.add(repo)
+        return [row for row in rows if row['consumer'] in allowed]
+    return [row for row in rows if row['consumer'].split('/')[0] == name]
+
+
 def select(plan, manifest, baseline_platform, components, prepared_platform, prior_firmware, checkout, previous, tags, *, version_to_apk, next_tag):
     result = {'schema_version': 1, 'channel': plan['channel'], 'platform': copy.deepcopy(baseline_platform),
               'components': baseline_components(manifest, components), 'previous_feed': previous,
@@ -220,8 +232,7 @@ def select(plan, manifest, baseline_platform, components, prepared_platform, pri
         prepared_component = components[name]['prepared']
         result['components'][name] = prepared_component['source']
         changed |= package_changes(manifest, prepared_component['packages'], version_to_apk)
-        prior_requires = [row for row in manifest.get('candidate_sources', {}).get('requires', [])
-                          if row['consumer'].split('/')[0] == name]
+        prior_requires = prior_requirements(manifest, name, components[name])
         current_requires = prepared_component.get('requires', [])
         changed |= sorted(map(lambda row: json.dumps(row, sort_keys=True), prior_requires)) != sorted(
             map(lambda row: json.dumps(row, sort_keys=True), current_requires))
@@ -332,6 +343,10 @@ def initialize(options, projects, checkout, output, stable_checkout):
     available = manifest['packages'].keys()
     additions = {name for name, project in projects.items()
                  if set(project.get('services', [project.get('package')])) - available}
+    # The first probability model needs the updated Print Watch runner,
+    # even when the previous feed already contained the logit-only service.
+    if OPTIONS['print-watch-failed-print'] in additions:
+        additions.add(OPTIONS['platform-services'])
     if additions:
         plan['components'] = sorted(set(plan['components']) | additions)
     check(plan, projects, manifest, platform=baseline_platform)
@@ -339,12 +354,17 @@ def initialize(options, projects, checkout, output, stable_checkout):
     (output / 'baseline.json').write_text(json.dumps(baseline, indent=2, sort_keys=True) + '\n')
 
 
+def receipt_key(project):
+    suffix = '-' + project['model'] if 'model' in project else ''
+    return project['repository'] + suffix
+
+
 def collect(baseline, receipts, projects, checkout, tags):
     import candidate_sources
     from build_feed import apk_version
     from next_feed_tag import next_feed_tag
     plan, manifest = baseline['plan'], baseline['manifest']
-    expected = {projects[name]['repository'] for name in plan['components']}
+    expected = {receipt_key(projects[name]) for name in plan['components']}
     if plan['platform']:
         expected.add(f'carmanspb/{PLATFORM}')
     require(set(receipts) == expected, 'Preparation receipts differ from the complete selected batch')
@@ -352,7 +372,10 @@ def collect(baseline, receipts, projects, checkout, tags):
         platform = None
         for name in plan['components']:
             repository = projects[name]['repository']
-            projects[name]['prepared'] = prepared(repository, receipts[repository], projects[name], Path(directory) / name, candidate_sources)
+            receipt = receipts[receipt_key(projects[name])]
+            require(receipt.get('inputs', {}).get('model') == projects[name].get('model'),
+                    'Preparation model differs from the selected component')
+            projects[name]['prepared'] = prepared(repository, receipt, projects[name], Path(directory) / name, candidate_sources)
         if plan['platform']:
             repository = f'carmanspb/{PLATFORM}'
             platform = prepared(repository, receipts[repository], {'repository': repository}, Path(directory) / PLATFORM, candidate_sources)

@@ -77,6 +77,7 @@ def cartographer_settings(files):
 def settings_target(source):
     for prefix, name in (("touchscreen/", "touchscreen.cfg"),
                          ("camera/", "camera.json"),
+                         ("creality-bridge/", "creality-bridge.cfg"),
                          ("creality-bridge/", "creality-bridge.json")):
         if source == prefix + name:
             return "k2-unlocked-services/" + name
@@ -205,6 +206,10 @@ def add_apk_configuration(overlay, installed):
     if DEFAULTS + "print-watch/print-watch.cfg" in members:
         mappings.append({"source": "print-watch/print-watch.cfg",
                          "target": "k2-unlocked-services/print-watch.cfg"})
+    for relative in ("creality-bridge/creality-bridge.cfg", "creality-bridge/creality-bridge.json"):
+        if DEFAULTS + relative in members:
+            mappings.append({"source": relative, "target": settings_target(relative)})
+            break
     owned = packaged_settings(archive, members)
     if owned is not None:
         mappings = owned

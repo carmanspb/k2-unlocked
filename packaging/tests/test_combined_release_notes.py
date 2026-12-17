@@ -43,6 +43,34 @@ class CombinedNotesTests(unittest.TestCase):
         self.assertNotIn('Full Changelog', output)
         self.assertEqual(len(self.calls), 1)
 
+    def test_independent_model_tags_share_one_repository(self):
+        repository = 'carmanspb/k2-unlocked-print-watch'
+        projects, tags, packages, releases = {}, {}, {}, []
+        for model, source in [('bed-debris', 'a' * 40), ('failed-print', 'b' * 40)]:
+            package = 'k2-print-watch-model-' + model
+            project = {'repository': repository, 'package': package}
+            if model == 'failed-print':
+                project['model'] = model
+            projects[package] = project
+            tags[package] = model + '-v1.0.0'
+            packages[package] = {'candidate_source': {'source_commit': source}}
+            releases.append({'tag_name': tags[package], 'draft': True, 'target_commitish': source, 'body': model})
+
+        def api(repo, endpoint):
+            self.assertEqual(repo, repository)
+            self.assertTrue(endpoint.startswith('releases?'))
+            return releases
+
+        feed = {'component_releases': tags, 'candidate_sources': {'packages': packages}}
+        output = notes.generate(feed, self.previous, '', projects, api)
+        self.assertIn('Print Watch Bed Debris — bed-debris-v1.0.0', output)
+        self.assertIn('Print Watch Failed Print — failed-print-v1.0.0', output)
+        self.assertIn('failed-print-v1.0.0', output)
+        self.previous['tags'][repository] = 'bed-debris-v1.0.0'
+        output = notes.generate(feed, self.previous, '', projects, api)
+        self.assertNotIn('bed-debris-v1.0.0', output)
+        self.assertIn('failed-print-v1.0.0', output)
+
     def test_unchanged_component_omitted_without_api_lookup(self):
         self.previous['tags'][CAMERA] = self.release['tag_name']
         self.assertNotIn('Camera', notes.generate(self.feed, self.previous, '', self.projects, self.api))

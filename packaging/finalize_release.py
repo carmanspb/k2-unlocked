@@ -197,7 +197,8 @@ class Finalizer:
         source, actual, inputs, feed, identity = self.read_assembly(run['run_id'], promotion, run_attempt=run.get('run_attempt'))
         if actual != candidate or identity['candidate_sha256'] != checksum:
             raise ValueError('Assembled candidate differs from the exact committed release request')
-        previous = assets.previous_full_release(source['source_commit'], self.transport)
+        previous = assets.previous_full_release(source['source_commit'], self.transport,
+                                                actual['channel'], identity.get('tag'))
         prior_feed = assets.previous_feed(previous, self.work, self.transport, self.gate)
         canonical = (self.transport.stable_source(state.REPOSITORY, promotion)
                      if promotion else source['source_commit'])
@@ -332,7 +333,7 @@ class Finalizer:
         self.publisher.publish({'schema_version': 1, 'releases': records})
 
 
-def emit_outputs(result, work):
+def emit_outputs(result, work, projects=None):
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
         if result is None:
             output.write('selected=false\n')
@@ -340,7 +341,8 @@ def emit_outputs(result, work):
             return
         plan, _, fresh = result
         selected = plan['selection']
-        providers = set(selected['release_projects'])
+        providers = {projects[name]['repository'].split('/')[1] if projects else name
+                     for name in selected['release_projects']}
         if selected['release_platform']:
             providers.add('k2-unlocked-platform')
         final = set()
@@ -366,7 +368,7 @@ def main():
     args = parser.parse_args()
     finalizer = Finalizer(args.work)
     if args.mode == 'plan':
-        emit_outputs(finalizer.prepare(args.event_name, json.loads(args.event_file.read_text())), args.work)
+        emit_outputs(finalizer.prepare(args.event_name, json.loads(args.event_file.read_text())), args.work, finalizer.projects)
     elif args.mode == 'checkpoint':
         plan = json.loads((args.work / 'plan/plan.json').read_text())
         state.save(plan, os.environ['GITHUB_RUN_ID'], args.plan_artifact_id)

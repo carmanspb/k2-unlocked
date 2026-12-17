@@ -22,6 +22,13 @@ class FirmwareVersionTests(unittest.TestCase):
         before = {'platform': '0.1.0', 'packages': {'a': '1.0.0-r0'}}
         self.assertEqual(bump('0.1.0', before, {'platform': '0.1.0', 'packages': {'a': '1.0.0-r1'}}), (0, 1, 1))
 
+    def test_application_major_is_minor_but_removal_is_major(self):
+        before = {'platform': '0.2.0-beta.5', 'packages': {'bridge': '0.1.1_beta2-r0'}}
+        after = {'platform': '0.2.0-beta.6', 'packages': {'bridge': '1.0.0_beta1-r0'}}
+        self.assertEqual(bump('1.1.0', before, after), (1, 2, 0))
+        after['packages'].clear()
+        self.assertEqual(bump('1.1.0', before, after), (2, 0, 0))
+
     def test_major(self):
         before = {'platform': '0.1.0', 'packages': {'a': '1.0.0-r0'}}
         self.assertEqual(bump('0.1.0', before, {'platform': '1.0.0', 'packages': {'a': '1.0.0-r0'}}), (1, 0, 0))

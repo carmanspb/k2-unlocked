@@ -130,6 +130,7 @@ def validate_settings(archive, members):
 
 
 def validate_apk_ownership(records, packages, members):
+    paths = set()
     for record in records:
         lines = record.splitlines()
         name = next((line[2:] for line in lines if line.startswith("P:")), None)
@@ -143,15 +144,44 @@ def validate_apk_ownership(records, packages, members):
                 require(line[2:].startswith("0:0:"), f"Non-root ownership in APK metadata: {name}")
             elif line.startswith("R:"):
                 path = str(PurePosixPath(directory) / line[2:])
+                paths.add(path)
                 entry = members.get(path)
                 require(entry is not None and entry.uid == 0 and entry.gid == 0,
                         f"APK-owned file is absent or not root-owned: {path}")
+    return paths
+
+
+def validate_print_watch_model(archive, members, stem, model_id):
+    prefix = "usr/share/k2-unlocked/print-watch/"
+    model = json.loads(read_member(archive, members, prefix + stem + "-manifest.json"))
+    assets = model.get("assets", {})
+    require(model.get("schema") == 1 and model.get("model_id") == model_id
+            and set(assets) == {stem + ".param", stem + ".bin"},
+            f"Invalid Print Watch model manifest: {stem}")
+    if stem == "failed-print":
+        require(model.get("runtime_io") == {"input_blob": "in0", "output_blob": "out0",
+                                           "output_type": "failure_probability"},
+                "Invalid failed-print inference contract")
+        for notice in ("LICENSE.md", "THIRD_PARTY_NOTICES.md", "AGPL-3.0.txt", "APACHE-2.0.txt"):
+            path = "usr/share/licenses/k2-print-watch-model-failed-print/" + notice
+            require(path in members and members[path].isfile() and members[path].size > 0,
+                    f"Missing failed-print notice: {notice}")
+    digests = {}
+    for name, expected in assets.items():
+        entry = members.get(prefix + name)
+        require(entry is not None and entry.isfile() and entry.size == expected["bytes"] > 0,
+                f"Missing or incomplete Print Watch model asset: {name}")
+        with archive.extractfile(entry) as stream:
+            require(hashlib.file_digest(stream, "sha256").hexdigest() == expected["sha256"],
+                    f"Print Watch model asset checksum mismatch: {name}")
+        digests[prefix + name] = expected["sha256"]
+    return digests
 
 
 def validate_apk_state(archive, members):
     if "etc/k2-unlocked/apk-feed.json" not in members:
         return
-    from apk_feed import BED_DEBRIS_MODEL, PUBLIC_KEY, repository_url, parse_tag
+    from apk_feed import BED_DEBRIS_MODEL, FAILED_PRINT_MODEL, PUBLIC_KEY, repository_url, parse_tag
 
     feed = json.loads(read_member(archive, members, "etc/k2-unlocked/apk-feed.json"))
     major, _, _ = parse_tag(feed["release_tag"])
@@ -174,20 +204,9 @@ def validate_apk_state(archive, members):
     validate_apk_ownership(records, feed["packages"], members)
     model_digests = {}
     if BED_DEBRIS_MODEL in feed["packages"]:
-        prefix = "usr/share/k2-unlocked/print-watch/"
-        model = json.loads(read_member(archive, members, prefix + "bed-debris-manifest.json"))
-        assets = model.get("assets", {})
-        require(model.get("schema") == 1 and model.get("model_id") == "k2-plus-bed-debris"
-                and set(assets) == {"bed-debris.param", "bed-debris.bin"},
-                "Invalid Print Watch model manifest")
-        for name, expected in assets.items():
-            entry = members.get(prefix + name)
-            require(entry is not None and entry.isfile() and entry.size == expected["bytes"] > 0,
-                    f"Missing or incomplete Print Watch model asset: {name}")
-            with archive.extractfile(entry) as stream:
-                require(hashlib.file_digest(stream, "sha256").hexdigest() == expected["sha256"],
-                        f"Print Watch model asset checksum mismatch: {name}")
-            model_digests[prefix + name] = expected["sha256"]
+        model_digests = validate_print_watch_model(archive, members, "bed-debris", "k2-plus-bed-debris")
+    if FAILED_PRINT_MODEL in feed["packages"]:
+        model_digests.update(validate_print_watch_model(archive, members, "failed-print", "failed-print"))
     require("usr/lib/k2-unlocked/creality-bridge/creality-bridge" in members,
             "Missing Bridge package runtime")
     return model_digests

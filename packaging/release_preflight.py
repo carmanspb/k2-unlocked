@@ -46,6 +46,10 @@ def preflight(plan, projects, manifest, api, *, platform=None, token=None):
             if not contains(repository, merged, heads[project]):
                 continue
             for consumer, provider, number in requirements(repository, pull['number'], pull['body']):
+                if repository.endswith('/k2-unlocked-print-watch'):
+                    target = consumer.partition('/')[2] or 'k2-print-watch-model-bed-debris'
+                    if target not in names:
+                        continue
                 provider_project, _, package = provider.partition('/')
                 if provider_project not in repositories:
                     continue  # Legacy deployment prerequisites are validated by Package Feed.

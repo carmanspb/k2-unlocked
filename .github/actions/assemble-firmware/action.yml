@@ -36,6 +36,7 @@ runs:
         python3 -B packaging/pack_trial_slot.py "${args[@]}" --rootfs-tar work-release/rootfs.tar \
           --receipt work-release/validated.json --cc work-release/toolchain/bin/arm-buildroot-linux-musleabihf-gcc \
           --output work-release/rootfs.ext4 > work-release/slot.json
+        jq -er '"Slot bytes — SquashFS \(.compressed_bytes), writable \(.writable_image_bytes), free after APKs \(.writable_fresh_free_bytes), outer free \(.outer_free_bytes)"' work-release/slot.json >> "$GITHUB_STEP_SUMMARY"
         mkdir release-assets
         python3 -B packaging/bundle_assembled_trial.py "${args[@]}" --slot work-release/rootfs.ext4 \
           --receipt work-release/slot.json --rootfs-tar work-release/rootfs.tar \

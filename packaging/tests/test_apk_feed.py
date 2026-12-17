@@ -18,6 +18,18 @@ PUBLISHER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PUBLISHER)
 
 
+class PrintWatchInventoryTests(unittest.TestCase):
+    def test_current_and_legacy_model_inventories(self):
+        base = PUBLISHER.EXPECTED_PACKAGES
+        bed = PUBLISHER.BED_DEBRIS_MODEL
+        failed = PUBLISHER.FAILED_PRINT_MODEL
+        self.assertTrue(PUBLISHER.valid_inventory(base | {bed, failed}))
+        self.assertTrue(PUBLISHER.valid_inventory(base | {bed}))
+        self.assertTrue(PUBLISHER.valid_inventory(base))
+        self.assertFalse(PUBLISHER.valid_inventory(base | {failed}))
+        self.assertFalse(PUBLISHER.valid_inventory(base | {bed, failed, "unexpected"}))
+
+
 class BuilderImageTests(unittest.TestCase):
     digest = "sha256:" + "a" * 64
     image = "alpine@" + digest

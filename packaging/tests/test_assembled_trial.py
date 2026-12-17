@@ -316,7 +316,7 @@ class AssembledTrial(unittest.TestCase):
             files["etc/k2-unlocked/defaults/" + name] = b"# fixture"
         import hashlib
 
-        packages = apk_feed.EXPECTED_PACKAGES | {apk_feed.BED_DEBRIS_MODEL}
+        packages = apk_feed.EXPECTED_PACKAGES | {apk_feed.BED_DEBRIS_MODEL, apk_feed.FAILED_PRINT_MODEL}
         model_files = {"bed-debris.param": b"verified graph", "bed-debris.bin": b"verified weights"}
         model_dir = "usr/share/k2-unlocked/print-watch/"
         checksums = {name: hashlib.sha256(data).hexdigest() for name, data in model_files.items()}
@@ -327,6 +327,16 @@ class AssembledTrial(unittest.TestCase):
             "assets": {name: {"bytes": len(data), "sha256": checksums[name]}
                        for name, data in model_files.items()},
         }).encode()
+        failed = {"failed-print.param": b"graph", "failed-print.bin": b"weights"}
+        checksums.update({name: hashlib.sha256(data).hexdigest() for name, data in failed.items()})
+        files.update({model_dir + name: data for name, data in failed.items()})
+        files[model_dir + "failed-print-manifest.json"] = json.dumps({
+            "schema": 1, "model_id": "failed-print",
+            "runtime_io": {"input_blob": "in0", "output_blob": "out0", "output_type": "failure_probability"},
+            "assets": {name: {"bytes": len(data), "sha256": checksums[name]} for name, data in failed.items()},
+        }).encode()
+        for notice in ("LICENSE.md", "THIRD_PARTY_NOTICES.md", "AGPL-3.0.txt", "APACHE-2.0.txt"):
+            files["usr/share/licenses/k2-print-watch-model-failed-print/" + notice] = b"fixture"
         repository = apk_feed.FEED_URL + "/v1/armv7/Packages.adb"
         files.update({
             "etc/apk/k2-unlocked.repositories": (repository + "\n").encode(),
@@ -345,6 +355,28 @@ class AssembledTrial(unittest.TestCase):
             assemble(manifest, self.root, rootfs)
         receipt = validate_trial_rootfs.validate(rootfs)
         self.assertEqual(receipt["model_sha256"], {model_dir + name: value for name, value in checksums.items()})
+        failed_manifest = model_dir + "failed-print-manifest.json"
+        original_manifest = files[failed_manifest]
+        files[failed_manifest] = original_manifest.replace(b"failure_probability", b"logit")
+        invalid_contract = self.root / "invalid-contract.tar"
+        with patch.object(apk_feed, "install", side_effect=install):
+            assemble(manifest, self.root, invalid_contract)
+        with self.assertRaisesRegex(ValueError, "Invalid failed-print inference contract"):
+            validate_trial_rootfs.validate(invalid_contract)
+        files[failed_manifest] = original_manifest
+        for index, (key, error) in enumerate([
+                (model_dir + "failed-print.bin", "model asset checksum mismatch"),
+                (model_dir + "failed-print.param", "Missing or incomplete"),
+                ("usr/share/licenses/k2-print-watch-model-failed-print/LICENSE.md", "Missing failed-print notice")]):
+            original = files.pop(key)
+            if index == 0:
+                files[key] = b"x" * len(original)
+            damaged = self.root / f"failed-model-{index}.tar"
+            with patch.object(apk_feed, "install", side_effect=install):
+                assemble(manifest, self.root, damaged)
+            with self.assertRaisesRegex(ValueError, error):
+                validate_trial_rootfs.validate(damaged)
+            files[key] = original
         files[model_dir + "bed-debris.bin"] = b"modified weights"
         broken = self.root / "corrupted-model.tar"
         with patch.object(apk_feed, "install", side_effect=install):
