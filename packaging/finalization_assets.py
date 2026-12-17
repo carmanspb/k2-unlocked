@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -33,14 +34,24 @@ def json_asset(record, name, destination, transport):
     return json.loads(release_asset(REPOSITORY, record, name, destination, transport).read_text())
 
 
-def previous_full_release(source, transport):
+def previous_full_release(source, transport, channel="stable", target_tag=None):
     pages = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
                                               f'repos/{REPOSITORY}/releases?per_page=100']))
-    records = [record for page in pages for record in page if not record['draft']
-               and any(asset['name'].startswith('k2-unlocked-v') and asset['name'].endswith('.zip')
-                       for asset in record['assets'])]
-    for record in sorted(records, key=lambda row: row['published_at'], reverse=True):
-        revision = transport.github_json(REPOSITORY, 'commits/' + record['tag_name'])['sha']
+    records = [record for page in pages for record in page if record['tag_name'] != target_tag
+               and any(asset['name'] == f"k2-unlocked-{record['tag_name']}.zip" for asset in record['assets'])]
+    for record in sorted(records, key=lambda row: row['created_at'], reverse=True):
+        if record['prerelease']:
+            if channel == 'stable' or not re.search(rf'-{channel}\.[0-9]+$', record['tag_name']):
+                continue
+        elif record['draft']:
+            continue
+        if record['draft']:
+            revision = record['target_commitish']
+            if not re.fullmatch(r'[0-9a-f]{40}', revision) or not any(
+                    asset['name'] == 'apk-feed-manifest.json' for asset in record['assets']):
+                continue
+        else:
+            revision = transport.github_json(REPOSITORY, 'commits/' + record['tag_name'])['sha']
         if transport.service_source_contains(REPOSITORY, revision, source):
             return {'release': record, 'source': revision}
     return None

@@ -33,6 +33,29 @@ def manifest():
 
 
 class ReleaseRequestTests(unittest.TestCase):
+    def test_prior_requirements_follow_the_model_package(self):
+        repo = 'k2-unlocked-print-watch'
+        package = coordinator.apk_feed.FAILED_PRINT_MODEL
+        rows = [{'consumer': repo}, {'consumer': repo + '/' + package}]
+        manifest = {'candidate_sources': {'requires': rows}}
+        project = {'repository': 'carmanspb/' + repo, 'package': package}
+        self.assertEqual(coordinator.prior_requirements(manifest, repo + '-failed-print', project), rows[1:])
+        project['package'] = coordinator.apk_feed.BED_DEBRIS_MODEL
+        self.assertEqual(coordinator.prior_requirements(manifest, repo, project), rows[:1])
+
+    def test_print_watch_models_are_independently_selectable(self):
+        name = 'k2-unlocked-print-watch'
+        repository = 'carmanspb/' + name
+        failed = name + '-failed-print'
+        projects = {name: {'repository': repository},
+                    failed: {'repository': repository, 'model': 'failed-print'}}
+        for selected in ([name], [failed], [name, failed]):
+            choices = {key.removeprefix('k2-unlocked-'): True for key in selected}
+            plan = coordinator.make_plan(options(**choices), projects, 123, 'a' * 40)
+            self.assertEqual(plan['components'], selected)
+            self.assertEqual([coordinator.receipt_key(projects[key]) for key in selected],
+                             ['carmanspb/' + key for key in selected])
+
     def test_selects_any_combination_and_all_components(self):
         selected = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
         self.assertEqual(selected['components'], [FLUIDD])
@@ -363,6 +386,12 @@ class InitialBaselineTests(unittest.TestCase):
             coordinator.bootstrap_selection(plan, components, None, [], next_tag=None)
 
     def test_first_request_unpacks_a_real_bundle_before_acquiring_the_request(self):
+        self.check_model_additions({'k2-print-watch'})
+
+    def test_model_upgrade_also_selects_existing_service(self):
+        self.check_model_additions(set())
+
+    def check_model_additions(self, missing):
         import shutil
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as directory:
@@ -373,7 +402,10 @@ class InitialBaselineTests(unittest.TestCase):
                 SERVICES: {**PROJECTS[SERVICES], 'services': ['k2-system', 'k2-network', 'k2-print-watch']},
                 model: {'repository': 'carmanspb/' + model, 'package': coordinator.apk_feed.BED_DEBRIS_MODEL},
             }
-            bundle, manifest = self.bundle(root, missing={'k2-print-watch'})
+            failed = model + '-failed-print'
+            projects[failed] = {'repository': 'carmanspb/' + model, 'model': 'failed-print',
+                                'package': coordinator.apk_feed.FAILED_PRINT_MODEL}
+            bundle, manifest = self.bundle(root, missing=missing)
             registry = {'schema_version': 1, 'signing_key_sha256': manifest['signing_key_sha256'],
                         'channels': {}, 'prerelease_channels': {'alpha': {'1': {'release_tag': 'platform-1.0.0-feed-3', 'sha256': coordinator.apk_feed.digest(bundle)}}}}
             for branch in ['main', 'develop']:
@@ -392,5 +424,5 @@ class InitialBaselineTests(unittest.TestCase):
             acquire.assert_called_once()
             saved = json.loads((root / 'baseline/baseline.json').read_text())
             self.assertEqual(saved['manifest'], manifest)
-            self.assertEqual(saved['plan']['components'], sorted([FLUIDD, SERVICES, model]))
+            self.assertEqual(saved['plan']['components'], sorted([FLUIDD, SERVICES, model, failed]))
             self.assertEqual((root / 'baseline/apk-feed.tar.gz').read_bytes(), bundle.read_bytes())
