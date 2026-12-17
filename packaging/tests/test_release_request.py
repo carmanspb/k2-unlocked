@@ -33,6 +33,16 @@ def manifest():
 
 
 class ReleaseRequestTests(unittest.TestCase):
+    def test_prior_requirements_follow_the_model_package(self):
+        repo = 'k2-unlocked-print-watch'
+        package = coordinator.apk_feed.FAILED_PRINT_MODEL
+        rows = [{'consumer': repo}, {'consumer': repo + '/' + package}]
+        manifest = {'candidate_sources': {'requires': rows}}
+        project = {'repository': 'carmanspb/' + repo, 'package': package}
+        self.assertEqual(coordinator.prior_requirements(manifest, repo + '-failed-print', project), rows[1:])
+        project['package'] = coordinator.apk_feed.BED_DEBRIS_MODEL
+        self.assertEqual(coordinator.prior_requirements(manifest, repo, project), rows[:1])
+
     def test_print_watch_models_are_independently_selectable(self):
         name = 'k2-unlocked-print-watch'
         repository = 'carmanspb/' + name

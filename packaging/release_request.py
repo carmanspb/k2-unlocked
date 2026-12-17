@@ -211,6 +211,17 @@ def bootstrap_selection(plan, components, platform, tags, *, next_tag):
                               'release_platform': platform['release_required']}}
 
 
+def prior_requirements(manifest, name, project):
+    rows = manifest.get('candidate_sources', {}).get('requires', [])
+    if project.get('package') in (apk_feed.BED_DEBRIS_MODEL, apk_feed.FAILED_PRINT_MODEL):
+        repo = project['repository'].split('/')[-1]
+        allowed = {repo + '/' + project['package']}
+        if project['package'] == apk_feed.BED_DEBRIS_MODEL:
+            allowed.add(repo)
+        return [row for row in rows if row['consumer'] in allowed]
+    return [row for row in rows if row['consumer'].split('/')[0] == name]
+
+
 def select(plan, manifest, baseline_platform, components, prepared_platform, prior_firmware, checkout, previous, tags, *, version_to_apk, next_tag):
     result = {'schema_version': 1, 'channel': plan['channel'], 'platform': copy.deepcopy(baseline_platform),
               'components': baseline_components(manifest, components), 'previous_feed': previous,
@@ -221,8 +232,7 @@ def select(plan, manifest, baseline_platform, components, prepared_platform, pri
         prepared_component = components[name]['prepared']
         result['components'][name] = prepared_component['source']
         changed |= package_changes(manifest, prepared_component['packages'], version_to_apk)
-        prior_requires = [row for row in manifest.get('candidate_sources', {}).get('requires', [])
-                          if row['consumer'].split('/')[0] == name]
+        prior_requires = prior_requirements(manifest, name, components[name])
         current_requires = prepared_component.get('requires', [])
         changed |= sorted(map(lambda row: json.dumps(row, sort_keys=True), prior_requires)) != sorted(
             map(lambda row: json.dumps(row, sort_keys=True), current_requires))

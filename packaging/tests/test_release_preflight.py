@@ -19,6 +19,20 @@ PULL = {'number': 42, 'merge_commit_sha': 'klipper-fix', 'body': 'Requires: fixt
 
 
 class ReleasePreflightTests(unittest.TestCase):
+    def test_bed_debris_skips_failed_print_runner_requirement(self):
+        watch = 'k2-unlocked-print-watch'
+        projects = {**PROJECTS, watch: {'repository': 'carmanspb/' + watch,
+                                       'package': 'k2-print-watch-model-bed-debris'}}
+        plan = {'channel': 'beta', 'components': [watch], 'platform': False}
+        resolver = SimpleNamespace(requirements=Mock(return_value=[
+            (watch + '/k2-print-watch-model-failed-print', SERVICES + '/k2-print-watch', 70),
+        ]))
+        api = Mock(return_value={'object': {'sha': PULL['merge_commit_sha']}})
+        with patch.dict(sys.modules, {'collect_release_requirements': resolver}), patch(
+                'release_preflight.subprocess.check_output', return_value=json.dumps(PULL)):
+            preflight(plan, projects, None, api)
+        api.assert_called_once_with('carmanspb/' + watch, 'git/ref/heads/develop')
+
     def test_alpha_reports_provider_missing_from_develop_before_builds(self):
         plan = {'channel': 'alpha', 'components': [KLIPPER, SERVICES], 'platform': False}
         resolver = SimpleNamespace(requirements=Mock(return_value=[
