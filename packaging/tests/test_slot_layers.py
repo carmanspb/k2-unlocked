@@ -74,10 +74,14 @@ class LayerTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("debugfs") and shutil.which("mke2fs"), "ext4 tools")
     def test_model_readback_uses_inner_image_and_checks_digest(self):
         _, upper = self.split()
+        # Older mke2fs releases accept only directories for -d.
+        tree = self.work / "overlay"
+        with tarfile.open(upper) as archive:
+            archive.extractall(tree, filter="data")
         folder = self.work / "slot"
         folder.mkdir()
         slot = self.work / "rootfs.ext4"
-        for image, source in ((folder / "writable.ext4", upper), (slot, folder)):
+        for image, source in ((folder / "writable.ext4", tree), (slot, folder)):
             subprocess.run(["mke2fs", "-q", "-t", "ext4", "-F", "-d", source, image, "24M"],
                            capture_output=True, check=True)
         digest = hashlib.sha256(b"executable").hexdigest()
