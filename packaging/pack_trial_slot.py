@@ -11,6 +11,7 @@ import tarfile
 import tempfile
 
 from prepare_ota import require
+from slot_layers import split_rootfs
 from slot_image import SLOT_SIZE, ext4_geometry
 from trial_tree import names
 from verify_trial_inputs import artifact_digest, manifest_digest, verify
@@ -35,6 +36,20 @@ def extract_packer(archive, directory):
     return directory / PACKER
 
 
+def verify_models(slot, work, model_digests, split):
+    if not model_digests:
+        return
+    image = "writable.ext4" if split else "base.squashfs"
+    subprocess.run(["debugfs", "-R", f"dump /{image} {image}", str(slot)],
+                   cwd=work, check=True, capture_output=True)
+    for path, checksum in model_digests.items():
+        command = (["debugfs", "-R", f"cat /upper/{path}", image] if split else
+                   ["unsquashfs", "-cat", image, path])
+        data = subprocess.check_output(command, cwd=work, stderr=subprocess.PIPE)
+        require(hashlib.sha256(data).hexdigest() == checksum,
+                f"Packed Print Watch model differs from validated inputs: {path}")
+
+
 def pack(manifest, artifacts, rootfs, receipt, compiler, output):
     paths = verify(manifest, artifacts)
     inputs_sha256 = manifest_digest(manifest)
@@ -50,9 +65,12 @@ def pack(manifest, artifacts, rootfs, receipt, compiler, output):
         with tarfile.open(paths["platform-tools"]) as archive:
             packer = extract_packer(archive, work)
         slot = work / "rootfs.ext4"
+        split = manifest["schema"] == 2
+        lower, upper = split_rootfs(rootfs, work) if split else (rootfs, None)
         result = subprocess.run(
-            ["python3", str(packer), "--rootfs-tar", str(rootfs.absolute()),
-             "--output", str(slot), "--cc", str(compiler.absolute())],
+            ["python3", str(packer), "--rootfs-tar", str(lower.absolute()),
+             "--output", str(slot), "--cc", str(compiler.absolute()),
+             *(["--upper-tar", str(upper)] if split else [])],
             check=True, capture_output=True, text=True,
         )
         require(artifact_digest(rootfs) == expected, "Root filesystem changed while packing")
@@ -61,15 +79,9 @@ def pack(manifest, artifacts, rootfs, receipt, compiler, output):
         with slot.open("rb") as stream:
             require(slot.stat().st_size == SLOT_SIZE and ext4_geometry(stream) == SLOT_SIZE,
                     "Slot image does not match the 300 MiB partition")
-        model_digests = receipt.get("model_sha256", {})
-        if model_digests:
-            subprocess.run(["debugfs", "-R", "dump /base.squashfs base.squashfs", str(slot)],
-                           cwd=work, check=True, capture_output=True)
-            for path, checksum in model_digests.items():
-                model_bytes = subprocess.check_output(["unsquashfs", "-cat", "base.squashfs", path],
-                                                      cwd=work)
-                require(hashlib.sha256(model_bytes).hexdigest() == checksum,
-                        f"Packed Print Watch model differs from validated inputs: {path}")
+        if split:
+            require(layout.get("writable_preallocated") is True, "Platform did not preallocate the APK overlay")
+        verify_models(slot, work, receipt.get("model_sha256"), split)
         output.hardlink_to(slot)
     return {**layout, "inputs_sha256": inputs_sha256, "assembled_rootfs_sha256": expected}
 

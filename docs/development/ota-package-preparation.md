@@ -102,9 +102,13 @@ kernel modules. After validating the complete staged tree, export it as a
 tar archive that preserves numeric ownership and permissions. Run the
 [Platform slot packer](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/docs/development/alpine-base.md#squashfs-slot-packer)
 on that archive. The result is a 300 MiB ext4 container holding the compressed
-SquashFS base and a dynamically sized writable ext4 image. The packer reserves
-outer filesystem headroom; the sparse file's logical size is not additional
-physical space. Use the resulting image as the firmware rootfs payload.
+SquashFS base and a dynamically sized writable ext4 image. Use a matching Platform tools bundle with `--upper-tar` support for
+schema 2. Assembly validates the merged tree, then moves the feed packages'
+files, the APK database and world file into the initial writable layer.
+The packer preallocates the writable image inside the slot and verifies
+at least 8 MiB of outer headroom and 32 MiB free inside the seeded image.
+The build summary reports both figures. Neither layer uses Creality's
+`rootfs_data` partition. Use the resulting image as the firmware rootfs payload.
 
 ## Installation, updates and rollback
 

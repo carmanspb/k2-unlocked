@@ -130,6 +130,7 @@ def validate_settings(archive, members):
 
 
 def validate_apk_ownership(records, packages, members):
+    paths = set()
     for record in records:
         lines = record.splitlines()
         name = next((line[2:] for line in lines if line.startswith("P:")), None)
@@ -143,9 +144,11 @@ def validate_apk_ownership(records, packages, members):
                 require(line[2:].startswith("0:0:"), f"Non-root ownership in APK metadata: {name}")
             elif line.startswith("R:"):
                 path = str(PurePosixPath(directory) / line[2:])
+                paths.add(path)
                 entry = members.get(path)
                 require(entry is not None and entry.uid == 0 and entry.gid == 0,
                         f"APK-owned file is absent or not root-owned: {path}")
+    return paths
 
 
 def validate_apk_state(archive, members):
