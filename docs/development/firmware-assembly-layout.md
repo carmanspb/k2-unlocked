@@ -119,7 +119,7 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   │       ├── touchscreen.cfg
     │   │       ├── touchscreen-preferences.cfg
     │   │       ├── camera.json
-    │   │       ├── creality-bridge.json
+    │   │       ├── creality-bridge.cfg
     │   │       └── print-watch.cfg
     │   ├── backups/               # Pre-update config archives
     │   ├── upload-tmp/            # Moonraker upload staging on UDISK
@@ -170,7 +170,7 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | `moonraker/moonraker.conf` | `moonraker.conf` |
 | `camera/camera.json` | `k2-unlocked-services/camera.json` |
 | `touchscreen/touchscreen.cfg` | `k2-unlocked-services/touchscreen.cfg` |
-| `creality-bridge/creality-bridge.json` | `k2-unlocked-services/creality-bridge.json` |
+| `creality-bridge/creality-bridge.cfg` | `k2-unlocked-services/creality-bridge.cfg` |
 | `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
 
 The touchscreen backend writes an editable `[preferences]` section in
@@ -191,7 +191,7 @@ service launch paths change.
 | Touchscreen | Read `touchscreen.cfg` and `touchscreen-preferences.cfg` from `printer_data/config/k2-unlocked-services/`. |
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
 | Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.json` to the service. |
-| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.json` to the service. |
+| Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.cfg` to the service. |
 | Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 
 The config repository groups editable defaults under `printer/`. Component
@@ -212,11 +212,12 @@ Use absolute paths in service launch settings. Seed missing files from the image
 defaults while preserving existing settings. Keep Wi-Fi and SSH credentials and application-managed
 state in their dedicated storage paths.
 
-The planned Cloud registration flow uses a one-time key. The user places it in
-`cloud.registration_key` in `creality-bridge.json` and presses **Register**. On success, the bridge saves
-the issued credentials in its restricted state directory and removes the input
-key. Keep the key out of logs and config backup archives. Startup provisioning
-does not register the bridge. This workflow requires a future bridge change.
+For first Cloud registration, place one exported `.tk` file beside `creality-bridge.cfg`
+in `printer_data/config/k2-unlocked-services/`. Run Bridge with `-register` as
+the service account and remove the exported key after success. Startup provisioning
+does not register the bridge. Keep the key out of logs and configuration backups.
+Bridge reuses the issued credentials in
+`/mnt/UDISK/.k2-unlocked/system/creality-bridge-state/cloud-credentials.json`.
 
 ## Runtime paths
 

@@ -64,12 +64,21 @@ class CartographerSettings(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing camera model default'):
             self.stage(files, add_apk_configuration)
 
+    def test_bridge_without_manifest_prefers_cfg_and_supports_old_feeds(self):
+        files = self.packaged_files()
+        for name in ("creality-bridge.json", "creality-bridge.cfg"):
+            source = "creality-bridge/" + name
+            files[DEFAULTS + source] = b"bridge"
+            rows = self.stage(files, add_apk_configuration)
+            self.assertEqual([row for row in rows if row["source"].startswith("creality-bridge/")],
+                             [{"source": source, "target": "k2-unlocked-services/" + name}])
+
     def test_assembly_uses_package_owned_manifests(self):
         files = self.packaged_files()
         del files[DEFAULTS + 'camera/camera.json']
         for model in ('K2Plus', 'K2Pro'):
             files[DEFAULTS + f'camera/{model}.json'] = model.encode()
-        files[DEFAULTS + 'creality-bridge/creality-bridge.json'] = b'bridge'
+        files[DEFAULTS + 'creality-bridge/creality-bridge.cfg'] = b'bridge'
         scopes = {
             'printer': [
                 {'source': 'klipper/{model}.cfg', 'target': 'printer.cfg'},
@@ -79,8 +88,8 @@ class CartographerSettings(unittest.TestCase):
             'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker.conf'}],
             'camera': [{'source': 'camera/{model}.json', 'target': 'k2-unlocked-services/camera.json'}],
             'touchscreen': [{'source': 'touchscreen/touchscreen.cfg', 'target': 'k2-unlocked-services/touchscreen.cfg'}],
-            'creality-bridge': [{'source': 'creality-bridge/creality-bridge.json',
-                                'target': 'k2-unlocked-services/creality-bridge.json'}],
+            'creality-bridge': [{'source': 'creality-bridge/creality-bridge.cfg',
+                                'target': 'k2-unlocked-services/creality-bridge.cfg'}],
         }
         for scope, rows in scopes.items():
             files[DEFAULTS + 'manifests/' + scope + '.json'] = json.dumps(rows).encode()
