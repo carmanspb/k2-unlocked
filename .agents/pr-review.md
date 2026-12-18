@@ -36,3 +36,27 @@ gh pr view <PR_NUMBER> --json headRefOid,baseRefName,mergeable,mergeStateStatus,
 ```
 
 Recheck `UNKNOWN`. Resolve `CONFLICTING` or `DIRTY` on the task branch. Check reviews, CI, and protections to explain a `BLOCKED` state. Report unresolved states accurately.
+
+## Release the primary checkout at handoff
+
+Once review and check follow-up for the active task is complete, verify that
+the task branch is clean and its local HEAD matches the fetched remote branch
+and the PR head. If the primary checkout is on that task branch, return it to
+the repository's default branch and fast-forward from the remote when safe.
+Keep the task branch available for review fixes while the PR is open. If
+local work, another active task, or a diverged default branch blocks the switch,
+preserve the checkout and report the blocker.
+
+## After merge
+
+A later agent can finish cleanup if the original agent has handed off. Verify
+on GitHub that the PR merged and fetch with pruning after GitHub removes the
+remote task branch. Return an idle, clean primary checkout to its default
+branch and fast-forward it from the remote when safe.
+
+Before removing a task worktree or local branch, check for staged, unstaged,
+and untracked changes and confirm that the local branch tip is reachable
+from the merged PR's recorded head or the updated base. Checking the PR head
+also covers squash merges, where the original commits may be absent from the
+base history. If you cannot verify that the work is preserved, leave it in
+place and report what blocked cleanup.

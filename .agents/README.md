@@ -8,6 +8,31 @@ Find task-specific guidance in the [root AGENTS.md](../AGENTS.md).
 - Identify affected callers before changing an API, config field, macro, or artifact format. Verify compatibility with existing installations. Document migration and rollback for intentional breaks.
 - Make routine implementation decisions. Ask the maintainer when a material choice about product behavior, compatibility, or migration remains unresolved. Get task-specific authorization for live printer operations. Preserve printer identity, calibration, user data, and recovery.
 
+## Choose a checkout and branch
+
+- Start in the primary checkout. Before switching branches or asking for a
+  separate worktree, inspect `git status --short --branch` and
+  `git worktree list`. For an existing task branch, fetch its remote, compare
+  local HEAD with the remote branch, and check the associated PR and its head
+  on GitHub. Confirm whether the new request continues that work.
+- For follow-up on an existing PR, reuse its task branch and checkout if
+  available. If another task is actively using that checkout, coordinate with
+  the owner before changing it.
+- For unrelated work, reuse the primary checkout if it is clean and idle. A
+  prior PR may still be open if its pushed head contains all the local commits.
+  Keep that branch for review fixes, switch to the appropriate base,
+  fast-forward it from the fetched remote, and create a fresh task branch.
+  Follow the repository's PR base rules.
+- If you find staged, unstaged, or untracked changes, unpublished task commits,
+  a checkout still in use, or a base that cannot be synced safely, report the
+  specific blocker before switching branches or removing anything. Preserve the
+  work and ask the owner how to proceed. Create a separate worktree only at
+  the owner's request.
+- If a previous task was merged, follow the
+  [post-merge cleanup instructions](pr-review.md#after-merge) when it is safe
+  to do so. Preserve branches for PRs closed without merging until the owner
+  confirms they can be discarded.
+
 ## Keep the change focused
 
 - Reuse existing code where it fits. Explain why a dependency change is needed and check supported runtimes and release builds.
