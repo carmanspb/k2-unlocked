@@ -103,7 +103,7 @@ TIMELAPSE_SETTING = {"source": "timelapse/timelapse.cfg",
                      "target": "k2-unlocked-services/timelapse.cfg"}
 
 
-def add_configuration(overlay, config, recorders):
+def add_configuration(overlay, config, recorders=()):
     archive, members = config
     def checked_config(source, destination):
         destination = archive_path(destination, web_assets=True)
