@@ -99,7 +99,11 @@ def add_legacy_cartographer(overlay, members, checked_config):
     return cartographer_settings(files)
 
 
-def add_configuration(overlay, config):
+TIMELAPSE_SETTING = {"source": "timelapse/timelapse.cfg",
+                     "target": "k2-unlocked-services/timelapse.cfg"}
+
+
+def add_configuration(overlay, config, recorders):
     archive, members = config
     def checked_config(source, destination):
         destination = archive_path(destination, web_assets=True)
@@ -131,6 +135,8 @@ def add_configuration(overlay, config):
         mappings.append({"source": relative, "target": settings_target(relative)})
     mappings.append({"source": "print-watch/print-watch.cfg",
                      "target": "k2-unlocked-services/print-watch.cfg"})
+    if recorders:
+        mappings.append(TIMELAPSE_SETTING)
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
 
     for web in ("fluidd", "mainsail"):
@@ -147,7 +153,7 @@ def add_configuration(overlay, config):
 
 SETTINGS_SCOPES = {"printer": "klipper", "moonraker": "moonraker", "camera": "camera",
                    "touchscreen": "touchscreen", "creality-bridge": "creality-bridge",
-                   "print-watch": "print-watch"}
+                   "print-watch": "print-watch", "timelapse": "timelapse"}
 
 
 def packaged_settings(archive, members):
@@ -157,10 +163,13 @@ def packaged_settings(archive, members):
         return None
     rows = []
     for scope, path in paths.items():
-        if scope == "print-watch" and path not in members and DEFAULTS + "print-watch/print-watch.cfg" not in members:
+        if (scope in ("print-watch", "timelapse") and path not in members
+                and DEFAULTS + f"{scope}/{scope}.cfg" not in members):
             continue
         require(path in members and members[path].isfile(), f"Missing package settings manifest: {scope}")
         entries = json.loads(read_member(archive, members, path))
+        if scope == "timelapse":
+            require(entries == [TIMELAPSE_SETTING], "Invalid timelapse settings mapping")
         prefix = SETTINGS_SCOPES[scope] + "/"
         require(isinstance(entries, list) and entries, f"Empty settings scope: {scope}")
         for row in entries:
@@ -210,6 +219,8 @@ def add_apk_configuration(overlay, installed):
         if DEFAULTS + relative in members:
             mappings.append({"source": relative, "target": settings_target(relative)})
             break
+    if recorder_services(members):
+        mappings.append(TIMELAPSE_SETTING)
     owned = packaged_settings(archive, members)
     if owned is not None:
         mappings = owned
@@ -242,6 +253,8 @@ def recorder_services(entries):
         return ()
     require("etc/init.d/k2-timelapse" in entries and "usr/sbin/k2-timelapse" in entries,
             "Incomplete timelapse service")
+    path = DEFAULTS + TIMELAPSE_SETTING["source"]
+    require(path in entries and entries[path].isfile(), "Missing timelapse configuration")
     return ("k2-timelapse",)
 
 
@@ -249,6 +262,9 @@ def add_startup_services(overlay, sources, *, apk_managed=False):
     if not apk_managed:
         services, entries = sources["platform-services"]
         recorders = recorder_services(entries)
+        if recorders:
+            path = DEFAULTS + TIMELAPSE_SETTING["source"]
+            overlay.regular(path, services, entries[path], 0o644)
         for service in (*STARTUP, SPLASH, PRINT_WATCH, *recorders):
             for parent in ("usr/sbin", "etc/init.d"):
                 path = f"{parent}/{service}"
@@ -398,7 +414,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
         else:
             for role in (*APPLICATIONS, "fluidd", "mainsail"):
                 copy_component(overlay, role, sources[role])
-            add_configuration(overlay, sources["config"])
+            add_configuration(overlay, sources["config"], recorder_services(sources["platform-services"][1]))
         add_license_assets(overlay)
         add_startup_services(overlay, sources, apk_managed=apk_managed)
         if ssh_startup_report:
