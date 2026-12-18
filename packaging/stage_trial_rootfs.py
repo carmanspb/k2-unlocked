@@ -76,7 +76,7 @@ def cartographer_settings(files):
 
 def settings_target(source):
     for prefix, name in (("touchscreen/", "touchscreen.cfg"),
-                         ("camera/", "camera.json"),
+                         ("camera/", "camera.cfg"),
                          ("creality-bridge/", "creality-bridge.cfg"),
                          ("creality-bridge/", "creality-bridge.json")):
         if source == prefix + name:
@@ -99,7 +99,11 @@ def add_legacy_cartographer(overlay, members, checked_config):
     return cartographer_settings(files)
 
 
-def add_configuration(overlay, config):
+TIMELAPSE_SETTING = {"source": "timelapse/timelapse.cfg",
+                     "target": "k2-unlocked-services/timelapse.cfg"}
+
+
+def add_configuration(overlay, config, recorders=()):
     archive, members = config
     def checked_config(source, destination):
         destination = archive_path(destination, web_assets=True)
@@ -126,11 +130,13 @@ def add_configuration(overlay, config):
             destination = DEFAULTS + relative
             overlay.contents(destination, checked_config(path, destination))
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "camera/camera.cfg", "touchscreen/touchscreen.cfg"):
         overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
         mappings.append({"source": relative, "target": settings_target(relative)})
     mappings.append({"source": "print-watch/print-watch.cfg",
                      "target": "k2-unlocked-services/print-watch.cfg"})
+    if recorders:
+        mappings.append(TIMELAPSE_SETTING)
     overlay.contents(DEFAULTS + "settings.json", encode(mappings))
 
     for web in ("fluidd", "mainsail"):
@@ -147,7 +153,7 @@ def add_configuration(overlay, config):
 
 SETTINGS_SCOPES = {"printer": "klipper", "moonraker": "moonraker", "camera": "camera",
                    "touchscreen": "touchscreen", "creality-bridge": "creality-bridge",
-                   "print-watch": "print-watch"}
+                   "print-watch": "print-watch", "timelapse": "timelapse"}
 
 
 def packaged_settings(archive, members):
@@ -157,10 +163,13 @@ def packaged_settings(archive, members):
         return None
     rows = []
     for scope, path in paths.items():
-        if scope == "print-watch" and path not in members and DEFAULTS + "print-watch/print-watch.cfg" not in members:
+        if (scope in ("print-watch", "timelapse") and path not in members
+                and DEFAULTS + f"{scope}/{scope}.cfg" not in members):
             continue
         require(path in members and members[path].isfile(), f"Missing package settings manifest: {scope}")
         entries = json.loads(read_member(archive, members, path))
+        if scope == "timelapse":
+            require(entries == [TIMELAPSE_SETTING], "Invalid timelapse settings mapping")
         prefix = SETTINGS_SCOPES[scope] + "/"
         require(isinstance(entries, list) and entries, f"Empty settings scope: {scope}")
         for row in entries:
@@ -194,13 +203,13 @@ def add_apk_configuration(overlay, installed):
     for relative in ("moonraker/moonraker.conf", "touchscreen/touchscreen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
-    camera_models = (DEFAULTS + "camera/K2Plus.json", DEFAULTS + "camera/K2Pro.json")
+    camera_models = (DEFAULTS + "camera/K2Plus.cfg", DEFAULTS + "camera/K2Pro.cfg")
     if any(path in members for path in camera_models):
         require(all(path in members and members[path].isfile() for path in camera_models),
                 "Missing camera model default")
-        mappings.append({"source": "camera/{model}.json", "target": "k2-unlocked-services/camera.json"})
+        mappings.append({"source": "camera/{model}.cfg", "target": "k2-unlocked-services/camera.cfg"})
     else:
-        relative = "camera/camera.json"
+        relative = "camera/camera.cfg"
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
     if DEFAULTS + "print-watch/print-watch.cfg" in members:
@@ -210,6 +219,8 @@ def add_apk_configuration(overlay, installed):
         if DEFAULTS + relative in members:
             mappings.append({"source": relative, "target": settings_target(relative)})
             break
+    if recorder_services(members):
+        mappings.append(TIMELAPSE_SETTING)
     owned = packaged_settings(archive, members)
     if owned is not None:
         mappings = owned
@@ -236,10 +247,25 @@ def archive_kernel_modules(kernel, directory):
     return path, manifest["module_release"]
 
 
+def recorder_services(entries):
+    # Releases before the native recorder have neither file.
+    if "etc/init.d/k2-timelapse" not in entries and "usr/sbin/k2-timelapse" not in entries:
+        return ()
+    require("etc/init.d/k2-timelapse" in entries and "usr/sbin/k2-timelapse" in entries,
+            "Incomplete timelapse service")
+    path = DEFAULTS + TIMELAPSE_SETTING["source"]
+    require(path in entries and entries[path].isfile(), "Missing timelapse configuration")
+    return ("k2-timelapse",)
+
+
 def add_startup_services(overlay, sources, *, apk_managed=False):
     if not apk_managed:
         services, entries = sources["platform-services"]
-        for service in (*STARTUP, SPLASH, PRINT_WATCH):
+        recorders = recorder_services(entries)
+        if recorders:
+            path = DEFAULTS + TIMELAPSE_SETTING["source"]
+            overlay.regular(path, services, entries[path], 0o644)
+        for service in (*STARTUP, SPLASH, PRINT_WATCH, *recorders):
             for parent in ("usr/sbin", "etc/init.d"):
                 path = f"{parent}/{service}"
                 overlay.regular(path, services, entries[path], 0o755)
@@ -291,7 +317,7 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
         "k2-system": (f"socket_gid={groups['touchscreen']}\n"
                       f"service_socket_gid={groups['moonraker']}\n"
                       "approved_services=k2-klipper,k2-creality-bridge,dropbear\n"
-                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n"),
+                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n"),
         "networking": networking_configuration(members),
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
@@ -318,7 +344,8 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     overlay.contents(nginx_config, nginx_defaults)
     require(f"etc/init.d/{PRINT_WATCH}" in (members if apk_managed else entries),
             f"Missing required service: {PRINT_WATCH}")
-    for service in (*STARTUP, *APP_SERVICES, PRINT_WATCH, "dropbear", "nginx"):
+    recorders = recorder_services(members if apk_managed else entries)
+    for service in (*STARTUP, *APP_SERVICES, PRINT_WATCH, *recorders, "dropbear", "nginx"):
         overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
     return {"etc/init.d/dropbear", dropbear_config, "etc/rc.conf", nginx_init_path, nginx_config}
 
@@ -387,7 +414,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
         else:
             for role in (*APPLICATIONS, "fluidd", "mainsail"):
                 copy_component(overlay, role, sources[role])
-            add_configuration(overlay, sources["config"])
+            add_configuration(overlay, sources["config"], recorder_services(sources["platform-services"][1]))
         add_license_assets(overlay)
         add_startup_services(overlay, sources, apk_managed=apk_managed)
         if ssh_startup_report:

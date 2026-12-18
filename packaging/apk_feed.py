@@ -33,7 +33,7 @@ EXPECTED_PACKAGES = {
 
 def valid_inventory(packages):
     # Keep pre-model and bed-only feeds readable during upgrades.
-    return set(packages) in (EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL},
+    return set(packages) - {"k2-timelapse"} in (EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL},
                              EXPECTED_PACKAGES | {BED_DEBRIS_MODEL, FAILED_PRINT_MODEL})
 
 

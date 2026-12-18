@@ -90,7 +90,7 @@ class TrialInputs(unittest.TestCase):
         files = [
             *(f"services/init.d/{service}" for service in APP_SERVICES),
             "printer/klipper/models/k2-plus.cfg", "printer/klipper/models/k2-pro.cfg",
-            "printer/moonraker/moonraker.conf", "printer/camera/camera.json",
+            "printer/moonraker/moonraker.conf", "printer/camera/camera.cfg",
             "printer/touchscreen/touchscreen.cfg", "services/fluidd/config.json",
             "services/mainsail/config.json", "services/nginx/k2-unlocked.conf",
         ]

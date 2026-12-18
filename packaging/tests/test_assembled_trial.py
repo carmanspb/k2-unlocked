@@ -109,7 +109,7 @@ def config_files():
     files.update({name: b"# fixture\n" for name in (
         "printer/klipper/models/k2-plus.cfg", "printer/klipper/models/k2-pro.cfg",
         "printer/klipper/cfs.cfg", "printer/moonraker/moonraker.conf",
-        "printer/camera/camera.json", "printer/touchscreen/touchscreen.cfg",
+        "printer/camera/camera.cfg", "printer/touchscreen/touchscreen.cfg",
         "services/fluidd/config.json", "services/mainsail/config.json",
         "services/nginx/k2-unlocked.conf",
     )})
@@ -131,6 +131,9 @@ def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services["etc/init.d/k2-ssh-prepare"] = SERVICE
     services["etc/init.d/k2-bootsplash"] = SERVICE
+    services["etc/init.d/k2-timelapse"] = SERVICE
+    services["etc/k2-unlocked/defaults/timelapse/timelapse.cfg"] = b"[timelapse]\n"
+    services["usr/sbin/k2-timelapse"] = ARM_ELF
     services["etc/init.d/k2-print-watch"] = SERVICE
     services["usr/sbin/k2-print-watch"] = ARM_ELF
     services["etc/k2-unlocked/defaults/print-watch/print-watch.cfg"] = b'[print_watch]\nenabled=false\n'
@@ -241,7 +244,7 @@ class AssembledTrial(unittest.TestCase):
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
-            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
             interfaces = staged.extractfile("etc/k2-unlocked/network/interfaces").read()
             self.assertEqual(interfaces, b"auto lo\niface lo inet loopback\n")
             for path in sources:
@@ -301,6 +304,9 @@ class AssembledTrial(unittest.TestCase):
         })
         files.update({
             "etc/init.d/k2-creality-bridge": SERVICE,
+            "etc/init.d/k2-timelapse": SERVICE,
+            "usr/sbin/k2-timelapse": ARM_ELF,
+            "etc/k2-unlocked/defaults/timelapse/timelapse.cfg": b"[timelapse]\n",
             "etc/init.d/k2-print-watch": SERVICE,
             "etc/k2-unlocked/defaults/print-watch/print-watch.cfg": b'[print_watch]\nenabled=false\n',
             "usr/lib/k2-unlocked/print-watch/runner": ARM_ELF,
@@ -312,7 +318,7 @@ class AssembledTrial(unittest.TestCase):
             "var/www/mainsail/index.html": b"<html>", "var/www/mainsail/config.json": b"{}",
         })
         for name in ("klipper/K2Plus.cfg", "klipper/K2Pro.cfg", "klipper/cfs.cfg",
-                     "moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
+                     "moonraker/moonraker.conf", "camera/camera.cfg", "touchscreen/touchscreen.cfg"):
             files["etc/k2-unlocked/defaults/" + name] = b"# fixture"
         import hashlib
 
@@ -389,13 +395,18 @@ class AssembledTrial(unittest.TestCase):
             self.assertEqual(staged.extractfile("etc/conf.d/k2-data-layout").read(),
                              b"layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n")
             self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
+            mappings = json.load(staged.extractfile("etc/k2-unlocked/defaults/settings.json"))
+            self.assertIn({"source": "timelapse/timelapse.cfg",
+                           "target": "k2-unlocked-services/timelapse.cfg"}, mappings)
+            self.assertEqual(staged.getmember("etc/runlevels/default/k2-timelapse").linkname,
+                             "/etc/init.d/k2-timelapse")
             self.assertEqual(staged.getmember("etc/runlevels/default/k2-print-watch").linkname,
                              "/etc/init.d/k2-print-watch")
             self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
-            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
             self.assertEqual(staged.extractfile("etc/nginx/http.d/k2-unlocked.conf").read(),
                              b"# package-owned nginx config")
 

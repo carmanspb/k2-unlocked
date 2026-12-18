@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 
 from prepare_ota import check_payload_content, check_protected_path, require
-from stage_trial_rootfs import APP_SERVICES, DEFAULTS, PRINT_WATCH, STARTUP
+from stage_trial_rootfs import APP_SERVICES, DEFAULTS, PRINT_WATCH, STARTUP, recorder_services
 from trial_tree import names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, open_artifact
 
@@ -41,7 +41,7 @@ def audit_credentials(archive, members):
 
 
 def validate_services(archive, members):
-    services = (*STARTUP, *APP_SERVICES, PRINT_WATCH, "k2-bootsplash", "dropbear", "nginx")
+    services = (*STARTUP, *APP_SERVICES, PRINT_WATCH, *recorder_services(members), "k2-bootsplash", "dropbear", "nginx")
     ssh_prepare = members.get("etc/init.d/k2-ssh-prepare")
     require(ssh_prepare and ssh_prepare.isfile() and ssh_prepare.mode & 0o111,
             "Missing executable SSH preparation service")
@@ -81,7 +81,8 @@ def validate_services(archive, members):
 
 
 def validate_payloads(archive, members):
-    for path in ("usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
+    recorder = tuple("usr/sbin/" + name for name in recorder_services(members))
+    for path in (*recorder, "usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
                  "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
                  "usr/lib/k2-unlocked/camera/k2-camera",
                  "usr/lib/k2-unlocked/print-watch/runner",
