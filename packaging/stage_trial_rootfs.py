@@ -76,7 +76,7 @@ def cartographer_settings(files):
 
 def settings_target(source):
     for prefix, name in (("touchscreen/", "touchscreen.cfg"),
-                         ("camera/", "camera.json"),
+                         ("camera/", "camera.cfg"),
                          ("creality-bridge/", "creality-bridge.cfg"),
                          ("creality-bridge/", "creality-bridge.json")):
         if source == prefix + name:
@@ -130,7 +130,7 @@ def add_configuration(overlay, config, recorders=()):
             destination = DEFAULTS + relative
             overlay.contents(destination, checked_config(path, destination))
             mappings.append({"source": relative, "target": settings_target(relative)})
-    for relative in ("moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
+    for relative in ("moonraker/moonraker.conf", "camera/camera.cfg", "touchscreen/touchscreen.cfg"):
         overlay.contents(DEFAULTS + relative, checked_config("printer/" + relative, DEFAULTS + relative))
         mappings.append({"source": relative, "target": settings_target(relative)})
     mappings.append({"source": "print-watch/print-watch.cfg",
@@ -203,13 +203,13 @@ def add_apk_configuration(overlay, installed):
     for relative in ("moonraker/moonraker.conf", "touchscreen/touchscreen.cfg"):
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
-    camera_models = (DEFAULTS + "camera/K2Plus.json", DEFAULTS + "camera/K2Pro.json")
+    camera_models = (DEFAULTS + "camera/K2Plus.cfg", DEFAULTS + "camera/K2Pro.cfg")
     if any(path in members for path in camera_models):
         require(all(path in members and members[path].isfile() for path in camera_models),
                 "Missing camera model default")
-        mappings.append({"source": "camera/{model}.json", "target": "k2-unlocked-services/camera.json"})
+        mappings.append({"source": "camera/{model}.cfg", "target": "k2-unlocked-services/camera.cfg"})
     else:
-        relative = "camera/camera.json"
+        relative = "camera/camera.cfg"
         require(DEFAULTS + relative in members, f"Missing package default: {relative}")
         mappings.append({"source": relative, "target": settings_target(relative)})
     if DEFAULTS + "print-watch/print-watch.cfg" in members:
