@@ -291,7 +291,7 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
         "k2-system": (f"socket_gid={groups['touchscreen']}\n"
                       f"service_socket_gid={groups['moonraker']}\n"
                       "approved_services=k2-klipper,k2-creality-bridge,dropbear\n"
-                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker\n"),
+                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n"),
         "networking": networking_configuration(members),
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())
