@@ -123,6 +123,8 @@ def stage_root(plan, assembly_zip, destination, notes, transport):
     destination.mkdir()
     with zipfile.ZipFile(assembly_zip) as archive:
         files = transport.members(archive)
+        if 'installer.cpio.gz' in files:
+            required.add('installer.cpio.gz')
         if set(files) != required:
             raise ValueError('Full firmware candidate has incomplete or unexpected assets')
         for name in required:

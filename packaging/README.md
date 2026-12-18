@@ -119,3 +119,30 @@ reboot. It uses the system already installed in the selected slot.
 `--install` action still installs and selects the inactive slot directly.
 If the running and default slots differ, select the running slot or
 reboot to the default before installing again.
+
+## Firmware updates from the printer
+
+The distribution builds `installer.cpio.gz` with the Platform tools from
+the target assembly. The GitHub release carries that installer alongside
+the unchanged manual ZIP format. Older Platform tools still produce a
+manual ZIP. They cannot produce an on-printer installation offer.
+
+After verifying the published assets, prepare the channel metadata in a
+trusted signing environment. Place one release ZIP, its matching installer
+and optionally `release-notes.md` in the assets directory. Use the private
+key corresponding to `config/k2-unlocked.rsa.pub` outside the checkout.
+
+```sh
+python3 -B packaging/firmware_installer.py sign "$ASSETS" site/firmware/beta --key "$KEY_PATH"
+```
+
+Use `site/firmware/alpha` for alpha and `site/firmware` for stable.
+For older builds without a firmware version file, supply `--history`
+with a JSON object mapping previously released assembly SHA-256 values to
+firmware versions. Review the two generated files together, merge them
+through the release workflow and deploy Pages from main. Never commit
+private signing material. APK-only releases do not change these files.
+
+An interrupted write leaves Creality selected. Preserve the staged files
+for recovery. The previous writable layer alone cannot restore a complete
+K2 installation.
