@@ -236,10 +236,20 @@ def archive_kernel_modules(kernel, directory):
     return path, manifest["module_release"]
 
 
+def recorder_services(entries):
+    # Releases before the native recorder have neither file.
+    if "etc/init.d/k2-timelapse" not in entries and "usr/sbin/k2-timelapse" not in entries:
+        return ()
+    require("etc/init.d/k2-timelapse" in entries and "usr/sbin/k2-timelapse" in entries,
+            "Incomplete timelapse service")
+    return ("k2-timelapse",)
+
+
 def add_startup_services(overlay, sources, *, apk_managed=False):
     if not apk_managed:
         services, entries = sources["platform-services"]
-        for service in (*STARTUP, SPLASH, PRINT_WATCH):
+        recorders = recorder_services(entries)
+        for service in (*STARTUP, SPLASH, PRINT_WATCH, *recorders):
             for parent in ("usr/sbin", "etc/init.d"):
                 path = f"{parent}/{service}"
                 overlay.regular(path, services, entries[path], 0o755)
@@ -318,7 +328,8 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     overlay.contents(nginx_config, nginx_defaults)
     require(f"etc/init.d/{PRINT_WATCH}" in (members if apk_managed else entries),
             f"Missing required service: {PRINT_WATCH}")
-    for service in (*STARTUP, *APP_SERVICES, PRINT_WATCH, "dropbear", "nginx"):
+    recorders = recorder_services(members if apk_managed else entries)
+    for service in (*STARTUP, *APP_SERVICES, PRINT_WATCH, *recorders, "dropbear", "nginx"):
         overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
     return {"etc/init.d/dropbear", dropbear_config, "etc/rc.conf", nginx_init_path, nginx_config}
 

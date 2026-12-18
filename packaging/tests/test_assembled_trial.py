@@ -131,6 +131,8 @@ def fixture_manifest(directory):
     services = {f"etc/init.d/{name}": SERVICE for name in STARTUP}
     services["etc/init.d/k2-ssh-prepare"] = SERVICE
     services["etc/init.d/k2-bootsplash"] = SERVICE
+    services["etc/init.d/k2-timelapse"] = SERVICE
+    services["usr/sbin/k2-timelapse"] = ARM_ELF
     services["etc/init.d/k2-print-watch"] = SERVICE
     services["usr/sbin/k2-print-watch"] = ARM_ELF
     services["etc/k2-unlocked/defaults/print-watch/print-watch.cfg"] = b'[print_watch]\nenabled=false\n'
@@ -301,6 +303,8 @@ class AssembledTrial(unittest.TestCase):
         })
         files.update({
             "etc/init.d/k2-creality-bridge": SERVICE,
+            "etc/init.d/k2-timelapse": SERVICE,
+            "usr/sbin/k2-timelapse": ARM_ELF,
             "etc/init.d/k2-print-watch": SERVICE,
             "etc/k2-unlocked/defaults/print-watch/print-watch.cfg": b'[print_watch]\nenabled=false\n',
             "usr/lib/k2-unlocked/print-watch/runner": ARM_ELF,
@@ -389,6 +393,8 @@ class AssembledTrial(unittest.TestCase):
             self.assertEqual(staged.extractfile("etc/conf.d/k2-data-layout").read(),
                              b"layout_manifest=/etc/k2-unlocked/data-layout-assembled.json\n")
             self.assertIn("etc/init.d/k2-creality-bridge", staged.getnames())
+            self.assertEqual(staged.getmember("etc/runlevels/default/k2-timelapse").linkname,
+                             "/etc/init.d/k2-timelapse")
             self.assertEqual(staged.getmember("etc/runlevels/default/k2-print-watch").linkname,
                              "/etc/init.d/k2-print-watch")
             self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
