@@ -18,7 +18,7 @@ class CartographerSettings(unittest.TestCase):
                       for model in ('K2Plus', 'K2Pro')})
         files[DEFAULTS + 'klipper/cartographer-macros.cfg'] = b'shared macros'
         files.update({DEFAULTS + name: b'fixture' for name in (
-            'moonraker/moonraker.conf', 'camera/camera.json', 'touchscreen/touchscreen.cfg')})
+            'moonraker/moonraker.conf', 'camera/camera.cfg', 'touchscreen/touchscreen.cfg')})
         files.update({'etc/nginx/' + name: b'fixture' for name in (
             'http.d/k2-unlocked.conf', 'snippets/k2-creality-print.conf',
             'snippets/k2-proxy.conf', 'snippets/k2-web.conf')})
@@ -55,12 +55,12 @@ class CartographerSettings(unittest.TestCase):
 
     def test_apk_selects_camera_resolution_from_factory_model(self):
         files = self.packaged_files()
-        del files[DEFAULTS + 'camera/camera.json']
+        del files[DEFAULTS + 'camera/camera.cfg']
         for model in ('K2Plus', 'K2Pro'):
-            files[DEFAULTS + f'camera/{model}.json'] = model.encode()
+            files[DEFAULTS + f'camera/{model}.cfg'] = model.encode()
         rows = self.stage(files, add_apk_configuration)
-        self.assertIn({'source': 'camera/{model}.json', 'target': 'k2-unlocked-services/camera.json'}, rows)
-        del files[DEFAULTS + 'camera/K2Pro.json']
+        self.assertIn({'source': 'camera/{model}.cfg', 'target': 'k2-unlocked-services/camera.cfg'}, rows)
+        del files[DEFAULTS + 'camera/K2Pro.cfg']
         with self.assertRaisesRegex(ValueError, 'Missing camera model default'):
             self.stage(files, add_apk_configuration)
 
@@ -75,9 +75,9 @@ class CartographerSettings(unittest.TestCase):
 
     def test_assembly_uses_package_owned_manifests(self):
         files = self.packaged_files()
-        del files[DEFAULTS + 'camera/camera.json']
+        del files[DEFAULTS + 'camera/camera.cfg']
         for model in ('K2Plus', 'K2Pro'):
-            files[DEFAULTS + f'camera/{model}.json'] = model.encode()
+            files[DEFAULTS + f'camera/{model}.cfg'] = model.encode()
         files[DEFAULTS + 'creality-bridge/creality-bridge.cfg'] = b'bridge'
         scopes = {
             'printer': [
@@ -86,7 +86,7 @@ class CartographerSettings(unittest.TestCase):
                 {'source': 'klipper/cartographer-macros.cfg', 'target': 'cartographer-macros.cfg'},
             ],
             'moonraker': [{'source': 'moonraker/moonraker.conf', 'target': 'moonraker.conf'}],
-            'camera': [{'source': 'camera/{model}.json', 'target': 'k2-unlocked-services/camera.json'}],
+            'camera': [{'source': 'camera/{model}.cfg', 'target': 'k2-unlocked-services/camera.cfg'}],
             'touchscreen': [{'source': 'touchscreen/touchscreen.cfg', 'target': 'k2-unlocked-services/touchscreen.cfg'}],
             'creality-bridge': [{'source': 'creality-bridge/creality-bridge.cfg',
                                 'target': 'k2-unlocked-services/creality-bridge.cfg'}],
@@ -126,7 +126,7 @@ class CartographerSettings(unittest.TestCase):
             files[f'printer/klipper/models/cartographer-{model}.cfg'] = model.encode()
         files['printer/klipper/cartographer-macros.cfg'] = b'shared macros'
         files.update({name: b'fixture' for name in (
-            'printer/moonraker/moonraker.conf', 'printer/camera/camera.json',
+            'printer/moonraker/moonraker.conf', 'printer/camera/camera.cfg',
             'printer/touchscreen/touchscreen.cfg', 'services/fluidd/config.json',
             'services/mainsail/config.json', 'services/nginx/k2-unlocked.conf')})
         self.check_selection(self.stage(files, add_configuration))

@@ -118,7 +118,7 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   │   └── k2-unlocked-services/
     │   │       ├── touchscreen.cfg
     │   │       ├── touchscreen-preferences.cfg
-    │   │       ├── camera.json
+    │   │       ├── camera.cfg
     │   │       ├── creality-bridge.cfg
     │   │       └── print-watch.cfg
     │   ├── backups/               # Pre-update config archives
@@ -168,7 +168,7 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | Selected profile in `klipper/models/` | `printer.cfg` |
 | Shared files in `klipper/` | Directly in `config/`, with their original filenames |
 | `moonraker/moonraker.conf` | `moonraker.conf` |
-| `camera/camera.json` | `k2-unlocked-services/camera.json` |
+| `camera/{model}.cfg` | `k2-unlocked-services/camera.cfg` |
 | `touchscreen/touchscreen.cfg` | `k2-unlocked-services/touchscreen.cfg` |
 | `creality-bridge/creality-bridge.cfg` | `k2-unlocked-services/creality-bridge.cfg` |
 | `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
@@ -177,12 +177,11 @@ The touchscreen backend writes an editable `[preferences]` section in
 `touchscreen-preferences.cfg`. Generated `screen-resources.json` and cached
 images keep their existing names.
 
-The four native service configs share one flat `k2-unlocked-services/`
-directory. `print-watch.cfg` uses CFG syntax; the camera and Creality Bridge
-files keep their existing JSON formats. Existing files in the former
-`touchscreen/`, `camera/`, and `creality-bridge/` directories must be archived
-and moved without overwriting a file already present at the new path before
-service launch paths change.
+Native service configs share the flat `k2-unlocked-services/` directory.
+Application Settings selects `K2Plus.cfg` or `K2Pro.cfg` for the printer and
+installs it as `camera.cfg`. The camera reads the `[camera]` section at startup.
+Old camera JSON files are ignored. Preserve the existing backup and move
+procedure for the touchscreen and Creality Bridge.
 
 | Component | Configuration |
 | --- | --- |
@@ -190,7 +189,7 @@ service launch paths change.
 | Moonraker | Set the data directory with `-d /mnt/UDISK/.k2-unlocked/printer_data`. Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/moonraker.conf` with `-c`. |
 | Touchscreen | Read `touchscreen.cfg` and `touchscreen-preferences.cfg` from `printer_data/config/k2-unlocked-services/`. |
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
-| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.json` to the service. |
+| Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.cfg` to the service. |
 | Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.cfg` to the service. |
 | Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 

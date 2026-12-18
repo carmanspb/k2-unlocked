@@ -109,7 +109,7 @@ def config_files():
     files.update({name: b"# fixture\n" for name in (
         "printer/klipper/models/k2-plus.cfg", "printer/klipper/models/k2-pro.cfg",
         "printer/klipper/cfs.cfg", "printer/moonraker/moonraker.conf",
-        "printer/camera/camera.json", "printer/touchscreen/touchscreen.cfg",
+        "printer/camera/camera.cfg", "printer/touchscreen/touchscreen.cfg",
         "services/fluidd/config.json", "services/mainsail/config.json",
         "services/nginx/k2-unlocked.conf",
     )})
@@ -318,7 +318,7 @@ class AssembledTrial(unittest.TestCase):
             "var/www/mainsail/index.html": b"<html>", "var/www/mainsail/config.json": b"{}",
         })
         for name in ("klipper/K2Plus.cfg", "klipper/K2Pro.cfg", "klipper/cfs.cfg",
-                     "moonraker/moonraker.conf", "camera/camera.json", "touchscreen/touchscreen.cfg"):
+                     "moonraker/moonraker.conf", "camera/camera.cfg", "touchscreen/touchscreen.cfg"):
             files["etc/k2-unlocked/defaults/" + name] = b"# fixture"
         import hashlib
 
