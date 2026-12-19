@@ -25,7 +25,7 @@
 
 
 
-<h3 align="center">
+<h4 align="center">
   <a href="https://k2unlocked.org">Get K2 Unlocked</a> &middot;
   <a href="https://k2unlocked.org">Features</a> &middot;
   <a href="docs/README.md">Documentation</a> &middot;
@@ -36,11 +36,6 @@
 <br>
 
 K2 Unlocked is modern alternative firmware for the Creality K2 series printers. It combines a custom Linux system, K2-specific optimizations, open-source printing tools and much more in one firmware image. All tuned for efficiency.
-
-
-
-> [!IMPORTANT]
-> Most testing so far has been on the K2 Plus. If you own a K2 Pro or K2 and would like to help test early builds, open a GitHub issue to get in touch.
 
 
 ## K2 Unlocked is based on 
