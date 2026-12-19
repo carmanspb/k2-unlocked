@@ -198,10 +198,7 @@ procedure for the touchscreen and Creality Bridge.
 | Timelapse | Read `printer_data/config/k2-unlocked-services/timelapse.cfg` at startup. K2 System stores the recording switch separately. |
 | Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 
-See [Camera and timelapse settings](../user-guide/camera-and-timelapse.md) for examples.
-
-Component
-packages install those defaults under `/etc/k2-unlocked/defaults/`.
+Component packages install defaults under `/etc/k2-unlocked/defaults/`.
 Provisioning selects
 the model template and installs the live settings at the paths above. On
 upgrade, the settings service archives the previous `config/printer/` tree and

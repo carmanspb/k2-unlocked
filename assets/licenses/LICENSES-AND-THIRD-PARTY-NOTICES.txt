@@ -23,7 +23,9 @@ Native touchscreen                GPL-3.0.txt. See Touchscreen-LVGL-LICENSE.txt,
                                   Touchscreen-Liberation-LICENSE.txt,
                                   Touchscreen-Noto-LICENSE.txt, and
                                   Touchscreen-Lucide-LICENSE.txt.
-Camera service                    Camera-MIT.txt and
+Camera service                    For APK releases, see k2-unlocked-camera/LICENSE
+                                  for the applicable release license. Camera-MIT.txt
+                                  applies to legacy MIT releases. See
                                   Camera-THIRD-PARTY-NOTICES.md, which links to
                                   the bundled dependency license files. The
                                   snapshot helpers use system FFmpeg,
