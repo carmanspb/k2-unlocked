@@ -13,5 +13,5 @@ apply to each component. In particular, see:
 
 - GPL-2.0-only.txt, sections 11 and 12.
 - GPL-3.0.txt, sections 15 through 17.
-- Camera-MIT.txt, the final paragraph.
+- Camera-MIT.txt, the final paragraph, for legacy MIT Camera releases.
 - Camera-libjuice.txt (MPL 2.0), sections 6 and 7.

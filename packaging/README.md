@@ -57,7 +57,9 @@ optional startup report services.
 
 Firmware assembly includes the files in `assets/licenses/` under
 `/usr/share/licenses/`. The firmware ZIP exports the licenses from that same
-verified assembled filesystem.
+verified assembled filesystem. For APK-based Camera releases, verify that
+the exported license directory contains k2-unlocked-camera/LICENSE and
+k2-unlocked-camera/THIRD_PARTY_NOTICES.md from the selected Camera package.
 
 The commands write new output files. Use the same input manifest for staging,
 packing, and bundling. Validation and packing record its digest in their
