@@ -124,13 +124,13 @@ reboot to the default before installing again.
 
 ## Firmware updates from the printer
 
-The distribution builds `installer.cpio.gz` with the Platform tools from
-the target assembly. The GitHub release carries that installer alongside
+The distribution builds `updater.cpio.gz` with the Platform tools from
+the target assembly. The GitHub release carries that updater alongside
 the unchanged manual ZIP format. Older Platform tools still produce a
 manual ZIP. They cannot produce an on-printer installation offer.
 
 After verifying the published assets, prepare the channel metadata in a
-trusted signing environment. Place one release ZIP, its matching installer
+trusted signing environment. Place one release ZIP, its matching updater
 and optionally `release-notes.md` in the assets directory. Use the private
 key corresponding to `config/k2-unlocked.rsa.pub` outside the checkout.
 
