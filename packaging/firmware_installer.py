@@ -42,7 +42,10 @@ def build(work, destination, version):
             selected = [item for name, item in members.items()
                         if name.startswith(('usr/lib/python', 'lib/', 'usr/lib/lib', 'usr/bin/python'))
                         or name in ('usr/bin/openssl', 'usr/bin/fw_printenv', 'usr/bin/fw_setenv',
-                                    'bin/busybox', 'etc/k2-unlocked/fw_env.config')]
+                                    'bin/busybox', 'etc/k2-unlocked/fw_env.config',
+                                    'bin/kmod', 'sbin/modprobe', 'sbin/ip', 'sbin/wpa_supplicant',
+                                    'usr/sbin/iw', 'usr/sbin/k2-network', 'usr/sbin/dropbear',
+                                    'usr/bin/dropbearkey')]
             image.extractall(root, members=selected, filter='data')
         subprocess.run([sys.executable, '-B', directory / PACKER, '--rootfs', root,
                         '--archive', destination / f'k2-unlocked-v{version}.zip',
