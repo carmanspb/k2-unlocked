@@ -3,6 +3,7 @@
 ## Printer-owner guides
 
 - [Install K2 Unlocked](user-guide/install.md): compatibility check, stable firmware download, one-time trial, and default selection.
+- [Camera and timelapse settings](user-guide/camera-and-timelapse.md)
 - [Switch between K2 Unlocked and Creality](user-guide/switch-firmware.md): choose the firmware to start on the next boot.
 
 ## Development policies

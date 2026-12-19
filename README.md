@@ -19,6 +19,7 @@ All tuned for efficiency.
 ## Printer-owner guides
 
 - [Install K2 Unlocked](docs/user-guide/install.md)
+- [Camera and timelapse settings](docs/user-guide/camera-and-timelapse.md)
 - [Switch between K2 Unlocked and Creality](docs/user-guide/switch-firmware.md)
 
 ## K2 Unlocked is based on 

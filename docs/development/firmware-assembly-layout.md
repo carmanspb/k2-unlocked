@@ -40,6 +40,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │   ├── k2-camera
 │   │   ├── k2-creality-bridge
 │   │   ├── k2-print-watch
+│   │   ├── k2-timelapse
 │   │   ├── nginx
 │   │   └── [packaged device, network, time and logging services]
 │   ├── conf.d/                      # Service launch settings
@@ -110,6 +111,7 @@ Use `~/printer_data/` for files that must survive a firmware update.
 │   └── [all other existing contents]
 ├── [other existing Creality and user directories]
 └── .k2-unlocked/
+    ├── timelapse.enabled           # Present when recording is enabled
     ├── printer_data/
     │   ├── config/
     │   │   ├── printer.cfg         # Klipper profile and saved calibration
@@ -120,7 +122,8 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   │       ├── touchscreen-preferences.cfg
     │   │       ├── camera.cfg
     │   │       ├── creality-bridge.cfg
-    │   │       └── print-watch.cfg
+    │   │       ├── print-watch.cfg
+    │   │       └── timelapse.cfg
     │   ├── backups/               # Pre-update config archives
     │   ├── upload-tmp/            # Moonraker upload staging on UDISK
     │   ├── database/moonraker-sql.db # Moonraker-owned state outside config/
@@ -163,7 +166,7 @@ for slot writes, provisioning and migrations.
 
 Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 
-| Bundled default under `printer/` | Destination under `printer_data/config/` |
+| Bundled default or profile | Destination under `printer_data/config/` |
 | --- | --- |
 | Selected profile in `klipper/models/` | `printer.cfg` |
 | Shared files in `klipper/` | Directly in `config/`, with their original filenames |
@@ -171,6 +174,7 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | `camera/{model}.cfg` | `k2-unlocked-services/camera.cfg` |
 | `touchscreen/touchscreen.cfg` | `k2-unlocked-services/touchscreen.cfg` |
 | `creality-bridge/creality-bridge.cfg` | `k2-unlocked-services/creality-bridge.cfg` |
+| `timelapse/timelapse.cfg` | `k2-unlocked-services/timelapse.cfg` |
 | `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
 
 The touchscreen backend writes an editable `[preferences]` section in
@@ -191,9 +195,12 @@ procedure for the touchscreen and Creality Bridge.
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
 | Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.cfg` to the service. |
 | Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.cfg` to the service. |
+| Timelapse | Read `printer_data/config/k2-unlocked-services/timelapse.cfg` at startup. K2 System stores the recording switch separately. |
 | Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 
-The config repository groups editable defaults under `printer/`. Component
+See [Camera and timelapse settings](../user-guide/camera-and-timelapse.md) for examples.
+
+Component
 packages install those defaults under `/etc/k2-unlocked/defaults/`.
 Provisioning selects
 the model template and installs the live settings at the paths above. On
