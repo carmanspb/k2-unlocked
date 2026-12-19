@@ -1,25 +1,47 @@
 <p align="center">
   <img src="assets/banner.png" alt="Project Banner" width="830" />
+  </p>
+<p align="center">
+  <!--<a href="https://github.com/carmanspb/k2-unlocked/releases/latest">
+  <img alt="K2 Unlocked " src="https://img.shields.io/github/v/release/carmanspb/k2-unlocked?filter=%21%2A-%2A&amp;label=Stable&amp;color=238636">
+</a>
+&ensp; -->
+<a href="https://github.com/carmanspb/k2-unlocked/releases">
+  <img alt="K2 Unlocked" src="https://img.shields.io/github/v/release/carmanspb/k2-unlocked?include_prereleases&amp;filter=%2A-beta%2A&amp;sort=semver&amp;label=Beta&amp;color=8250DF">
+</a>
+&ensp;
+<a href="LICENSE">
+  <img alt="License: GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-0969DA?style=flat">
+</a>
+&ensp;
+  <a href="https://github.com/sponsors/carmanspb">
+    <img alt="Sponsor Me!" src="https://img.shields.io/badge/Sponsor%20Me!-white?style=social&amp;logo=github">
+  </a>
+  &ensp;
+<a href="https://ko-fi.com/k2unlocked">
+  <img alt="Support K2 Unlocked on Ko-fi" src="https://img.shields.io/badge/Ko--fi-white?logo=kofi&amp;logoColor=F16061&amp;style=social">
+</a>
 </p>
 
 
 
-<h1 align="center"> K2 Unlocked </h1>
+<h3 align="center">
+  <a href="https://k2unlocked.org">Get K2 Unlocked</a> &middot;
+  <a href="https://k2unlocked.org">Features</a> &middot;
+  <a href="docs/README.md">Documentation</a> &middot;
+  <a href="CONTRIBUTING.md">Contributing</a> &middot;
+  <a href="#help-improve-k2-unlocked">Help improve K2 Unlocked</a>
+</h3>
 
-K2 Unlocked is modern alternative firmware for the Creality K2 Plus and K2 Pro.
-It combines a custom Linux system, K2-specific optimizations, open-source printing tools and much more in one firmware image.
-All tuned for efficiency.
+<br>
 
-> [!Warning]  
-> K2 Unlocked is in development and undergoing testing. There is no public release yet.
+K2 Unlocked is modern alternative firmware for the Creality K2 series printers. It combines a custom Linux system, K2-specific optimizations, open-source printing tools and much more in one firmware image. All tuned for efficiency.
 
-> [!IMPORTANT] 
-> Most testing so far has been on the K2 Plus. If you own a K2 Pro and would like to help test early builds, open a GitHub issue to get in touch.
 
-## Printer-owner guides
 
-- [Install K2 Unlocked](docs/user-guide/install.md)
-- [Switch between K2 Unlocked and Creality](docs/user-guide/switch-firmware.md)
+> [!IMPORTANT]
+> Most testing so far has been on the K2 Plus. If you own a K2 Pro or K2 and would like to help test early builds, open a GitHub issue to get in touch.
+
 
 ## K2 Unlocked is based on 
 
@@ -35,6 +57,11 @@ All tuned for efficiency.
 + [**K2 Config**](https://github.com/carmanspb/k2-unlocked-config) | Model-specific Klipper profiles, print macros, and application defaults. |
 + [**K2 Print Watch**](https://github.com/carmanspb/k2-unlocked-print-watch) Bed debris and failed print detection right on the K2
 
+## Help improve K2 Unlocked
+
+- **Share a failed-print timelapse.** If you caught a print going wrong on camera, share the clip in a GitHub issue. Include your printer model and a sentence about what went wrong. It can help improve Print Watch.
+- **Test on a K2 or K2 Pro.** Most testing so far has been on the K2 Plus. If you’d like to help test beta builds on either model, open an issue and tell me which printer you have.
+- **Contribute a fix or improve the docs.** See the [contributing guide](CONTRIBUTING.md) for how to get started.
 
 ## Licenses and third-party notices
 
