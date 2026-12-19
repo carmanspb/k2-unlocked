@@ -3,34 +3,6 @@
   "prerelease_channels": {
     "alpha": {},
     "beta": {
-      "0": {
-        "platform": {
-          "source": {
-            "artifact_id": 17198996421,
-            "branch": "develop",
-            "repository": "carmanspb/k2-unlocked-platform",
-            "run_attempt": 1,
-            "run_id": 50233429811,
-            "sha256": "b11a31eded8686aaa5c06221456de0ce9aa2a87938e8c5c0093309f687dfeeb0",
-            "source_commit": "9586046a4487c315fc77205ca8ba4b50eea01e17",
-            "workflow": ".github/workflows/prepare-release.yml",
-            "workflow_commit": "9586046a4487c315fc77205ca8ba4b50eea01e17"
-          },
-          "version": "0.2.1-beta.1"
-        },
-        "release_tag": "platform-0.2.1-beta.1-feed-11",
-        "sha256": "aba0caa8f66e74eb4520fc1a1a575f20f277dc046ec978a1b80a199cc91f665e",
-        "source": {
-          "artifact_id": 17200195842,
-          "branch": "main",
-          "repository": "carmanspb/k2-unlocked-package-feed",
-          "run_attempt": 1,
-          "run_id": 50234019277,
-          "sha256": "6e568a299c0710307093b29a79de479be7c863b3a2c1135ee961ef21bd583876",
-          "source_commit": "22c424f40f2bd6a9cd7b4f89fa4be41923ed6799",
-          "workflow": ".github/workflows/prepare-release.yml"
-        }
-      },
       "1": {
         "platform": {
           "source": {
@@ -46,16 +18,16 @@
           },
           "version": "1.0.0-beta.1"
         },
-        "release_tag": "platform-1.0.0-beta.1-feed-1",
-        "sha256": "10da1633f768a9a130174d51c6b575df7eb5b5414ae825771f77458134dbfd33",
+        "release_tag": "platform-1.0.0-beta.1-feed-2",
+        "sha256": "6e2166e9b1f79919484cf3f4bbb246024ba32b43e8ee1e8d6e86a5eb38377428",
         "source": {
-          "artifact_id": 17295096976,
+          "artifact_id": 17323717401,
           "branch": "main",
           "repository": "carmanspb/k2-unlocked-package-feed",
           "run_attempt": 1,
-          "run_id": 50450335549,
-          "sha256": "39819e2be5515235a21eab23a912547ff894a38080d2f84bf1b0cc355a90eb74",
-          "source_commit": "df5c6845c82ff86868ae99442dca619eec3d7904",
+          "run_id": 50521013869,
+          "sha256": "90322d8a7003b4ab32d6b15275862355ec4387dbce537f31a3ff628b6cbdf13d",
+          "source_commit": "82d0c7b63146115cf2b201b5e4b0b43ee92c95fc",
           "workflow": ".github/workflows/prepare-release.yml"
         }
       }
