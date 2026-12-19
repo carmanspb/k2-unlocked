@@ -46,7 +46,7 @@ def build(work, destination, version):
             image.extractall(root, members=selected, filter='data')
         subprocess.run([sys.executable, '-B', directory / PACKER, '--rootfs', root,
                         '--archive', destination / f'k2-unlocked-v{version}.zip',
-                        '--output', destination / 'installer.cpio.gz'], check=True)
+                        '--output', destination / 'updater.cpio.gz'], check=True)
 
 
 def sign(assets, destination, key, history=None, public=PUBLIC):
@@ -59,7 +59,7 @@ def sign(assets, destination, key, history=None, public=PUBLIC):
     if manifest['firmware_version'] != version or manifest['profile'] != 'firmware' or manifest['layout'] != 'squashfs-overlay':
         raise ValueError('Expected assembled firmware')
     result = dict(version=version, platform=manifest['platform_version'], kernel=manifest['kernel_release'],
-                  firmware_sha256=digest(firmware), installer_sha256=digest(assets / 'installer.cpio.gz'))
+                  firmware_sha256=digest(firmware), installer_sha256=digest(assets / 'updater.cpio.gz'))
     notes = assets / 'release-notes.md'
     if notes.is_file() and notes.stat().st_size <= 40000:
         result['notes'] = notes.read_text()
