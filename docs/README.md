@@ -4,6 +4,7 @@
 
 - [Install K2 Unlocked](user-guide/install.md): compatibility check, stable firmware download, one-time trial, and default selection.
 - [Switch between K2 Unlocked and Creality](user-guide/switch-firmware.md): choose the firmware to start on the next boot.
+- [Performance comparison](performance/performance-comparison.md): CPU and memory measurements by stage on a K2 Plus.
 
 ## Development policies
 
