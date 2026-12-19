@@ -69,6 +69,13 @@ class FinalizationAssetTests(unittest.TestCase):
             'assembly-inputs.json', 'release-identity.json', 'release-notes.md',
         })
 
+    def test_ram_installer_bytes_are_published_alongside_firmware(self):
+        source = self.archive()
+        with zipfile.ZipFile(source, 'a') as archive:
+            archive.writestr('installer.cpio.gz', b'target installer')
+        destination = assets.stage_root(self.plan, source, self.root / 'assets', b'Combined notes', transport())
+        self.assertEqual((destination / 'installer.cpio.gz').read_bytes(), b'target installer')
+
     def test_component_only_does_not_stage_or_publish_firmware(self):
         self.selection['full_firmware'] = False
         self.assertIsNone(assets.stage_root(self.plan, Path('unused'), self.root / 'assets', b'notes', transport()))
