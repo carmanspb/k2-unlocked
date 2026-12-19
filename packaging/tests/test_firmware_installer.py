@@ -20,7 +20,7 @@ class InstallerTests(unittest.TestCase):
             with zipfile.ZipFile(archive, 'w') as package:
                 package.writestr('manifest.json', json.dumps(dict(profile='firmware', layout='squashfs-overlay',
                                  platform_version='1.0.2', firmware_version='1.2.3', kernel_release='6.18-k2')))
-            (root / 'installer.cpio.gz').write_bytes(b'ram')
+            (root / 'updater.cpio.gz').write_bytes(b'ram')
             key, public = root / 'test.pem', root / 'test.pub'
             subprocess.run(['openssl', 'genrsa', '-out', key, '2048'], check=True)
             subprocess.run(['openssl', 'pkey', '-in', key, '-pubout', '-out', public], check=True)
