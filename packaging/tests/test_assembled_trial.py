@@ -144,7 +144,6 @@ def fixture_manifest(directory):
     manifest_path = "etc/k2-unlocked/data-layout-assembled.json"
     modes = {
         "printer_data/config": "2770",
-        "printer_data/backups": "0750",
         "printer_data/upload-tmp": "2770",
         "printer_data/config/k2-unlocked-services": "2770",
         "system/platform/private": "0700",
@@ -153,7 +152,10 @@ def fixture_manifest(directory):
     }
     services[manifest_path] = json.dumps({
         "directories": [{"path": ".k2-unlocked/" + path, "mode": mode}
-                        for path, mode in modes.items()],
+                        for path, mode in modes.items()] + [
+            {"path": ".k2-unlocked/printer_data/config/backups", "mode": "0750",
+             "user": "root", "group": "k2-config"},
+        ],
     }).encode()
     services["etc/k2-unlocked/network/interfaces"] = b"auto lo\niface lo inet loopback\n"
     trial_scripts = dict.fromkeys((*INSTALLER_SOURCES, *(
@@ -361,6 +363,21 @@ class AssembledTrial(unittest.TestCase):
             assemble(manifest, self.root, rootfs)
         receipt = validate_trial_rootfs.validate(rootfs)
         self.assertEqual(receipt["model_sha256"], {model_dir + name: value for name, value in checksums.items()})
+        layout_path = "etc/k2-unlocked/data-layout-assembled.json"
+        original_layout = files[layout_path]
+        for key, value in (("path", ".k2-unlocked/printer_data/backups"),
+                           ("user", "moonraker"), ("group", "root"), ("mode", "0770")):
+            with self.subTest(backup_field=key):
+                layout = json.loads(original_layout)
+                backup = next(d for d in layout["directories"] if d["path"].endswith("/backups"))
+                backup[key] = value
+                files[layout_path] = json.dumps(layout).encode()
+                damaged = self.root / f"invalid-backup-{key}.tar"
+                with patch.object(apk_feed, "install", side_effect=install):
+                    assemble(manifest, self.root, damaged)
+                with self.assertRaisesRegex(ValueError, "config/backups"):
+                    validate_trial_rootfs.validate(damaged)
+        files[layout_path] = original_layout
         failed_manifest = model_dir + "failed-print-manifest.json"
         original_manifest = files[failed_manifest]
         files[failed_manifest] = original_manifest.replace(b"failure_probability", b"logit")
