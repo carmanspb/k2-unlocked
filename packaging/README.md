@@ -129,21 +129,31 @@ the target assembly. The GitHub release carries that updater alongside
 the unchanged manual ZIP format. Older Platform tools still produce a
 manual ZIP. They cannot produce an on-printer installation offer.
 
-After verifying the published assets, prepare the channel metadata in a
-trusted signing environment. Place one release ZIP, its matching updater
-and optionally `release-notes.md` in the assets directory. Use the private
-key corresponding to `config/k2-unlocked.rsa.pub` outside the checkout.
+Run **04 Deploy GitHub Pages** from `main` after publishing a firmware
+release. The same deployment stages APK feeds and signed firmware metadata.
+No separate signing command or metadata commit is needed.
 
-```sh
-python3 -B packaging/firmware_installer.py sign "$ASSETS" site/firmware/beta --key "$KEY_PATH"
-```
+Configure `APK_SIGNING_PRIVATE_KEY` once in the distribution repository's
+`github-pages` environment. Use the same PEM key as the APK feed. The
+deployment verifies signatures against `config/k2-unlocked.rsa.pub` before
+uploading the site. PR checks use throwaway keys.
 
-Use `site/firmware/alpha` for alpha and `site/firmware` for stable.
-For older builds without a firmware version file, supply `--history`
-with a JSON object mapping previously released assembly SHA-256 values to
-firmware versions. Review the two generated files together, merge them
-through the release workflow and deploy Pages from main. Never commit
-private signing material. APK-only releases do not change these files.
+Pages selects the highest published firmware version per channel with both
+`k2-unlocked-v<version>.zip` and `updater.cpio.gz`. It checks both downloads
+against the release asset digests and includes the GitHub release notes
+when they fit. Older manual releases with assembly inputs supply the lookup
+for printers that lack a firmware version file.
+
+| Release tag | Published metadata and signature |
+| --- | --- |
+| `vX.Y.Z` | `/firmware/latest.json` and `/firmware/latest.json.sig` |
+| `vX.Y.Z-beta.N` | `/firmware/beta/latest.json` and `/firmware/beta/latest.json.sig` |
+| `vX.Y.Z-alpha.N` | `/firmware/alpha/latest.json` and `/firmware/alpha/latest.json.sig` |
+
+Drafts and APK-only releases do not provide firmware offers. Without any
+eligible releases, Pages can still deploy the site and APK feeds without
+a signing key. With eligible releases, missing credentials or a failed
+verification stop deployment before the current site changes.
 
 An interrupted write leaves Creality selected. Preserve the staged files
 for recovery. The previous writable layer alone cannot restore a complete
