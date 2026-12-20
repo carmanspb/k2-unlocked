@@ -98,7 +98,9 @@ and selected channel, never a rolling upstream branch.
 
 After verifying the feed, Pages reads each APK's source repository and
 release tag from the staged manifest. It collects the current GitHub release
-descriptions and writes `release-notes.json` beside `Packages.adb`. Stable
+descriptions and writes `release-notes.json` beside `Packages.adb`.
+APKs from the same repository and tag share one description and list
+their individual target versions. Different tags remain separate. Stable
 uses published descriptions. Testing Pages also reads component drafts.
 Edit a component release and rerun the appropriate Pages deployment to
 refresh the touchscreen notes. The signed APK bundle stays unchanged.
