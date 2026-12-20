@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import runpy
@@ -86,7 +87,18 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
                 "Boot image does not fit the boot slot")
         boot_digest = hashlib.sha256(boot).hexdigest()
         require(boot_digest == kernel_record["files"][boot_name], "Boot image digest differs")
+        with tarfile.open(rootfs) as assembled:
+            members = names(assembled)
+            identity = {}
+            if "etc/k2-unlocked/firmware-version" in members:
+                release = read_member(assembled, members, "usr/lib/os-release", 8192).decode()
+                platform = re.findall(r'^K2_PLATFORM_VERSION="?([0-9a-z.-]+)"?$', release, re.M)
+                require(len(platform) == 1, "Missing Platform version")
+                identity = {"platform_version": platform[0],
+                            "firmware_version": read_member(assembled, members,
+                                                            "etc/k2-unlocked/firmware-version", 128).decode().strip()}
         data = json.dumps({
+            **identity,
             "schema": 1,
             "profile": "firmware" if manifest["schema"] == 2 else "minimal-linux",
             "models": ["k2-plus", "k2-pro"],

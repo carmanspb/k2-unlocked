@@ -119,9 +119,12 @@ def validate_settings(archive, members):
         for model in ("K2Plus", "K2Pro"):
             source = DEFAULTS + row["source"].replace("{model}", model)
             require(source in members and members[source].isfile(), f"Missing bundled default: {source}")
+    backup_path = ".k2-unlocked/printer_data/config/backups"
+    backup = directories.get(backup_path, {})
+    require(backup.get("user") == "root" and backup.get("group") == "k2-config"
+            and backup.get("mode") == "0750", f"Expected root:k2-config 0750 at {backup_path}")
     for name, mode in (
         (".k2-unlocked/printer_data/config", "2770"),
-        (".k2-unlocked/printer_data/backups", "0750"),
         (".k2-unlocked/printer_data/upload-tmp", "2770"),
         (".k2-unlocked/system/platform/private", "0700"),
         (".k2-unlocked/printer_data/database", "0700"),

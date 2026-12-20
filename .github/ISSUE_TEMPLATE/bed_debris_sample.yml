@@ -1,0 +1,60 @@
+name: Bed debris sample
+description: Share chamber camera snapshots to improve Print Watch bed debris detection.
+title: "[Bed debris sample]: "
+labels: [training-data, bed-debris]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Capture two sets of snapshots from the built-in chamber camera. With the printer idle, move the bed to each height using the printer controls, stop, and take a fresh snapshot.
+
+        1. **Empty bed:** Take snapshots at several Z heights, including Z = 0 mm and Z = 50 mm.
+        2. **Bed with the object:** Repeat at the same heights with the object in the same spot on the bed. As the bed rises, take a snapshot at the first height where the object comes into view, then take several more as it becomes easier to see.
+        3. **Match the heights:** If you used extra heights to capture the object's first appearance, take empty-bed snapshots at those heights too. Include the Z height in each filename, such as `empty-z50.jpg` or `object-z50.jpg`.
+
+        - **Snapshot:** On the same network as your printer, open `http://<printer-ip>/webcam/api/frame.jpeg?src=chamber` in a browser and save the image.
+        - Replace `<printer-ip>` with your printer's IP address in your browser. Keep the address out of the issue and any uploads. See the [K2 Unlocked camera documentation](https://github.com/carmanspb/k2-unlocked-camera/blob/main/docs/service.md) for camera URLs.
+
+        This issue and its attachments are public. Share only media you have permission to contribute. Crop or redact faces, personal information, device identifiers, and account details, and remove identifying metadata before uploading.
+  - type: dropdown
+    id: printer_model
+    attributes:
+      label: Printer model
+      options:
+        - K2
+        - K2 Pro
+        - K2 Plus
+        - Other
+        - Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Object and capture details
+      description: |
+        Describe the object and its location on the bed. List the Z heights you captured and identify the snapshot where the object first appears. Include what Print Watch reported if it was enabled.
+        If you selected Other for the printer model, name it here. Include the K2 Unlocked release and the relevant timestamp if known.
+    validations:
+      required: true
+  - type: upload
+    id: empty_bed_snapshots
+    attributes:
+      label: Empty-bed snapshots
+      description: Attach the empty-bed images at Z = 0 mm, Z = 50 mm, and the other heights used for the object.
+    validations:
+      required: true
+  - type: upload
+    id: object_snapshots
+    attributes:
+      label: Snapshots with the object on the bed
+      description: Attach the matching images, including the first appearance and several later snapshots.
+    validations:
+      required: true
+  - type: checkboxes
+    id: training_consent
+    attributes:
+      label: Training consent
+      options:
+        - label: I confirm I have permission to share the attached media publicly and give K2 Unlocked permission to use it to train and evaluate Print Watch detection models.
+          required: true

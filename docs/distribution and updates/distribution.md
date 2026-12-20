@@ -96,6 +96,15 @@ Use the index format supported by the pinned target APK version. APK v3
 uses `Packages.adb`. Each printer subscribes to its own platform generation
 and selected channel, never a rolling upstream branch.
 
+After verifying the feed, Pages reads each APK's source repository and
+release tag from the staged manifest. It collects the current GitHub release
+descriptions and writes `release-notes.json` beside `Packages.adb`.
+APKs from the same repository and tag share one description and list
+their individual target versions. Different tags remain separate. Stable
+uses published descriptions. Testing Pages also reads component drafts.
+Edit a component release and rerun the appropriate Pages deployment to
+refresh the touchscreen notes. The signed APK bundle stays unchanged.
+
 The firmware includes the trusted release public key in `/etc/apk/keys/`
 and repository configuration in `/etc/apk/repositories`. Production private
 keys remain outside component repositories and printer images.

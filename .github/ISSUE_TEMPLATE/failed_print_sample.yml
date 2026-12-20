@@ -1,0 +1,60 @@
+name: Failed print sample
+description: Share chamber camera snapshots or timelapses to improve Print Watch failed-print detection.
+title: "[Failed print sample]: "
+labels: [training-data, failed-print]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share snapshots or a timelapse from the printer's built-in chamber camera.
+
+        - **Snapshot:** On the same network as your printer, open `http://<printer-ip>/webcam/api/frame.jpeg?src=chamber` in a browser and save the image.
+        - **Timelapse:** Download your chamber camera timelapse from **Timelapse** in Mainsail or Fluidd.
+        - Replace `<printer-ip>` with your printer's IP address in your browser. Keep the address out of the issue and any uploads. See the [K2 Unlocked camera documentation](https://github.com/carmanspb/k2-unlocked-camera/blob/main/docs/service.md) for camera URLs.
+
+        This issue and its attachments are public. Share only media you have permission to contribute. Crop or redact faces, personal information, device identifiers, and account details, and remove identifying metadata before uploading.
+  - type: dropdown
+    id: printer_model
+    attributes:
+      label: Printer model
+      options:
+        - K2
+        - K2 Pro
+        - K2 Plus
+        - Other
+        - Unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: sample_type
+    attributes:
+      label: What does the media show?
+      options:
+        - A failed print
+        - A successful print flagged as failed
+        - Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What happened?
+      description: |
+        Describe what happened (such as spaghetti, a detached part, or a clean print) and what Print Watch reported if it was enabled.
+        If you selected Other for the printer model, name it here. Include the K2 Unlocked release and the relevant timestamp if known.
+    validations:
+      required: true
+  - type: upload
+    id: media
+    attributes:
+      label: Chamber camera snapshots or timelapse
+      description: For a failure, include the moments just before and after it became visible if possible. If the timelapse is too large to upload, attach representative snapshots from it.
+    validations:
+      required: true
+  - type: checkboxes
+    id: training_consent
+    attributes:
+      label: Training consent
+      options:
+        - label: I confirm I have permission to share the attached media publicly and give K2 Unlocked permission to use it to train and evaluate Print Watch detection models.
+          required: true

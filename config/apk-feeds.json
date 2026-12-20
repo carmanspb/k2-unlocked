@@ -1,62 +1,33 @@
 {
   "channels": {},
   "prerelease_channels": {
-    "alpha": {
-      "0": {
-        "platform": {
-          "source": {
-            "artifact_id": 16594683555,
-            "branch": "develop",
-            "repository": "carmanspb/k2-unlocked-platform",
-            "run_attempt": 1,
-            "run_id": 48923609807,
-            "sha256": "bef1d7671044aae3bc74098ece0bca5b2fedbb67a85dcd86acf15ccce66f8e99",
-            "source_commit": "ab5244856c52782ddf30ab09e46eda8aefbc1cea",
-            "workflow": ".github/workflows/prepare-release.yml",
-            "workflow_commit": "ab5244856c52782ddf30ab09e46eda8aefbc1cea"
-          },
-          "version": "0.2.0-alpha.1"
-        },
-        "release_tag": "platform-0.2.0-alpha.1-feed-5",
-        "sha256": "d49caea63103b084ea6796d4992dc41f7d7791b49f4e4a46f46dc93b9c4f4d56",
-        "source": {
-          "artifact_id": 16594764181,
-          "branch": "main",
-          "repository": "carmanspb/k2-unlocked-package-feed",
-          "run_attempt": 1,
-          "run_id": 48924002545,
-          "sha256": "690d8ce9a6e9fe4035211439a0b3583fe7026e981750f6bebfaaff6ece75d708",
-          "source_commit": "63a7e1397c1802ba00578df5f7b3e611279e5ee2",
-          "workflow": ".github/workflows/prepare-release.yml"
-        }
-      }
-    },
+    "alpha": {},
     "beta": {
-      "0": {
+      "1": {
         "platform": {
           "source": {
-            "artifact_id": 17142329265,
+            "artifact_id": 17348470333,
             "branch": "develop",
             "repository": "carmanspb/k2-unlocked-platform",
             "run_attempt": 1,
-            "run_id": 50114614427,
-            "sha256": "9da2f9a6affc64d5316ecaf026219e921e1b8275b731c9abf3c4680c2be0e4b8",
-            "source_commit": "dd4cb51789d45dd5cb0937de9fed5821924fb57b",
+            "run_id": 50581430124,
+            "sha256": "f8c37d2ad481b4728a4b9714c87528033052d4705b7208622a6b6faf90deef95",
+            "source_commit": "f44c541d2ffebc82d637ed93d8203a0a6823c1d7",
             "workflow": ".github/workflows/prepare-release.yml",
-            "workflow_commit": "dd4cb51789d45dd5cb0937de9fed5821924fb57b"
+            "workflow_commit": "f44c541d2ffebc82d637ed93d8203a0a6823c1d7"
           },
-          "version": "0.2.0-beta.6"
+          "version": "1.1.0-beta.1"
         },
-        "release_tag": "platform-0.2.0-beta.6-feed-10",
-        "sha256": "af8810de653e85ca9aec236c79c869d2f85b281c157a23301082b3c1b32ae8ba",
+        "release_tag": "platform-1.1.0-beta.1-feed-3",
+        "sha256": "0a2e7ebe91155c9c5f398eee260ac278837c1a36a8eea53d9219865796754538",
         "source": {
-          "artifact_id": 17147112160,
+          "artifact_id": 17348094679,
           "branch": "main",
           "repository": "carmanspb/k2-unlocked-package-feed",
           "run_attempt": 1,
-          "run_id": 50115600573,
-          "sha256": "4343d168f91643ff16c22b44f3c52699352a73071073adb57191e033612bf2f6",
-          "source_commit": "d1aee2fe2ceb480d492a4db497861c3a8b7aa262",
+          "run_id": 50581977430,
+          "sha256": "062c762c682c3912ca335b33ed47ef4418a0c45c23354d93bb882b53814c4465",
+          "source_commit": "36eaa842c57b5587b8a13658296c5ddada62cff5",
           "workflow": ".github/workflows/prepare-release.yml"
         }
       }

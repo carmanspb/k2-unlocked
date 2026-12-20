@@ -141,6 +141,17 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 PUBLISHER.unpack(bundle, root / "wrong-hash", "1.0.0", "0" * 64)
 
+    def test_signed_bundle_cannot_supply_stale_pages_notes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            notes = root / "release-notes.json"
+            notes.write_text("{}")
+            bundle = root / "apk-feed.tar.gz"
+            with tarfile.open(bundle, "w:gz") as stream:
+                stream.add(notes, arcname=notes.name)
+            with self.assertRaisesRegex(ValueError, "Unexpected APK bundle path"):
+                PUBLISHER.unpack(bundle, root / "feed", "1.0.0", PUBLISHER.digest(bundle))
+
     def test_alpha_snapshot_uses_major_channel_and_custom_domain(self):
         self.assertEqual(PUBLISHER.parse_tag("platform-0.1.0-alpha.1-feed-1"),
                          ("0", "0.1.0-alpha.1", 1))

@@ -57,7 +57,9 @@ optional startup report services.
 
 Firmware assembly includes the files in `assets/licenses/` under
 `/usr/share/licenses/`. The firmware ZIP exports the licenses from that same
-verified assembled filesystem.
+verified assembled filesystem. For APK-based Camera releases, verify that
+the exported license directory contains k2-unlocked-camera/LICENSE and
+k2-unlocked-camera/THIRD_PARTY_NOTICES.md from the selected Camera package.
 
 The commands write new output files. Use the same input manifest for staging,
 packing, and bundling. Validation and packing record its digest in their
@@ -119,3 +121,40 @@ reboot. It uses the system already installed in the selected slot.
 `--install` action still installs and selects the inactive slot directly.
 If the running and default slots differ, select the running slot or
 reboot to the default before installing again.
+
+## Firmware updates from the printer
+
+The distribution builds `updater.cpio.gz` with the Platform tools from
+the target assembly. The GitHub release carries that updater alongside
+the unchanged manual ZIP format. Older Platform tools still produce a
+manual ZIP. They cannot produce an on-printer installation offer.
+
+Run **04 Deploy GitHub Pages** from `main` after publishing a firmware
+release. The same deployment stages APK feeds and signed firmware metadata.
+No separate signing command or metadata commit is needed.
+
+Configure `APK_SIGNING_PRIVATE_KEY` once in the distribution repository's
+`github-pages` environment. Use the same PEM key as the APK feed. The
+deployment verifies signatures against `config/k2-unlocked.rsa.pub` before
+uploading the site. PR checks use throwaway keys.
+
+Pages selects the highest published firmware version per channel with both
+`k2-unlocked-v<version>.zip` and `updater.cpio.gz`. It checks both downloads
+against the release asset digests and includes the GitHub release notes
+when they fit. Older manual releases with assembly inputs supply the lookup
+for printers that lack a firmware version file.
+
+| Release tag | Published metadata and signature |
+| --- | --- |
+| `vX.Y.Z` | `/firmware/latest.json` and `/firmware/latest.json.sig` |
+| `vX.Y.Z-beta.N` | `/firmware/beta/latest.json` and `/firmware/beta/latest.json.sig` |
+| `vX.Y.Z-alpha.N` | `/firmware/alpha/latest.json` and `/firmware/alpha/latest.json.sig` |
+
+Drafts and APK-only releases do not provide firmware offers. Without any
+eligible releases, Pages can still deploy the site and APK feeds without
+a signing key. With eligible releases, missing credentials or a failed
+verification stop deployment before the current site changes.
+
+An interrupted write leaves Creality selected. Preserve the staged files
+for recovery. The previous writable layer alone cannot restore a complete
+K2 installation.

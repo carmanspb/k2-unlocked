@@ -40,6 +40,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │   ├── k2-camera
 │   │   ├── k2-creality-bridge
 │   │   ├── k2-print-watch
+│   │   ├── k2-timelapse
 │   │   ├── nginx
 │   │   └── [packaged device, network, time and logging services]
 │   ├── conf.d/                      # Service launch settings
@@ -110,18 +111,20 @@ Use `~/printer_data/` for files that must survive a firmware update.
 │   └── [all other existing contents]
 ├── [other existing Creality and user directories]
 └── .k2-unlocked/
+    ├── timelapse.enabled           # Present when recording is enabled
     ├── printer_data/
     │   ├── config/
     │   │   ├── printer.cfg         # Klipper profile and saved calibration
     │   │   ├── moonraker.conf      # Moonraker settings
     │   │   ├── *.cfg               # Klipper includes and local overrides
+    │   │   ├── backups/            # Downloadable .tar.gz archives
     │   │   └── k2-unlocked-services/
     │   │       ├── touchscreen.cfg
     │   │       ├── touchscreen-preferences.cfg
     │   │       ├── camera.cfg
     │   │       ├── creality-bridge.cfg
-    │   │       └── print-watch.cfg
-    │   ├── backups/               # Pre-update config archives
+    │   │       ├── print-watch.cfg
+    │   │       └── timelapse.cfg
     │   ├── upload-tmp/            # Moonraker upload staging on UDISK
     │   ├── database/moonraker-sql.db # Moonraker-owned state outside config/
     │   ├── state/
@@ -163,7 +166,7 @@ for slot writes, provisioning and migrations.
 
 Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 
-| Bundled default under `printer/` | Destination under `printer_data/config/` |
+| Bundled default or profile | Destination under `printer_data/config/` |
 | --- | --- |
 | Selected profile in `klipper/models/` | `printer.cfg` |
 | Shared files in `klipper/` | Directly in `config/`, with their original filenames |
@@ -171,6 +174,7 @@ Assembly bundles editable defaults under `/etc/k2-unlocked/defaults/`.
 | `camera/{model}.cfg` | `k2-unlocked-services/camera.cfg` |
 | `touchscreen/touchscreen.cfg` | `k2-unlocked-services/touchscreen.cfg` |
 | `creality-bridge/creality-bridge.cfg` | `k2-unlocked-services/creality-bridge.cfg` |
+| `timelapse/timelapse.cfg` | `k2-unlocked-services/timelapse.cfg` |
 | `print-watch/print-watch.cfg` | `k2-unlocked-services/print-watch.cfg` |
 
 The touchscreen backend writes an editable `[preferences]` section in
@@ -191,10 +195,10 @@ procedure for the touchscreen and Creality Bridge.
 | Fluidd and Mainsail | Serve each app's `config.json` beside its website files. Browser preferences stay with the browser. |
 | Camera | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/camera.cfg` to the service. |
 | Creality Bridge | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/creality-bridge.cfg` to the service. |
+| Timelapse | Read `printer_data/config/k2-unlocked-services/timelapse.cfg` at startup. K2 System stores the recording switch separately. |
 | Print Watch | Pass `/mnt/UDISK/.k2-unlocked/printer_data/config/k2-unlocked-services/print-watch.cfg` to the service. |
 
-The config repository groups editable defaults under `printer/`. Component
-packages install those defaults under `/etc/k2-unlocked/defaults/`.
+Component packages install defaults under `/etc/k2-unlocked/defaults/`.
 Provisioning selects
 the model template and installs the live settings at the paths above. On
 upgrade, the settings service archives the previous `config/printer/` tree and
@@ -411,24 +415,30 @@ Klipper and Moonraker logs on UDISK.
 
 ### Signed maintenance updates and rollback
 
-The signed maintenance update workflow is separate from the manual
-`k2-install.py` commands. Before writing the K2 Unlocked slot from RAM maintenance, the updater creates and verifies a private
-archive of the live config files under `printer_data/backups/`. Users
-can access these archives from the web config browser. Exclude prior backup
-archives and any one-time registration key. Back up shared
-database state separately if the update will migrate it. Stop before writing
-the slot if a required backup fails. Bundled applications, Python environments,
-and the Fluidd and Mainsail websites and their `config.json` files update with
-the slot.
+In Fluidd or Mainsail, open **Configuration Files → backups**. Open the
+menu for a timestamped `.tar.gz` file and choose **Download**. Extract it
+on your computer and copy any compatible settings you want to reuse.
+Anyone who can read the printer configuration can also read these archives.
 
-An update that replaces managed settings must define the files it replaces
-and how it validates the result. Startup settings provisioning follows the
-[Platform Services contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md#k2-application-settings-service).
+The archives live in `/mnt/UDISK/.k2-unlocked/printer_data/config/backups/`.
+K2 Application Settings moves existing service archives from the former
+`printer_data/backups/` directory. New archives exclude earlier backups,
+registration keys (`.tk`) and Moonraker secrets files.
 
-The previously selected slot can provide a fallback while its payloads remain
-intact; it is not necessarily Creality. To roll back K2 Unlocked when neither
-slot contains the previous release, reinstall its verified image and restore
-matching shared settings when needed.
+- **Package updates** keep the current setup. When a package replaces managed
+  settings, K2 Application Settings archives the affected files. For example,
+  a Moonraker settings change backs up `moonraker.conf`. See the
+  [Platform Services contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/k2-application-settings.md).
+- **Full firmware updates** create and verify a `config-firmware-*.tar.gz`
+  archive of printer and K2 service configurations before writing the
+  K2 Unlocked slot. If the backup fails, the update stops. After verifying
+  the written slot, the updater clears the archived settings and leaves
+  `backups/` in place. The new firmware creates fresh defaults and runs the
+  usual setup wizard. Shared G-code and timelapse files stay in place.
+
+The archive contains settings only. To return to a previous K2 Unlocked
+release after replacing its slot, reinstall that release and restore
+compatible settings manually. The manual `k2-install.py` workflow is separate.
 
 ### Assembly checks
 

@@ -378,7 +378,7 @@ def add_license_assets(overlay):
             overlay.contents(destination, path.read_bytes())
 
 
-def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
+def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False, firmware_version=None):
     paths = verify(manifest, artifact_dir)
     output = output.absolute()
     require(not output.exists() and not output.is_symlink(), "Staged rootfs output already exists")
@@ -403,6 +403,10 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False):
                 member.name = path
         overlay = Overlay()
         overlay.contents(ASSEMBLY_INPUTS_DIGEST, (manifest_digest(manifest) + "\n").encode())
+        if firmware_version:
+            from firmware_version import FIRMWARE_TAG
+            require(FIRMWARE_TAG.fullmatch('v' + firmware_version), 'Invalid firmware version')
+            overlay.contents("etc/k2-unlocked/firmware-version", (firmware_version + "\n").encode())
         if apk_managed:
             add_apk_configuration(overlay, sources["platform"])
             overlay.contents("etc/k2-unlocked/apk-feed.json", encode({
@@ -434,12 +438,13 @@ def main():
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--artifacts", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--firmware-version")
     parser.add_argument("--ssh-startup-report", action="store_true",
                         help="Save the latest SSH provisioning result on UDISK")
     args = parser.parse_args()
     try:
         assemble(json.loads(args.manifest.read_text()), args.artifacts, args.output,
-                 ssh_startup_report=args.ssh_startup_report)
+                 ssh_startup_report=args.ssh_startup_report, firmware_version=args.firmware_version)
     except (OSError, ValueError, KeyError, tarfile.TarError) as error:
         parser.exit(1, f"Root filesystem staging failed: {error}\n")
 
