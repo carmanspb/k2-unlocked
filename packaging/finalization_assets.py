@@ -119,17 +119,18 @@ def stage_root(plan, assembly_zip, destination, notes, transport):
     version = plan['identity']['version']
     firmware = f'k2-unlocked-v{version}.zip'
     required = {firmware, firmware + '.sha256', 'assembly-inputs.json', 'candidate-selection.json',
-                'release-identity.json', 'distribution-notes.md', 'rootfs-validation.json', 'slot-validation.json'}
+                'release-identity.json', 'distribution-notes.md', 'rootfs-validation.json', 'slot-validation.json',
+                'updater.cpio.gz'}
     destination.mkdir()
     with zipfile.ZipFile(assembly_zip) as archive:
         files = transport.members(archive)
-        # Candidates assembled before the public asset rename keep their original bytes.
-        if 'installer.cpio.gz' in files and 'updater.cpio.gz' not in files:
-            files['updater.cpio.gz'] = files.pop('installer.cpio.gz')
-        if 'updater.cpio.gz' in files:
-            required.add('updater.cpio.gz')
-        if set(files) != required:
-            raise ValueError('Full firmware candidate has incomplete or unexpected assets')
+        missing = sorted(required - files.keys())
+        unexpected = sorted(files.keys() - required)
+        if missing or unexpected:
+            raise ValueError(
+                f'Full firmware candidate has incomplete or unexpected assets: '
+                f'missing={missing}, unexpected={unexpected}'
+            )
         for name in required:
             with archive.open(files[name]) as incoming, (destination / name).open('xb') as output:
                 shutil.copyfileobj(incoming, output)
