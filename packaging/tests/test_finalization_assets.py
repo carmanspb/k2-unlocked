@@ -76,11 +76,10 @@ class FinalizationAssetTests(unittest.TestCase):
         destination = assets.stage_root(self.plan, source, self.root / 'assets', b'Combined notes', transport())
         self.assertEqual((destination / 'updater.cpio.gz').read_bytes(), b'RAM updater')
 
-    def test_legacy_candidate_uses_the_new_public_filename(self):
+    def test_full_firmware_with_obsolete_updater_filename_is_rejected(self):
         source = self.archive(updater_name='installer.cpio.gz')
-        destination = assets.stage_root(self.plan, source, self.root / 'assets', b'notes', transport())
-        self.assertEqual((destination / 'updater.cpio.gz').read_bytes(), b'RAM updater')
-        self.assertFalse((destination / 'installer.cpio.gz').exists())
+        with self.assertRaisesRegex(ValueError, r"unexpected=\['installer\.cpio\.gz'\]"):
+            assets.stage_root(self.plan, source, self.root / 'assets', b'notes', transport())
 
     def test_full_firmware_without_ram_updater_is_rejected(self):
         source = self.archive(updater_name=None)

@@ -124,9 +124,6 @@ def stage_root(plan, assembly_zip, destination, notes, transport):
     destination.mkdir()
     with zipfile.ZipFile(assembly_zip) as archive:
         files = transport.members(archive)
-        # Candidates assembled before the public asset rename keep their original bytes.
-        if 'installer.cpio.gz' in files and 'updater.cpio.gz' not in files:
-            files['updater.cpio.gz'] = files.pop('installer.cpio.gz')
         missing = sorted(required - files.keys())
         unexpected = sorted(files.keys() - required)
         if missing or unexpected:
