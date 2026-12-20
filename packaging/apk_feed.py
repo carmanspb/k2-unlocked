@@ -12,7 +12,6 @@ import tempfile
 
 FEED_REPOSITORY = "carmanspb/k2-unlocked-package-feed"
 ARCH = "armv7"
-NOTES = "release-notes.json"
 REGISTRY = Path(__file__).resolve().parents[1] / "config/apk-feeds.json"
 PUBLIC_KEY = REGISTRY.with_name("k2-unlocked.rsa.pub")
 FEED_URL = "https://k2unlocked.org/apk"
@@ -100,7 +99,7 @@ def unpack(bundle, folder, expected_platform, expected_hash):
             if member.isdir() and str(name) in {ARCH, "keys"}:
                 continue
             if (not member.isfile() or name.is_absolute() or ".." in name.parts
-                    or (str(name) not in {"manifest.json", "keys/k2-unlocked.rsa.pub", NOTES} and
+                    or (str(name) not in {"manifest.json", "keys/k2-unlocked.rsa.pub"} and
                         (len(name.parts) != 2 or name.parts[0] != ARCH
                          or not (name.name.endswith(".apk") or name.name == "Packages.adb")))):
                 raise ValueError(f"Unexpected APK bundle path: {member.name}")
@@ -112,12 +111,6 @@ def unpack(bundle, folder, expected_platform, expected_hash):
         raise ValueError("Expected a signed production bundle for the approved Platform version")
     if digest(folder / "keys/k2-unlocked.rsa.pub") != manifest["signing_key_sha256"]:
         raise ValueError("Feed public key checksum mismatch")
-    notes = folder / NOTES
-    if notes.exists() or "release_notes_sha256" in manifest:
-        if not notes.is_file() or digest(notes) != manifest.get("release_notes_sha256"):
-            raise ValueError("Release notes checksum mismatch")
-        if json.loads(notes.read_bytes()).get("index_sha256") != manifest["index_sha256"]:
-            raise ValueError("Release notes belong to a different APK index")
     expected = {"Packages.adb": manifest["index_sha256"]}
     for package in manifest["packages"].values():
         asset = package["asset"]
@@ -252,8 +245,6 @@ def stage(registry, site, *, candidate_bundle=None, channel="stable"):
             if manifest.get("candidate_channel", "stable") != channel:
                 raise ValueError(f"Signed feed does not belong to {channel}")
             verify_signatures(folder, manifest, trusted_key_sha256)
-            if "release_notes_sha256" in manifest:
-                (folder / NOTES).rename(folder / ARCH / NOTES)
             shutil.copyfile(PUBLIC_KEY, keys / "k2-unlocked.rsa.pub")
             print(f"Staged verified Platform v{major} from {tag}", flush=True)
 
