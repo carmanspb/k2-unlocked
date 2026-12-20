@@ -146,7 +146,9 @@ flowchart LR
     D -->|Nothing changed| X
     H --> I --> J
     J -->|Stable| Q --> K --> L --> N
-    J -->|Alpha / beta| M --> O
+    J -->|Alpha / beta| M
+    M -->|Testing APKs changed| O
+    M -->|Firmware published as a prerelease| N
 
     classDef manual stroke-width:3px,stroke:#2563eb
     class A,C,F,H,K,N,O manual
@@ -248,7 +250,8 @@ in K2 Unlocked GitHub Actions.
 Open the workflow run and wait for it to succeed:
 
 - **Full firmware:** CI installs the approved APKs into the Platform image,
-  verifies the assembled firmware, and creates the firmware ZIP and checksum.
+  verifies the assembled firmware, and creates the firmware ZIP, checksum and
+  `updater.cpio.gz` from the selected Platform tools.
 - **Component-only release:** CI verifies the APK installation without
   creating a firmware ZIP or changing the K2 Unlocked firmware version.
 
@@ -286,7 +289,8 @@ Wait for **03 Finalize approved release** to finish successfully. Open
 
 - Each released component has its expected version, assets and release notes.
 - If Platform was released, its Compatibility Check assets are included.
-- If full firmware was selected, K2 Unlocked has the firmware ZIP and checksum.
+- If full firmware was selected, K2 Unlocked has the firmware ZIP,
+  checksum and `updater.cpio.gz`.
 - If the APK repository changed, Package Feed has the signed APK repository
   archive and checksum.
 
@@ -298,18 +302,60 @@ automatically update the K2 Unlocked description.
 For the exact filenames attached to each release, see
 [Release assets](release-finalization.md#release-assets).
 
-## Step 6: Deploy and verify the correct APK repository
+## Step 6: Deploy and verify updates
 
-After **03 Finalize approved release** succeeds, manually run the workflow
-for your release channel if the APK repository changed.
+Finalization does not deploy Pages. Run each applicable workflow manually
+from `main` with no inputs. A testing release with both APK changes and
+published firmware needs both workflows.
 
-| Release channel | Repository | Run this workflow |
-| --- | --- | --- |
-| Stable | K2 Unlocked | [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml) |
-| Alpha or beta | Package Feed | [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml) |
+| What changed | Workflow |
+| --- | --- |
+| Stable APKs, published firmware on any channel, or their release notes | K2 Unlocked · [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml) |
+| Alpha or beta APKs or their component notes | Package Feed · [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml) |
 
-Open **Actions** in the repository listed in the table, select the workflow,
-then select **Run workflow** from `main`. No other inputs are required.
+### Firmware metadata
+
+Alpha and beta finalization leaves drafts. To offer firmware to printers,
+publish the reviewed draft as a GitHub prerelease before deploying the
+main site. Keep stable releases marked as regular releases. Drafts never
+replace a published firmware offer.
+
+The [main workflow](../../.github/workflows/pages.yml) stages stable APKs,
+then [selects firmware](../../packaging/firmware_pages.py) independently for
+each channel. It verifies the ZIP and updater against GitHub asset digests,
+includes the distribution release description up to 40,000 bytes, and signs the
+metadata automatically. No separate metadata upload is needed.
+
+| Channel | Metadata on `https://k2unlocked.org` |
+| --- | --- |
+| Stable | `/firmware/latest.json` |
+| Beta | `/firmware/beta/latest.json` |
+| Alpha | `/firmware/alpha/latest.json` |
+
+For each populated channel, check the version and compare `firmware_sha256`
+with the ZIP digest and `installer_sha256` with the `updater.cpio.gz` digest.
+To verify the beta signature, run these commands in a temporary directory
+containing a copy of the repository's public key from `config/k2-unlocked.rsa.pub`.
+
+```sh
+url=https://k2unlocked.org/firmware/beta/latest.json
+curl -fsS "$url" -o latest.json &&
+curl -fsS "$url.sig" -o latest.json.sig &&
+openssl dgst -sha256 -verify k2-unlocked.rsa.pub -signature latest.json.sig latest.json
+```
+
+Expect `Verified OK`. A valid release may still be absent from the touchscreen
+if the [upgrade criteria](../development/firmware-upgrades.md#how-an-upgrade-reaches-the-printer)
+are unmet.
+
+### Package feeds and notes
+
+Both deployments collect current component release descriptions for the
+exact versions in the staged feeds before uploading the site. Testing can
+read drafts. Stable uses published releases. Check `release-notes.json`
+beside each `Packages.adb`. Packages with the same source repository and
+release tag share one description. To correct notes, edit the corresponding
+GitHub release and rerun Pages. The signed APK bundle stays unchanged.
 
 After deployment, confirm that the index and packages are available at the
 expected address. For Platform major 1, the index paths are:

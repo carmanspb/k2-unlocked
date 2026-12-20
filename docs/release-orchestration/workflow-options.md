@@ -91,8 +91,11 @@ attempt and artifact ID remain unchanged.
 ### 04 Deploy GitHub Pages
 
 [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml)
-has no dispatch inputs. Run it on `main` only after the stable APK repository release has been
-finalized and the owner approves deployment. It stages only stable APK repository entries. Its pull-request event validates the feed without deploying.
+has no dispatch inputs. Run it on `main` with owner approval after publishing
+stable APKs or firmware for any channel. It stages approved stable APKs,
+signs firmware metadata for all eligible channels and collects current
+published package notes. The pull-request event only validates the feed.
+See [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates).
 
 ### Other distribution workflows
 
@@ -142,7 +145,9 @@ describe the detailed JSON contract.
 has no inputs. Run it on Package Feed's `main` after finalized alpha and beta APK repository
 drafts are available. It reads the distribution's reviewed `develop`
 registry with trusted `main` tooling, verifies the exact signed draft assets,
-and deploys the populated alpha and beta channels to the testing domain.
+collects current component notes including drafts, and deploys populated
+alpha and beta APK channels to the testing domain. Firmware metadata
+always comes from the K2 Unlocked Pages deployment.
 
 ### Build test APK feed
 

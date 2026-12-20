@@ -54,7 +54,7 @@ for preservation boundaries.
 
 | Version | Meaning |
 | --- | --- |
-| Distribution | K2 Unlocked release; a major change requires a full firmware upgrade |
+| Distribution | K2 Unlocked firmware release |
 | Platform | Kernel, Alpine, runtime and system build identity |
 | Platform compatibility generation | Interface and runtime contract required by component packages |
 | Component | Independent application or service release |
@@ -66,9 +66,10 @@ distribution manifest selects an exact, tested combination of versions and
 artifact digests. A component's own major version does not by itself trigger
 a major distribution upgrade.
 
-Updates that change the kernel/OS compatibility contract require a new
-distribution major version and a complete firmware image. Kernel, bootloader
-and peripheral firmware are not ordinary component package updates.
+K2 System offers a [full firmware upgrade](../development/firmware-upgrades.md)
+when newer firmware changes the Platform version or kernel release.
+The distribution major alone does not determine eligibility. Bootloader
+and peripheral firmware are outside ordinary package updates.
 
 ## Package repository
 
@@ -106,7 +107,7 @@ Edit a component release and rerun the appropriate Pages deployment to
 refresh the touchscreen notes. The signed APK bundle stays unchanged.
 
 The firmware includes the trusted release public key in `/etc/apk/keys/`
-and repository configuration in `/etc/apk/repositories`. Production private
+and repository configuration in `/etc/apk/k2-unlocked.repositories`. Production private
 keys remain outside component repositories and printer images.
 
 ## Firmware assembly

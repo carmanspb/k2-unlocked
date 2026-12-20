@@ -147,5 +147,13 @@ build/cache decisions. Distinguish local mocked checks from hosted workflow
 results and live printer qualification.
 
 Keep GitHub Pages publication separate and manual. After its owner-triggered
-run, check the current APK repository and archived Platform major URLs. The coordinated workflows
-must not deploy Pages by themselves.
+run, follow the [deployment checks](../release.md#step-6-deploy-and-verify-updates).
+
+- Verify that package notes reflect the reviewed component descriptions.
+  Check that APKs sharing a repository and tag share a single entry.
+- Confirm that a draft firmware release leaves the previous published
+  offer in place. If no release qualifies, expect no metadata for that channel.
+- Compare the signed metadata with the published release and verify the
+  signature. Check older Platform major APK URLs as well.
+- Run the [local firmware tests](../../development/firmware-upgrades.md#local-regression-checks)
+  to exercise asset validation and channel selection without publishing.

@@ -38,6 +38,7 @@ A full K2 Unlocked firmware release, for example `v1.2.0`, attaches:
 
 - `k2-unlocked-v1.2.0.zip`
 - `k2-unlocked-v1.2.0.zip.sha256`
+- `updater.cpio.gz`
 - `apk-feed-manifest.json`
 - `assembly-inputs.json`
 - `release-identity.json`
@@ -62,7 +63,7 @@ Release notes remain in the GitHub release description.
 For one-time administrator settings, see
 [Set up the release pipeline](setup/release-setup.md). For the separate manual
 Pages deployment after publication, see
-[Deploy the APK repository](release.md#step-6-deploy-and-verify-the-correct-apk-repository).
+[Deploy and verify updates](release.md#step-6-deploy-and-verify-updates).
 
 ## Checkpoints and recovery
 

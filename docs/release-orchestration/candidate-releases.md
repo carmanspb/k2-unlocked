@@ -116,8 +116,8 @@ own their respective layer and payload reuse.
 
 After a successful candidate assembly, alpha and beta GitHub Releases remain
 drafts. Stable publication follows approved `develop` to `main` promotion.
-Deploy the public feed with the separate manual **04 Deploy GitHub Pages** action
-on `main` after the stable release is ready.
+Follow [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates)
+to publish testing APKs from drafts or advertise published firmware.
 
 
 ## Recover expired Platform inputs
