@@ -20,7 +20,6 @@ All documentation and supporting artifacts must follow the privacy and portabili
 ## Target architecture
 
 - [Software distribution](distribution%20and%20updates/distribution.md): package ownership, compatibility, signed repositories and firmware assembly.
-- [Software updates](distribution%20and%20updates/updates.md): component updates, major firmware upgrades and recovery.
 
 ## Release orchestration
 
@@ -28,6 +27,9 @@ All documentation and supporting artifacts must follow the privacy and portabili
   a release, configure and test the pipeline, and maintain release automation.
 
 ## Development guides
+
+- [Software updates](distribution%20and%20updates/updates.md) explains when K2 System offers packages or a firmware upgrade.
+- [On-printer firmware upgrades](development/firmware-upgrades.md) covers staging, slot selection, trial boot, confirmation and recovery.
 
 - [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.

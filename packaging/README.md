@@ -126,8 +126,10 @@ reboot to the default before installing again.
 
 The distribution builds `updater.cpio.gz` with the Platform tools from
 the target assembly. The GitHub release carries that updater alongside
-the unchanged manual ZIP format. Older Platform tools still produce a
-manual ZIP. They cannot produce an on-printer installation offer.
+the unchanged manual ZIP format. Full candidate finalization requires
+both assets. Historical ZIP-only releases remain available for manual
+installation. See [on-printer firmware upgrades](../docs/development/firmware-upgrades.md)
+for the automatic download, trial boot and confirmation sequence.
 
 Run **04 Deploy GitHub Pages** from `main` after publishing a firmware
 release. The same deployment stages APK feeds and signed firmware metadata.
@@ -156,5 +158,5 @@ a signing key. With eligible releases, missing credentials or a failed
 verification stop deployment before the current site changes.
 
 An interrupted write leaves Creality selected. Preserve the staged files
-for recovery. The previous writable layer alone cannot restore a complete
-K2 installation.
+for recovery. The updater archives configuration and replaces the writable
+filesystem. It cannot roll back to the previous K2 image.
