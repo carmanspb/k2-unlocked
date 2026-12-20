@@ -116,7 +116,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: 42865f4177b29cd33731339a50f417d31f88e49e
+          ref: 2640fbc09fd07404b2330aa2ad1676794657cf87
           path: .package-notes
           persist-credentials: false
           sparse-checkout: scripts/package_notes.py
