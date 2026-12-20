@@ -40,7 +40,7 @@ class FinalizationAssetTests(unittest.TestCase):
         self.inner = {'profile': 'firmware', 'assembly_inputs': self.inputs, 'assembly_inputs_sha256': checksum,
                       'files': {'boot.img': hashlib.sha256(b'boot').hexdigest(), 'rootfs.ext4': self.slot['rootfs_sha256']}}
 
-    def archive(self, *, wrong_member=False):
+    def archive(self, *, wrong_member=False, updater_name='updater.cpio.gz'):
         firmware = io.BytesIO()
         with zipfile.ZipFile(firmware, 'w') as archive:
             archive.writestr('manifest.json', json.dumps(self.inner))
@@ -52,6 +52,8 @@ class FinalizationAssetTests(unittest.TestCase):
                  'assembly-inputs.json': json.dumps(self.inputs), 'candidate-selection.json': json.dumps(self.selection),
                  'release-identity.json': '{}', 'distribution-notes.md': 'Prepared notes',
                  'rootfs-validation.json': json.dumps(self.validated), 'slot-validation.json': json.dumps(self.slot)}
+        if updater_name is not None:
+            files[updater_name] = b'RAM updater'
         target = self.root / 'assembly.zip'
         with zipfile.ZipFile(target, 'w') as archive:
             for filename, content in files.items():
@@ -66,23 +68,24 @@ class FinalizationAssetTests(unittest.TestCase):
         self.assertEqual((destination / 'release-notes.md').read_bytes(), b'Combined notes')
         self.assertEqual({path.name for path in destination.iterdir()}, {
             'k2-unlocked-v1.2.3.zip', 'k2-unlocked-v1.2.3.zip.sha256',
-            'assembly-inputs.json', 'release-identity.json', 'release-notes.md',
+            'assembly-inputs.json', 'release-identity.json', 'release-notes.md', 'updater.cpio.gz',
         })
 
     def test_ram_updater_bytes_are_published_alongside_firmware(self):
         source = self.archive()
-        with zipfile.ZipFile(source, 'a') as archive:
-            archive.writestr('updater.cpio.gz', b'target updater')
         destination = assets.stage_root(self.plan, source, self.root / 'assets', b'Combined notes', transport())
-        self.assertEqual((destination / 'updater.cpio.gz').read_bytes(), b'target updater')
+        self.assertEqual((destination / 'updater.cpio.gz').read_bytes(), b'RAM updater')
 
     def test_legacy_candidate_uses_the_new_public_filename(self):
-        source = self.archive()
-        with zipfile.ZipFile(source, 'a') as archive:
-            archive.writestr('installer.cpio.gz', b'old candidate')
+        source = self.archive(updater_name='installer.cpio.gz')
         destination = assets.stage_root(self.plan, source, self.root / 'assets', b'notes', transport())
-        self.assertEqual((destination / 'updater.cpio.gz').read_bytes(), b'old candidate')
+        self.assertEqual((destination / 'updater.cpio.gz').read_bytes(), b'RAM updater')
         self.assertFalse((destination / 'installer.cpio.gz').exists())
+
+    def test_full_firmware_without_ram_updater_is_rejected(self):
+        source = self.archive(updater_name=None)
+        with self.assertRaisesRegex(ValueError, r"missing=\['updater\.cpio\.gz'\]"):
+            assets.stage_root(self.plan, source, self.root / 'assets', b'notes', transport())
 
     def test_component_only_does_not_stage_or_publish_firmware(self):
         self.selection['full_firmware'] = False
