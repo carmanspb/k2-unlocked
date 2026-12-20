@@ -112,6 +112,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
         run: python3 -B packaging/firmware_pages.py --site "$RUNNER_TEMP/pages"
+      - name: Check out the shared package notes collector
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: 42865f4177b29cd33731339a50f417d31f88e49e
+          path: .package-notes
+          persist-credentials: false
+          sparse-checkout: scripts/package_notes.py
+          sparse-checkout-cone-mode: false
+      - name: Collect current published notes for the staged APK versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .package-notes/scripts/package_notes.py "$RUNNER_TEMP/pages/apk"
       - uses: actions/upload-pages-artifact@v5.0.0
         id: upload
         with:
