@@ -5,6 +5,9 @@ on:
     branches: [develop]
     paths:
       - .github/workflows/pages.yml
+      - packaging/firmware_pages.py
+      - packaging/firmware_installer.py
+      - packaging/tests/test_firmware*.py
       - packaging/apk_feed.py
       - packaging/prepare_candidate_inputs.py
       - packaging/tests/test_apk_feed.py
@@ -30,6 +33,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: python3 -B -m unittest discover -s packaging/tests -p test_apk_feed.py
+      - run: python3 -B -m unittest discover -s packaging/tests -p 'test_firmware*.py'
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         if: github.event_name == 'pull_request'
         with:
@@ -91,6 +95,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Prepare site
         run: |
           cp -R site "${RUNNER_TEMP}/pages"
@@ -101,6 +107,11 @@ jobs:
         run: |
           python3 -B packaging/apk_feed.py \
             --registry config/apk-feeds.json --site "$RUNNER_TEMP/pages"
+      - name: Stage signed firmware metadata for stable, beta and alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
+        run: python3 -B packaging/firmware_pages.py --site "$RUNNER_TEMP/pages"
       - uses: actions/upload-pages-artifact@v5.0.0
         id: upload
         with:

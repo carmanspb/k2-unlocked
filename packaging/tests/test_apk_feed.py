@@ -141,6 +141,36 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 PUBLISHER.unpack(bundle, root / "wrong-hash", "1.0.0", "0" * 64)
 
+            notes = root / "release-notes.json"
+            notes.write_text(json.dumps({"index_sha256": approved["index_sha256"], "packages": []}))
+
+            def repack(include_notes=True):
+                manifest.write_text(json.dumps(approved))
+                with tarfile.open(bundle, "w:gz") as stream:
+                    for path in [folder, manifest, keys] + ([notes] if include_notes else []):
+                        stream.add(path, arcname=path.name)
+                return PUBLISHER.digest(bundle)
+
+            with self.assertRaisesRegex(ValueError, "notes checksum"):
+                PUBLISHER.unpack(bundle, root / "undeclared", "1.0.0", repack())
+            approved["release_notes_sha256"] = PUBLISHER.digest(notes)
+            with self.assertRaisesRegex(ValueError, "notes checksum"):
+                PUBLISHER.unpack(bundle, root / "missing", "1.0.0", repack(False))
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({
+                "schema_version": 1, "signing_key_sha256": PUBLISHER.digest(PUBLISHER.PUBLIC_KEY),
+                "channels": {"1": {"release_tag": "platform-1.0.0-feed-1", "sha256": repack()}},
+            }))
+            with patch.object(PUBLISHER, "verify_signatures"):
+                PUBLISHER.stage(registry, root, candidate_bundle=bundle)
+            self.assertEqual((root / "apk/v1/armv7/release-notes.json").read_bytes(), notes.read_bytes())
+            notes.write_text('{"index_sha256": "other"}')
+            with self.assertRaisesRegex(ValueError, "notes checksum"):
+                PUBLISHER.unpack(bundle, root / "changed", "1.0.0", repack())
+            approved["release_notes_sha256"] = PUBLISHER.digest(notes)
+            with self.assertRaisesRegex(ValueError, "different APK index"):
+                PUBLISHER.unpack(bundle, root / "stale", "1.0.0", repack())
+
     def test_alpha_snapshot_uses_major_channel_and_custom_domain(self):
         self.assertEqual(PUBLISHER.parse_tag("platform-0.1.0-alpha.1-feed-1"),
                          ("0", "0.1.0-alpha.1", 1))
