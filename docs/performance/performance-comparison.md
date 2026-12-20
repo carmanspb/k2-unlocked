@@ -3,6 +3,8 @@
 
 ![K2 Unlocked 4.0.0-beta.1 measurements on K2 Plus for idle, camera streaming, homing, print startup, and active print](k2-unlocked-performance.png)
 
+![Stock Creality 1.1.8.0 measurements on K2 Plus for idle, Creality Print camera streaming, homing, print startup, and active print](stock-creality-performance.png)
+
 
 
 ## Stages Measured
