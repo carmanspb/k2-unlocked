@@ -1,10 +1,19 @@
 # Performance comparison
 
+K2 Unlocked recorded lower average CPU use across all five stages. It averaged **8.11% at idle** and **37.87% during active printing**, compared with **41.89%** and **62.11%** on stock Creality. These CPU figures use both cores as 100%.
+The highest one-minute system load was **45% lower at idle** (0.62 vs. 1.12) and **34% lower during active printing** (2.84 vs. 4.30).
 
-![K2 Unlocked 4.0.0-beta.1 measurements on K2 Plus for idle, camera streaming, homing, print startup, and active print](k2-unlocked-performance.png)
+During active printing, the Print Watch model runner was the largest measured CPU and RAM user on K2 Unlocked. Whole-printer CPU also includes kernel and driver work for hardware-accelerated camera processing.
+Print Watch uses a model with about 41% more parameters than Creality’s spaghetti detector. Its timed checks run every 5 seconds by default, compared with the 25-second interval reported in the stock firmware teardown.
 
-![Stock Creality 1.1.8.0 measurements on K2 Plus for idle, Creality Print camera streaming, homing, print startup, and active print](stock-creality-performance.png)
+<table>
+<tr>
+<td><a href="k2-unlocked-performance.png"><img src="k2-unlocked-performance.png" width="430" alt="K2 Unlocked 4.0.0-beta.1 measurements on K2 Plus for idle, camera streaming, homing, print startup, and active print"></a></td>
+<td><a href="stock-creality-performance.png"><img src="stock-creality-performance.png" width="430" alt="Stock Creality 1.1.8.0 measurements on K2 Plus for idle, Creality Print camera streaming, homing, print startup, and active print"></a></td>
+</tr>
+</table>
 
+*Images are clickable*
 
 
 ## Stages Measured
@@ -34,7 +43,5 @@ A separate computer reads  CPU, memory, and load counters over one SSH connectio
 | Whole-printer CPU (both cores) | Average share of the K2 Plus's two CPU cores that was busy during the stage. |
 | Available RAM range | Lowest and highest amount of RAM Linux reported available during the capture. |
 | Peak CPU over one second | Highest CPU usage observed over a one-second interval across both cores. |
-| Peak one-minute system load | Highest Linux one-minute load average observed during the stage. Fluidd shows this as **System Load**. It includes runnable tasks and tasks in certain kernel waits, and can exceed the core count. |
+| Highest one-minute system load | Highest Linux one-minute load average observed during the stage. Fluidd shows this as **System Load**. It includes runnable tasks and tasks in certain kernel waits, and can exceed the core count. |
 | Service CPU and RSS | Average CPU as a percentage of both cores, followed by resident memory in MiB and its percentage of total RAM. The table identifies whether RSS is an end-of-capture reading or a sampled peak. Shared pages can appear in several service rows. |
-
-The sampler takes around 4-5% of CPU, even when the calculations run elsewhere. An asterisk on a peak means the published value excludes this overhead. The separately reported sampler CPU is a lower bound because other work, such as kernel activity, can be hard to attribute. A stage-wide overhead average cannot tell us what the sampler used in the exact second of the peak.
