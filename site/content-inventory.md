@@ -74,7 +74,7 @@ was used and no request was forwarded to a printer.
 | `walkthrough-cartographer.html` | Pinned touchscreen offset editor and 3D bed mesh | Shows where to enter measurements and inspect bounds. A single sequence showing initial USB detection, calibration and saved mesh still needs a capture. |
 | `walkthrough-print-watch.html` | Pinned touchscreen debris and failed-print alerts | Shows decisions next to each alert. A matched retry, resume or object-exclusion result still needs a capture. |
 
-The six simulated web captures are under `site/content/user/images/walkthroughs/`.
+The six simulated web captures are under `site/content/images/walkthroughs/`.
 The two Bridge repository captures come from `docs/images/registered.png`
 and `docs/images/cloud-on.png`, with the registration button capture already
 in the umbrella owner assets. The walkthroughs link to the full-size staged

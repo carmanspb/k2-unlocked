@@ -14,9 +14,8 @@ from urllib.parse import quote, unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "site"
 CONTENT = SOURCE / "content"
-USER_DOCS = CONTENT / "user"
-GUIDES = USER_DOCS / "guides"
-FEATURES = USER_DOCS / "features"
+GUIDES = CONTENT / "guides"
+FEATURES = CONTENT / "features"
 GUIDE_ROUTES = {
     "first-print": "walkthrough-first-print",
     "multicolor": "walkthrough-multicolor",
@@ -27,7 +26,7 @@ GUIDE_ROUTES = {
     "print-watch": "walkthrough-print-watch",
 }
 
-HOME = USER_DOCS / "home/Home.md"
+HOME = CONTENT / "home/Home.md"
 HOME_ANCHORS = {
     "guides": "walkthroughs",
     "why-i-built-k2-unlocked": "why",
@@ -101,8 +100,12 @@ def render_source(source, staged, routes, read_dir):
         if target in routes:
             path = relative_path(Path(routes[target]), staged.parent)
         elif target.is_file() and target.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}:
-            asset = Path("media") / (Path("docs") / target.relative_to(CONTENT)
-                                     if target.is_relative_to(CONTENT) else target.relative_to(ROOT))
+            if target.is_relative_to(CONTENT / "images"):
+                asset = Path("media/docs/user") / target.relative_to(CONTENT)
+            elif target.is_relative_to(CONTENT):
+                asset = Path("media/docs") / target.relative_to(CONTENT)
+            else:
+                asset = Path("media") / target.relative_to(ROOT)
             destination = read_dir / asset
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(target, destination)
@@ -169,13 +172,17 @@ def main():
                    for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
     sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
                HOME.with_name("Release-versions.md"): "release-versions",
-               USER_DOCS / "faq/README.md": "faq",
-               USER_DOCS / "faq/first-run-recovery.md": "first-run-recovery",
+               CONTENT / "faq/README.md": "faq",
+               CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
                CONTENT / "user-guide/install.md": "install",
                CONTENT / "user-guide/switch-firmware.md": "switch-firmware",
                CONTENT / "performance/performance-comparison.md": "performance"}
-    if len(sources) != len(set(sources.values())):
-        raise ValueError("Each guide needs a unique URL")
+    route_sources = {}
+    for source, route in sources.items():
+        if route in route_sources:
+            first = route_sources[route].relative_to(ROOT)
+            raise ValueError(f"Duplicate page URL {route}.html: {first} and {source.relative_to(ROOT)}")
+        route_sources[route] = source
     overviews = {*components, "guides", "faq"}
     keys = {route: (f"features/{route}/index.md" if route in components else
                     f"{route}/index.md" if route in overviews else

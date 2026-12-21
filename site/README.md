@@ -20,19 +20,19 @@ generated `zensical.toml` for inspection.
 All website Markdown and its local screenshots live under `site/content/`.
 The website build reads these copies. Repository documentation is edited separately.
 
-Edit the homepage in `site/content/user/home/Home.md`. The Markdown image link controls
-the banner. Owner guides and FAQ sources are in `site/content/user/guides/` and
-`site/content/user/faq/`. Installation and firmware switching are in `site/content/user-guide/`.
+Edit the homepage in `site/content/home/Home.md`. The Markdown image link controls
+the banner. Owner guides and FAQ sources are in `site/content/guides/` and
+`site/content/faq/`. Installation and firmware switching are in `site/content/user-guide/`.
 The measured comparison is in `site/content/performance/`.
 
-Component folders in `site/content/user/features/` use numbers for sidebar order, such
+Component folders in `site/content/features/` use numbers for sidebar order, such
 as `01-touchscreen` and `03-klipper`. Each contains an `overview.md` followed by
 numbered files such as `01-klipper-homing.md`. Guides use the same convention.
 The builder sorts by number and reads the Markdown H1 for the navigation label.
 Change the number to reorder an entry, and update relative links to any file
 you rename. Keep the remainder of its name to preserve the website URL.
 
-Put owner screenshots in `site/content/user/images/` and reference them relative to the
+Put owner screenshots in `site/content/images/` and reference them relative to the
 Markdown file. The build stages referenced images and converts Markdown links
 before rendering. Zensical creates the HTML, search, and page outlines.
 
