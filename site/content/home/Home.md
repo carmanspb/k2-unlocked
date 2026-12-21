@@ -1,12 +1,7 @@
 # ![K2 Unlocked. Fully open, tuned for efficiency, community driven.](../../../assets/banner.png)
 
 
-K2 Unlocked is alternative firmware that gets more out of your Creality K2.
-
-The firmware brings a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md), a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md) with Klipper, Moonraker, Mainsail, Fluidd,[lightweight native touchscreen](../features/01-touchscreen/overview.md), Cartographer 3D support, AI models that run on the printer to spot [bed debris](../features/01-touchscreen/28-touchscreen-bed-debris-detection.md) and [failed prints](../features/01-touchscreen/29-touchscreen-failed-print-detection.md) and much more..
-
-All paired with  built-in package feed to lets you update printer K2 unlocked apps and services without reinstalling the firmware.
-All tuned for performance, ease of use, worry free prints(you still have to slice it right).
+K2 Unlocked is alternative firmware that gets more out of your Creality K2. It pairs a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md) and a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md) with Klipper, Moonraker, Fluidd, Mainsail, and a [feature-rich, responsive touchscreen](../features/01-touchscreen/overview.md). You get [full CFS integration](../features/00-multicolor/overview.md), built-in support for the [Cartographer 3D probe](../features/01-touchscreen/25-touchscreen-cartographer-integration.md), [FlowTech hotend](../features/01-touchscreen/27-touchscreen-flowtech-hotend-integration.md), and [DXC2 extruder](../features/01-touchscreen/26-touchscreen-dxc2-extruder-integration.md), and [Print Watch](../features/08-print-watch/overview.md) tuned for frequent on-printer checks for bed debris and failed prints. [Creality Bridge](../features/10-creality-bridge/overview.md) keeps Creality Print and optional Creality Cloud available, and you can [update individual apps and services](../features/13-package-feed/overview.md) without reinstalling the firmware.
 
 >[!NOTE]
 > K2 Plus: excessive testing was done
