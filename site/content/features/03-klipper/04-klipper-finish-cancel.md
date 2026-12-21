@@ -9,3 +9,5 @@ The printer waits for queued motion, ends Print Watch, and parks after making cl
 ## When you cancel
 
 The printer cancels the job and stops monitoring. If Z is homed and can move safely, the bed lowers to make clearance while the head stays at its current XY position. Cleanup clears the mesh and pause state and resets heating, cooling, speed, and flow as applicable. Check that the interface reports the cancellation and that motion has stopped before reaching into the printer.
+
+[How the next job starts](03-klipper-print-start.md) · [Export footage from an ended job](../09-timelapse/01-timelapse-export.md)

@@ -1,11 +1,11 @@
 # System services
 
-System services connect the Linux base to the printer controls. You interact with them through the touchscreen and the supported browser controls.
+The [Platform](../02-platform/overview.md) gets Linux running on the K2. System services then put back the things you need to use the printer: network access, settings, print files, and the right interface.
 
-- **Settings and updates.** K2 System applies supported hardware settings and reviews compatible packages. Review an offer and keep the printer idle before [updating](../../guides/08-updates.md).
-- **Shared files.** Startup checks the managed storage layout and can recreate missing folders and links. This does not restore deleted print files or repair corrupted storage. [Back up your files and settings](../../guides/10-storage.md).
-- **Networking and remote access.** The printer brings up its saved network settings and serves the selected dashboard. [SSH](../../guides/11-ssh.md) has a separate switch.
-- **Startup and boot selection.** The startup screen hands off to the touchscreen. A successful one-time boot leaves the saved default available for the next restart. See [Switch firmware](../../user-guide/switch-firmware.md).
-- **Camera features.** [Time-lapse](../09-timelapse/overview.md) and [Print Watch](../08-print-watch/overview.md) use the shared camera.
+- **K2 System** applies supported hardware and network changes and presents the [package update review](../13-package-feed/01-package-feed-review.md). Compatible web clients have narrower [service controls](../04-moonraker/02-moonraker-files-services.md).
+- **K2 Data Layout** [restores managed folders and links](02-platform-storage-startup.md) at startup so the printer can find its shared G-code and recordings. It cannot recover a deleted file.
+- **K2 Application Settings** fills in missing defaults for the installed model and preserves supported local settings during package updates.
+- **K2 Network** brings up your saved connection. The default web interface is separate from [SSH access](../../guides/11-ssh.md).
+- **Boot splash and cleanup** hand the display over to the touchscreen and clear a verified one-time boot request without replacing your saved default.
 
-[Platform base](../02-platform/01-platform-overview.md) · [First-run recovery](../../faq/first-run-recovery.md)
+[Network, settings, and USB controls](01-platform-settings-controls.md) · [Recover a stalled first-run setup](../../faq/first-run-recovery.md)

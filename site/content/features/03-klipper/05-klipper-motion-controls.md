@@ -7,3 +7,5 @@ The host checks controller readiness and protection before managed motion. Servi
 K2 Plus can adjust its equipped belt tensioners one at a time. The selected Plus profile uses a 140 N target and 2% tolerance. Each correction settles and is measured again. The routine stops on a travel or calibration limit. K2 Pro does not expose this motorized belt adjustment through the selected profile.
 
 Both models have a profile for the K2 accelerometer and input shaping. Follow the instructions on the touchscreen, with the printer idle and the chamber clear.
+
+[Touchscreen calibration controls](../01-touchscreen/12-touchscreen-printer-calibration.md).

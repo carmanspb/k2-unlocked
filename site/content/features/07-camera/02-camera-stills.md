@@ -1,5 +1,12 @@
-# Stills for Print Watch and recording frames
+# Share the camera with stills, Print Watch, and recordings
 
-The same chamber camera supplies live video, JPEG stills, Print Watch frames, and compressed recording keyframes. It opens on demand and can close when none of those features needs it.
+You can leave the live view open while the printer checks a frame or records a time-lapse. All four uses share the same chamber camera, but they're not four live streams.
 
-For Print Watch, the selected configuration uses hardware decoding to get a fresh frame and scales the full chamber view to 640 × 360. The JPEG path can fall back to software if hardware decoding is unavailable. A JPEG or recording request does not consume a live viewer slot, and a working JPEG by itself does not establish that the direct Print Watch path is healthy.
+| What uses the camera | What it needs |
+| --- | --- |
+| [Live view](01-camera-live.md) | The original video stream, shared by WebRTC and optional RTSP viewers. |
+| JPEG stills | A fresh decoded frame; the still-image path can use software when hardware decode is unavailable. |
+| [Print Watch](../08-print-watch/overview.md) | A hardware-decoded frame scaled to 640 × 360, keeping the full chamber in view. |
+| [Time-lapse](../09-timelapse/overview.md) | Compressed video keyframes that the recorder can collect without parking the toolhead. |
+
+A JPEG working in the browser does not by itself confirm that Print Watch's direct frame path or a live video session is working.

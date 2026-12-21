@@ -8,3 +8,5 @@ With the supplied K2 profile, the slicer passes bed, nozzle, and optional chambe
 4. The nozzle heats to the print target. Print Watch monitoring starts after first-layer setup when the relevant checks are enabled.
 
 Watch the status and console to tell warmup from a stopped operation. If the printer reports a probe, homing, or filament fault, resolve it before restarting the job.
+
+[Map file filaments to CFS slots before starting](../00-multicolor/02-multicolor-print.md) · [What finish and cancel do](04-klipper-finish-cancel.md)

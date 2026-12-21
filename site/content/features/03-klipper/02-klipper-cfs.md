@@ -9,3 +9,5 @@ Check the material and color in every slot you plan to use. Load the required sp
 ## When filament runs out
 
 A matching spool can take over when automatic refill is enabled. The match uses material and exact color code. If a CFS unit disconnects mid-print, the job retains its tracked mapping. A missing slot does not become the external spool. Restore the correct filament path and wait until the printer reports readiness before resuming.
+
+To see the same trip from the owner's side, start with [CFS and multicolour printing](../00-multicolor/overview.md).

@@ -7,3 +7,5 @@ Use the **Hardware** settings or the first-run hardware step to select fitted ac
 - [Micro Swiss FlowTech hotend](../01-touchscreen/27-touchscreen-flowtech-hotend-integration.md) covers the supported kit and the heater calibration prompt. Check the model and kit before enabling it.
 
 If a setting fails to apply, check which choices took effect before retrying. Leave unrelated hardware choices as they are.
+
+[How Klipper uses a Cartographer probe](../03-klipper/07-klipper-cartographer.md).

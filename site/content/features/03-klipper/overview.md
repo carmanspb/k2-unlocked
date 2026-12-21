@@ -1,17 +1,11 @@
 # Klipper for the K2
 
-Klipper runs the print and translates your job into K2 motion, heating, probing, and filament operations. K2 Unlocked adapts it to the existing Creality controllers on the K2 Plus and K2 Pro.
+You can keep the K2's existing motor controllers, nozzle-contact probe, and CFS. K2 Unlocked adds the K2-specific support those parts need, plus print-start and cleanup routines that work with the [K2 printer profiles](../11-config/overview.md).
 
-The selected build starts from upstream Klipper commit [e6c3e65](https://github.com/Klipper3d/klipper/commit/e6c3e65fd583f2759f60dbec20a559e45d08fbd3). Git describes that commit as `v0.12.0-1330-ge6c3e65fd`. The K2 port adds the controller, probing, CFS, and print-workflow behavior described below.
+The first public beta builds on upstream Klipper commit [e6c3e65](https://github.com/Klipper3d/klipper/commit/e6c3e65fd583f2759f60dbec20a559e45d08fbd3). That commit identifies the upstream baseline, not the K2 package version shown on your printer.
 
-## Home and calibrate
-
-The K2 port checks that the motor controllers are ready and establishes the required axis references before Z homing. Nozzle-contact probing provides the Z reference. The Plus and Pro have different Z hardware and use separate preparation routines. If a home is interrupted, check the reported error and let the printer re-establish its position before resuming normal work.
-
-The K2 Plus can expose automatic belt adjustment and Z tilt when the matching features are available. Use the [calibration screens](../01-touchscreen/12-touchscreen-printer-calibration.md) for these actions, or [set up a Cartographer](../../guides/12-cartographer.md) for USB bed scanning. Use the [mesh viewer](../01-touchscreen/13-touchscreen-bed-mesh-viewer.md) to inspect the result.
-
-## Run a print with CFS
-
-Klipper connects the CFS and external spool to the print workflow. Confirm the material mapping before starting a job. During a pause, follow the filament status and prompts before resuming. [Printing and filament](../../guides/03-printing.md) covers the normal controls and [Print Watch](../08-print-watch/overview.md) explains when a detection event can interrupt motion or pause a job.
-
-[K2 printer profiles](../11-config/overview.md) · [First-run recovery](../../faq/first-run-recovery.md)
+- [Homing](01-klipper-homing.md) follows different Z preparation paths on the Plus and Pro. Both use the nozzle to establish the final Z reference.
+- [Print start](03-klipper-print-start.md) and [finish or cancel](04-klipper-finish-cancel.md) handle the K2-specific heating, clearance, and nozzle service moves.
+- [CFS loading and recovery](02-klipper-cfs.md) keeps track of connected units, the external spool, and the slots selected for the job. Start with [CFS and multicolour printing](../00-multicolor/overview.md) if you want to see the whole workflow.
+- [Motion and calibration](05-klipper-motion-controls.md) includes K2 Plus belt adjustment and K2 input shaping. The optional [Cartographer 3D probe](07-klipper-cartographer.md) can scan the bed while retaining nozzle-contact referencing.
+- [Host performance](06-klipper-runtime.md) explains changes to G-code streaming, movement parsing, pressure advance, and mesh calculations.

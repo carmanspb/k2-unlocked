@@ -1,17 +1,7 @@
 # Mainsail
 
-Mainsail is a browser dashboard with a K2 CFS panel and spool selection in the print dialog. Use it to manage jobs, watch the chamber, and inspect or edit printer files.
+Use the K2 dashboard to check the chamber and CFS without leaving Mainsail. The [CFS panel](01-mainsail-cfs.md) shows the spool at the nozzle. The [print dialog](02-mainsail-print-dialog.md) lets you review which slot supplies each filament before starting.
 
-## Open Mainsail and check your spools
+The first public beta builds on upstream [Mainsail 2.19.0 development code](https://github.com/mainsail-crew/mainsail/commit/a67ee229b66b0835d1f5482c6d335bfaaa9a1630). It adds the K2 panel and filament selection, plus chamber-light control in the [camera view](../07-camera/01-camera-live.md).
 
-Open the printer’s IP address if Mainsail is the default dashboard. If Fluidd is the default, use port **4409** on builds that ship both interfaces. Choose the default from **Settings → Features → WebUI**.
-
-The K2 CFS panel waits for Klipper to be ready. It shows connected units and the external spool. Check slot colors and material, refresh RFID when supported, or load and unload through the panel.
-
-## Choose filament for a job
-
-Review the proposed slots in the print dialog. When metadata cannot be read, choose the slots manually where the dialog offers it. Check any warning for missing material or an unloaded external spool. You can cancel the dialog while it reads metadata.
-
-The K2 camera view includes chamber light control. For configuration files and Bridge key upload, open **Machine → Config Files**.
-
-[Print and map filament](../../guides/03-printing.md) · [Camera](../07-camera/overview.md) · [Creality Bridge](../10-creality-bridge/02-bridge.md)
+[Open Fluidd or Mainsail](../01-touchscreen/32-touchscreen-fluidd-and-mainsail.md) · [CFS and multicolour printing](../00-multicolor/overview.md)

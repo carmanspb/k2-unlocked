@@ -19,3 +19,5 @@ If the CFS can't identify the spool you inserted, tap **Add details** in the pro
 Open **Edit** for a slot and tap the colour swatch. Pick a preset or use the button next to **Hex colour** to enter a six-digit code. Save the slot when you're done. Automatic refill uses the exact code, so two whites that look alike on screen can count as different colours.
 
 ![Filament colour picker with a hexadecimal colour field](../../images/touchscreen/filament-colour-picker.png)
+
+[Follow a multicolour job from the spool to the first layer](../00-multicolor/overview.md).

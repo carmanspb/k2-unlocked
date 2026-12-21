@@ -16,3 +16,5 @@ When Z is already known, the selected sequence uses the saved position for safe 
 ## If homing stops
 
 Read the touchscreen or Klipper error. A debris alert requires clearing the bed before tapping **Retry homing**. An interrupted home can invalidate the affected position. Wait for cleanup and follow the reported fault before issuing another motion request. Keep clear of the chamber throughout homing.
+
+[What a bed-debris alert looks like](../08-print-watch/01-print-watch-bed-debris.md) · [K2 model profiles](../11-config/01-config-model-profiles.md)

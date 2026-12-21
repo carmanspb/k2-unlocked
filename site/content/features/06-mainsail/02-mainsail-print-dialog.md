@@ -4,6 +4,8 @@ Open the job in **G-Code Files**. Review the suggested slots and confirm that ea
 
 If the dialog warns that nothing loaded matches or that the external spool is empty, resolve the warning before starting. You can cancel while metadata is loading and return after the file is ready.
 
-![Mainsail G-Code Files with an example uploaded job](../../images/walkthroughs/mainsail-jobs.png)
+[![Mainsail print dialog matching red and teal file filaments to PLA spools in slots 1A and 1B](../../images/feature-web/mainsail-print.png)](../../images/feature-web/mainsail-print.png)
 
-*Selected Mainsail build with simulated file data. This shows the file list before opening the print dialog.*
+*Captured in Mainsail with the same simulated printer and example G-code as the dashboard. No job was started.*
+
+[See the complete CFS workflow](../00-multicolor/overview.md).

@@ -1,11 +1,5 @@
 # Time-lapse
 
-Time-lapse uses the chamber camera to record frames during a print. The toolhead keeps printing while the camera takes frames. Capture pauses when the print pauses and resumes with the same recording.
+Make a short clip of a print without moving the toolhead to pose for every frame. The recorder samples from the shared [chamber camera](../07-camera/02-camera-stills.md). Capture pauses with the job and can continue in the same clip when you resume.
 
-## Turn it on and find your video
-
-Enable **Time-lapse** in first-run software choices or in **Settings → General → Time-lapse**. After a print ends, wait for processing to finish. The MP4 appears in the recording library.
-
-To copy it to a USB drive, insert and mount the drive, open **Settings → Storage → Time-lapse videos**, and tap the recording’s save icon. Eject the drive from **Settings → Storage → USB drive → Eject USB** before unplugging it. An interrupted print can leave partial footage. Recovery after a power loss depends on what the printer had already saved.
-
-[Chamber camera](../07-camera/overview.md) · [Print Watch](../08-print-watch/overview.md) · [Storage and recordings](../../guides/10-storage.md)
+When processing finishes, the MP4 appears in **Settings → Storage → Time-lapse videos**. [Find and export your clip](01-timelapse-export.md) from the touchscreen, or see [how the recording library reaches the dashboards](../04-moonraker/02-moonraker-files-services.md).

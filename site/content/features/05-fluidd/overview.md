@@ -1,17 +1,7 @@
 # Fluidd
 
-Fluidd is a browser dashboard for K2 Unlocked. The K2 layout puts the chamber camera, print status, and CFS controls near one another on desktop and in the compact layout.
+Check the chamber, print status, and loaded spools on the same dashboard. The K2 layout puts these near one another on desktop and near the top of the compact layout. You can turn on the chamber light from the [camera card](../07-camera/01-camera-live.md).
 
-## Open Fluidd and check your spools
+The first public beta builds on upstream [Fluidd 1.38.1 development code](https://github.com/fluidd-core/fluidd/commit/86b69fe354fc1165dbb705c37073b2ed587a3b0a). The K2 additions are a [dedicated CFS card](01-fluidd-cfs.md) and [spool selection in the print dialog](02-fluidd-print-dialog.md). Use them to go from checking the physical spools to confirming which one supplies each colour in the file.
 
-Open the printer’s IP address if Fluidd is the default dashboard. If Mainsail is the default, use port **4408** on builds that ship both interfaces. Set the default from **Settings → Features → WebUI** on the touchscreen.
-
-The CFS card appears when Klipper reports CFS support. It shows connected units, slot colors, the external spool, and the spool at the nozzle. You can load or unload an eligible slot, refresh RFID on supported hardware, or edit a spool’s material and color.
-
-## Review material before starting
-
-Open the uploaded job and verify the suggested mapping for each filament. If metadata is incomplete, use the manual choices where available. Check any prompt to load the external spool before starting. Files that report no tool or filament use can start without a CFS mapping.
-
-Use the chamber camera controls to turn on the light while checking the view. For uploaded settings or a Bridge key, open **Configuration → Configuration Files**.
-
-[Print and map filament](../../guides/03-printing.md) · [Camera](../07-camera/overview.md) · [Creality Bridge](../10-creality-bridge/02-bridge.md)
+[Open Fluidd or Mainsail](../01-touchscreen/32-touchscreen-fluidd-and-mainsail.md) · [CFS and multicolour printing](../00-multicolor/overview.md)
