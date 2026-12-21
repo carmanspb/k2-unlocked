@@ -1,0 +1,250 @@
+"""Build the numbered K2 documentation sources with Zensical."""
+import argparse
+from html import escape
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from urllib.parse import quote, unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "site"
+CONTENT = SOURCE / "content"
+USER_DOCS = CONTENT / "user"
+GUIDES = USER_DOCS / "guides"
+FEATURES = USER_DOCS / "features"
+GUIDE_ROUTES = {
+    "first-print": "walkthrough-first-print",
+    "multicolor": "walkthrough-multicolor",
+    "registration": "walkthrough-registration",
+    "package-update": "walkthrough-package-update",
+    "wizard-recovery": "walkthrough-wizard-recovery",
+    "cartographer-calibration": "walkthrough-cartographer",
+    "print-watch": "walkthrough-print-watch",
+}
+
+HOME = USER_DOCS / "home/Home.md"
+HOME_ANCHORS = {
+    "guides": "walkthroughs",
+    "why-i-built-k2-unlocked": "why",
+    "supporting-k2-unlocked": "supporting",
+    "need-help": "help",
+}
+MARKDOWN_LINK = re.compile(r"\]\(([^\s()]+)\)")
+HEADING = re.compile(r"(?m)^(#{1,6}) +(.+)$")
+ALERT = re.compile(r"(?m)^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n((?:^>[^\n]*(?:\n|$))*)")
+
+
+def numbered_entries(paths):
+    entries = []
+    prefixes = set()
+    for path in paths:
+        label = path.stem if path.is_file() else path.name
+        match = re.fullmatch(r"(\d{2,})-([a-z0-9]+(?:-[a-z0-9]+)*)", label)
+        if not match:
+            raise ValueError(f"Expected a numbered name such as 01-{label}: {path}")
+        number = int(match[1])
+        if number in prefixes:
+            raise ValueError(f"Duplicate order number {match[1]} in {path.parent}")
+        prefixes.add(number)
+        entries.append((number, match[2], path))
+    return [(slug, path) for _, slug, path in sorted(entries)]
+
+
+def feature_sources():
+    sources = {}
+    children = {}
+    for component, folder in numbered_entries(path for path in FEATURES.iterdir() if path.is_dir()):
+        overview = folder / "overview.md"
+        if not overview.is_file():
+            raise ValueError(f"Add overview.md to {folder}")
+        sources[overview] = component
+        children[component] = []
+        for route, source in numbered_entries(path for path in folder.glob("*.md") if path != overview):
+            sources[source] = route
+            children[component].append(route)
+    return sources, children
+
+
+def title(source):
+    match = re.search(r"(?m)^# (.+)$", source.read_text())
+    if not match:
+        raise ValueError(f"Missing H1 in {source.relative_to(ROOT)}")
+    return match[1]
+
+
+def toml(value):
+    if isinstance(value, dict):
+        return "{ " + ", ".join(f"{toml(key)} = {toml(item)}" for key, item in value.items()) + " }"
+    if isinstance(value, list):
+        return "[" + ", ".join(map(toml, value)) + "]"
+    return json.dumps(value, ensure_ascii=False)
+
+
+def relative_path(target, origin):
+    return quote(Path(os.path.relpath(target, origin)).as_posix())
+
+
+def render_source(source, staged, routes, read_dir):
+    markup = source.read_text()
+
+    def link(match):
+        url = urlsplit(match[1])
+        if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
+            return match[0]
+        target = (source.parent / unquote(url.path)).resolve()
+        fragment = f"#{url.fragment}" if url.fragment else ""
+        if target in routes:
+            path = relative_path(Path(routes[target]), staged.parent)
+        elif target.is_file() and target.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}:
+            asset = Path("media") / (Path("docs") / target.relative_to(CONTENT)
+                                     if target.is_relative_to(CONTENT) else target.relative_to(ROOT))
+            destination = read_dir / asset
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(target, destination)
+            path = relative_path(asset, staged.parent)
+        else:
+            path = "https://github.com/carmanspb/k2-unlocked/blob/main/" + quote(target.relative_to(ROOT).as_posix())
+        return f"]({path}{fragment})"
+
+    def admonition(match):
+        kind = match[1].lower()
+        body = "\n".join("    " + re.sub(r"^> ?", "", line) + "  " for line in match[2].splitlines())
+        return f'!!! {kind}\n{body}\n'
+
+    def process(block):
+        block = MARKDOWN_LINK.sub(link, block)
+        if source == HOME:
+            block = re.sub(r"(?m)^# (!\[.*\]\(.*\))$", r"# \1 {.homepage-banner}", block)
+            block = re.sub(r"(?m)^(> [^\n]+)$", r"\1  ", block)
+        return ALERT.sub(admonition, block)
+
+    # Keep copyable shell snippets unchanged.
+    blocks = re.split(r"(?ms)(^\s*```[^\n]*\n.*?^\s*```[ \t]*$)", markup)
+    markup = "".join(block if i % 2 else process(block) for i, block in enumerate(blocks))
+    if source == HOME:
+        markup = '<span id="home"></span>\n\n' + markup
+
+        def home_anchor(match):
+            heading = match[2]
+            slug = re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+            if match[1] == "##" and slug in HOME_ANCHORS:
+                return f"{match[0]} {{#{HOME_ANCHORS[slug]}}}"
+            return match[0]
+
+        markup = HEADING.sub(home_anchor, markup)
+    return markup
+
+
+def redirect(output, old, destination, fragments=None):
+    html = '<!doctype html><html lang="en"><meta charset="utf-8"><title>Page moved</title>'
+    if fragments:
+        html += (
+            "<script>const routes=" + json.dumps(fragments)
+            + "; const hash=location.hash; location.replace(Object.hasOwn(routes,hash)?routes[hash]:"
+            + json.dumps(destination) + "+hash);</script>"
+        )
+    else:
+        html += f'<script>location.replace({json.dumps(destination)}+location.hash);</script>'
+    html += f'<a href="{escape(destination)}">Open the current page</a></html>'
+    (output / old).write_text(html)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--project", type=Path, help="Keep staged Markdown and the generated zensical.toml here")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    if output == ROOT or output == SOURCE or output.is_relative_to(SOURCE):
+        parser.error("Use a separate site output directory")
+
+    feature_files, components = feature_sources()
+    guide_overview = GUIDES / "overview.md"
+    guide_files = {source: GUIDE_ROUTES.get(slug, slug)
+                   for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
+    sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
+               HOME.with_name("Release-versions.md"): "release-versions",
+               USER_DOCS / "faq/README.md": "faq",
+               USER_DOCS / "faq/first-run-recovery.md": "first-run-recovery",
+               CONTENT / "user-guide/install.md": "install",
+               CONTENT / "user-guide/switch-firmware.md": "switch-firmware",
+               CONTENT / "performance/performance-comparison.md": "performance"}
+    if len(sources) != len(set(sources.values())):
+        raise ValueError("Each guide needs a unique URL")
+    overviews = {*components, "guides", "faq"}
+    keys = {route: (f"features/{route}/index.md" if route in components else
+                    f"{route}/index.md" if route in overviews else
+                    "index.md" if route == "home" else f"{route}.md")
+            for route in sources.values()}
+    routes = {source: keys[route] for source, route in sources.items()}
+    titles = {route: title(source) for source, route in sources.items() if source != HOME}
+
+    def links(children, page):
+        return "\n".join(
+            f"- [{titles[route]}]({relative_path(Path(keys[route]), Path(page).parent)})" for route in children
+        )
+
+    navigation = [
+        {"Home": "index.md"},
+        {"Will it work on my printer?": keys["platform-compatibility"]},
+        {"Get K2 Unlocked": keys["install"]},
+        {"How to update": keys["updates"]},
+        {"Features": ["features/index.md", *[
+            {titles[component]: [keys[component], *[keys[route] for route in children]]}
+            for component, children in components.items()
+        ]]},
+        {"Guides": [keys["guides"], *[keys[route] for route in guide_files.values()]]},
+        {"FAQ": [keys["faq"], keys["first-run-recovery"]]},
+        {"Development": "index.html#development"},
+        {"Wanna help?": "index.html#supporting"},
+    ]
+
+    with TemporaryDirectory(prefix="k2-zensical-") as temp:
+        project = Path(temp)
+        read_dir = project / "read"
+        read_dir.mkdir()
+        shutil.copytree(SOURCE / "assets", read_dir / "assets")
+        shutil.copyfile(ROOT / "assets/banner.png", read_dir / "banner.png")
+        for source, route in sources.items():
+            page = Path(keys[route])
+            markup = render_source(source, page, routes, read_dir)
+            if route in components:
+                heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
+                markup += "\n\n" + heading + links(components[route], page) + "\n"
+            if route == "guides":
+                markup += "\n\n## All guides\n\n" + links(guide_files.values(), page) + "\n"
+            destination = read_dir / page
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(markup)
+        index = ["# Features"]
+        for component, children in components.items():
+            page = Path("features/index.md")
+            overview = relative_path(Path(keys[component]), page.parent)
+            index.extend((f"## [{titles[component]}]({overview}) {{#feature-{component}}}", links(children, page)))
+        (read_dir / "features/index.md").write_text("\n\n".join(index) + "\n")
+        config = (SOURCE / "zensical.toml").read_text()
+        (project / "zensical.toml").write_text(config.replace("[project]\n", "[project]\nnav = " + toml(navigation) + "\n", 1))
+        if args.project:
+            shutil.copytree(project, args.project, dirs_exist_ok=True)
+        subprocess.run([sys.executable, "-m", "zensical", "build", "--clean"], cwd=project, check=True)
+        shutil.copytree(project / "built", output, dirs_exist_ok=True)
+
+    (output / ".nojekyll").touch()
+    for route in overviews:
+        redirect(output, f"{route}.html", keys[route].removesuffix(".md") + ".html")
+    redirect(output, "walkthroughs.html", "guides/index.html")
+    aliases = {f"#{route.removeprefix('touchscreen-')}": f"{route}.html" for route in components["touchscreen"]}
+    aliases.update({"#touchscreen": "features/touchscreen/index.html",
+                    "#touchscreen-guides": "features/touchscreen/index.html#all-feature-guides",
+                    "#bed-mesh": "touchscreen-bed-mesh-viewer.html",
+                    "#platform": "features/platform/index.html"})
+    redirect(output, "features.html", "features/index.html", aliases)
+
+
+if __name__ == "__main__":
+    main()

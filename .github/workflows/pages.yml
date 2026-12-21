@@ -12,6 +12,8 @@ on:
       - packaging/prepare_candidate_inputs.py
       - packaging/tests/test_apk_feed.py
       - config/**
+      - site/**
+      - assets/banner.png
   workflow_dispatch:
 
 permissions:
@@ -32,6 +34,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check owner site
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pages-venv"
+          "$RUNNER_TEMP/pages-venv/bin/pip" install -r site/requirements.txt
+          "$RUNNER_TEMP/pages-venv/bin/python" site/build.py --output "$RUNNER_TEMP/pages-preview"
+          python3 site/check_links.py "$RUNNER_TEMP/pages-preview"
       - run: python3 -B -m unittest discover -s packaging/tests -p test_apk_feed.py
       - run: python3 -B -m unittest discover -s packaging/tests -p 'test_firmware*.py'
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -99,8 +107,9 @@ jobs:
           persist-credentials: false
       - name: Prepare site
         run: |
-          cp -R site "${RUNNER_TEMP}/pages"
-          cp assets/banner.png "${RUNNER_TEMP}/pages/banner.png"
+          python3 -m venv "$RUNNER_TEMP/pages-venv"
+          "$RUNNER_TEMP/pages-venv/bin/pip" install -r site/requirements.txt
+          "$RUNNER_TEMP/pages-venv/bin/python" site/build.py --output "$RUNNER_TEMP/pages"
       - name: Stage approved signed APK feeds
         env:
           GH_TOKEN: ${{ github.token }}

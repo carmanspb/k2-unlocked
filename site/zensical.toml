@@ -1,0 +1,19 @@
+[project]
+site_name = "K2 Unlocked"
+site_description = "Alternative firmware for the Creality K2 series"
+docs_dir = "read"
+site_dir = "built"
+use_directory_urls = false
+extra_css = ["assets/zensical-k2.css"]
+extra_javascript = ["assets/nav-icons.js", "assets/header-status.js"]
+
+[project.theme]
+variant = "classic"
+logo = "https://raw.githubusercontent.com/carmanspb/k2-unlocked-touchscreen/c8f3edaaeb35f620c4928792a6ef62a2b5ba4da9/assets/printer-with-cfs.png"
+font = false
+features = ["navigation.indexes", "toc.follow"]
+
+[project.theme.palette]
+scheme = "slate"
+primary = "black"
+accent = "blue"

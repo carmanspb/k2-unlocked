@@ -1,0 +1,191 @@
+(() => {
+  const header = document.querySelector(".md-header__inner");
+  const search = header.querySelector(".md-header__option, .md-search");
+  const root = new URL("../", document.currentScript.src);
+  const organization = "carmanspb";
+  const distribution = "k2-unlocked";
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  const controls = element("div", "k2-header-status");
+  search.before(controls);
+
+  function disclosure(label) {
+    const details = element("details", "k2-status-control");
+    details.name = "k2-header-status";
+    const summary = element("summary", "k2-status-trigger", label);
+    const panel = element("div", "k2-status-panel");
+    details.append(summary, panel);
+    controls.append(details);
+    return { details, summary, panel };
+  }
+
+  function link(label, href, className) {
+    const anchor = element("a", className, label);
+    anchor.href = href;
+    return anchor;
+  }
+
+  const release = disclosure("");
+  release.summary.setAttribute("aria-label", "Component releases");
+  release.summary.classList.add("k2-release-toggle");
+  const releaseBadge = link("", `https://github.com/${organization}/${distribution}/releases`,
+    "k2-release-badge");
+  const releaseTag = element("span", "k2-status-tag", "—");
+  releaseTag.title = "Latest public stable release";
+  releaseBadge.setAttribute("aria-label", "K2 Unlocked firmware releases");
+  const localPreview = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+  const mockRelease = localPreview && !new URLSearchParams(location.search).has("live-release");
+  const sampleVersion = "1.1.1";
+  if (mockRelease) {
+    releaseTag.textContent = sampleVersion;
+    releaseTag.classList.add("k2-status-supported");
+    releaseTag.title = "Sample version for local preview";
+  }
+  releaseBadge.append(releaseTag);
+  const releaseControl = element("div", "k2-release-control");
+  header.querySelector(".md-logo").after(releaseControl);
+  releaseControl.append(releaseBadge, release.details);
+  const releasePage = new URL("release-versions.html", root);
+  const releaseFallback = link("View release repositories", releasePage, "k2-compatibility-link");
+  release.panel.append(releaseFallback);
+
+  async function fetchRelease(repository) {
+    try {
+      const response = await fetch(
+        `https://api.github.com/repos/${organization}/${repository}/releases/latest`,
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (!response.ok) return null;
+      const { tag_name: tag } = await response.json();
+      return typeof tag === "string" && tag ? tag : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const versionLabel = tag => tag.replace(/^v(?=\d)/i, "");
+  const releaseUrl = (base, tag) => `${base}/tag/${encodeURIComponent(tag)}`;
+  const firmwareTag = mockRelease ? Promise.resolve(null) : fetchRelease(distribution);
+  firmwareTag.then(tag => {
+    if (!tag) return;
+    releaseTag.textContent = versionLabel(tag);
+    releaseTag.classList.add("k2-status-supported");
+    releaseBadge.href = releaseUrl(releaseBadge.href, tag);
+  });
+
+  function addReleaseRow(list, label, base) {
+    const url = new URL(base);
+    const match = url.pathname.match(/^\/carmanspb\/([a-z0-9-]+)\/releases$/);
+    if (url.origin !== "https://github.com" || !match) return;
+
+    const repository = match[1];
+    const item = element("li");
+    const anchor = link(label, base, "k2-release-link");
+    const version = element("span", "k2-release-version", mockRelease ? sampleVersion : "—");
+    anchor.append(version);
+    item.append(anchor);
+    list.append(item);
+    if (mockRelease) return;
+    const lookup = repository === distribution ? firmwareTag : fetchRelease(repository);
+    lookup.then(tag => {
+      if (!tag) return;
+      version.textContent = versionLabel(tag);
+      anchor.href = releaseUrl(base, tag);
+    });
+  }
+
+  release.details.addEventListener("toggle", async function loadComponents() {
+    if (!release.details.open) return;
+    release.details.removeEventListener("toggle", loadComponents);
+    try {
+      const response = await fetch(releasePage);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const article = page.querySelector(".md-content__inner");
+      const title = article.querySelector("h1").cloneNode(true);
+      title.querySelector(".headerlink")?.remove();
+      const caption = article.querySelector("p");
+      const table = article.querySelector("table");
+      const list = element("ul", "k2-status-list");
+      for (const row of table.tBodies[0].rows) {
+        const anchor = row.cells[1]?.querySelector("a");
+        if (anchor) addReleaseRow(list, row.cells[0].textContent.trim(), anchor.href);
+      }
+      release.panel.replaceChildren(element("strong", "", title.textContent.trim()),
+        element("p", "k2-status-caption", caption.textContent.trim()), list);
+    } catch {
+      // Keep the link to the release repositories available if the page fails to load.
+    }
+  });
+
+  const compatibility = disclosure("Compatibility");
+  controls.prepend(compatibility.details);
+  const supportPage = new URL("platform-compatibility.html", root);
+  const states = new Map([
+    ["Tested", "supported"], ["Limited testing", "limited"], ["In development", "pending"],
+  ]);
+  compatibility.panel.append(element("strong", "", "Printer compatibility"));
+  const modelList = element("ul", "k2-status-list");
+  const compatibilityLink = link("Run the compatibility check", supportPage, "k2-compatibility-link");
+  compatibility.panel.append(modelList, compatibilityLink);
+
+  function addModel([model, label, description]) {
+    const state = states.get(label) ?? "unknown";
+    const badge = element("span", `k2-status-tag k2-status-${state}`, model);
+    badge.setAttribute("aria-label", `${model}: ${label}`);
+    compatibility.summary.append(badge);
+    const row = element("li", "k2-model-row");
+    row.append(element("strong", "", model),
+      element("span", `k2-status-tag k2-status-${state}`, label),
+      element("p", "", description));
+    modelList.append(row);
+  }
+  async function loadCompatibility() {
+    try {
+      const response = await fetch(supportPage);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const table = page.querySelector("#printer-support + table");
+      if (!table) return;
+      for (const row of table.tBodies[0].rows) {
+        if (row.cells.length === 3) addModel([...row.cells].map(cell => cell.textContent.trim()));
+      }
+    } catch {
+      // Keep the link to the compatibility guide available offline.
+    }
+  }
+  loadCompatibility();
+
+  for (const { details, summary } of [release, compatibility]) {
+    let hoverOpened = false;
+    const hoverTarget = details === release.details ? releaseControl : details;
+    hoverTarget.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "mouse" || details.open) return;
+      hoverOpened = true;
+      details.open = true;
+    });
+    hoverTarget.addEventListener("pointerleave", () => {
+      if (hoverOpened && !details.contains(document.activeElement)) details.open = false;
+      hoverOpened = false;
+    });
+    summary.addEventListener("click", event => {
+      if (hoverOpened && details.open) {
+        event.preventDefault();
+        hoverOpened = false;
+      }
+    });
+    details.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !details.open) return;
+      details.open = false;
+      summary.focus();
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!hoverTarget.contains(event.target)) details.open = false;
+    });
+  }
+})();
