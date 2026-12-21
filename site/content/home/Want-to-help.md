@@ -6,15 +6,16 @@ I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I haven�
 
 [Development](Development.md) lists the component repos. The [contributing guide](https://github.com/carmanspb/k2-unlocked/blob/main/CONTRIBUTING.md) shows how to suggest a fix or improve the docs.
 
-## Help test K2 Pro functionality
+## Help test K2 printers
 
-Most of my testing has been on the K2 Plus. On the K2 Pro, I’ve only done basic kernel checks. That doesn't mean K2 Unlocked can't run on the Pro. The printer configuration or specific features may need adjustments.
+Most of my testing has been on the K2 Plus. 
+I’ve done basic kernel checks on the K2 Pro. Now I’m looking for Pro owners to try everyday workflows and tell me what works and what needs adjusting.
 
 If you own a K2 Pro, I'd like your help testing what happens in actual use: homing, starting and finishing a print, using the touchscreen, or printing with CFS if you have one. [Tell me what you can help test](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Volunteer to test**. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
 If you own a **base K2** and want to help bring up support, [get in touch in GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions) or use the same form. The base K2 isn't supported for installation yet.
 
-Already ran a kernel check? [See what the check covers and share your result](../features/02-platform/03-platform-compatibility.md#volunteer-or-share-a-result), even if it passed.
+Already ran a kernel check and it flagged something? [See what the check covers and share your result](../features/02-platform/03-platform-compatibility.md#volunteer-or-share-a-result).
 
 ## Share Print Watch examples
 
@@ -29,5 +30,3 @@ If you’d rather sponsor or donate, here are the same options as in the project
 
 [![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb)
 [![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
-
-[GitHub Sponsors](https://github.com/sponsors/carmanspb) · [Donate on Ko-fi](https://ko-fi.com/k2unlocked)
