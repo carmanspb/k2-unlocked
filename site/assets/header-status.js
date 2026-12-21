@@ -35,21 +35,13 @@
   release.summary.classList.add("k2-release-toggle");
   const releaseBadge = link("", `https://github.com/${organization}/${distribution}/releases`,
     "k2-release-badge");
-  const releaseTag = element("span", "k2-status-tag", "—");
+  const releaseTag = element("span", "k2-status-tag k2-status-supported");
   releaseTag.title = "Latest public stable release";
   releaseBadge.setAttribute("aria-label", "K2 Unlocked firmware releases");
-  const localPreview = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
-  const mockRelease = localPreview && !new URLSearchParams(location.search).has("live-release");
-  const sampleVersion = "1.1.1";
-  if (mockRelease) {
-    releaseTag.textContent = sampleVersion;
-    releaseTag.classList.add("k2-status-supported");
-    releaseTag.title = "Sample version for local preview";
-  }
   releaseBadge.append(releaseTag);
   const releaseControl = element("div", "k2-release-control");
   header.querySelector(".md-logo").after(releaseControl);
-  releaseControl.append(releaseBadge, release.details);
+  releaseControl.append(release.details);
   const releasePage = new URL("release-versions.html", root);
   const releaseFallback = link("View release repositories", releasePage, "k2-compatibility-link");
   release.panel.append(releaseFallback);
@@ -70,12 +62,12 @@
 
   const versionLabel = tag => tag.replace(/^v(?=\d)/i, "");
   const releaseUrl = (base, tag) => `${base}/tag/${encodeURIComponent(tag)}`;
-  const firmwareTag = mockRelease ? Promise.resolve(null) : fetchRelease(distribution);
+  const firmwareTag = fetchRelease(distribution);
   firmwareTag.then(tag => {
     if (!tag) return;
     releaseTag.textContent = versionLabel(tag);
-    releaseTag.classList.add("k2-status-supported");
     releaseBadge.href = releaseUrl(releaseBadge.href, tag);
+    releaseControl.prepend(releaseBadge);
   });
 
   function addReleaseRow(list, label, base) {
@@ -85,16 +77,14 @@
 
     const repository = match[1];
     const item = element("li");
-    const anchor = link(label, base, "k2-release-link");
-    const version = element("span", "k2-release-version", mockRelease ? sampleVersion : "—");
-    anchor.append(version);
+    const anchor = link("", base, "k2-release-link");
+    anchor.append(element("span", "k2-release-name", label));
     item.append(anchor);
     list.append(item);
-    if (mockRelease) return;
     const lookup = repository === distribution ? firmwareTag : fetchRelease(repository);
     lookup.then(tag => {
       if (!tag) return;
-      version.textContent = versionLabel(tag);
+      anchor.append(element("span", "k2-release-version", versionLabel(tag)));
       anchor.href = releaseUrl(base, tag);
     });
   }
@@ -107,17 +97,19 @@
       if (!response.ok) return;
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const article = page.querySelector(".md-content__inner");
-      const title = article.querySelector("h1").cloneNode(true);
-      title.querySelector(".headerlink")?.remove();
-      const caption = article.querySelector("p");
+      const firmware = article.querySelector("h1 a:not(.headerlink)");
+      const componentHeading = article.querySelector("h2").cloneNode(true);
+      componentHeading.querySelector(".headerlink")?.remove();
       const table = article.querySelector("table");
-      const list = element("ul", "k2-status-list");
+      const firmwareList = element("ul", "k2-status-list k2-release-list");
+      addReleaseRow(firmwareList, firmware.textContent.trim(), firmware.href);
+      const list = element("ul", "k2-status-list k2-release-list");
       for (const row of table.tBodies[0].rows) {
         const anchor = row.cells[1]?.querySelector("a");
         if (anchor) addReleaseRow(list, row.cells[0].textContent.trim(), anchor.href);
       }
-      release.panel.replaceChildren(element("strong", "", title.textContent.trim()),
-        element("p", "k2-status-caption", caption.textContent.trim()), list);
+      release.panel.replaceChildren(firmwareList,
+        element("strong", "k2-release-heading", componentHeading.textContent.trim()), list);
     } catch {
       // Keep the link to the release repositories available if the page fails to load.
     }

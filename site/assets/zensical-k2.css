@@ -355,19 +355,34 @@
 .k2-status-list { list-style: none; padding: 0; margin: .4rem 0; }
 .k2-status-list li + li { border-top: 1px solid var(--k2-border); }
 
-.k2-release-link {
+.k2-release-list {
   display: flex;
-  justify-content: space-between;
-  gap: .5rem;
-  padding-block: .32rem;
-  color: inherit;
+  flex-wrap: wrap;
+  gap: .32rem;
 }
 
-.k2-release-version {
-  color: var(--md-typeset-a-color);
-  overflow-wrap: anywhere;
-  text-align: end;
+.k2-release-list li + li { border-top: 0; }
+
+.k2-release-heading {
+  display: block;
+  margin-block-start: .65rem;
 }
+
+.k2-release-link {
+  display: inline-flex;
+  border-radius: .22rem;
+  overflow: hidden;
+  color: var(--md-default-fg-color);
+  vertical-align: top;
+}
+
+.k2-release-name,
+.k2-release-version {
+  padding: .16rem .35rem;
+}
+
+.k2-release-name { background: #303843; }
+.k2-release-version { background: #1e4030; color: #b8f3c4; }
 
 .k2-release-link:hover,
 .k2-compatibility-link:hover { text-decoration: underline; }

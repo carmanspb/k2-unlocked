@@ -1,10 +1,9 @@
-# Latest GitHub releases
+# [K2 Unlocked firmware](https://github.com/carmanspb/k2-unlocked/releases)
 
-These are the latest stable releases published by each repository. Component releases may differ from the versions bundled in the firmware.
+## Components
 
 | Component | GitHub releases |
 | --- | --- |
-| K2 Unlocked firmware | [Releases](https://github.com/carmanspb/k2-unlocked/releases) |
 | Platform | [Releases](https://github.com/carmanspb/k2-unlocked-platform/releases) |
 | Platform Services | [Releases](https://github.com/carmanspb/k2-unlocked-platform-services/releases) |
 | Printer Configuration | [Releases](https://github.com/carmanspb/k2-unlocked-config/releases) |
