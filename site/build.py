@@ -173,6 +173,8 @@ def main():
                    for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p not in {guide_overview, installation})}
     sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
                HOME.with_name("Release-versions.md"): "release-versions",
+               HOME.with_name("Development.md"): "development",
+               HOME.with_name("Want-to-help.md"): "want-to-help",
                CONTENT / "faq/README.md": "faq",
                CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
                installation: "install",
@@ -207,8 +209,8 @@ def main():
         ]]},
         {"Guides": [keys["guides"], *[keys[route] for route in guide_files.values()]]},
         {"FAQ": [keys["faq"], keys["first-run-recovery"]]},
-        {"Development": "index.html#development"},
-        {"Wanna help?": "index.html#supporting"},
+        {"Development": keys["development"]},
+        {"Want to help?": keys["want-to-help"]},
     ]
 
     with TemporaryDirectory(prefix="k2-zensical-") as temp:

@@ -7,7 +7,7 @@ const sidebarIcons = new Map([
   ["Guides", "book-open"],
   ["FAQ", "faq"],
   ["Development", "code"],
-  ["Wanna help?", "heart"],
+  ["Want to help?", "heart"],
 ]);
 
 const iconDirectory = new URL("touchscreen-icons/", document.currentScript.src);

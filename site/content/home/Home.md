@@ -21,49 +21,19 @@ It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform
 > *Eventually,after another one failed 16 hour print, I got fed up enough to build K2 Unlocked myself.*
 
 ## Yes, it is packed with features
-[Here](/features/index.html)is just a glimps of them.
-It is [fast](../performance/performance-comparison.md) too.
+
+- [Explore all features](/features/index.html)
+- [Compare K2 Plus performance with stock firmware](../performance/performance-comparison.md)
 
 ## Getting Started
 
-Start with [printer compatibility](../features/02-platform/03-platform-compatibility.md), then follow the [installation guide](../guides/install.md). 
+Start with [printer compatibility](../features/02-platform/03-platform-compatibility.md), then follow the [installation guide](../guides/install.md).
 
-Already installed? [Set up and calibrate](../guides/01-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). See [all owner guides](../guides/overview.md).
-
-See the [K2 Plus performance comparison](../performance/performance-comparison.md) for the measured results and test conditions.
-
-## Development
-
-Explore the distribution architecture in the main repository. Open a component’s GitHub repository for its source, documentation, and contribution guidelines.
-- [K2 Unlocked distribution](https://github.com/carmanspb/k2-unlocked)
-- [Platform](https://github.com/carmanspb/k2-unlocked-platform)
-- [Platform Services](https://github.com/carmanspb/k2-unlocked-platform-services)
-- [Package Feed](https://github.com/carmanspb/k2-unlocked-package-feed)
-- [Printer Configuration](https://github.com/carmanspb/k2-unlocked-config)
-- [Klipper](https://github.com/carmanspb/k2-unlocked-klipper)
-- [Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker)
-- [Fluidd](https://github.com/carmanspb/k2-unlocked-fluidd)
-- [Mainsail](https://github.com/carmanspb/k2-unlocked-mainsail)
-- [Native Touchscreen](https://github.com/carmanspb/k2-unlocked-touchscreen)
-- [Camera](https://github.com/carmanspb/k2-unlocked-camera)
-- [Print Watch](https://github.com/carmanspb/k2-unlocked-print-watch)
-- [Creality Bridge](https://github.com/carmanspb/k2-unlocked-creality-bridge)
-
-## Guides
-
-Setting up your printer or starting a job? Follow the screens from [first setup to first print](../guides/02-first-print.md), [map a multicolor job](../guides/04-multicolor.md), or [browse all guides](../guides/overview.md).
+Already installed? [Set up and calibrate](../guides/01-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). [Explore the guides](../guides/overview.md).
 
 ## Supporting K2 Unlocked
 
-Testing, documentation, and bug reports help improve the project.
-
-[How to contribute](https://github.com/carmanspb/k2-unlocked/blob/main/CONTRIBUTING.md)
-
-## Need help?
-
-Find out where to ask a question or report a problem.
-
-[Get help](https://github.com/carmanspb/k2-unlocked/blob/main/docs/development/bug-reports.md)
+[Sponsor on GitHub](https://github.com/sponsors/carmanspb) or [donate on Ko-fi](https://ko-fi.com/k2unlocked). For other ways to help, see [Want to help?](Want-to-help.md).
 
 ## Affiliation
 
