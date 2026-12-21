@@ -8,7 +8,7 @@ I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I havenâ€
 
 ## Help test K2 Pro functionality
 
-Most of my testing has been on the K2 Plus. On the K2 Pro, I've only tested basic kernel startup and base system loading. That doesn't mean K2 Unlocked can't run on the Pro. The printer configuration or specific features may need adjustments.
+Most of my testing has been on the K2 Plus. On the K2 Pro, Iâ€™ve only done basic kernel checks. That doesn't mean K2 Unlocked can't run on the Pro. The printer configuration or specific features may need adjustments.
 
 If you own a K2 Pro, I'd like your help testing what happens in actual use: homing, starting and finishing a print, using the touchscreen, or printing with CFS if you have one. [Tell me what you can help test](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Volunteer to test**. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
