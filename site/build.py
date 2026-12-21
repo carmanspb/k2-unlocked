@@ -175,6 +175,7 @@ def main():
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
+               HOME.with_name("Licenses-and-credits.md"): "licenses-and-credits",
                CONTENT / "faq/README.md": "faq",
                CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
                installation: "install",

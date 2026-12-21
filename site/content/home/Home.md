@@ -42,3 +42,5 @@ Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your s
 ## Affiliation
 
 K2 Unlocked is an independent open-source project for Creality K2 printers. Creality has no affiliation with K2 Unlocked and does not endorse it. K2 Unlocked does not bundle proprietary Creality code, scripts, or binaries.
+
+[Licenses & Credits](Licenses-and-credits.md)
