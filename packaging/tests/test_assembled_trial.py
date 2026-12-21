@@ -153,7 +153,7 @@ def fixture_manifest(directory):
     services[manifest_path] = json.dumps({
         "directories": [{"path": ".k2-unlocked/" + path, "mode": mode}
                         for path, mode in modes.items()] + [
-            {"path": ".k2-unlocked/printer_data/config/backups", "mode": "0750",
+            {"path": ".k2-unlocked/printer_data/config/backups", "mode": "3770",
              "user": "root", "group": "k2-config"},
         ],
     }).encode()

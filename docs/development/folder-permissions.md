@@ -23,7 +23,7 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/printer_data` | `root:root` | `0755` | Services traverse to application data |
 | `/mnt/UDISK/.k2-unlocked/printer_data/config` | `moonraker:k2-config` | `2770` | Klipper and Moonraker settings and web editor access |
 | `k2-unlocked-services` under `config/` | `root:k2-config` | `2770` | Native service settings remain editable by config editors |
-| `/mnt/UDISK/.k2-unlocked/printer_data/config/backups` | `root:k2-config` | `0750` | Root creates archives for download through Fluidd and Mainsail |
+| `/mnt/UDISK/.k2-unlocked/printer_data/config/backups` | `root:k2-config` | `3770` | Root creates archives and Klipper and Moonraker write config backups. The sticky bit protects files from removal by other service accounts |
 | `/mnt/UDISK/.k2-unlocked/printer_data/config/backups/*.tar.gz` | `root:k2-config` | `0640` | Moonraker reads the archives through the shared group |
 | `/mnt/UDISK/.k2-unlocked/printer_data/upload-tmp` | `moonraker:k2-config` | `2770` | Moonraker stages uploads on the config filesystem |
 | `/mnt/UDISK/.k2-unlocked/printer_data/database` | `moonraker:moonraker` | `0700` | Moonraker owns its database |
@@ -41,6 +41,12 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/system/platform` | `root:root` | `0755` | Root manages platform state and the web selection link |
 | `/mnt/UDISK/.k2-unlocked/system/platform/network`, `/mnt/UDISK/.k2-unlocked/system/platform/wifi`, `/mnt/UDISK/.k2-unlocked/system/platform/private` | `root:root` | `0700` | Root owns network provisioning and SSH credentials |
 | `/mnt/UDISK/.k2-unlocked/system/creality-bridge-state` | `creality-bridge:creality-bridge` | `0700` | Creality Bridge owns its credentials and saved state |
+
+When rolling back to firmware that requires mode `0750` for `config/backups`,
+restore that mode on the shared UDISK directory before booting the older
+image. Older Moonraker builds look beside `moonraker.conf` for their recovery
+copy. If recovery is needed on that build, copy `.moonraker.conf.bkp` from
+`config/backups/` to `config/`.
 
 During image assembly, add `klipper`, `moonraker`, `camera`, `touchscreen`
 and `creality-bridge` to the `k2-config` group. These accounts need group
