@@ -7,7 +7,7 @@ The compatibility check helps identify [kernel startup and basic hardware proble
 | Printer | Status | What has been tested |
 | --- | --- | --- |
 | K2 Plus | Tested | Extensively tested with K2 Unlocked firmware. |
-| K2 Pro | Limited testing | Only kernel startup and base system loading have been tested. |
+| K2 Pro | Basic boot checks only | Kernel startup and base system loading have been tested. Printing and printer features still need testing. |
 | K2 | In development | Kernel support is in development. Installation is not supported yet. |
 
 ## Checks before making changes
@@ -52,9 +52,11 @@ Keep the ZIP for your records. It includes your printer's serial number, MAC add
 
 ## Volunteer or share a result
 
-Use the [printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to offer to test a printer or to report a pass, failure, or inconclusive check. Include the printer model and any build or board versions you already know. You don't need a test run or logs to volunteer. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
+K2 Pro boot checks don't tell us how the printer behaves in everyday use. Its configuration or specific features may need adjustments. If you have a K2 Pro, [help test real printer functions](../../home/Want-to-help.md#help-test-k2-pro-functionality), including homing, a print from start to finish, the touchscreen, or CFS if fitted. Base K2 owners can [get in touch about bringing up support](https://github.com/carmanspb/k2-unlocked/discussions) without installing an unsupported build.
 
-Run only a check offered for your exact setup. A compatibility check is not approval to install on an unsupported model. See [printer support](#printer-support) for the current status.
+Use the [printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to volunteer or report a passed, failed, or inconclusive kernel check. Include your model and any build or board versions you already know. You don't need a test run or logs to volunteer. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
+
+Run only a check offered for your exact setup. See [printer support](#printer-support) for the current status.
 
 ## Cleanup after recovery
 

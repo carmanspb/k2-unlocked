@@ -6,13 +6,15 @@ I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I havenâ€
 
 [Development](Development.md) lists the component repos. The [contributing guide](https://github.com/carmanspb/k2-unlocked/blob/main/CONTRIBUTING.md) shows how to suggest a fix or improve the docs.
 
-## Help test printer compatibility
+## Help test K2 Pro functionality
 
-Most of my testing has been on the K2 Plus. If you have a K2 Pro or a base K2, tell me which model you have and what you can help test. If you've already run a compatibility check, I'd like to hear how it went, even if it passed.
+Most of my testing has been on the K2 Plus. On the K2 Pro, I've only tested basic kernel startup and base system loading. That doesn't mean K2 Unlocked can't run on the Pro. The printer configuration or specific features may need adjustments.
 
-[Read what the kernel compatibility check covers](../features/02-platform/03-platform-compatibility.md#volunteer-or-share-a-result), then [open the printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Choose **Volunteer to test** or **Share a compatibility check result**. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions) and include your printer model.
+If you own a K2 Pro, I'd like your help testing what happens in actual use: homing, starting and finishing a print, using the touchscreen, or printing with CFS if you have one. [Tell me what you can help test](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Volunteer to test**. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
-Only run a check offered for your exact setup. The base K2 is still in development and isn't supported for installation.
+If you own a **base K2** and want to help bring up support, [get in touch in GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions) or use the same form. The base K2 isn't supported for installation yet.
+
+Already ran a kernel check? [See what the check covers and share your result](../features/02-platform/03-platform-compatibility.md#volunteer-or-share-a-result), even if it passed.
 
 ## Share Print Watch examples
 

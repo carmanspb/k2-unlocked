@@ -1,11 +1,11 @@
 name: Printer compatibility
-description: Volunteer to test a K2-series printer or share a kernel compatibility check result.
+description: Volunteer to test K2 Pro printer features, help bring up base K2 support, or share a kernel check result.
 title: "[Printer compatibility]: "
 body:
   - type: markdown
     attributes:
       value: |
-        Tell us what printer you can help test, or share the result of a compatibility check you already ran. Passing, failing, and inconclusive results are all useful.
+        K2 Pro owners: tell us what you can help test, such as homing, a print from start to finish, the touchscreen, or CFS if fitted. Base K2 owners: get in touch if you'd like to help bring up support. If you've already run a kernel compatibility check, passing, failing, and inconclusive results are all useful.
 
         You don't need to run a test to volunteer. Use only a check offered for your exact printer setup, and read the [compatibility-check guide and risk notice](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md) first. This form does not authorize installing firmware on unsupported models. The base K2 is not currently supported for installation.
 
