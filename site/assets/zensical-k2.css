@@ -456,3 +456,15 @@
     margin-inline: auto;
   }
 }
+
+.md-footer-meta__inner:has(.k2-footer-affiliation) {
+  align-items: baseline;
+  flex-wrap: nowrap;
+}
+
+.md-footer-meta__inner .k2-footer-affiliation {
+  margin-inline-start: auto;
+  padding: .4rem .6rem;
+  font-size: .65rem;
+  white-space: nowrap;
+}
