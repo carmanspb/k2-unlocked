@@ -18,7 +18,7 @@ It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform
 > *I wanted at least Obico-level failed print detection to run right on the printer.*
 > *I wanted... I wanted it all...*
 >
-> *Eventually,after another one failed 16 hour print, I got fed up enough to build K2 Unlocked myself.*
+> *After another print failed 16 hours in, I got fed up enough to build K2 Unlocked myself*
 
 ## Yes, it is packed with features
 
@@ -29,11 +29,15 @@ It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform
 
 Start with [printer compatibility](../features/02-platform/03-platform-compatibility.md), then follow the [installation guide](../guides/install.md).
 
-Already installed? [Set up and calibrate](../guides/01-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). [Explore the guides](../guides/overview.md).
+Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/15-slicer-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). 
+
+[Explore the guides](../guides/overview.md).
 
 ## Supporting K2 Unlocked
+[![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb)
+[![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
 
-[Sponsor on GitHub](https://github.com/sponsors/carmanspb) or [donate on Ko-fi](https://ko-fi.com/k2unlocked). For other ways to help, see [Want to help?](Want-to-help.md).
+[Other ways to help](Want-to-help.md).
 
 ## Affiliation
 

@@ -51,6 +51,24 @@ END_PRINT
 
 Keep **Filament start G-code** and **Filament end G-code** from your filament preset.
 
+## Connect to the printer
+
+Connect your computer and printer to the same local network. On the printer, open **Settings → Network** to find its IP address. Under **Settings → Features → Creality Bridge**, turn on **Creality Bridge** and **Creality Print** to enable the local connection for either slicer.
+
+### OrcaSlicer
+
+1. In **Prepare**, select the preset for your K2 model and nozzle, then click **Connection**, the signal icon beside **Printer**.
+2. Set **Host Type** to **CrealityPrint**. Click **Browse** to find the printer, or enter its IP address in **Hostname, IP or URL**. Click **Test**, then **OK** to save.
+3. To sync your CFS spools, set **Printer Agent** to **CrealityPrint** under **Printer settings → Basic information → Advanced**.
+4. If you use Creality filament, open a filament preset drop-down in **Prepare → Filament** and choose **Add/Remove filament**. In **System Filaments**, select **Creality** under **Vendor**, check the presets for the spools you use (such as **Hyper PLA** or **ENDER FAST PLA**), and click **Confirm**.
+5. In **Prepare → Filament**, click **Synchronize filament list from AMS**.
+
+If **Connection** is hidden, turn off **Use printer agents instead of print hosts** under **Preferences → Developer → Experimental Features** while setting the address.
+
+### Creality Print
+
+Open **Device → Add Printer**. Use **Scan to Add** to find the printer or **Manual Add** to enter its IP address. Follow the [Creality Print guide for finding a printer on your local network](https://wiki.creality.com/en/software/6-0/multi-color-printing).
+
 ## Start a print
 
 Slice and send the file. When the printer asks for your filament assignments, [match each filament to a loaded spool](04-multicolor.md#match-each-job-filament-to-a-loaded-spool).

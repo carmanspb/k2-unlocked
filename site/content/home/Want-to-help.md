@@ -10,7 +10,8 @@ I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I havenâ€
 
 Most of my testing has been on the K2 Plus. If you have a K2 Pro or a base K2 and want to help, tell me your exact model and what you can test in [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
-Check [printer compatibility and what the kernel test covers](../features/02-platform/03-platform-compatibility.md) before trying anything. The base K2 is still in development and is not supported for installation. Only run a test offered for your model. If you have a result to report, use the [K2 Unlocked issue chooser](https://github.com/carmanspb/k2-unlocked/issues/new/choose) and select **Bug report** for an unexpected result. There isnâ€™t a separate compatibility form.
+Check [printer compatibility and what the kernel test covers](../features/02-platform/03-platform-compatibility.md) before trying anything. The base K2 kernel is still in development and is not supported for installation.
+If your compatibility test flagged something, use the [K2 Unlocked issue chooser](https://github.com/carmanspb/k2-unlocked/issues/new/choose) and select **Bug report** for an unexpected result.
 
 ## Share Print Watch examples
 
