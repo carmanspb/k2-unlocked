@@ -1,0 +1,68 @@
+name: Printer compatibility
+description: Volunteer to test a K2-series printer or share a kernel compatibility check result.
+title: "[Printer compatibility]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us what printer you can help test, or share the result of a compatibility check you already ran. Passing, failing, and inconclusive results are all useful.
+
+        You don't need to run a test to volunteer. Use only a check offered for your exact printer setup, and read the [compatibility-check guide and risk notice](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md) first. This form does not authorize installing firmware on unsupported models. The base K2 is not currently supported for installation.
+
+        This issue and its attachments are public. Remove serial numbers, MAC and IP addresses, names, account details, passwords, keys, and other identifying information. Do not attach the full diagnostic ZIP, raw configuration, or backups. A short redacted excerpt is enough.
+  - type: dropdown
+    id: purpose
+    attributes:
+      label: What are you here to do?
+      options:
+        - Volunteer to test
+        - Share a compatibility check result
+    validations:
+      required: true
+  - type: dropdown
+    id: printer_model
+    attributes:
+      label: Printer model
+      options:
+        - K2 Plus
+        - K2 Pro
+        - K2
+    validations:
+      required: true
+  - type: input
+    id: board_revision
+    attributes:
+      label: Mainboard revision (if known)
+      description: Enter the board revision, not the serial number. Leave this blank if you don't already know it.
+  - type: input
+    id: stock_firmware
+    attributes:
+      label: Stock Creality firmware version (if known)
+      description: Include the version the printer was running before the test, or the current stock version if you're volunteering.
+  - type: input
+    id: unlocked_version
+    attributes:
+      label: K2 Unlocked release or compatibility build (if known)
+      description: Include the test bundle or kernel build if available. Leave this blank if you haven't used either.
+  - type: textarea
+    id: test_details
+    attributes:
+      label: What can you test, or what did you run?
+      description: If you're volunteering, say what you can help test. If you ran a check, list the relevant steps and tell us what you expected and what happened.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall result (if you ran the check)
+      description: Use the result in the report, if one was saved.
+      options:
+        - Passed
+        - Failed
+        - Inconclusive or interrupted
+        - Not run
+  - type: upload
+    id: logs
+    attributes:
+      label: Redacted screenshot or log excerpt (optional)
+      description: Share only the relevant lines or screen. Check for serial numbers, addresses, names and secrets. Leave the full report ZIP out.
+    validations:
+      required: false

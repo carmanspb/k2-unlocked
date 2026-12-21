@@ -46,9 +46,15 @@ A pass covers the checks performed. It does not certify printing, motion, heatin
 
 ## Downloadable diagnostic report
 
-Every completed check saves a results ZIP with a short summary, individual results, and available startup logs. You can keep it for reference or attach it to a support issue. Reports are not uploaded automatically.
+A completed check saves a results ZIP containing a short summary, individual results, and available startup logs. The printer does not upload it.
 
-The report includes the printer's serial number, MAC address, and risk acknowledgment. It is designed not to collect Wi-Fi passwords, Creality account credentials, or account tokens. Review the archive before sharing it.
+Keep the ZIP for your records. It includes your printer's serial number, MAC address, and risk acknowledgment. Don't post the full archive. Share only the relevant result or a short redacted excerpt.
+
+## Volunteer or share a result
+
+Use the [printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to offer to test a printer or to report a pass, failure, or inconclusive check. Include the printer model and any build or board versions you already know. You don't need a test run or logs to volunteer. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
+
+Run only a check offered for your exact setup. A compatibility check is not approval to install on an unsupported model. See [printer support](#printer-support) for the current status.
 
 ## Cleanup after recovery
 
