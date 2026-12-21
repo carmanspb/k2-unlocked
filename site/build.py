@@ -168,14 +168,14 @@ def main():
 
     feature_files, components = feature_sources()
     guide_overview = GUIDES / "overview.md"
+    installation = GUIDES / "install.md"
     guide_files = {source: GUIDE_ROUTES.get(slug, slug)
-                   for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
+                   for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p not in {guide_overview, installation})}
     sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
                HOME.with_name("Release-versions.md"): "release-versions",
                CONTENT / "faq/README.md": "faq",
                CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
-               CONTENT / "user-guide/install.md": "install",
-               CONTENT / "user-guide/switch-firmware.md": "switch-firmware",
+               installation: "install",
                CONTENT / "performance/performance-comparison.md": "performance"}
     route_sources = {}
     for source, route in sources.items():

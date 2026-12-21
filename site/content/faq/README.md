@@ -6,7 +6,7 @@ The project targets Creality K2 Plus and K2 Pro. Check the supported starting fi
 
 ## Can I go back to stock firmware?
 
-Yes, if the stock slot remains available. Follow [Switch firmware](../user-guide/switch-firmware.md). Switching slots does not restore an earlier copy of shared files.
+Yes, if the stock slot remains available. Follow [Switch firmware](../guides/16-switch-firmware.md). Switching slots does not restore an earlier copy of shared files.
 
 ## Do I need a Creality account?
 

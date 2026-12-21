@@ -1,6 +1,6 @@
 # Kernel compatibility-check features
 
-The compatibility check helps identify [kernel startup and basic hardware problems](02-platform-kernel.md) on your K2 Plus or K2 Pro before [installing K2 Unlocked](../../user-guide/install.md). It tests the selected kernel on the printer itself and produces a readable result with supporting logs.
+The compatibility check helps identify [kernel startup and basic hardware problems](02-platform-kernel.md) on your K2 Plus or K2 Pro before [installing K2 Unlocked](../../guides/install.md). It tests the selected kernel on the printer itself and produces a readable result with supporting logs.
 
 ## Printer support {#printer-support}
 

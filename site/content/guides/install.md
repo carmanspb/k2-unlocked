@@ -136,7 +136,7 @@ changed. Then choose **1. Reboot now** or **2. Reboot later**.
 
 
 After restarting, confirm that K2 Unlocked starts again. It is now your default firmware.
-To return to Creality later, see [Switch between K2 Unlocked and Creality](switch-firmware.md).
+To return to Creality later, see [Switch between K2 Unlocked and Creality](16-switch-firmware.md).
 
 ## Install without a one-time trial
 

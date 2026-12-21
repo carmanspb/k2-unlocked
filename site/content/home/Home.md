@@ -1,12 +1,13 @@
 # ![K2 Unlocked. Fully open, tuned for efficiency, community driven.](../../../assets/banner.png)
 
 
-K2 Unlocked is alternative firmware that gets more out of your Creality K2. It pairs a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md) and a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md) with Klipper, Moonraker, Fluidd, Mainsail, and a [feature-rich, responsive touchscreen](../features/01-touchscreen/overview.md). You get [full CFS integration](../features/00-multicolor/overview.md), built-in support for the [Cartographer 3D probe](../features/01-touchscreen/25-touchscreen-cartographer-integration.md), [FlowTech hotend](../features/01-touchscreen/27-touchscreen-flowtech-hotend-integration.md), and [DXC2 extruder](../features/01-touchscreen/26-touchscreen-dxc2-extruder-integration.md), and [Print Watch](../features/08-print-watch/overview.md) tuned for frequent on-printer checks for bed debris and failed prints. [Creality Bridge](../features/10-creality-bridge/overview.md) keeps Creality Print and optional Creality Cloud available, and you can [update individual apps and services](../features/13-package-feed/overview.md) without reinstalling the firmware.
 
->[!NOTE]
-> K2 Plus: excessive testing was done
-> K2 Pro: Only kernel and base system load was tested. You can help to improve it
-> K2: Kernel is in works. Wanna help?
+
+**K2 Unlocked is alternative firmware that gets more out of your Creality K2.**
+
+It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md)  and a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md), with Klipper and Moonraker under the hood. Control your printer through Fluidd, Mainsail, or a [feature-rich, responsive touchscreen](../features/01-touchscreen/overview.md). Map multicolor jobs to your loaded spools with full [CFS integration](../features/00-multicolor/overview.md), or use a [Cartographer 3D probe](../features/01-touchscreen/25-touchscreen-cartographer-integration.md), [FlowTech hotend](../features/01-touchscreen/27-touchscreen-flowtech-hotend-integration.md), or [DXC2 extruder](../features/01-touchscreen/26-touchscreen-dxc2-extruder-integration.md) with built-in support.
+
+[Print Watch](../features/08-print-watch/overview.md) uses models tuned for K2 camera views to check frequently for bed debris and failed prints, right on the printer. K2 Unlocked can also flag when filament is loaded but isn’t feeding as expected. [Creality Bridge](../features/10-creality-bridge/overview.md) keeps Creality Print and optional Creality Cloud available, and you can [update individual apps and services](../features/13-package-feed/overview.md) without reinstalling the firmware.
 
 ## Why I built K2 Unlocked
 
@@ -15,16 +16,17 @@ K2 Unlocked is alternative firmware that gets more out of your Creality K2. It p
 > *I wanted faster, more consistent prints without having to babysit the printer.*
 > *I wanted to run modern Klipper (an open one, please!) with Cartographer 3D and proper print routines.*
 > *I wanted at least Obico-level failed print detection to run right on the printer.*
+> *I wanted... I wanted it all...*
 >
 > *Eventually,after another one failed 16 hour print, I got fed up enough to build K2 Unlocked myself.*
 
 ## Yes, it is packed with features
-Here is just a glimps of them
-
+[Here](/features/index.html)is just a glimps of them.
+It is [fast](../performance/performance-comparison.md) too.
 
 ## Getting Started
 
-Start with [printer compatibility](../features/02-platform/03-platform-compatibility.md), then read the [installation guide](../user-guide/install.md). The procedures here describe the selected **4.1.0-beta.1 draft**. Check GitHub Releases for published firmware and its supported starting versions.
+Start with [printer compatibility](../features/02-platform/03-platform-compatibility.md), then follow the [installation guide](../guides/install.md). 
 
 Already installed? [Set up and calibrate](../guides/01-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). See [all owner guides](../guides/overview.md).
 
