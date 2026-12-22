@@ -1,6 +1,8 @@
 # Will it work on my printer?
 
-I own a K2 Plus, so that is where most of my testing has happened. K2 Unlocked has been extensively tested on that printer, including real prints.
+I own a K2 Plus, so that is where most of my testing has happened. 
+I use automated testing routines where it is possible for new functionality, but it is still my "daily driver" printer. 
+I already have significant amount of real prints done using K2 Unlocked end-to-end
 
 Here is where support for each K2 model stands today.
 
