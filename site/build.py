@@ -195,13 +195,17 @@ def main():
     support_section = platform_checks.read_text().split("## Printer support {#printer-support}", 1)[1].split("## ", 1)[0]
     status_classes = {"Tested": "supported", "Limited testing": "limited",
                       "Basic boot checks only": "limited", "In development": "pending"}
-    model_badges = {}
+    model_rows = []
     for row in support_section.splitlines():
         cells = [cell.strip() for cell in row.strip("|").split("|")]
         if len(cells) == 3 and cells[0] not in {"Printer", "---"}:
-            model, label, _ = cells
+            model, label, description = map(escape, cells)
             state = status_classes[label]
-            model_badges[model] = f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
+            model_rows.append(
+                f'<li class="k2-model-row"><strong>{model}</strong>'
+                f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
+                f'<p>{description}</p></li>'
+            )
     sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
                printer_compatibility: "printer-compatibility",
                HOME.with_name("Release-versions.md"): "release-versions",
@@ -257,8 +261,9 @@ def main():
             page = Path(keys[route])
             markup = render_source(source, page, routes, read_dir)
             if source == printer_compatibility:
-                markup = re.sub(r"(?m)^\{\{status:(.+?)\}\}$",
-                                lambda match: model_badges[match[1]], markup)
+                markup = markup.replace("{{printer-support}}",
+                                        '<ul class="k2-status-list k2-owner-models">\n'
+                                        + "\n".join(model_rows) + "\n</ul>")
             if route in components:
                 heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
                 markup += "\n\n" + heading + links(components[route], page) + "\n"

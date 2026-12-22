@@ -555,3 +555,7 @@
   vertical-align: middle;
   margin-inline-end: .2rem;
 }
+
+.md-typeset .k2-owner-models { list-style: none; padding: 0; margin: .4rem 0; }
+.md-typeset .k2-owner-models > .k2-model-row { margin: 0; }
+.md-typeset .k2-owner-models > .k2-model-row p { margin: .24rem 0 0; }
