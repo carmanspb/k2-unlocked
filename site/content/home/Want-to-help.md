@@ -34,5 +34,5 @@ Include your printer model and K2 Unlocked version, what you expected, and what 
 
 If you’d rather sponsor or donate, here are the same options as in the project README. There’s no obligation.
 
-[![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb)
-[![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
+[![Sponsor K2 Unlocked on GitHub](https://img.shields.io/badge/Sponsor%20Me!-white?style=social&logo=github)](https://github.com/sponsors/carmanspb)
+[![Support K2 Unlocked on Ko-fi](https://img.shields.io/badge/Ko--fi-white?logo=kofi&logoColor=F16061&style=social)](https://ko-fi.com/k2unlocked)

@@ -43,7 +43,7 @@ Have an idea for a new feature? Want to help with development or testing? Even a
 
 I develop and maintain K2 Unlocked in my spare time.</br> If you find it useful and would like to support its continued development, consider sponsoring the project.
 
-[![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb) [![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
+[![Sponsor K2 Unlocked on GitHub](https://img.shields.io/badge/Sponsor%20Me!-white?style=social&logo=github)](https://github.com/sponsors/carmanspb) [![Support K2 Unlocked on Ko-fi](https://img.shields.io/badge/Ko--fi-white?logo=kofi&logoColor=F16061&style=social)](https://ko-fi.com/k2unlocked)
 
 Every contribution is appreciated.
 

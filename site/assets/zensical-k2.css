@@ -547,3 +547,11 @@
     display: flex;
   }
 }
+
+.md-typeset a:is([href="https://github.com/sponsors/carmanspb"], [href="https://ko-fi.com/k2unlocked"])
+  > img[src^="https://img.shields.io/badge/"] {
+  height: 24px;
+  width: auto;
+  vertical-align: middle;
+  margin-inline-end: .2rem;
+}
