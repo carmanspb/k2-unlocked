@@ -8,9 +8,8 @@ Here is where support for each K2 model stands today.
 
 {{printer-support}}
 
-[![Run a compatibility check](https://img.shields.io/badge/Run%20a%20compatibility%20check-225C9E?style=flat)](../features/02-platform/03-platform-compatibility.md#risk-remains)
-
-The kernel compatibility check tests whether the kernel boots and basic hardware responds. Passing it doesn’t tell you whether printing or other printer features work.
+</br>
+You always can [![Run a compatibility check](https://img.shields.io/badge/Run%20a%20compatibility%20check-225C9E?style=flat)](../features/02-platform/03-platform-compatibility.md#risk-remains) It is a convenient way to tests whether the kernel boots and basic hardware responds.
 
 
 
