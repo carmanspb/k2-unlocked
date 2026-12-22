@@ -31,7 +31,7 @@ You can [update individual apps and services](../features/13-package-feed/overvi
 
 ## Getting Started
 
-Start with [printer compatibility](../features/02-platform/03-platform-compatibility.md), then follow the [installation guide](../guides/install.md).
+Start with [printer compatibility](Printer-compatibility.md), then follow the [installation guide](../guides/install.md).
 
 Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/15-slicer-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). 
 

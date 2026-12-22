@@ -189,7 +189,21 @@ def main():
     installation = GUIDES / "install.md"
     guide_files = {source: GUIDE_ROUTES.get(slug, slug)
                    for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p not in {guide_overview, installation})}
+    printer_compatibility = HOME.with_name("Printer-compatibility.md")
+    platform_checks = next(source for source, route in feature_files.items()
+                           if route == "platform-compatibility")
+    support_section = platform_checks.read_text().split("## Printer support {#printer-support}", 1)[1].split("## ", 1)[0]
+    status_classes = {"Tested": "supported", "Limited testing": "limited",
+                      "Basic boot checks only": "limited", "In development": "pending"}
+    model_badges = {}
+    for row in support_section.splitlines():
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        if len(cells) == 3 and cells[0] not in {"Printer", "---"}:
+            model, label, _ = cells
+            state = status_classes[label]
+            model_badges[model] = f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
     sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
+               printer_compatibility: "printer-compatibility",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
@@ -219,7 +233,7 @@ def main():
 
     navigation = [
         {"Home": "index.md"},
-        {"Will it work on my printer?": keys["platform-compatibility"]},
+        {"Will it work on my printer?": keys["printer-compatibility"]},
         {"Get K2 Unlocked": keys["install"]},
         {"How to update": keys["updates"]},
         {"Features": ["features/index.md", *[
@@ -242,6 +256,9 @@ def main():
         for source, route in sources.items():
             page = Path(keys[route])
             markup = render_source(source, page, routes, read_dir)
+            if source == printer_compatibility:
+                markup = re.sub(r"(?m)^\{\{status:(.+?)\}\}$",
+                                lambda match: model_badges[match[1]], markup)
             if route in components:
                 heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
                 markup += "\n\n" + heading + links(components[route], page) + "\n"

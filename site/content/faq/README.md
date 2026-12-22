@@ -2,7 +2,7 @@
 
 ## Which K2 models does this cover?
 
-The project targets Creality K2 Plus and K2 Pro. Check the supported starting firmware in the release notes and run the [compatibility check](../features/02-platform/03-platform-compatibility.md) before installing. The base K2 is outside the shared kernel target.
+[Check your printer model](../home/Printer-compatibility.md) to see what has been tested and what to do next.
 
 ## Can I go back to stock firmware?
 

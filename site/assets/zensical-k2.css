@@ -234,7 +234,7 @@
 }
 
 @media screen and (max-width: 76.249em) {
-  .md-nav--primary .md-nav__link[href$="platform-compatibility.html"] > .md-ellipsis {
+  .md-nav--primary .md-nav__link[href$="printer-compatibility.html"] > .md-ellipsis {
     white-space: nowrap;
     overflow: visible;
   }

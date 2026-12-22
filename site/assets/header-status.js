@@ -140,13 +140,14 @@
   compatibility.summary.append(element("span", "k2-compatibility-label", "Compatibility"));
   controls.prepend(compatibility.details);
   const supportPage = new URL("platform-compatibility.html", root);
+  const ownerSupportPage = new URL("printer-compatibility.html", root);
   const states = new Map([
     ["Tested", "supported"], ["Limited testing", "limited"],
     ["Basic boot checks only", "limited"], ["In development", "pending"],
   ]);
   compatibility.panel.append(element("strong", "", "Printer compatibility"));
   const modelList = element("ul", "k2-status-list");
-  const compatibilityLink = link("Run the compatibility check", supportPage, "k2-compatibility-link");
+  const compatibilityLink = link("Will it work on my printer?", ownerSupportPage, "k2-compatibility-link");
   compatibility.panel.append(modelList, compatibilityLink);
 
   function addModel([model, label, description]) {
