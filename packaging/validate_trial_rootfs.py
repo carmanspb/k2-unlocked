@@ -122,7 +122,7 @@ def validate_settings(archive, members):
     backup_path = ".k2-unlocked/printer_data/config/backups"
     backup = directories.get(backup_path, {})
     require(backup.get("user") == "root" and backup.get("group") == "k2-config"
-            and backup.get("mode") == "0750", f"Expected root:k2-config 0750 at {backup_path}")
+            and backup.get("mode") == "3770", f"Expected root:k2-config 3770 at {backup_path}")
     for name, mode in (
         (".k2-unlocked/printer_data/config", "2770"),
         (".k2-unlocked/printer_data/upload-tmp", "2770"),
