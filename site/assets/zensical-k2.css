@@ -380,9 +380,21 @@
 .k2-release-link:hover,
 .k2-compatibility-link:hover { text-decoration: underline; }
 
-.k2-model-row { padding-block: .38rem; }
-.k2-model-row .k2-status-tag { margin-inline-start: .35rem; }
-.k2-model-row p { margin: .24rem 0 0; color: var(--md-default-fg-color--light); }
+.k2-model-row {
+  display: grid;
+  grid-template-columns: 4.15em minmax(0, 1fr);
+  column-gap: .35rem;
+  align-items: center;
+  padding-block: .38rem;
+}
+
+.k2-model-row strong { white-space: nowrap; }
+.k2-model-row .k2-status-tag { justify-self: start; }
+.k2-model-row p {
+  grid-column: 1 / -1;
+  margin: .24rem 0 0;
+  color: var(--md-default-fg-color--light);
+}
 .k2-compatibility-link { color: var(--md-typeset-a-color); }
 
 @media screen and (max-width: 76.249em) {
