@@ -16,6 +16,7 @@
   --k2-sidebar-top: calc(var(--k2-desktop-header-height) + 1px + var(--k2-header-gap));
 }
 
+.md-typeset { --k2-panel-radius: .55rem; }
 .md-grid { max-width: 86rem; }
 .md-typeset img { max-width: 100%; height: auto; }
 .md-typeset blockquote { color: var(--md-default-fg-color--light); }
@@ -23,7 +24,7 @@
 .md-typeset :is(#why, #will-it-work-on-my-printer) + blockquote {
   padding: 1rem 1.25rem;
   border: 0;
-  border-radius: .55rem;
+  border-radius: var(--k2-panel-radius);
   background: #1b2028;
   color: var(--md-default-fg-color);
 }
@@ -164,7 +165,8 @@
 }
 
 @media screen and (min-width: 76.25em) {
-  .md-grid { max-width: 86rem; }
+  .md-typeset { --k2-panel-radius: .55rem; }
+.md-grid { max-width: 86rem; }
 
   .md-header__inner,
   .md-main__inner {
@@ -571,3 +573,52 @@
 .md-typeset .k2-owner-models { list-style: none; padding: 0; margin: .4rem 0; }
 .md-typeset .k2-owner-models > .k2-model-row { margin: 0; }
 .md-typeset .k2-owner-models > .k2-model-row p { margin: .24rem 0 0; }
+
+
+/* Keep callouts in the same visual family as the personal-note panel. */
+.md-content .md-typeset :is(.admonition, details) {
+  --k2-callout-accent: #57718c;
+  --k2-callout-icon: #8cabc8;
+  padding-inline: .85rem;
+  border: 0;
+  border-inline-start: .15rem solid var(--k2-callout-accent);
+  border-radius: var(--k2-panel-radius);
+  background: var(--k2-panel, var(--md-code-bg-color));
+  box-shadow: none;
+  font-size: inherit;
+}
+
+.md-content .md-typeset :is(.admonition, details):is(.tip, .hint, .success, .check, .done) {
+  --k2-callout-accent: #54796d;
+  --k2-callout-icon: #8fc2b1;
+}
+
+.md-content .md-typeset :is(.admonition, details):is(.warning, .caution, .attention, .important) {
+  --k2-callout-accent: #977342;
+  --k2-callout-icon: #ddb57b;
+}
+
+.md-content .md-typeset :is(.admonition, details):is(.danger, .error, .failure, .fail, .missing, .bug) {
+  --k2-callout-accent: #985a61;
+  --k2-callout-icon: #e29aa2;
+}
+
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary) {
+  margin: 0;
+  padding-block: .38rem .13rem;
+  padding-inline: 1.2rem 1.35rem;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary)::before {
+  inset-inline-start: 0;
+  top: .64rem;
+  width: .78rem;
+  height: .78rem;
+  background-color: var(--k2-callout-icon);
+}
+
+.md-typeset details > summary::after { top: .54rem; }
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary) + p { margin-block-start: .16rem; }
