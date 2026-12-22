@@ -22,12 +22,14 @@
 .md-typeset blockquote { color: var(--md-default-fg-color--light); }
 .md-typeset .homepage-banner img { display: block; width: 100%; margin-bottom: 2rem; }
 .md-typeset :is(#why, #will-it-work-on-my-printer) + blockquote {
-  padding: 1rem 1.25rem;
+  padding: 1.3rem 1.25rem;
   border: 0;
   border-radius: var(--k2-panel-radius);
   background: #1b2028;
   color: var(--md-default-fg-color);
 }
+.md-typeset :is(#why, #will-it-work-on-my-printer) + blockquote > :first-child { margin-block-start: 0; }
+.md-typeset :is(#why, #will-it-work-on-my-printer) + blockquote > :last-child { margin-block-end: 0; }
 .md-typeset .homepage-banner .headerlink { display: none; }
 
 .md-header {
