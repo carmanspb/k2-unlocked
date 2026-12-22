@@ -34,10 +34,13 @@ Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your s
 [Explore the guides](../guides/overview.md).
 
 ## Supporting K2 Unlocked
-[![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb)
-[![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
+Have a feature request? Want to help with development or testing? Have a timelapse of failed print? </br> [You can help!](Want-to-help.md).
 
-[Other ways to help](Want-to-help.md).
+K2 Unlocked is developed and maintained in my spare time.</br> 
+If it is usefull for you consider [![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb) [![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked).
+
+Any help is greatly appreciated.
+
 
 ## Affiliation
 
