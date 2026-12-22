@@ -2,6 +2,12 @@
 
 I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I haven’t tested, or a short clip that shows where Print Watch got it wrong can all help make it better.
 
+## Request a feature
+
+Want K2 Unlocked to do something it doesn't do today? [Search existing issues](https://github.com/carmanspb/k2-unlocked/issues?q=is%3Aissue) first. If someone already suggested it, add your use case to that issue.
+
+Otherwise, [open a feature request on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=feature_request.yml). Tell us what you're trying to do, what gets in the way now, and what would make it easier. A printer model and one real example help.
+
 ## Work on the code or docs
 
 [Development](Development.md) lists the component repos. The [contributing guide](https://github.com/carmanspb/k2-unlocked/blob/main/CONTRIBUTING.md) shows how to suggest a fix or improve the docs.

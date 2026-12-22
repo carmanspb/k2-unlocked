@@ -7,6 +7,7 @@ const sidebarIcons = new Map([
   ["Guides", "book-open"],
   ["FAQ", "faq"],
   ["Development", "code"],
+  ["Request a feature", "lightbulb"],
   ["Want to help?", "heart"],
 ]);
 

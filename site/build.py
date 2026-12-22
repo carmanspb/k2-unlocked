@@ -229,6 +229,7 @@ def main():
         {"Guides": [keys["guides"], *[keys[route] for route in guide_files.values()]]},
         {"FAQ": [keys["faq"], keys["first-run-recovery"]]},
         {"Development": keys["development"]},
+        {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
         {"Want to help?": keys["want-to-help"]},
     ]
 
