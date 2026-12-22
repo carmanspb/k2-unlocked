@@ -1,5 +1,6 @@
 """Build the numbered K2 documentation sources with Zensical."""
 import argparse
+from hashlib import sha256
 from html import escape
 import json
 import os
@@ -157,18 +158,20 @@ def redirect(output, old, destination, fragments=None):
     (output / old).write_text(html)
 
 
-def add_affiliation_link(output, home):
-    """Append to Zensical's existing credit row without changing its theme files."""
-    credit_row = re.compile(
-        r'(<div class="md-footer-meta__inner md-grid">.*?)(</div>\s*</div>\s*</footer>)',
-        re.DOTALL,
-    )
+def customize_pages(output, licenses):
+    """Add the footer link and version the assets that control the header."""
+    assets = ("assets/zensical-k2.css", "assets/header-status.js")
+    revisions = {asset: sha256((output / asset).read_bytes()).hexdigest()[:12] for asset in assets}
+    footer_row = re.compile(r'<div class="md-footer-meta__inner md-grid">')
     for page in output.rglob("*.html"):
-        href = relative_path(home, page.relative_to(output).parent) + "#affiliation"
-        link = f'<a class="k2-footer-affiliation" href="{escape(href)}">Affiliation</a>\n      '
-        html, inserted = credit_row.subn(lambda match: match[1] + link + match[2], page.read_text())
+        parent = page.relative_to(output).parent
+        licenses_href = escape(relative_path(licenses, parent))
+        link = f'<a class="k2-footer-license" href="{licenses_href}">Licenses &amp; Credits</a>\n'
+        html, inserted = footer_row.subn(lambda match: match[0] + "\n" + link, page.read_text())
         if inserted != 1:
-            raise ValueError(f"Expected one Zensical credit row in {page.relative_to(output)}")
+            raise ValueError(f"Expected one Zensical footer row in {page.relative_to(output)}")
+        for asset, revision in revisions.items():
+            html = html.replace(f'{asset}"', f'{asset}?v={revision}"')
         page.write_text(html)
 
 
@@ -257,7 +260,7 @@ def main():
         if args.project:
             shutil.copytree(project, args.project, dirs_exist_ok=True)
         subprocess.run([sys.executable, "-m", "zensical", "build", "--clean"], cwd=project, check=True)
-        add_affiliation_link(project / "built", Path(keys["home"]).with_suffix(".html"))
+        customize_pages(project / "built", Path(keys["licenses-and-credits"]).with_suffix(".html"))
         shutil.copytree(project / "built", output, dirs_exist_ok=True)
 
     (output / ".nojekyll").touch()

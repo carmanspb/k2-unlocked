@@ -33,6 +33,7 @@
   const release = disclosure("");
   release.summary.setAttribute("aria-label", "Component releases");
   release.summary.classList.add("k2-release-toggle");
+  release.summary.append(element("span", "k2-drawer-release-label", "Releases"));
   const releaseBadge = link("", `https://github.com/${organization}/${distribution}/releases`,
     "k2-release-badge");
   const releaseTag = element("span", "k2-status-tag k2-status-supported");
@@ -40,8 +41,28 @@
   releaseBadge.setAttribute("aria-label", "K2 Unlocked firmware releases");
   releaseBadge.append(releaseTag);
   const releaseControl = element("div", "k2-release-control");
-  header.querySelector(".md-logo").after(releaseControl);
+  const desktopLogo = header.querySelector(".md-logo");
+  const drawerTitle = document.querySelector(".md-nav--primary > .md-nav__title");
+  const drawerLayout = matchMedia("(max-width: 76.249em)");
+  const drawerBrand = element("div", "k2-drawer-brand");
+
+  function placeReleaseControl() {
+    release.details.open = false;
+    if (drawerLayout.matches) {
+      drawerTitle.before(drawerBrand);
+      drawerBrand.append(drawerTitle, releaseControl);
+    } else {
+      if (drawerBrand.isConnected) {
+        drawerBrand.before(drawerTitle);
+        drawerBrand.remove();
+      }
+      desktopLogo.after(releaseControl);
+    }
+  }
+
   releaseControl.append(release.details);
+  placeReleaseControl();
+  drawerLayout.addEventListener("change", placeReleaseControl);
   const releasePage = new URL("release-versions.html", root);
   const releaseFallback = link("View release repositories", releasePage, "k2-compatibility-link");
   release.panel.append(releaseFallback);
@@ -115,11 +136,13 @@
     }
   });
 
-  const compatibility = disclosure("Compatibility");
+  const compatibility = disclosure("");
+  compatibility.summary.append(element("span", "k2-compatibility-label", "Compatibility"));
   controls.prepend(compatibility.details);
   const supportPage = new URL("platform-compatibility.html", root);
   const states = new Map([
-    ["Tested", "supported"], ["Limited testing", "limited"], ["In development", "pending"],
+    ["Tested", "supported"], ["Limited testing", "limited"],
+    ["Basic boot checks only", "limited"], ["In development", "pending"],
   ]);
   compatibility.panel.append(element("strong", "", "Printer compatibility"));
   const modelList = element("ul", "k2-status-list");
