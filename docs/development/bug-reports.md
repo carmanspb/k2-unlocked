@@ -8,6 +8,8 @@ Choose **Bug report** in [New issue](https://github.com/carmanspb/k2-unlocked/is
 
 Include the K2 Unlocked release, printer model, CFS setup if applicable, what you expected, what happened, and steps to reproduce it. Name the affected component and version if you know them. You can attach a relevant screenshot, short recording, or redacted log excerpt. If it happens intermittently, describe the conditions and frequency. Include print or safety impact when relevant.
 
+To gather evidence from the printer, see [Collect printer logs](collect-printer-logs.md).
+
 ## Feature or improvement request
 
 Choose **Feature or improvement request** in [New issue](https://github.com/carmanspb/k2-unlocked/issues/new/choose). Name the desired outcome in the title. State the problem, describe how you'd use the improvement in a real situation, and explain who would benefit and how. Add relevant workarounds, links, or a mockup if helpful.

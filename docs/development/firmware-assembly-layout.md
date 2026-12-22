@@ -49,6 +49,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   └── k2-unlocked/                 # Immutable defaults and image metadata
 ├── usr/
 │   ├── bin/                         # Python, FFmpeg and administration tools
+│   │   └── k2-logs                  # SSH log collector
 │   ├── sbin/                        # Dropbear, nginx and system daemons
 │   ├── lib/
 │   │   ├── [packaged shared libraries]
@@ -238,8 +239,9 @@ Bridge reuses the issued credentials in
 └── web/current -> /var/www/fluidd or /var/www/mainsail
 
 /var/log/                            # Bounded RAM-backed logs
-├── messages                        # System, Camera, and Touchscreen logs
-└── k2-unlocked/creality-bridge/creality-bridge.log
+├── messages                        # System and tagged application logs
+├── nginx-access.log                # HTTP access records
+└── rc.log                          # OpenRC startup output
 
 /tmp/                                # Bounded RAM-backed temporary files
 ```
@@ -267,9 +269,11 @@ Platform owns the top-level runtime and log directories. Klipper and
 Moonraker write to their service-owned directories under
 `/mnt/UDISK/.k2-unlocked/printer_data/logs/`. Both rotate at midnight.
 Klipper keeps five backups and Moonraker keeps two. Moonraker exposes these
-logs for browsing and download. Camera and both Touchscreen processes send
-tagged output to the RAM-backed system log. The trial uses BusyBox syslog
-rotation at 128 KiB with two backups.
+logs for browsing and download. Camera, Creality Bridge, Print Watch,
+Timelapse, K2 System, and both touchscreen processes send tagged output to
+the RAM-backed system log. BusyBox rotates `messages` and
+`nginx-access.log` at 128 KiB with two backups per file. Use the bundled
+collector to [collect printer logs over SSH](collect-printer-logs.md).
 
 Klipper and Moonraker also own their socket directories. Assembly
 adds the Moonraker account to the Klipper group in `/etc/group` so it can
