@@ -5,7 +5,9 @@
 
 **K2 Unlocked is alternative firmware that gets more out of your Creality K2.**
 
-It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md)  and a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md), with Klipper and Moonraker under the hood. Control your printer through Fluidd, Mainsail, or a [feature-rich, responsive touchscreen](../features/01-touchscreen/overview.md). Map multicolor jobs to your loaded spools with full [CFS integration](../features/00-multicolor/overview.md), or use a [Cartographer 3D probe](../features/01-touchscreen/25-touchscreen-cartographer-integration.md), [FlowTech hotend](../features/01-touchscreen/27-touchscreen-flowtech-hotend-integration.md), or [DXC2 extruder](../features/01-touchscreen/26-touchscreen-dxc2-extruder-integration.md) with built-in support.
+It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md)  and a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md), with Klipper and Moonraker under the hood. Control your printer through Fluidd, Mainsail, or a [feature-rich, responsive touchscreen](../features/01-touchscreen/overview.md).
+
+Map multicolor jobs to your loaded spools with full [CFS integration](../features/00-multicolor/overview.md), or use a [Cartographer 3D probe](../features/01-touchscreen/25-touchscreen-cartographer-integration.md), [FlowTech hotend](../features/01-touchscreen/27-touchscreen-flowtech-hotend-integration.md), or [DXC2 extruder](../features/01-touchscreen/26-touchscreen-dxc2-extruder-integration.md) with built-in support.
 
 [Print Watch](../features/08-print-watch/overview.md) uses models tuned for K2 camera views to check frequently for bed debris and failed prints, right on the printer. K2 Unlocked can also flag when filament is loaded but isn’t feeding as expected. [Creality Bridge](../features/10-creality-bridge/overview.md) keeps Creality Print and optional Creality Cloud available, and you can [update individual apps and services](../features/13-package-feed/overview.md) without reinstalling the firmware.
 
