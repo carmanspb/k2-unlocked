@@ -192,10 +192,10 @@ def main():
     printer_compatibility = HOME.with_name("Printer-compatibility.md")
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
-        printer_compatibility.read_text(),
+        printer_compatibility.with_name("Printer-support.md").read_text(),
     )
     if not support_table:
-        raise ValueError("Missing printer support table on the owner compatibility page")
+        raise ValueError("Missing printer support table in Printer-support.md")
     status_classes = {"Tested": "supported", "Limited testing": "limited",
                       "Basic boot checks only": "limited", "In development": "pending"}
     model_rows = []
@@ -264,9 +264,9 @@ def main():
             page = Path(keys[route])
             markup = render_source(source, page, routes, read_dir)
             if source == printer_compatibility:
-                markup = markup.replace(support_table[0],
+                markup = markup.replace("{{printer-support}}",
                                         '<ul id="printer-support" class="k2-status-list k2-owner-models">\n'
-                                        + "\n".join(model_rows) + "\n</ul>\n")
+                                        + "\n".join(model_rows) + "\n</ul>")
             if route in components:
                 heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
                 markup += "\n\n" + heading + links(components[route], page) + "\n"

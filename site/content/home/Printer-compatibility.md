@@ -6,11 +6,7 @@ I already have significant amount of real prints done using K2 Unlocked end-to-e
 
 Here is where support for each K2 model stands today.
 
-| Printer | Status | What has been tested |
-| --- | --- | --- |
-| K2 Plus | Tested | Extensively tested with K2 Unlocked firmware. |
-| K2 Pro | Basic boot checks only | Only basic kernel checks have been done. Printing and printer features still need testing. |
-| K2 | In development | Kernel support is in development. Installation is not supported yet. |
+{{printer-support}}
 
 Own a K2 Pro or a base K2? I’d love your help [testing everyday printer functions on the Pro or bringing up support for the K2](Want-to-help.md#help-test-k2-printers).
 
