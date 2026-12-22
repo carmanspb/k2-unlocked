@@ -38,13 +38,16 @@ Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your s
 [Explore the guides](../guides/overview.md).
 
 ## Supporting K2 Unlocked
-Have a feature request? Want to help with development or testing? Have a timelapse of failed print? </br> [You can help!](Want-to-help.md).
 
-K2 Unlocked is developed and maintained in my spare time.</br> 
-If it is usefull for you consider [![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb) [![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked).
+Have an idea for a [new feature](Want-to-help.md#request-a-feature)? Want to help with development or testing? Even a timelapse of a failed print can help improve K2 Unlocked.
 
-Any help is greatly appreciated.
+[Find out how you can help.](Want-to-help.md)
 
+I develop and maintain K2 Unlocked in my spare time. If you find it useful and would like to support its continued development, consider sponsoring the project.
+
+[![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb) [![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
+
+Every contribution is appreciated.
 
 ## Affiliation
 
