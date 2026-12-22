@@ -20,7 +20,7 @@
 .md-typeset img { max-width: 100%; height: auto; }
 .md-typeset blockquote { color: var(--md-default-fg-color--light); }
 .md-typeset .homepage-banner img { display: block; width: 100%; margin-bottom: 2rem; }
-.md-typeset #why + blockquote {
+.md-typeset :is(#why, #will-it-work-on-my-printer) + blockquote {
   padding: 1rem 1.25rem;
   border: 0;
   border-radius: .55rem;
@@ -92,7 +92,7 @@
 .md-typeset h2 { font-size: 1.25rem; }
 .md-typeset h3 { font-size: 1rem; }
 .md-typeset .homepage-banner img { margin-bottom: 2.5rem; }
-.md-typeset #why + blockquote { background: var(--k2-panel); }
+.md-typeset :is(#why, #will-it-work-on-my-printer) + blockquote { background: var(--k2-panel); }
 
 .md-nav {
   color: var(--md-default-fg-color--light);
