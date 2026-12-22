@@ -34,6 +34,7 @@ All documentation and supporting artifacts must follow the privacy and portabili
 - [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
 - [Firmware assembly layout](development/firmware-assembly-layout.md): installed components, persistent storage, and runtime mounts.
+- [Collect printer logs](development/collect-printer-logs.md) explains how to collect full or targeted diagnostic archives over SSH.
 - [Folder permissions](development/folder-permissions.md): target owners, groups, and modes for image assembly and startup.
 - [Platform Services overview](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md): service selection, startup dependencies, and settings provisioning.
 - [Repository layout and ownership](development/repository-layout.md): subproject ownership, shared boundaries, and approved OTA flow.

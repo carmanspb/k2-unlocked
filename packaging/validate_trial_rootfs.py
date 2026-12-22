@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 
 from prepare_ota import check_payload_content, check_protected_path, require
-from stage_trial_rootfs import APP_SERVICES, DEFAULTS, PRINT_WATCH, STARTUP, recorder_services
+from stage_trial_rootfs import APP_SERVICES, DEFAULTS, LOG_COLLECTOR_TARGET, PRINT_WATCH, STARTUP, recorder_services
 from trial_tree import names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, open_artifact
 
@@ -81,6 +81,9 @@ def validate_services(archive, members):
 
 
 def validate_payloads(archive, members):
+    collector = members.get(LOG_COLLECTOR_TARGET)
+    require(collector is not None and collector.isfile() and collector.mode == 0o755,
+            "Missing executable log collector: " + LOG_COLLECTOR_TARGET)
     recorder = tuple("usr/sbin/" + name for name in recorder_services(members))
     for path in (*recorder, "usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
                  "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",

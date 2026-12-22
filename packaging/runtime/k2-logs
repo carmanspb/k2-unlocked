@@ -1,0 +1,350 @@
+#!/usr/bin/python3
+"""Stream the assembled printer's diagnostic logs as a ZIP archive."""
+
+import argparse
+from contextlib import ExitStack, contextmanager
+from configparser import ConfigParser, Error as ConfigError
+from datetime import datetime, timezone
+import gzip
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import zipfile
+import zlib
+
+
+DATA = "mnt/UDISK/.k2-unlocked"
+PRINTER_LOGS = f"{DATA}/printer_data/logs"
+# Only known log families. In particular, printer_data also holds settings,
+# databases, credentials, media, and user files.
+LOG_SOURCES = (
+    ("system", "var/log", ("messages", "syslog", "daemon.log", "kern.log", "auth.log", "apk.log")),
+    ("system/login", "var/log", ("wtmp",)),
+    ("boot", "var/log", ("rc.log", "boot.log", "dmesg")),
+    ("boot/runtime", "run/log", ("startup.log", "ssh.log", "hardware.log", "return-worker.log")),
+    ("boot/pstore", "sys/fs/pstore", ("dmesg-*", "console-*", "pmsg-*")),
+    ("boot", f"{DATA}/system/platform/private", ("ssh-startup.txt",)),
+    ("update", "mnt/UDISK", ("K2-upgrade.log",)),
+    ("web", "var/log", ("nginx-access.log",)),
+    ("web/nginx", "var/log/nginx", ("access.log", "error.log")),
+    ("legacy/touchscreen", "var/log/k2-unlocked/touchscreen", ("touchscreen.log", "touchscreen-backend.log")),
+    ("legacy/creality-bridge", "var/log/k2-unlocked/creality-bridge", ("creality-bridge.log",)),
+    ("legacy/unlocked", PRINTER_LOGS, ("klippy.log", "moonraker.log", "simplyprint.log")),
+    ("klipper", f"{PRINTER_LOGS}/klipper", ("klippy.log",)),
+    ("moonraker", f"{PRINTER_LOGS}/moonraker", ("moonraker.log",)),
+    ("legacy", "mnt/UDISK/printer_data/logs", ("klippy.log", "moonraker.log", "simplyprint.log")),
+    ("legacy/runtime", "tmp", ("klippy.log", "simplyprint.log")),
+    ("legacy/system", "var/log/k2-unlocked", ("klippy.log", "moonraker.log")),
+    ("legacy/klipper", "var/log/k2-unlocked/klipper", ("klippy.log",)),
+    ("legacy/moonraker", "var/log/k2-unlocked/moonraker", ("moonraker.log",)),
+)
+COMMANDS = {
+    "boot/kernel.log": ("dmesg",),
+    "boot/openrc-status.log": ("rc-status", "-a"),
+    "system/syslog-ring.log": ("logread",),
+}
+CHUNK_SIZE = 256 * 1024
+MAX_UPDATE_SUMMARY = 128 * 1024
+ROTATION = re.compile(r"(?:\.(?:\d+|\d{4}-\d{2}-\d{2}(?:_\d{2}(?:-\d{2}){0,2})?)(?:\.gz)?|\.gz)?")
+PRINT_WATCH_CONFIG = Path(DATA) / "printer_data/config/k2-unlocked-services/print-watch.cfg"
+CAPTURE_MODES = (("failed_print_capture_dir", "print-", "failed-print"),
+                 ("capture_dir", "rise-", "bed-debris"))
+CAPTURE_FILE = re.compile(r"frame-\d{4,}\.jpeg|frames\.jsonl|summary\.json")
+SERVICE_GROUPS = {
+    "camera": ("k2-camera",),
+    "creality-bridge": ("k2-creality-bridge",),
+    "print-watch": ("k2-print-watch",),
+    "system": ("k2-system", "chronyd", "mdev", "acpid", "crond"),
+    "timelapse": ("k2-timelapse",),
+    "touchscreen": ("k2-touchscreen", "k2-touchscreen-backend"),
+    "web": ("k2_nginx",),
+    "ssh": ("dropbear",),
+    "network": ("wpa_supplicant", "wpa_cli", "udhcpc", "dhcpcd", "networking", "ifup", "ifdown"),
+}
+GROUPS = tuple(sorted({"boot", "update", "klipper", "moonraker", *SERVICE_GROUPS}))
+SYSLOG_PREFIX = rb"[A-Z][a-z]{2}\s+\d{1,2}\s+\S+\s+\S+\s+(?:\S+\.\S+\s+)?"
+
+
+@contextmanager
+def open_regular(root, relative):
+    """Open regular logs without following symlinks in any path component."""
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(root, directory_flags)
+    try:
+        for part in relative.parts[:-1]:
+            child = os.open(part, directory_flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        source = os.open(relative.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        with os.fdopen(source, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise OSError("Not a regular log")
+            yield stream
+    finally:
+        os.close(fd)
+
+
+def log_files(root):
+    for section, directory, names in LOG_SOURCES:
+        for name in names:
+            pattern = name if "*" in name else name + "*"
+            for path in sorted((root / directory).glob(pattern)):
+                if "*" in name:
+                    match = re.fullmatch(r"(?:dmesg|console|pmsg)-(?:ramoops|erst|efi)-\d+", path.name)
+                else:
+                    match = ROTATION.fullmatch(path.name[len(name):])
+                if match and not path.is_symlink() and path.is_file():
+                    yield section, path.relative_to(root)
+    for index, path in enumerate(sorted(root.glob("mnt/UDISK/.k2-developer-report.*/startup.txt")), 1):
+        yield f"boot/previous/{index}", path.relative_to(root)
+
+
+def copy_snapshot(source, output, remaining):
+    while remaining:
+        chunk = source.read(min(CHUNK_SIZE, remaining))
+        if not chunk:
+            break
+        output.write(chunk)
+        remaining -= len(chunk)
+
+
+def write_log(archive, root, relative, member):
+    with open_regular(root, relative) as source:
+        # Stop at the size observed on open, even while a service appends.
+        size = os.fstat(source.fileno()).st_size
+        with archive.open(member, "w", force_zip64=True) as output:
+            if relative.name.endswith(".gz"):
+                with gzip.GzipFile(fileobj=source) as expanded:
+                    shutil.copyfileobj(expanded, output, CHUNK_SIZE)
+            elif relative.parts[:2] == ("sys", "fs") and not size:
+                # Kernel pseudo-files may report size zero.
+                shutil.copyfileobj(source, output, CHUNK_SIZE)
+            else:
+                copy_snapshot(source, output, size)
+
+
+def update_summary(source):
+    # Copy the log member without embedding or extracting a nested archive.
+    with zipfile.ZipFile(source) as report, report.open("summary.json") as log:
+        data = log.read(MAX_UPDATE_SUMMARY + 1)
+    if len(data) > MAX_UPDATE_SUMMARY:
+        raise ValueError("Update report too large")
+    summary = json.loads(data)
+    if not isinstance(summary, dict) or summary.get("schema") != 1:
+        raise ValueError("Unknown update report format")
+    return data
+
+
+def write_service_logs(archive, root, paths, ring, tags):
+    # Read the small syslog rotations per service so the ZIP can stream and
+    # there is no need to stage service logs on the printer.
+    for tag in tags:
+        # nginx's syslog payload includes its own hostname in addition to
+        # the header prepended by BusyBox syslogd.
+        prefix = SYSLOG_PREFIX + rb"(?:\S+\s+)?" if tag == "k2_nginx" else SYSLOG_PREFIX
+        pattern = re.compile(rb"^(?:" + prefix + rb")?" + tag.encode() + rb"(?:\[\d+\])?:")
+        with ExitStack() as stack:
+            output = None
+            for line in service_lines(root, paths, ring):
+                if pattern.match(line):
+                    if output is None:
+                        output = stack.enter_context(archive.open(f"services/{tag}.log", "w"))
+                    output.write(line)
+
+
+def service_lines(root, paths, ring):
+    for relative in reversed(paths):
+        try:
+            with open_regular(root, relative) as source:
+                if relative.name.endswith(".gz"):
+                    with gzip.GzipFile(fileobj=source) as expanded:
+                        yield from expanded
+                else:
+                    remaining = os.fstat(source.fileno()).st_size
+                    while remaining and (line := source.readline(remaining)):
+                        remaining -= len(line)
+                        yield line
+        except (OSError, EOFError, zlib.error):
+            # A failed raw log is already reported in summary.txt.
+            continue
+    yield from ring.splitlines(keepends=True)
+
+
+def print_watch_config(root):
+    with open_regular(root, PRINT_WATCH_CONFIG) as config:
+        data = config.read(64 * 1024 + 1)
+    if len(data) > 64 * 1024:
+        raise ValueError("Print Watch configuration is too large")
+    if data.lstrip().startswith(b"{"):
+        return json.loads(data)
+    parser = ConfigParser(interpolation=None, delimiters=("=",))
+    parser.read_string(data.decode())
+    return parser["print_watch"]
+
+
+def latest_capture(root, directory, prefix):
+    recent = None
+    candidates = sorted((root / directory).glob(f"{prefix}[0-9]*"),
+                        key=lambda item: item.lstat().st_mtime_ns, reverse=True)
+    for candidate in candidates:
+        if candidate.is_symlink() or not candidate.is_dir():
+            continue
+        files = [path.relative_to(root) for path in sorted(candidate.iterdir())
+                 if CAPTURE_FILE.fullmatch(path.name) and not path.is_symlink() and path.is_file()]
+        if not files:
+            continue
+        if recent is None:
+            recent = files
+        try:
+            with open_regular(root, candidate.relative_to(root) / "summary.json") as source:
+                summary = json.loads(source.read(MAX_UPDATE_SUMMARY))
+            alerts = summary.get("alerts") if isinstance(summary, dict) else None
+        except (OSError, ValueError):
+            continue
+        if isinstance(alerts, int) and alerts > 0:
+            return files, "latest saved detection"
+    return recent, "latest saved session, with no saved detection found"
+
+
+def write_captures(archive, root, notes):
+    try:
+        config = print_watch_config(root)
+    except (OSError, ValueError, KeyError, ConfigError):
+        notes.append("Print Watch captures: configuration unavailable")
+        return
+    for key, prefix, mode in CAPTURE_MODES:
+        path = config.get(key) if hasattr(config, "get") else None
+        label = f"Print Watch {mode} capture"
+        if not isinstance(path, str) or not path:
+            notes.append(f"{label}: no capture directory configured")
+            continue
+        directory = Path(path)
+        if not directory.is_absolute() or ".." in directory.parts:
+            notes.append(f"{label}: invalid capture directory")
+            continue
+        try:
+            files, description = latest_capture(root, directory.relative_to("/"), prefix)
+        except OSError:
+            files = None
+        if not files:
+            notes.append(f"{label}: no saved session found")
+            continue
+        notes.append(f"{label}: {description}")
+        for relative in files:
+            member = f"print-watch/{mode}/{relative.name}"
+            try:
+                write_log(archive, root, relative, member)
+            except OSError:
+                notes.append(f"{member} unavailable or incomplete")
+
+
+def file_groups(section, name):
+    group, _, detail = section.partition("/")
+    if group == "legacy":
+        if detail in ("touchscreen", "creality-bridge"):
+            return {detail}
+        return {"klipper" if name.startswith("klippy.log") else "moonraker"}
+    if group == "boot" and name.startswith(("ssh-startup.txt", "ssh.log")):
+        return {"boot", "ssh"}
+    return {group}
+
+
+def write_file_logs(archive, root, groups, notes):
+    syslog_paths = []
+    for section, relative in log_files(root):
+        is_syslog = section == "system" and relative.name.split(".", 1)[0] in ("messages", "syslog", "daemon")
+        if is_syslog:
+            syslog_paths.append(relative)
+        if not groups.intersection(file_groups(section, relative.name)):
+            continue
+        name = relative.name.removesuffix(".gz")
+        if relative.name.endswith(".gz"):
+            name += ".decompressed"
+        member = f"{section}/{name}"
+        try:
+            write_log(archive, root, relative, member)
+        except (OSError, EOFError, zlib.error):
+            notes.append(f"{member} unavailable or incomplete")
+    return syslog_paths
+
+
+def write_update_reports(archive, root, notes):
+    pattern = f"{DATA}/update/reports/*/update-report.zip"
+    for index, path in enumerate(sorted(root.glob(pattern)), 1):
+        member = f"update/report-{index}.json"
+        try:
+            with open_regular(root, path.relative_to(root)) as report:
+                archive.writestr(member, update_summary(report))
+        except (OSError, EOFError, KeyError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error):
+            notes.append(f"{member} unavailable")
+
+
+def write_command_logs(archive, groups, tags, notes):
+    ring = b""
+    for member, command in COMMANDS.items():
+        group = member.split("/", 1)[0]
+        selected = group in groups
+        is_ring = command[0] == "logread"
+        if not selected and not (is_ring and tags):
+            continue
+        try:
+            data = subprocess.run(command, capture_output=True, check=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            if selected:
+                notes.append(f"{member} unavailable")
+        else:
+            if selected:
+                archive.writestr(member, data)
+            if is_ring:
+                ring = data
+    return ring
+
+
+def collect(archive, root, groups=None):
+    groups = frozenset(GROUPS if groups is None else groups)
+    notes = []
+    tags = tuple(tag for group, service_tags in SERVICE_GROUPS.items() if group in groups for tag in service_tags)
+    syslog_paths = write_file_logs(archive, root, groups, notes)
+    if "update" in groups:
+        write_update_reports(archive, root, notes)
+    ring = write_command_logs(archive, groups, tags, notes)
+    write_service_logs(archive, root, syslog_paths, ring, tags)
+    if "print-watch" in groups:
+        write_captures(archive, root, notes)
+    return notes
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Stream selected printer logs as a ZIP. Omit GROUP to collect every group.",
+        epilog=f"Groups: {', '.join(GROUPS)}. Example: ssh <printer-host> k2-logs camera boot > logs.zip",
+    )
+    parser.add_argument("groups", metavar="GROUP", nargs="*")
+    args = parser.parse_args()
+    unknown = sorted(set(args.groups).difference(GROUPS))
+    if unknown:
+        parser.error(f"unknown groups: {', '.join(unknown)}. See --help for available groups.")
+    if sys.stdout.isatty():
+        parser.error("redirect the ZIP output to a file on your PC")
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    os.environ["LC_ALL"] = "C"
+    with zipfile.ZipFile(sys.stdout.buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+        unavailable = collect(archive, Path("/"), args.groups or None)
+        collected = datetime.now(timezone.utc).isoformat()
+        archive.writestr("summary.txt", "\n".join([
+            f"Collected at {collected}",
+            f"Groups: {', '.join(dict.fromkeys(args.groups)) if args.groups else 'all'}",
+            "Available printer logs." if archive.namelist() else "No matching logs found.",
+            *unavailable,
+            "",
+        ]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

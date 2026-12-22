@@ -226,6 +226,14 @@ class AssembledTrial(unittest.TestCase):
         sources = sorted(path for path in licenses.rglob("*") if path.is_file())
         self.assertTrue(sources)
         with tarfile.open(rootfs) as staged:
+            collector = staged.getmember("usr/bin/k2-logs")
+            self.assertEqual(collector.mode, 0o755)
+            self.assertEqual(staged.extractfile(collector).read(),
+                             (SCRIPTS / "runtime/k2-logs").read_bytes())
+            members = validate_trial_rootfs.names(staged)
+            del members["usr/bin/k2-logs"]
+            with self.assertRaisesRegex(ValueError, "Missing executable log collector"):
+                validate_trial_rootfs.validate_payloads(staged, members)
             self.assertNotIn("etc/runlevels/boot/k2-trial-report", staged.getnames())
             self.assertNotIn("etc/init.d/k2-trial-report", staged.getnames())
             self.assertNotIn("etc/init.d/k2-trial-storage", staged.getnames())
