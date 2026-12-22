@@ -39,11 +39,9 @@ Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your s
 
 ## Supporting K2 Unlocked
 
-Have an idea for a [new feature](Want-to-help.md#request-a-feature)? Want to help with development or testing? Even a timelapse of a failed print can help improve K2 Unlocked.
+Have an idea for a new feature? Want to help with development or testing? Even a timelapse of a failed print can help improve K2 Unlocked. [Find out how you can help.](Want-to-help.md)
 
-[Find out how you can help.](Want-to-help.md)
-
-I develop and maintain K2 Unlocked in my spare time. If you find it useful and would like to support its continued development, consider sponsoring the project.
+I develop and maintain K2 Unlocked in my spare time.</br> If you find it useful and would like to support its continued development, consider sponsoring the project.
 
 [![Sponsor K2 Unlocked on GitHub](../images/support/github-sponsors.svg)](https://github.com/sponsors/carmanspb) [![Support K2 Unlocked on Ko-fi](../images/support/ko-fi.svg)](https://ko-fi.com/k2unlocked)
 
