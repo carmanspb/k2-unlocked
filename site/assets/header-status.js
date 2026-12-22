@@ -139,38 +139,27 @@
   const compatibility = disclosure("");
   compatibility.summary.append(element("span", "k2-compatibility-label", "Compatibility"));
   controls.prepend(compatibility.details);
-  const supportPage = new URL("platform-compatibility.html", root);
   const ownerSupportPage = new URL("printer-compatibility.html", root);
-  const states = new Map([
-    ["Tested", "supported"], ["Limited testing", "limited"],
-    ["Basic boot checks only", "limited"], ["In development", "pending"],
-  ]);
   compatibility.panel.append(element("strong", "", "Printer compatibility"));
   const modelList = element("ul", "k2-status-list");
   const compatibilityLink = link("Will it work on my printer?", ownerSupportPage, "k2-compatibility-link");
   compatibility.panel.append(modelList, compatibilityLink);
 
-  function addModel([model, label, description]) {
-    const state = states.get(label) ?? "unknown";
-    const badge = element("span", `k2-status-tag k2-status-${state}`, model);
-    badge.setAttribute("aria-label", `${model}: ${label}`);
-    compatibility.summary.append(badge);
-    const row = element("li", "k2-model-row");
-    row.append(element("strong", "", model),
-      element("span", `k2-status-tag k2-status-${state}`, label),
-      element("p", "", description));
+  function addModel(row) {
+    const badge = row.querySelector(".k2-status-tag");
+    const model = row.querySelector("strong").textContent;
+    const modelBadge = badge.cloneNode();
+    modelBadge.textContent = model;
+    modelBadge.setAttribute("aria-label", `${model}: ${badge.textContent}`);
+    compatibility.summary.append(modelBadge);
     modelList.append(row);
   }
   async function loadCompatibility() {
     try {
-      const response = await fetch(supportPage);
+      const response = await fetch(ownerSupportPage);
       if (!response.ok) return;
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
-      const table = page.querySelector("#printer-support + table");
-      if (!table) return;
-      for (const row of table.tBodies[0].rows) {
-        if (row.cells.length === 3) addModel([...row.cells].map(cell => cell.textContent.trim()));
-      }
+      for (const row of page.querySelectorAll("#printer-support > .k2-model-row")) addModel(row);
     } catch {
       // Keep the link to the compatibility guide available offline.
     }

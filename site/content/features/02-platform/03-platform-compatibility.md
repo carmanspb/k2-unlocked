@@ -2,14 +2,6 @@
 
 The compatibility check helps identify [kernel startup and basic hardware problems](02-platform-kernel.md) on your K2 Plus or K2 Pro before [installing K2 Unlocked](../../guides/install.md). It tests the selected kernel on the printer itself and produces a readable result with supporting logs.
 
-## Printer support {#printer-support}
-
-| Printer | Status | What has been tested |
-| --- | --- | --- |
-| K2 Plus | Tested | Extensively tested with K2 Unlocked firmware. |
-| K2 Pro | Basic boot checks only | Only basic kernel checks have been done. Printing and printer features still need testing. |
-| K2 | In development | Kernel support is in development. Installation is not supported yet. |
-
 ## Checks before making changes
 
 The tool checks the printer model, stock boot setup, downloaded files, and available firmware slots before staging a test. Unsupported setups are refused before writing the test payloads.
@@ -56,7 +48,7 @@ K2 Pro boot checks don't tell us how the printer behaves in everyday use. Its co
 
 Use the [printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to volunteer or report a passed, failed, or inconclusive kernel check. Include your model and any build or board versions you already know. You don't need a test run or logs to volunteer. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
-Run only a check offered for your exact setup. See [printer support](#printer-support) for the current status.
+Run only a check offered for your exact setup. See [printer support](../../home/Printer-compatibility.md#printer-support) for the current status.
 
 ## Cleanup after recovery
 

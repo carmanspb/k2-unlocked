@@ -190,13 +190,16 @@ def main():
     guide_files = {source: GUIDE_ROUTES.get(slug, slug)
                    for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p not in {guide_overview, installation})}
     printer_compatibility = HOME.with_name("Printer-compatibility.md")
-    platform_checks = next(source for source, route in feature_files.items()
-                           if route == "platform-compatibility")
-    support_section = platform_checks.read_text().split("## Printer support {#printer-support}", 1)[1].split("## ", 1)[0]
+    support_table = re.search(
+        r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
+        printer_compatibility.read_text(),
+    )
+    if not support_table:
+        raise ValueError("Missing printer support table on the owner compatibility page")
     status_classes = {"Tested": "supported", "Limited testing": "limited",
                       "Basic boot checks only": "limited", "In development": "pending"}
     model_rows = []
-    for row in support_section.splitlines():
+    for row in support_table[0].splitlines():
         cells = [cell.strip() for cell in row.strip("|").split("|")]
         if len(cells) == 3 and cells[0] not in {"Printer", "---"}:
             model, label, description = map(escape, cells)
@@ -261,9 +264,9 @@ def main():
             page = Path(keys[route])
             markup = render_source(source, page, routes, read_dir)
             if source == printer_compatibility:
-                markup = markup.replace("{{printer-support}}",
-                                        '<ul class="k2-status-list k2-owner-models">\n'
-                                        + "\n".join(model_rows) + "\n</ul>")
+                markup = markup.replace(support_table[0],
+                                        '<ul id="printer-support" class="k2-status-list k2-owner-models">\n'
+                                        + "\n".join(model_rows) + "\n</ul>\n")
             if route in components:
                 heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
                 markup += "\n\n" + heading + links(components[route], page) + "\n"
