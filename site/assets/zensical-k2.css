@@ -584,8 +584,9 @@
   border-inline-start: .15rem solid var(--k2-callout-accent);
   border-radius: var(--k2-panel-radius);
   background: var(--k2-panel, var(--md-code-bg-color));
-  color: var(--md-default-fg-color--light);
+  color: color-mix(in srgb, var(--md-default-fg-color) 25%, var(--md-default-fg-color--light));
   box-shadow: none;
+  font-size: .9em;
 }
 
 .md-content .md-typeset :is(.admonition, details):is(.tip, .hint, .success, .check, .done) {
