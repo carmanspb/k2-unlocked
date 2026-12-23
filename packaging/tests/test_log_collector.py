@@ -85,27 +85,14 @@ class LogCollectorTests(unittest.TestCase):
             self.assertEqual(archive.read("boot/kernel.log"), b"Live kernel log\n")
             self.assertEqual(archive.read("update/report-1.json"), update)
 
-    def test_collects_the_latest_saved_failure_images_and_trace(self):
+    def test_excludes_retired_jpeg_trial_captures(self):
         self.write(str(COLLECTOR["PRINT_WATCH_CONFIG"]),
-                   b"[print_watch]\nfailed_print_capture_dir=/mnt/UDISK/captures\ncapture_dir=\n")
-        capture = "mnt/UDISK/captures"
-        for session, alerts, timestamp in (("print-1", 1, 10), ("print-2", 2, 20), ("print-3", 0, 30)):
-            summary = self.write(f"{capture}/{session}/summary.json", f'{{"alerts":{alerts}}}'.encode())
-            self.write(f"{capture}/{session}/frame-0001.jpeg", session.encode())
-            self.write(f"{capture}/{session}/frames.jsonl", b'{"frame":1}\n')
-            self.write(f"{capture}/{session}/unrelated.jpeg", b"not a Print Watch frame")
-            os.utime(summary.parent, (timestamp, timestamp))
-        output = io.BytesIO()
-        with zipfile.ZipFile(output, "w") as archive:
-            notes = []
-            COLLECTOR["write_captures"](archive, self.root, notes)
-        self.assertIn("Print Watch failed-print capture: latest saved detection", notes)
-        with zipfile.ZipFile(output) as archive:
-            self.assertEqual(sorted(archive.namelist()), [
-                "print-watch/failed-print/frame-0001.jpeg", "print-watch/failed-print/frames.jsonl",
-                "print-watch/failed-print/summary.json",
-            ])
-            self.assertEqual(archive.read("print-watch/failed-print/frame-0001.jpeg"), b"print-2")
+                   b"[print_watch]\nfailed_print_capture_dir=/mnt/UDISK/prints\ncapture_dir=/mnt/UDISK/rises\n")
+        for directory, session in (("prints", "print-123"), ("rises", "rise-123")):
+            self.write(f"mnt/UDISK/{directory}/{session}/frame-0001.jpeg", b"retired JPEG input")
+            self.write(f"mnt/UDISK/{directory}/{session}/summary.json", b'{"alerts":1}')
+        archive, notes = self.capture_archive(["print-watch"])
+        self.assertEqual(archive.namelist(), [])
 
     def capture_archive(self, groups=None):
         output = Pipe()
@@ -125,6 +112,7 @@ class LogCollectorTests(unittest.TestCase):
         self.write(f"{session}/frame-0001.nv12", raw)
         self.write(f"{session}/frames.jsonl", b'{"score":0.8,"image_file":"frame-0001.nv12"}\n')
         self.write(f"{session}/summary.json", b'{"status":{"alerts":0}}')
+        self.write(f"{session}/frame-0002.jpeg", b"excluded JPEG input")
         for saved in (None, b"[print_watch]\n", b"[print_watch]\nfailed_print_threshold_capture_dir=\n"):
             with self.subTest(config=saved):
                 if saved is not None:
@@ -133,6 +121,7 @@ class LogCollectorTests(unittest.TestCase):
                 self.assertEqual(archive.read("print-watch/failed-print-threshold/frame-0001.nv12"), raw)
                 self.assertIn("print-watch/failed-print-threshold/frames.jsonl", archive.namelist())
                 self.assertIn("print-watch/failed-print-threshold/summary.json", archive.namelist())
+                self.assertFalse(any(name.endswith(".jpeg") for name in archive.namelist()))
                 self.assertIn("Print Watch failed-print-threshold capture: latest saved capture", notes)
 
     def test_latest_threshold_crossing_wins_over_an_older_confirmed_detection(self):
@@ -144,10 +133,10 @@ class LogCollectorTests(unittest.TestCase):
         for directory, name, alerts, stamp in ((custom, "ALPHA", 1, 10), (default, "BRAVO", 0, 20)):
             session = f"{directory}/failed-print-threshold-{name}"
             summary = self.write(f"{session}/summary.json", ('{"status":{"alerts":' + str(alerts) + '}}').encode())
-            self.write(f"{session}/frame-0001.jpeg", name.encode())
+            self.write(f"{session}/frame-0001.nv12", name.encode())
             os.utime(summary.parent, (stamp, stamp))
         archive, notes = self.capture_archive(["print-watch"])
-        self.assertEqual(archive.read("print-watch/failed-print-threshold/frame-0001.jpeg"), b"BRAVO")
+        self.assertEqual(archive.read("print-watch/failed-print-threshold/frame-0001.nv12"), b"BRAVO")
         self.assertEqual(len(archive.namelist()), len(set(archive.namelist())))
 
     def test_collects_exact_bed_alert_frames_and_summary(self):

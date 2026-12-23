@@ -40,7 +40,7 @@ run it again to replace the partial ZIP.
 | `klipper` | Klipper's current log and retained rotations, including configuration text written by Klipper. |
 | `moonraker` | Moonraker's current log and retained rotations, including configuration text written by Moonraker. |
 | `network` | Tagged network, DHCP, and Wi-Fi messages. |
-| `print-watch` | Print Watch service messages and saved JPEG/NV12 inputs, frame traces and summaries. Includes trial captures, exact bed-debris alerts and failed-print threshold crossings. |
+| `print-watch` | Print Watch service messages and saved NV12 inputs, frame traces and summaries for exact bed-debris alerts and failed-print threshold crossings. |
 | `ssh` | Dropbear messages and SSH startup logs when present. |
 | `system` | Shared syslog and rotations, login records, and tagged logs from K2 System and supported OS services. |
 | `timelapse` | Timelapse service messages. Finished recordings live in the printer's media directory. |
@@ -54,16 +54,13 @@ Klipper and Moonraker logs and saved boot and update reports survive on
 persistent storage. Print Watch images are available only for sessions that
 saved captures.
 
-Print Watch trial captures use the latest saved detection per mode, or the
-latest session when no detection was saved. Exact bed-debris alert capture and
-failed-print threshold capture use their latest session with saved inputs.
-A newer threshold capture is included even if its crossing did not lead to a
-confirmed detection. These modes appear in separate ZIP directories under
-`print-watch/`: `failed-print`, `bed-debris`, `bed-debris-alert` and
-`failed-print-threshold`.
+Print Watch alert captures use the latest session with saved NV12 inputs per
+mode. A newer failed-print threshold capture is included even if its crossing
+did not lead to a confirmed detection. The ZIP uses separate directories:
+`print-watch/bed-debris-alert` and `print-watch/failed-print-threshold`.
+JPEG trial captures and their retired settings are no longer collected.
 
-The collector reads the capture directories from the live Print Watch CFG or
-legacy JSON configuration. It also checks the default printer filesystem path
+The collector reads the capture directories from the live Print Watch configuration. It also checks the default printer filesystem path
 `/mnt/UDISK/.k2-unlocked/scratch/print-watch/failed-print-threshold`,
 including when the saved configuration omits the new setting or capture has
 since been disabled. If a custom threshold directory and the default both have
