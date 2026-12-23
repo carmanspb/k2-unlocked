@@ -1,64 +1,44 @@
 # Switch between K2 Unlocked and Creality
 
-K2 Unlocked uses Creality’s existing method to choose which firmware starts.
-Both systems stay installed: select K2 Unlocked or Creality, then restart the
-printer. You do not need to reinstall either one.
-
-Switching does not undo shared settings changes.
-
-Make sure the printer is idle and all heaters are off. Connect over SSH as
-`root` using the login for the firmware that is running.
+Creality K2 printers have two firmware slots. As long as both firmware installations are intact, you can choose which one starts without reinstalling. Switching firmware does not restore a previous copy of shared settings.
 
 ## Switch from the touchscreen
 
-While running K2 Unlocked, open **Settings → System → Boot firmware**. Tap **Creality** and wait for the setting to show **Creality**. It saves your choice without restarting. Then open **Restart → Reboot system**. Check that the confirmation names the firmware you selected before approving the reboot.
+While K2 Unlocked is running, open **Settings → System → Boot firmware**. Select **Creality** or **K2 Unlocked**. The highlighted choice is the firmware that will start next time. You do not have to reboot immediately.
 
-![System settings showing both Boot firmware choices and the Restart menu](../images/touchscreen/system.png)
+![System settings with Creality selected as the default boot firmware](../images/touchscreen/boot-creality-selected.png)
 
-![Reboot system confirmation showing the selected default boot firmware](../images/touchscreen/reboot-confirmation.png)
+When the printer is idle and you’re ready to switch, open **Restart → Reboot system**. The confirmation shows the selected default. Check it before tapping **Reboot system**.
 
-*Touchscreen demo captures. In the example the default is K2 Unlocked; check your own confirmation before rebooting.*
+![Reboot confirmation stating that the default boot firmware is Creality](../images/touchscreen/boot-creality-confirmation.png)
 
-The touchscreen selector needs an idle printer and both firmware installations to be identifiable. If it stays unavailable, use SSH. Once you’re back in Creality, use the SSH method to switch to K2 Unlocked.
+If the selector is waiting for the printer to become idle or for a software update, wait for it to finish. If it cannot identify both installations, use SSH to inspect the slots instead.
 
-## Choose the default firmware
+![Unavailable selector showing the error Expected one K2 Unlocked slot and one Creality slot](../images/touchscreen/boot-slot-unrecognized.png)
 
-Open the selector from either installed system:
+*Touchscreen simulator captures; no physical printer was switched.*
+
+## Choose the default firmware over SSH {#choose-the-default-firmware}
+
+This also works from stock Creality. With the printer idle and heaters off, [connect over SSH](11-ssh.md) as root using the credentials for the firmware that’s running.
 
 ```sh
 python3 /mnt/UDISK/.k2-unlocked/tools/k2-switch.py
 ```
 
-Choose **Creality stock** to return to Creality, or **K2 Unlocked** to use
-K2 Unlocked. The menu marks the running firmware and the default. Press Enter
-without choosing an entry to cancel.
+The selector lists slots **A** and **B**, their detected firmware, which one is **Running**, and which is the **Default**. Enter the letter for the firmware you want to make the default, or press Enter to cancel.
 
-After the selector confirms the new default, it offers two choices:
+After it confirms the change, choose **1. Reboot now** or **2. Reboot later**. The new default stays saved either way.
 
-1. **Reboot now** — restart into the selected firmware.
-2. **Reboot later** — keep the printer running and use that firmware on the next restart.
+If you’re already in stock Creality and the other slot is identified as K2 Unlocked, the menu can also offer **1  Boot K2 Unlocked once**. That is a trial boot, not a change to the default. Read the prompt to distinguish it from the reboot menu.
 
-Enter `1` or `2`. Ctrl+C exits without rebooting; the new default stays saved.
+## If a slot shows Unknown {#if-the-expected-firmware-is-missing}
 
-Reconnect after startup. The selected firmware stays the default across later
-restarts until you change it again. Its SSH login or network address may differ
-from the other firmware.
+**Unknown** means the selector could not recognize the firmware. It does not mean the slot is empty, and it does not confirm that the slot can boot.
 
-## If the expected firmware is missing
+- **Running K2 Unlocked:** If you know for certain that the other slot contains Creality and it has booted successfully before, you can select its A/B letter in the SSH selector. I would not switch if you are unsure. The touchscreen cannot select an unidentified installation by name.
+- **Running Creality:** If the other slot is unknown, don't make it the default. Start with a fresh full installation of the latest compatible K2 Unlocked release. Run the required [kernel compatibility check](../get-k2-unlocked/01-kernel-compatibility.md), then [install and boot K2 Unlocked once](../get-k2-unlocked/02-install.md). Only [make it the default](../get-k2-unlocked/03-make-default.md) after it works. This replaces the inactive slot.
 
-Do not choose an entry shown as **Unknown**. Keep the printer running in the
-working system and check that the expected firmware is still installed.
-Switching cannot restore a firmware system that has been overwritten.
+Switching cannot bring back overwritten firmware. If stock Creality won’t boot, follow the [USB recovery instructions for your model](../get-k2-unlocked/01-kernel-compatibility.md#if-the-original-firmware-still-will-not-start).
 
-If Creality needs to be reinstalled, use the official firmware and flashing
-instructions for your exact printer. For K2 Plus, see
-[Creality's firmware flashing guide](https://wiki.creality.com/en/k2-flagship-series/k2-plus/firmware-flashing).
-Recovery is not guaranteed in every failure case.
-
-For a failed one-time K2 Unlocked installation, first use the return instructions
-in [Install K2 Unlocked](../get-k2-unlocked/02-install.md#what-if-k2-unlocked-does-not-start).
-
-
-After accepting K2 Unlocked as the default and rebooting normally, you can
-[remove the installation downloads](../get-k2-unlocked/02-install.md#remove-installation-files).
-Switching firmware does not remove those files automatically.
+If you’re still on a one-time K2 Unlocked trial and it didn’t start, see [installation recovery](../get-k2-unlocked/02-install.md#what-if-k2-unlocked-does-not-start).

@@ -6,8 +6,9 @@
 
 ## Option 1. On the touchscreen
 
-While K2 Unlocked is running, open **Settings → System → Boot firmware** and select **K2 Unlocked**. Wait for the setting to show **K2 Unlocked**. 
-You are all set, no reboot is needed.
+Follow [Switch from the touchscreen](../guides/16-switch-firmware.md#switch-from-the-touchscreen) and choose **K2 Unlocked** as the default.
+
+You are all set once the setting shows K2 Unlocked. No immediate reboot is needed.
 
 ## Option 2. Over SSH
 
@@ -19,9 +20,8 @@ python3 /mnt/UDISK/.k2-unlocked/tools/k2-switch.py
 
 Choose the entry labeled **K2 Unlocked** (it may also show the version). The selector marks which firmware is running and which is the default.
 
->[!WARNING]
-> If you see a slot labeled **Unknown**. It means , that script was not able to identify the fw installed in that slot. 
-> I do not recommend selecting it.
+> [!WARNING]
+> If a slot is labeled **Unknown**, the script couldn’t identify the firmware in it. See [If a slot shows Unknown](../guides/16-switch-firmware.md#if-the-expected-firmware-is-missing) before changing the default.
 
 After it confirms the new default, choose **1. Reboot now** or **2. Reboot later**. If you choose later, restart when ready.
 
