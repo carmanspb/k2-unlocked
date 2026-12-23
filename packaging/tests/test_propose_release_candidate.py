@@ -2,9 +2,11 @@
 
 import copy
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -49,6 +51,36 @@ class ProposalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'shared major URL'):
             proposal.proposed_registry(next_candidate, same_platform)
 
+
+    def test_candidate_only_pages_validation_does_not_stage_archived_drafts(self):
+        self.candidate['feed']['repository_scope'] = 'platform'
+        self.registry['signing_key_sha256'] = proposal.apk_feed.digest(proposal.apk_feed.PUBLIC_KEY)
+        publication = proposal.proposed_registry(self.candidate, self.registry)
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/pages.yml').read_text()
+        start = 'python3 -B - "$RUNNER_TEMP/base-apk-feeds.json" "$registry" <<' + "'PYCODE'" + '\n'
+        snippet = textwrap.dedent(workflow.split(start, 1)[1].split('\n          PYCODE', 1)[0])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'config').mkdir()
+            (root / 'config/release-candidate.json').write_text(json.dumps(self.candidate))
+            current = root / 'config/apk-feeds.json'
+            current.write_text(json.dumps(publication))
+            base = root / 'base.json'
+            base.write_text(json.dumps(self.registry))
+            filtered = root / 'candidate.json'
+            original_cwd = Path.cwd()
+            try:
+                os.chdir(root)
+                with patch.object(proposal.apk_feed, 'REGISTRY', current), \
+                        patch.object(sys, 'argv', ['workflow', str(base), str(filtered)]):
+                    exec(compile(snippet, 'pages.yml', 'exec'), {})
+            finally:
+                os.chdir(original_cwd)
+            result = proposal.apk_feed.load_registry(filtered)
+            entries = proposal.apk_feed.publication_entries(result, 'beta')
+            self.assertEqual(set(entries), {'v1.1.0-beta.1'})
+            self.assertEqual(result['prerelease_archives'], {})
+            self.assertIn('v1', json.loads(current.read_text())['prerelease_archives']['beta'])
 
     def test_proposes_new_snapshot_without_mutating_registry(self):
         original = copy.deepcopy(self.registry)
