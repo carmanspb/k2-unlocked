@@ -38,7 +38,7 @@ Use **Software updates → Review changes** to install a compatible offer. The r
 
 ## Full firmware upgrades
 
-If **Firmware update available** appears, read the offer and the release notes before selecting **Update firmware**. Clear filament from the printhead when prompted and keep the printer idle. The updater backs up printer and service settings before replacing the K2 slot. A healthy trial boot restores the original default firmware selection. The new image starts with fresh settings and replaces extra software installed in the old slot. See [Keep settings and files](10-storage.md) and the [installation guide](install.md).
+If **Firmware update available** appears, read the offer and the release notes before selecting **Update firmware**. Clear filament from the printhead when prompted and keep the printer idle. The updater backs up printer and service settings before replacing the K2 slot. A healthy trial boot restores the original default firmware selection. The new image starts with fresh settings and replaces extra software installed in the old slot. See [Keep settings and files](10-storage.md) and the [installation guide](../get-k2-unlocked/02-install.md).
 
 These controls are documented on current development sources. Use the instructions for your installed release if a control is missing.
 

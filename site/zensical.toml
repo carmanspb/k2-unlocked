@@ -5,7 +5,7 @@ docs_dir = "read"
 site_dir = "built"
 use_directory_urls = false
 extra_css = ["assets/zensical-k2.css"]
-extra_javascript = ["assets/nav-icons.js", "assets/header-status.js"]
+extra_javascript = ["assets/nav-icons.js", "assets/header-status.js", "assets/page-outline.js"]
 
 [project.theme]
 variant = "classic"

@@ -44,9 +44,9 @@ instructions for your exact printer. For K2 Plus, see
 Recovery is not guaranteed in every failure case.
 
 For a failed one-time K2 Unlocked installation, first use the return instructions
-in [Install K2 Unlocked](install.md#what-if-k2-unlocked-does-not-start).
+in [Install K2 Unlocked](../get-k2-unlocked/02-install.md#what-if-k2-unlocked-does-not-start).
 
 
 After accepting K2 Unlocked as the default and rebooting normally, you can
-[remove the installation downloads](install.md#remove-installation-files).
+[remove the installation downloads](../get-k2-unlocked/02-install.md#remove-installation-files).
 Switching firmware does not remove those files automatically.

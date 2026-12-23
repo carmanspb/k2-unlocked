@@ -22,7 +22,11 @@ The website build reads these copies. Repository documentation is edited separat
 
 Edit the homepage in `site/content/home/Home.md`. The Markdown image link controls
 the banner. Owner guides and FAQ sources are in `site/content/guides/` and
-`site/content/faq/`. Installation and firmware switching also live in `site/content/guides/`. The unnumbered `install.md` is linked as **Get K2 Unlocked** in the main sidebar.
+`site/content/faq/`. Firmware switching lives in `site/content/guides/`.
+**Get K2 Unlocked** uses `site/content/get-k2-unlocked/`. The filename prefix
+sets the order, and the Markdown H1 supplies the full menu label.
+The compatibility check is adapted from
+the [GPL-3.0 Platform guide](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md).
 The measured comparison is in `site/content/performance/`.
 
 Component folders in `site/content/features/` use numbers for sidebar order, such

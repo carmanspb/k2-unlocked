@@ -1,6 +1,6 @@
 # Kernel compatibility-check features
 
-The compatibility check helps identify [kernel startup and basic hardware problems](02-platform-kernel.md) on your K2 Plus or K2 Pro before [installing K2 Unlocked](../../guides/install.md). It tests the selected kernel on the printer itself and produces a readable result with supporting logs.
+The compatibility check helps identify [kernel startup and basic hardware problems](02-platform-kernel.md) on your K2 Plus or K2 Pro before [installing K2 Unlocked](../../get-k2-unlocked/02-install.md). It tests the selected kernel on the printer itself and produces a readable result with supporting logs.
 
 ## Checks before making changes
 
@@ -56,4 +56,4 @@ Once restoration is verified and the report is saved, the tool removes downloade
 
 ## Risk remains
 
-These protections reduce risk, but recovery is not guaranteed. The check writes to printer storage and runs a kernel on real hardware; failures can cause data loss, prevent startup, or damage hardware. The [compatibility-check guide](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md) contains the risk notice, instructions, and recovery steps.
+These protections reduce risk, but recovery is not guaranteed. The check writes to printer storage and runs a kernel on real hardware; failures can cause data loss, prevent startup, or damage hardware. The [compatibility-check guide](../../get-k2-unlocked/01-kernel-compatibility.md) contains the risk notice, instructions, and recovery steps.

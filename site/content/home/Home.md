@@ -1,8 +1,4 @@
 # ![K2 Unlocked. Fully open, tuned for efficiency, community driven.](../../../assets/banner.png)
-
-
-
-
 **K2 Unlocked is alternative firmware that gets more out of your Creality K2.**
 
 It runs on a [K2-tuned Linux 6.18.66 kernel](../features/02-platform/02-platform-kernel.md)  and a lean [Alpine Linux 3.25.0 base](../features/02-platform/01-platform-overview.md), with Klipper and Moonraker under the hood. Control your printer through Fluidd, Mainsail, or a [feature-rich, responsive touchscreen](../features/01-touchscreen/overview.md).
@@ -31,7 +27,7 @@ You can [update individual apps and services](../features/13-package-feed/overvi
 
 ## Getting Started
 
-Start with [printer compatibility](Printer-compatibility.md), then follow the [installation guide](../guides/install.md).
+Start with [printer compatibility](Printer-compatibility.md), then follow the [installation guide](../get-k2-unlocked/02-install.md).
 
 Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/15-slicer-setup.md), [start a print](../guides/03-printing.md), or [check for updates](../guides/08-updates.md). 
 

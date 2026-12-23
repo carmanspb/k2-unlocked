@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "site"
 CONTENT = SOURCE / "content"
 GUIDES = CONTENT / "guides"
+GET_K2_UNLOCKED = CONTENT / "get-k2-unlocked"
 FEATURES = CONTENT / "features"
 GUIDE_ROUTES = {
     "first-print": "walkthrough-first-print",
@@ -160,7 +161,7 @@ def redirect(output, old, destination, fragments=None):
 
 def customize_pages(output, licenses):
     """Add the footer link and version the assets that control the header."""
-    assets = ("assets/zensical-k2.css", "assets/header-status.js")
+    assets = ("assets/zensical-k2.css", "assets/header-status.js", "assets/page-outline.js")
     revisions = {asset: sha256((output / asset).read_bytes()).hexdigest()[:12] for asset in assets}
     footer_row = re.compile(r'<div class="md-footer-meta__inner md-grid">')
     for page in output.rglob("*.html"):
@@ -186,9 +187,9 @@ def main():
 
     feature_files, components = feature_sources()
     guide_overview = GUIDES / "overview.md"
-    installation = GUIDES / "install.md"
+    installation_pages = numbered_entries(GET_K2_UNLOCKED.glob("*.md"))
     guide_files = {source: GUIDE_ROUTES.get(slug, slug)
-                   for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p not in {guide_overview, installation})}
+                   for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
     printer_compatibility = HOME.with_name("Printer-compatibility.md")
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
@@ -217,7 +218,7 @@ def main():
                HOME.with_name("Licenses-and-credits.md"): "licenses-and-credits",
                CONTENT / "faq/README.md": "faq",
                CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
-               installation: "install",
+               **{source: route for route, source in installation_pages},
                CONTENT / "performance/performance-comparison.md": "performance"}
     route_sources = {}
     for source, route in sources.items():
@@ -241,7 +242,7 @@ def main():
     navigation = [
         {"Home": "index.md"},
         {"Will it work on my printer?": keys["printer-compatibility"]},
-        {"Get K2 Unlocked": keys["install"]},
+        {"Get K2 Unlocked": [keys[route] for route, _ in installation_pages]},
         {"How to update": keys["updates"]},
         {"Features": ["features/index.md", *[
             {titles[component]: [keys[component], *[keys[route] for route in children]]}

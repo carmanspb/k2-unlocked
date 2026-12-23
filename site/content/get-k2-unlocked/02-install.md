@@ -1,15 +1,14 @@
 # Install K2 Unlocked
 
-**TL;DR**
+!!! abstract "TL;DR"
+    Check compatibility, download the latest stable firmware, and start with a
+    one-time installation. If K2 Unlocked works as expected and you want to keep
+    using it, make it the default.
 
-Check compatibility, download the latest stable firmware, and start with a
-one-time installation. If K2 Unlocked works as expected and you want to keep
-using it, make it the default.
+    K2 Unlocked supports **K2 Plus and K2 Pro**. Check any stock-firmware
+    requirements in the release notes before installing.
 
-K2 Unlocked supports **K2 Plus and K2 Pro**. Check any stock-firmware
-requirements in the release notes before installing.
-
-[Jump to instructions](#before-you-begin)
+    [Jump to instructions](#before-you-begin)
 
 ## Why run the compatibility check?
 
@@ -23,7 +22,7 @@ inconclusive or failed reports and support future fixes.
 > **K2 Pro owners:** Testing on K2 Pro has been limited. The compatibility
 > check helps reduce the risk of startup issues on this model.
 
-Complete the [K2 kernel compatibility check](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md):
+Complete the [K2 kernel compatibility check](01-kernel-compatibility.md):
 
 - Before your first K2 Unlocked installation.
 - When the release includes a different kernel.
@@ -63,7 +62,7 @@ Unlocked does not show anything on touchscreen, power-cycle the printer to try
 returning to your previous firmware.
 
 If the previous firmware does not return, follow the
-[compatibility guide's recovery steps](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md#recovery).
+[compatibility guide's recovery steps](01-kernel-compatibility.md#recovery).
 Recovery is not guaranteed in every failure case.
 
 ## Before you begin
@@ -74,10 +73,10 @@ Recovery is not guaranteed in every failure case.
 > warranty to the extent permitted by applicable law. Read the installer's
 > warning before accepting it.
 
-- Complete the [compatibility check](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md) when required above.
+- Complete the [compatibility check](01-kernel-compatibility.md) when required above.
 - Finish any print, turn all heaters off, and let the printer cool.
 - Connect over SSH as `root`, with Internet access from the printer to GitHub.
-  For SSH setup, see the [compatibility-check guide](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md).
+  For SSH setup, see the [compatibility-check guide](01-kernel-compatibility.md).
 
 ## Set up the installation
 
@@ -136,7 +135,7 @@ changed. Then choose **1. Reboot now** or **2. Reboot later**.
 
 
 After restarting, confirm that K2 Unlocked starts again. It is now your default firmware.
-To return to Creality later, see [Switch between K2 Unlocked and Creality](16-switch-firmware.md).
+To return to Creality later, see [Switch between K2 Unlocked and Creality](../guides/16-switch-firmware.md).
 
 ## Install without a one-time trial
 
