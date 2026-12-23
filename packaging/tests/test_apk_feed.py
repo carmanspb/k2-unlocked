@@ -349,18 +349,22 @@ class PublicationTests(unittest.TestCase):
                     archive.add(path, arcname=path.name)
             registry = root / "registry.json"
             registry.write_text(json.dumps({"schema_version": 1, "signing_key_sha256": PUBLISHER.digest(public),
-                "channels": {"1": {"release_tag": "platform-1.0.0-feed-1", "sha256": PUBLISHER.digest(bundle)}}}))
+                "channels": {"1": {"release_tag": "platform-1.0.0-feed-1", "sha256": PUBLISHER.digest(bundle)}},
+                "prerelease_channels": {"beta": {"1": {"release_tag": "platform-1.0.0-beta.1-feed-2", "sha256": "a" * 64}}}}))
             scratch = root / "scratch"
             scratch.mkdir()
             installed = root / "installed.tar"
             with patch.object(PUBLISHER, "REGISTRY", registry), patch.object(PUBLISHER, "PUBLIC_KEY", public):
-                PUBLISHER.install(platform, bundle, installed, scratch)
+                _, repository, _ = PUBLISHER.install(platform, bundle, installed, scratch)
+            self.assertEqual(repository, "https://k2unlocked.org/apk/v1/armv7/Packages.adb")
             with tarfile.open(installed) as archive:
                 files = {name.lstrip("./"): name for name in archive.getnames()}
                 world = archive.extractfile(files["etc/apk/world"]).read().decode()
                 for name in PUBLISHER.EXPECTED_PACKAGES:
                     self.assertIn(name, world.splitlines())
                 self.assertIn("fixture-base", world)
+                self.assertEqual(archive.extractfile(files["etc/apk/k2-unlocked.repositories"]).read(),
+                                 (repository + "\n").encode())
                 self.assertIn("lib/apk/db/installed", files)
                 self.assertEqual(archive.extractfile(files["etc/apk/keys/k2-unlocked.rsa.pub"]).read(),
                                  public.read_bytes())

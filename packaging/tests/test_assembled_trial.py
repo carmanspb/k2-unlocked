@@ -371,6 +371,11 @@ class AssembledTrial(unittest.TestCase):
             assemble(manifest, self.root, rootfs)
         receipt = validate_trial_rootfs.validate(rootfs)
         self.assertEqual(receipt["model_sha256"], {model_dir + name: value for name, value in checksums.items()})
+        with tarfile.open(rootfs) as stable:
+            stable_state = json.load(stable.extractfile('etc/k2-unlocked/apk-feed.json'))
+        self.assertEqual(stable_state['channel'], 'stable')
+        self.assertEqual(stable_state['repository_scope'], 'major')
+        self.assertEqual(stable_state['repository'], repository)
         scoped_repository = apk_feed.repository_url('beta', '1', platform_version='1.0.0')
         def scoped_install(platform, feed, destination, scratch):
             archive(destination, {**files, 'etc/apk/k2-unlocked.repositories': (scoped_repository + '\n').encode()})
