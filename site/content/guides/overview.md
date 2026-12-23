@@ -1,7 +1,7 @@
 # Guides
 
-New to K2 Unlocked? [Check support and install](../get-k2-unlocked/02-install.md) on a K2 Plus or K2 Pro. To return to stock, follow [Switch firmware](16-switch-firmware.md).
+Start with **First-time setup** when the touchscreen wizard opens. The other guides are tasks you can come back to later: connect Creality Cloud, update software, use SSH, set up a probe or slicer, or switch back to Creality.
 
-Screenshots show the interface with demonstration data. Browser captures marked **simulated** use a local test printer fixture. Tap a screenshot to open it at full size.
+The touchscreen screenshots use demonstration data. Fluidd and Mainsail examples marked **simulated** come from a test printer fixture.
 
-For answers about compatibility, recovery, and controller firmware, see the [FAQ](../faq/README.md).
+If the wizard stopped and you’re looking for a fix, go straight to [first-run recovery](../faq/first-run-recovery.md).

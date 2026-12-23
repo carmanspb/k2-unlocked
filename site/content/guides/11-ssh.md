@@ -1,21 +1,27 @@
-# Enable SSH on your printer
+# SSH to the printer
 
-SSH gives you a root shell for administration and troubleshooting. Enable it on a trusted local network when you need it.
+## 1. Turn on SSH
 
-## Turn on SSH
+During first-time setup, switch on **SSH** under **Choose your features**. It takes effect when you finish the wizard. If you skipped it, open **Settings → Features → SSH** and turn it on there.
 
-During first-run setup, connect the printer to your network and turn on **SSH** under **Software features** if your build offers the switch. Continue through the wizard and confirm your selections to apply them. After first run, open **Settings → Features** and turn on **SSH** there.
+![Features tab showing the SSH switch and its question-mark help button](../images/touchscreen/software.png)
 
-## Verify access
+Tap **?** next to **SSH** for the printer’s connection details. Keep the credential private. Find the printer’s IP address in **Settings → Network**.
 
-Find the printer’s IP address in its network settings. From a computer on the same network, connect with:
+![Network settings on the touchscreen](../images/touchscreen/network.png)
+
+## 2. Connect from your computer
+
+On the same network, open a terminal, replace `PRINTER_IP` with the address on the printer, and run:
 
 ```sh
 ssh root@PRINTER_IP
 ```
 
-Replace `PRINTER_IP` with the address shown on the printer. If you need the connection details, tap **?** next to **SSH** on the printer’s **Features** tab. Keep the displayed credential private. At the terminal prompt, enter the credential for your printer. Verify that you connected to the expected printer with `hostname`, then use `exit` when you finish. Verify the host-key fingerprint through a trusted source before accepting it. If it changes unexpectedly, stop and check that you are reaching your printer.
+Check the host-key fingerprint against a trusted copy before accepting it. If a known fingerprint changes unexpectedly, stop and check that you’re reaching the right printer. When prompted, enter the credential shown by the printer. Your terminal won’t show characters as you type the password.
 
-Keep SSH on the local network, avoid forwarding its port from the internet, and turn it off again when you finish. The Platform service stores and reuses the provisioned credential and host key on persistent printer storage. It mounts a private runtime password file over the system password file. Changing the shell password has not been verified with this credential setup.
+Use `hostname` to check which machine you reached and `exit` to disconnect. Do not forward SSH from the internet. Turn SSH off again when you no longer need it.
 
-[Check for updates from SSH](08-updates.md#check-from-ssh) · [Owner guides](overview.md) · [First-run recovery](../faq/first-run-recovery.md)
+If you need SSH **before** installing K2 Unlocked, use the stock firmware steps under [Before you begin](../get-k2-unlocked/01-kernel-compatibility.md#before-you-begin). The stock and K2 Unlocked logins can differ.
+
+*Screenshots are from the touchscreen demo and contain no credentials.*

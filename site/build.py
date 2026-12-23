@@ -190,6 +190,11 @@ def main():
     installation_pages = numbered_entries(GET_K2_UNLOCKED.glob("*.md"))
     guide_files = {source: GUIDE_ROUTES.get(slug, slug)
                    for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
+    owner_guide_names = (
+        "01-setup.md", "07-registration.md", "08-updates.md", "11-ssh.md",
+        "12-cartographer.md", "15-slicer-setup.md", "16-switch-firmware.md",
+    )
+    owner_guides = [guide_files[GUIDES / name] for name in owner_guide_names]
     printer_compatibility = HOME.with_name("Printer-compatibility.md")
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
@@ -248,7 +253,7 @@ def main():
             {titles[component]: [keys[component], *[keys[route] for route in children]]}
             for component, children in components.items()
         ]]},
-        {"Guides": [keys["guides"], *[keys[route] for route in guide_files.values()]]},
+        {"Guides": [keys["guides"], *[keys[route] for route in owner_guides]]},
         {"FAQ": [keys["faq"], keys["first-run-recovery"]]},
         {"Development": keys["development"]},
         {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
@@ -272,7 +277,7 @@ def main():
                 heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
                 markup += "\n\n" + heading + links(components[route], page) + "\n"
             if route == "guides":
-                markup += "\n\n## All guides\n\n" + links(guide_files.values(), page) + "\n"
+                markup += "\n\n## All guides\n\n" + links(owner_guides, page) + "\n"
             destination = read_dir / page
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(markup)

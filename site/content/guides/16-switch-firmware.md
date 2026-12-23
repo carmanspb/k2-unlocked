@@ -9,6 +9,18 @@ Switching does not undo shared settings changes.
 Make sure the printer is idle and all heaters are off. Connect over SSH as
 `root` using the login for the firmware that is running.
 
+## Switch from the touchscreen
+
+While running K2 Unlocked, open **Settings → System → Boot firmware**. Tap **Creality** and wait for the setting to show **Creality**. It saves your choice without restarting. Then open **Restart → Reboot system**. Check that the confirmation names the firmware you selected before approving the reboot.
+
+![System settings showing both Boot firmware choices and the Restart menu](../images/touchscreen/system.png)
+
+![Reboot system confirmation showing the selected default boot firmware](../images/touchscreen/reboot-confirmation.png)
+
+*Touchscreen demo captures. In the example the default is K2 Unlocked; check your own confirmation before rebooting.*
+
+The touchscreen selector needs an idle printer and both firmware installations to be identifiable. If it stays unavailable, use SSH. Once you’re back in Creality, use the SSH method to switch to K2 Unlocked.
+
 ## Choose the default firmware
 
 Open the selector from either installed system:

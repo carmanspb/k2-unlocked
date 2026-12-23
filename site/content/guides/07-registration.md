@@ -2,7 +2,7 @@
 
 Start with K2 Unlocked online, the Creality Bridge service available, and access to your printer from Fluidd or Mainsail. For local printing alone, see [Creality Print on your network](../features/10-creality-bridge/02-bridge.md#find-the-printer-on-your-local-network).
 
-## Export and upload the key
+## 1. Export and upload the key
 
 In Creality Cloud, use **Add Device → Raspberry Pi → Create Raspberry Pi → Download Key File**. Keep the `.tk` file private.
 
@@ -19,7 +19,7 @@ Open **k2-unlocked-services** and upload the original file next to `creality-bri
 
 *Mainsail, simulated upload result. Check that the folder contains your original .tk file beside creality-bridge.cfg.*
 
-## Register on the printer
+## 2. Register on the printer
 
 Open **Settings → Features → Creality Bridge**. Turn on **Creality Bridge**, then tap **Register with Creality Cloud**.
 
@@ -33,12 +33,12 @@ Wait for **Delete Creality Cloud registration**. The button confirms registratio
 
 *Bridge repository demo capture. The saved-registration button is the confirmation on the printer.*
 
-## Enable Cloud and check the device
+## 3. Enable Cloud and check the device
 
-Turn on **Creality Cloud**, then refresh the Creality Cloud app device list and check that the printer appears. If registration is saved but the app cannot find the printer, check the **Creality Cloud** switch and the account used to create the key before retrying.
+Turn on **Creality Cloud**, give the printer a few minutes to connect, then refresh the Creality Cloud app device list and check that the printer appears. If registration is saved but the app cannot find the printer, check the **Creality Cloud** switch and the account used to create the key before retrying.
 
 ![Creality Bridge screen showing the Creality Cloud switch enabled](../images/walkthroughs/bridge-cloud-on.png)
 
-*Bridge repository demo capture. The enabled switch confirms the printer setting. A sanitized capture of the printer appearing in the cloud app is still missing.*
+*Bridge repository demo capture. The enabled switch confirms the printer setting; the app listing confirms it’s connected.*
 
 [Bridge settings and limitations](../features/10-creality-bridge/02-bridge.md) · [All guides](overview.md)

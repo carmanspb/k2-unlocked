@@ -1,15 +1,23 @@
-# Set up a USB Cartographer probe
+# Set up USB Cartographer probe
 
-Use a Cartographer 3D probe running the firmware for its hardware revision and native USB. Check the [official Cartographer firmware guide](https://docs.cartographer3d.com/cartographer-probe/firmware/) before flashing or switching protocols. Confirm that your release supports your printer, probe, and mount. K2 Pro geometry in the Config source is a baseline that still requires hardware validation.
+## 1. Check the probe and connect it
 
-## Detect the probe and set its offset
+Use the [Cartographer firmware instructions](https://docs.cartographer3d.com/cartographer-probe/firmware/) for your probe revision. Choose **USB**, not CAN. If the probe already runs the right USB firmware, you don’t need to flash it again.
 
-1. Install the probe securely and connect its USB data cable. Use one connected probe with the packaged USB profile. The supported Platform creates `/dev/k2-cartographer` for that probe. If the touchscreen cannot detect it, check the cable and USB firmware before enabling scanning.
-2. Open the **Cartographer** screen in hardware settings. Measure from the nozzle center to the center of the coil. Enter the signed X and Y offsets shown by that measurement. For example, a coil 21 mm in front of the nozzle on the supplied mount is Y −21 mm. Measure your own mount before using that value.
-3. Apply the offsets on an idle printer. The touchscreen checks them and computes mesh bounds before restarting Klipper. An incorrect offset places the coil over the wrong part of the bed and can leave insufficient travel clearance at the mesh edges.
+Mount the probe securely, check that it clears the bed and toolhead travel, and connect one probe using a USB data cable. Confirm that your firmware release supports your model and configuration; K2 Pro mount geometry needs hardware verification.
 
-## Calibrate and inspect the mesh
+## 2. Check detection and enter your offsets {#detect-the-probe-and-set-its-offset}
 
-Use the [first-run calibration screens](../features/01-touchscreen/24-touchscreen-first-run-setup-and-calibration.md) after mounting or moving the probe. Clear the bed and follow the touchscreen prompts. Open the [3D bed mesh viewer](../features/01-touchscreen/13-touchscreen-bed-mesh-viewer.md) after a scan to check that the mesh covers the expected area. Stop and review the mount position, probe detection, and offsets if calibration fails or coverage looks wrong.
+Open **Cartographer** on the first-time hardware screen or go to **Settings → Hardware → Cartographer**. If the probe isn’t detected, check that the cable carries data and that the probe runs USB firmware before enabling it.
 
-[Cartographer touchscreen controls](../features/01-touchscreen/25-touchscreen-cartographer-integration.md) · [Owner guides](overview.md) · [First-run recovery](../faq/first-run-recovery.md)
+Measure from the nozzle center to the center of the sensing coil. Enter the signed distance on each axis: **left is negative X** and **toward the front is negative Y**. For example, a coil centered left to right and 18 mm in front of the nozzle is **X 0, Y −18**. Use your own measurements, not the numbers on the screenshot. The offsets tell the printer where the coil is when it plans travel for a mesh.
+
+![Cartographer touchscreen settings showing X and Y offset controls](../images/touchscreen/cartographer-offsets.png)
+
+## 3. Apply, calibrate, and check the mesh
+
+Apply the settings while idle, wait for Klipper to reconnect, then clear the bed and follow the calibration prompts. After a scan, inspect the [3D bed mesh](../features/01-touchscreen/13-touchscreen-bed-mesh-viewer.md). If the probe borrows clearance from the edge or the mesh covers the wrong area, stop and check the mount and both offset signs before trying again.
+
+![Touchscreen showing the 3D bed mesh viewer](../images/touchscreen/mesh.png)
+
+*Touchscreen demo captures; they don’t validate a particular mount or show the result of the same scan.*

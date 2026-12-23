@@ -1,4 +1,4 @@
-# Update K2 Unlocked
+# How to update
 
 Read the release notes before updating. They identify the printer models, starting versions, and update method for that release.
 
@@ -9,9 +9,17 @@ Read the release notes before updating. They identify the printer models, starti
 
 ## Package updates
 
-On builds with the updater, open **Settings → System → Software updates** on the touchscreen. Tap the refresh icon to check. Open **Package updates → Review changes** and check the package plan before choosing **Update**. Keep the printer idle. Reconnect and verify the result if the touchscreen or a service restarts.
+1. When the printer is idle, open **Settings → System → Software updates**.
+2. Tap the refresh icon. If **Package updates** appears, open it and tap **Review changes**.
+3. Review the packages and versions, then tap **Update**. Wait for **Packages have been updated**. If the touchscreen restarts, reopen **Installed software** from **Software updates** to check the versions.
 
 **Update packages automatically** applies to packages only. K2 System uses the signed feed configured for your installed Platform generation, resolves required dependencies, and leaves unrelated Alpine packages alone. The touchscreen uses K2 System’s maintenance and idle checks. Use the supported update control so those checks run.
+
+![Review changes on the touchscreen before applying package updates](../images/touchscreen/package-review.png)
+
+![Touchscreen confirming the package updates finished](../images/touchscreen/packages-updated.png)
+
+*Touchscreen demo captures. Your package list and versions depend on what’s installed.*
 
 ## Check from SSH
 
@@ -40,6 +48,8 @@ Use **Software updates → Review changes** to install a compatible offer. The r
 
 If **Firmware update available** appears, read the offer and the release notes before selecting **Update firmware**. Clear filament from the printhead when prompted and keep the printer idle. The updater backs up printer and service settings before replacing the K2 slot. A healthy trial boot restores the original default firmware selection. The new image starts with fresh settings and replaces extra software installed in the old slot. See [Keep settings and files](10-storage.md) and the [installation guide](../get-k2-unlocked/02-install.md).
 
-These controls are documented on current development sources. Use the instructions for your installed release if a control is missing.
+![Touchscreen confirmation before starting a full firmware update](../images/touchscreen/firmware-confirmation.png)
+
+*Touchscreen demo capture. If the updater doesn’t offer full firmware on your build, follow that release’s instructions.*
 
 [How the signed package feed works](../features/13-package-feed/overview.md) · [Owner guides](overview.md) · [First-run recovery](../faq/first-run-recovery.md)
