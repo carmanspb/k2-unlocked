@@ -19,8 +19,8 @@ defines the paths and symlink targets.
 
 | Directory | Owner and group | Mode | Access |
 | --- | --- | --- | --- |
-| `/mnt/UDISK/.k2-unlocked` | `root:root` | `0711` | Services traverse to their assigned directories |
-| `/mnt/UDISK/.k2-unlocked/printer_data` | `root:root` | `0755` | Services traverse to application data |
+| `/mnt/UDISK/.k2-unlocked` | `root:moonraker` | `0751` | Moonraker reads the managed root; other services traverse to their assigned directories |
+| `/mnt/UDISK/.k2-unlocked/printer_data` | `moonraker:moonraker` | `0755` | Services traverse to application data |
 | `/mnt/UDISK/.k2-unlocked/printer_data/config` | `moonraker:k2-config` | `2770` | Klipper and Moonraker settings and web editor access |
 | `k2-unlocked-services` under `config/` | `root:k2-config` | `2770` | Native service settings remain editable by config editors |
 | `/mnt/UDISK/.k2-unlocked/printer_data/config/backups` | `root:k2-config` | `3770` | Root creates archives and Klipper and Moonraker write config backups. The sticky bit protects files from removal by other service accounts |
@@ -34,6 +34,7 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/cache/touchscreen` | `touchscreen:touchscreen` | `0750` | Touchscreen writes generated screen resources and material catalogue data |
 | `/mnt/UDISK/.k2-unlocked/cache/touchscreen/thumbnails` | `touchscreen:touchscreen` | `0750` | Touchscreen reads and writes thumbnails |
 | `/mnt/UDISK/.k2-unlocked/scratch` | `root:root` | `0755` | Services traverse to their scratch directories |
+| `/mnt/UDISK/.k2-unlocked/scratch/creality-bridge` | `creality-bridge:creality-bridge` | `0700` | Creality Bridge stages LAN uploads, Cloud downloads and decoded G-code, and Cloud timelapse uploads |
 | `/mnt/UDISK/.k2-unlocked/scratch/nginx` | `nginx:nginx` | `0700` | nginx workers write temporary request and proxy data |
 | `/mnt/UDISK/.k2-unlocked/scratch/timelapse` | `moonraker:moonraker` | `0700` | The recorder stores compressed frames and temporary MP4 files |
 | `/mnt/UDISK/.k2-unlocked/update`, `/mnt/UDISK/.k2-unlocked/update/pending` | `root:root` | `0700` | Root-owned updater state and staging |
@@ -41,6 +42,13 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/system/platform` | `root:root` | `0755` | Root manages platform state and the web selection link |
 | `/mnt/UDISK/.k2-unlocked/system/platform/network`, `/mnt/UDISK/.k2-unlocked/system/platform/wifi`, `/mnt/UDISK/.k2-unlocked/system/platform/private` | `root:root` | `0700` | Root owns network provisioning and SSH credentials |
 | `/mnt/UDISK/.k2-unlocked/system/creality-bridge-state` | `creality-bridge:creality-bridge` | `0700` | Creality Bridge owns its credentials and saved state |
+
+The assembled `k2-data-layout` manifest provisions the Bridge state and scratch
+directories when the Bridge application is selected. On each boot or explicit
+Data Layout restart, it recreates missing directories and repairs their owners
+and modes after verifying a writable UDISK mount. Bridge manages temporary-file
+cleanup and staging limits; Data Layout preserves directory contents. See the
+[scratch storage lifecycle](firmware-assembly-layout.md#runtime-paths).
 
 When rolling back to firmware that requires mode `0750` for `config/backups`,
 restore that mode on the shared UDISK directory before booting the older

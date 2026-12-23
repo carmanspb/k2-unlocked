@@ -139,6 +139,7 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   └── touchscreen/
     │       └── thumbnails/          # Generated file-list and print previews
     ├── scratch/
+    │   ├── creality-bridge/          # LAN uploads and Cloud transfer staging
     │   ├── nginx/                    # Upload and proxy buffer spill files
     │   └── timelapse/                # Capture frames and intermediate renders
     ├── update                     # Restricted update state
@@ -264,6 +265,29 @@ Startup prepares the scratch directories after UDISK mounts, with write
 access for their respective service accounts. The services bound scratch
 use, clean up stale temporary files, and keep scratch outside the web file
 browsers and backups. Assembly verifies the upload path with a large file.
+
+Creality Bridge stages LAN uploads, Cloud downloads and decoded G-code, and
+Cloud timelapse uploads in `/mnt/UDISK/.k2-unlocked/scratch/creality-bridge/`.
+The assembled `k2-data-layout` manifest includes this directory when the Bridge
+application is selected. After verifying a writable UDISK mount, Data Layout
+creates missing directories and repairs ownership and permissions before
+Bridge starts. It repeats this repair at each boot or explicit Data Layout
+restart; it does not continuously watch for deleted directories.
+
+Bridge holds an exclusive process lock on its staging directory, removes its
+abandoned staging files at startup, and deletes temporary files after transfer
+completion or failure. Aggregate staging reservations are limited to 768 MiB,
+with 16 MiB of free disk space retained. This temporary data lives on UDISK
+instead of the RAM-backed `/tmp`. Credentials and registration state remain
+in `system/creality-bridge-state/`.
+
+The `[bridge] temporary_directory` setting selects the staging root. Existing
+configurations without it use `tmp/` under the Bridge state directory. An
+explicit `[lan] upload_directory` overrides LAN staging only. See the
+[Data Layout contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/docs/k2-data-layout.md)
+for provisioning and the
+[Bridge configuration](https://github.com/carmanspb/k2-unlocked-creality-bridge/blob/develop/docs/configuration.md)
+for storage settings.
 
 Platform owns the top-level runtime and log directories. Klipper and
 Moonraker write to their service-owned directories under
