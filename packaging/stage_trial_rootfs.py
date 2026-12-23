@@ -23,6 +23,8 @@ APPLICATIONS = ("klipper", "moonraker", "touchscreen", "camera")
 APP_SERVICES = tuple("k2-" + name for name in APPLICATIONS) + ("k2-touchscreen-backend",)
 DEFAULTS = "etc/k2-unlocked/defaults/"
 LICENSE_ASSETS = Path(__file__).resolve().parents[1] / "assets/licenses"
+LOG_COLLECTOR = Path(__file__).resolve().parent / "runtime/k2-logs"
+LOG_COLLECTOR_TARGET = "usr/bin/k2-logs"
 
 
 def encode(data):
@@ -402,6 +404,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False, firmwa
             for path, member in members.items():
                 member.name = path
         overlay = Overlay()
+        overlay.contents(LOG_COLLECTOR_TARGET, LOG_COLLECTOR.read_bytes(), 0o755)
         overlay.contents(ASSEMBLY_INPUTS_DIGEST, (manifest_digest(manifest) + "\n").encode())
         if firmware_version:
             from firmware_version import FIRMWARE_TAG
@@ -413,6 +416,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False, firmwa
                 "release_tag": approved["release_tag"], "sha256": approved["sha256"],
                 "repository": repository,
                 "channel": feed_manifest.get("candidate_channel", "stable"),
+                "repository_scope": feed_manifest.get("repository_scope", "major"),
                 "packages": {name: entry["version"] for name, entry in feed_manifest["packages"].items()},
             }))
         else:

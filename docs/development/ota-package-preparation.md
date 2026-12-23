@@ -141,7 +141,10 @@ for inventory, locking, and interruption handling.
 
 **First installation over Creality:** the installer must work with the existing hardware layout and preserve protected storage. Establish the K2 Unlocked runtime from its complete platform image; snapshot any shared configuration before migration. Do not depend on leftover stock services or silently erase the shared overlay to get a clean boot.
 
-**Separate signed maintenance updates:** select only distribution-approved compatible versions. A single update coordinator handles staging, idle-state checks, activation and health checks for all interfaces. Full OS updates use the inactive slot. Partial component updates need versioned installations and their own recoverable activation; they must remain compatible with the retained OS/configuration combination. Keep the previous working release until success is confirmed.
+**On-printer updates.** K2 System installs compatible packages from the
+signed K2 feed. A [full firmware upgrade](firmware-upgrades.md) selects
+Creality for recovery before rewriting the current K2 slot. The new K2
+image must pass health checks before restoring the previous boot default.
 
 **Return to Creality:** use a verified official image matched to the hardware through the recovery path. Preserve identity and account state, disable only K2 Unlocked-owned hooks, and restore a compatible stock configuration without losing saved calibration. Do not infer an image's identity or trust from its filename or lower version number. Authenticate and validate recovery inputs before changing shared state; abort on backup/migration failure. Commit activation markers only after success and make retries recoverable.
 

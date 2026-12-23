@@ -4,7 +4,7 @@
 
 - [Release K2 Unlocked](release.md): Release Platform, one or more components,
   or full firmware on the stable, alpha or beta channel. Follow the workflow
-  diagram, manual reviews, PR merges, finalization and APK repository deployment.
+  diagram, manual reviews, PR merges, finalization and Pages deployment.
 - [Release workflow inputs and controls](workflow-options.md): Complete
   reference for the workflow options, defaults and recovery inputs.
 

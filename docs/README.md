@@ -20,7 +20,6 @@ All documentation and supporting artifacts must follow the privacy and portabili
 ## Target architecture
 
 - [Software distribution](distribution%20and%20updates/distribution.md): package ownership, compatibility, signed repositories and firmware assembly.
-- [Software updates](distribution%20and%20updates/updates.md): component updates, major firmware upgrades and recovery.
 
 ## Release orchestration
 
@@ -29,9 +28,13 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 ## Development guides
 
+- [Software updates](distribution%20and%20updates/updates.md) explains when K2 System offers packages or a firmware upgrade.
+- [On-printer firmware upgrades](development/firmware-upgrades.md) covers staging, slot selection, trial boot, confirmation and recovery.
+
 - [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
 - [Firmware assembly layout](development/firmware-assembly-layout.md): installed components, persistent storage, and runtime mounts.
+- [Collect printer logs](development/collect-printer-logs.md) explains how to collect full or targeted diagnostic archives over SSH.
 - [Folder permissions](development/folder-permissions.md): target owners, groups, and modes for image assembly and startup.
 - [Platform Services overview](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md): service selection, startup dependencies, and settings provisioning.
 - [Repository layout and ownership](development/repository-layout.md): subproject ownership, shared boundaries, and approved OTA flow.

@@ -153,7 +153,7 @@ def fixture_manifest(directory):
     services[manifest_path] = json.dumps({
         "directories": [{"path": ".k2-unlocked/" + path, "mode": mode}
                         for path, mode in modes.items()] + [
-            {"path": ".k2-unlocked/printer_data/config/backups", "mode": "0750",
+            {"path": ".k2-unlocked/printer_data/config/backups", "mode": "3770",
              "user": "root", "group": "k2-config"},
         ],
     }).encode()
@@ -226,6 +226,14 @@ class AssembledTrial(unittest.TestCase):
         sources = sorted(path for path in licenses.rglob("*") if path.is_file())
         self.assertTrue(sources)
         with tarfile.open(rootfs) as staged:
+            collector = staged.getmember("usr/bin/k2-logs")
+            self.assertEqual(collector.mode, 0o755)
+            self.assertEqual(staged.extractfile(collector).read(),
+                             (SCRIPTS / "runtime/k2-logs").read_bytes())
+            members = validate_trial_rootfs.names(staged)
+            del members["usr/bin/k2-logs"]
+            with self.assertRaisesRegex(ValueError, "Missing executable log collector"):
+                validate_trial_rootfs.validate_payloads(staged, members)
             self.assertNotIn("etc/runlevels/boot/k2-trial-report", staged.getnames())
             self.assertNotIn("etc/init.d/k2-trial-report", staged.getnames())
             self.assertNotIn("etc/init.d/k2-trial-storage", staged.getnames())
@@ -363,6 +371,25 @@ class AssembledTrial(unittest.TestCase):
             assemble(manifest, self.root, rootfs)
         receipt = validate_trial_rootfs.validate(rootfs)
         self.assertEqual(receipt["model_sha256"], {model_dir + name: value for name, value in checksums.items()})
+        with tarfile.open(rootfs) as stable:
+            stable_state = json.load(stable.extractfile('etc/k2-unlocked/apk-feed.json'))
+        self.assertEqual(stable_state['channel'], 'stable')
+        self.assertEqual(stable_state['repository_scope'], 'major')
+        self.assertEqual(stable_state['repository'], repository)
+        scoped_repository = apk_feed.repository_url('beta', '1', platform_version='1.0.0')
+        def scoped_install(platform, feed, destination, scratch):
+            archive(destination, {**files, 'etc/apk/k2-unlocked.repositories': (scoped_repository + '\n').encode()})
+            return ({'packages': {name: {'version': '1.0.0-r0'} for name in packages},
+                     'candidate_channel': 'beta', 'repository_scope': 'platform'},
+                    scoped_repository, {'release_tag': 'platform-1.0.0-feed-1', 'sha256': artifact_digest(bundle)})
+        scoped_rootfs = self.root / 'scoped-apk-rootfs.tar'
+        with patch.object(apk_feed, 'install', side_effect=scoped_install):
+            assemble(manifest, self.root, scoped_rootfs)
+        validate_trial_rootfs.validate(scoped_rootfs)
+        with tarfile.open(scoped_rootfs) as scoped:
+            state = json.load(scoped.extractfile('etc/k2-unlocked/apk-feed.json'))
+        self.assertEqual(state['repository_scope'], 'platform')
+        self.assertEqual(state['repository'], scoped_repository)
         layout_path = "etc/k2-unlocked/data-layout-assembled.json"
         original_layout = files[layout_path]
         for key, value in (("path", ".k2-unlocked/printer_data/backups"),

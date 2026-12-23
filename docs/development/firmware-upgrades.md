@@ -1,0 +1,136 @@
+# On-printer firmware upgrades
+
+K2 System downloads the firmware ZIP and `updater.cpio.gz` after the user
+confirms an upgrade. The updater runs in RAM so it can replace the K2 Unlocked
+slot the printer just booted from. The other slot holds Creality for recovery.
+
+For a [first installation](../user-guide/install.md), use the firmware ZIP
+and follow the Compatibility Check instructions. There is no separate updater
+download for the user.
+
+## How an upgrade reaches the printer
+
+1. [Assembly](../../packaging/firmware_installer.py) builds the RAM updater
+   using the target Platform tools. Finalization requires both the ZIP and
+   the updater on a full firmware release.
+2. After publication, [04 Deploy GitHub Pages](../../.github/workflows/pages.yml)
+   selects the newest eligible release in each channel, verifies both asset
+   digests and signs the metadata. See the [deployment checks](../release-orchestration/release.md#step-6-deploy-and-verify-updates).
+3. [K2 System](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/services/k2-system/firmware.go)
+   takes the channel from the printer's `/etc/apk/k2-unlocked.repositories`.
+   It verifies the exact bytes of `latest.json` against `latest.json.sig`
+   with `/etc/apk/keys/k2-unlocked.rsa.pub` before using the metadata.
+
+K2 System reads the installed version from `/etc/k2-unlocked/firmware-version`.
+On older images it looks up `/etc/k2-unlocked/assembly-inputs.sha256` in
+the signed assembly map. An unidentified build cannot accept an offer.
+
+The release must be newer and **either** the Platform version
+(`K2_PLATFORM_VERSION` in `/usr/lib/os-release`) **or** the kernel release
+(`/proc/sys/kernel/osrelease`) must differ. A newer ZIP containing only
+package changes leaves the printer on its [APK feed](../distribution%20and%20updates/updates.md).
+
+## From confirmation to restart
+
+The touchscreen sends one JSON request per line to the printer's
+`/run/k2-unlocked/system.sock`. A read-only status request looks like this.
+
+```json
+{"version":1,"method":"firmware.status"}
+```
+
+- `firmware.check` returns an offer or null. Its ID is the SHA-256 of the
+  signed JSON bytes. Even an edit to the release notes can change the ID.
+  Refresh a stale offer and let the user confirm the current one.
+- `firmware.install` takes the offer's `id` as `release_id` and requires
+  `confirmed: true`.
+  K2 System excludes concurrent package work, checks for an idle printer,
+  unsaved hardware settings and active filament operations, and requires
+  a clear printhead sensor. Unload filament or resolve an unknown sensor
+  reading before retrying.
+- [Staging](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/services/k2-system/firmware_stage.go)
+  checks UDISK space, downloads both assets and verifies their hashes.
+  A separate `firmware.stage` call is optional. Installation can reuse a
+  verified stage for the same offer. The public `updater.cpio.gz` is named
+  `installer.cpio.gz` inside `/mnt/UDISK/.k2-firmware-update/`.
+- Acceptance starts asynchronous work. Follow `firmware.status` through
+  download, preparation and restart. After a disconnect, reconnect and
+  check status before sending another request.
+
+The [handoff](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_handoff.py)
+rechecks printer readiness, heater state and the staged image, loads the
+target kernel and RAM updater with kexec, stops services and switches kernels.
+The touchscreen and SSH can disconnect here. Neither download nor handoff
+writes the firmware partitions.
+
+## What the RAM updater changes
+
+[The RAM updater](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_ram.py)
+checks the model, target kernel, UDISK and both slot identities. Either A
+or B can hold K2 Unlocked. The running slot and the user's default can differ.
+
+1. [Archive and verify the configuration](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_config.py)
+   under `/mnt/UDISK/.k2-unlocked/printer_data/config/backups/config-firmware-*.tar.gz`.
+   This includes printer settings, calibration and K2 service settings.
+   Existing backups, `.tk` and Moonraker secret files are excluded.
+2. Record the original default, K2 slot and target identity in `pending.json`
+   in the staging directory. Select Creality as the persistent default and
+   verify the selection before writing either partition.
+3. Write and read back `rootfs.ext4`, then `boot.img` on the K2 slot.
+   The fresh writable filesystem replaces local modifications and extra
+   installed applications. There is no writable filesystem backup.
+4. After both readbacks pass, clear the archived configuration so startup
+   creates fresh defaults and runs the normal setup wizard. Keep previous
+   backups, shared G-code and timelapses. Users can download the archive
+   from **Configuration Files → backups** in Fluidd or Mainsail.
+5. Write `verified.json` and request a one-time boot into K2 Unlocked.
+   Creality remains the persistent default during the trial.
+
+## What counts as success
+
+The **new image's** [K2 System](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/services/k2-system/firmware_confirm.go)
+checks the signed stage, both records, boot origin, running slot, assembly
+and kernel. It allows up to three minutes for the one-time boot request to
+clear and for Klipper, Moonraker and the touchscreen services to become ready.
+It restores the automatic package setting and the user's previous boot
+default, then retires and removes the stage. A restart can retry cleanup.
+
+Record the original default before a test. After boot, check
+`firmware.status` and compare these read-only results on the printer.
+
+```sh
+cat /etc/k2-unlocked/firmware-version
+uname -r
+/usr/libexec/k2-unlocked/boot-selection default
+tail -n 40 /mnt/UDISK/K2-upgrade.log
+```
+
+Verify the expected build, restored default, configuration archive and
+removal of both `.k2-firmware-update` and `.k2-firmware-update.retired`
+from UDISK. A successful trial can leave Creality as default if that was
+the user's original choice. A same-version lab reinstall cannot demonstrate
+normal offer discovery.
+
+| Observation | What to check |
+| --- | --- |
+| No offer | Check publication, channel, signature, installed identity and the version rule above. |
+| Failure before fallback selection | Check preflight, staging and backup errors. The original default may still be active. |
+| Write failed or trial did not confirm | Creality provides recovery once selected. The old K2 image may already be overwritten. Preserve the stage and log. |
+| Log ends at the one-time boot request | Check the new K2 System's confirmation result. The RAM log ends before confirmation. |
+| Default restored but staging files remain | Inspect cleanup errors and the target image's K2 System version. Older builds may expect a previous writable backup. |
+
+Never interrupt a partition write or delete pending records to force success.
+The next firmware handoff replaces `/mnt/UDISK/K2-upgrade.log`. Cleanup
+and APK updates leave it in place.
+
+## Local regression checks
+
+Run each command from the root of the named repository. These tests exercise
+the release and upgrade logic without flashing a printer.
+
+| Repository | Command |
+| --- | --- |
+| K2 Unlocked | `python3 -B -m unittest discover -s packaging/tests -p 'test_firmware*.py'` |
+| K2 Unlocked | `python3 -B -m unittest discover -s packaging/tests -p 'test_finalization_assets.py'` |
+| Platform | `python3 -B -m unittest discover -s platform/tests -p 'test_firmware*.py'` |
+| Platform Services | `go test ./services/k2-system -run 'Firmware\|PromotionRetry\|RetirementRetry'` |
