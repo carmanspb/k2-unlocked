@@ -16,9 +16,9 @@ A Creality account is needed for Creality Cloud registration. Local Fluidd, Main
 
 A compatible package release can update supported apps and services. A change to the Platform or kernel requires a full firmware upgrade. See [Update K2 Unlocked](../guides/08-updates.md).
 
-## What should I do if first run stops?
+## I forgot to unload filament before installing
 
-Check whether the printer is still applying settings or whether Klipper reports an error. Follow [first-run recovery](first-run-recovery.md) before retrying steps.
+If the setup wizard says filament is still loaded, [clear the toolhead and continue setup](filament-left-loaded.md).
 
 ## Why are some controls unavailable?
 

@@ -223,6 +223,7 @@ def main():
                HOME.with_name("Licenses-and-credits.md"): "licenses-and-credits",
                CONTENT / "faq/README.md": "faq",
                CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
+               CONTENT / "faq/filament-left-loaded.md": "filament-left-loaded",
                **{source: route for route, source in installation_pages},
                CONTENT / "performance/performance-comparison.md": "performance"}
     route_sources = {}
@@ -254,7 +255,7 @@ def main():
             for component, children in components.items()
         ]]},
         {"Guides": [keys["guides"], *[keys[route] for route in owner_guides]]},
-        {"FAQ": [keys["faq"], keys["first-run-recovery"]]},
+        {"FAQ": [keys["faq"], keys["filament-left-loaded"]]},
         {"Development": keys["development"]},
         {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
         {"Want to help?": keys["want-to-help"]},
