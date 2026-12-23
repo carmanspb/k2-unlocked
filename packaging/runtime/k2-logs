@@ -52,9 +52,13 @@ CHUNK_SIZE = 256 * 1024
 MAX_UPDATE_SUMMARY = 128 * 1024
 ROTATION = re.compile(r"(?:\.(?:\d+|\d{4}-\d{2}-\d{2}(?:_\d{2}(?:-\d{2}){0,2})?)(?:\.gz)?|\.gz)?")
 PRINT_WATCH_CONFIG = Path(DATA) / "printer_data/config/k2-unlocked-services/print-watch.cfg"
-CAPTURE_MODES = (("failed_print_capture_dir", "print-", "failed-print"),
-                 ("capture_dir", "rise-", "bed-debris"))
-CAPTURE_FILE = re.compile(r"frame-\d{4,}\.jpeg|frames\.jsonl|summary\.json")
+DEFAULT_THRESHOLD_CAPTURE = f"/{DATA}/scratch/print-watch/failed-print-threshold"
+CAPTURE_MODES = (
+    ("bed_debris_alert_capture_dir", "bed-debris-alert-", "bed-debris-alert"),
+    ("failed_print_threshold_capture_dir", "failed-print-threshold-", "failed-print-threshold"),
+)
+CAPTURE_IMAGE = re.compile(r"frame-\d{4,}\.nv12")
+CAPTURE_FILE = re.compile(r"frame-\d{4,}\.nv12|frames\.jsonl|summary\.json")
 SERVICE_GROUPS = {
     "camera": ("k2-camera",),
     "creality-bridge": ("k2-creality-bridge",),
@@ -187,9 +191,10 @@ def print_watch_config(root):
     return parser["print_watch"]
 
 
-def latest_capture(root, directory, prefix):
+def latest_capture(root, directories, prefix):
     recent = None
-    candidates = sorted((root / directory).glob(f"{prefix}[0-9]*"),
+    candidates = sorted((candidate for directory in directories
+                         for candidate in (root / directory).glob(f"{prefix}*")),
                         key=lambda item: item.lstat().st_mtime_ns, reverse=True)
     for candidate in candidates:
         if candidate.is_symlink() or not candidate.is_dir():
@@ -200,15 +205,25 @@ def latest_capture(root, directory, prefix):
             continue
         if recent is None:
             recent = files
-        try:
-            with open_regular(root, candidate.relative_to(root) / "summary.json") as source:
-                summary = json.loads(source.read(MAX_UPDATE_SUMMARY))
-            alerts = summary.get("alerts") if isinstance(summary, dict) else None
-        except (OSError, ValueError):
-            continue
-        if isinstance(alerts, int) and alerts > 0:
-            return files, "latest saved detection"
-    return recent, "latest saved session, with no saved detection found"
+        if any(CAPTURE_IMAGE.fullmatch(path.name) for path in files):
+            return files, "latest saved capture"
+    return recent, "latest saved session, with no saved images found"
+
+
+def capture_directories(config, key):
+    path = config.get(key) if hasattr(config, "get") else None
+    paths = [path] if isinstance(path, str) and path else []
+    # Threshold captures use this default when the saved config predates the
+    # feature. Retained captures still matter after capture is disabled/moved.
+    if key == "failed_print_threshold_capture_dir":
+        paths.append(DEFAULT_THRESHOLD_CAPTURE)
+    directories = []
+    for path in dict.fromkeys(paths):
+        directory = Path(path)
+        if not directory.is_absolute() or ".." in directory.parts:
+            raise ValueError("invalid capture directory")
+        directories.append(directory.relative_to("/"))
+    return directories
 
 
 def write_captures(archive, root, notes):
@@ -216,23 +231,25 @@ def write_captures(archive, root, notes):
         config = print_watch_config(root)
     except (OSError, ValueError, KeyError, ConfigError):
         notes.append("Print Watch captures: configuration unavailable")
-        return
+        config = None
     for key, prefix, mode in CAPTURE_MODES:
-        path = config.get(key) if hasattr(config, "get") else None
         label = f"Print Watch {mode} capture"
-        if not isinstance(path, str) or not path:
-            notes.append(f"{label}: no capture directory configured")
-            continue
-        directory = Path(path)
-        if not directory.is_absolute() or ".." in directory.parts:
+        try:
+            directories = capture_directories(config, key)
+        except ValueError:
             notes.append(f"{label}: invalid capture directory")
             continue
+        if not directories:
+            if config is not None:
+                notes.append(f"{label}: no capture directory configured")
+            continue
         try:
-            files, description = latest_capture(root, directory.relative_to("/"), prefix)
+            files, description = latest_capture(root, directories, prefix)
         except OSError:
             files = None
         if not files:
-            notes.append(f"{label}: no saved session found")
+            if config is not None:
+                notes.append(f"{label}: no saved session found")
             continue
         notes.append(f"{label}: {description}")
         for relative in files:

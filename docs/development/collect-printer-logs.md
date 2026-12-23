@@ -40,7 +40,7 @@ run it again to replace the partial ZIP.
 | `klipper` | Klipper's current log and retained rotations, including configuration text written by Klipper. |
 | `moonraker` | Moonraker's current log and retained rotations, including configuration text written by Moonraker. |
 | `network` | Tagged network, DHCP, and Wi-Fi messages. |
-| `print-watch` | Print Watch service messages, plus JPEGs, frame traces, and summaries for the latest saved detection in each capture mode. If a mode has saved sessions but no saved detection, the collector uses its most recent session. |
+| `print-watch` | Print Watch service messages and saved NV12 inputs, frame traces and summaries for exact bed-debris alerts and failed-print threshold crossings. |
 | `ssh` | Dropbear messages and SSH startup logs when present. |
 | `system` | Shared syslog and rotations, login records, and tagged logs from K2 System and supported OS services. |
 | `timelapse` | Timelapse service messages. Finished recordings live in the printer's media directory. |
@@ -53,6 +53,21 @@ the next boot, and rotation can remove older messages during the current boot.
 Klipper and Moonraker logs and saved boot and update reports survive on
 persistent storage. Print Watch images are available only for sessions that
 saved captures.
+
+Print Watch alert captures use the latest session with saved NV12 inputs per
+mode. A newer failed-print threshold capture is included even if its crossing
+did not lead to a confirmed detection. The ZIP uses separate directories:
+`print-watch/bed-debris-alert` and `print-watch/failed-print-threshold`.
+JPEG trial captures and their retired settings are no longer collected.
+
+The collector reads the capture directories from the live Print Watch configuration. It also checks the default printer filesystem path
+`/mnt/UDISK/.k2-unlocked/scratch/print-watch/failed-print-threshold`,
+including when the saved configuration omits the new setting or capture has
+since been disabled. If a custom threshold directory and the default both have
+saved inputs, the newest session is used. Missing directories are skipped;
+symlinks and unrelated files are excluded. Inputs stream directly into the ZIP
+without staging copies in RAM or on printer storage. The USB Gather Logs action
+runs this same collector with all groups selected.
 
 The ZIP contains the original log content. Keep it private and review any
 excerpt or image before attaching it to a report. Use the project's
