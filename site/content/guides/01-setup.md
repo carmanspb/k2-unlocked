@@ -1,6 +1,8 @@
 # First-time setup
 
-On your first boot into K2 Unlocked, the touchscreen opens the setup wizard. Have your Wi-Fi password ready if you need it. Clear the bed and leave the build plate fitted before calibration.
+On your first boot into K2 Unlocked, the touchscreen opens the setup wizard. Have your Wi-Fi password ready if you need it. Clear the bed and leave the build plate fitted before calibration. Tap **Start setup**.
+
+![Welcome to K2 Unlocked screen with the Start setup button](../images/touchscreen/first-run-latest.png)
 
 ## 1. Connect to your network
 
@@ -10,7 +12,7 @@ Choose your Wi-Fi network, enter its password, and continue. If Ethernet is alre
 
 ## 2. Choose your features
 
-On **Choose your features**, select **Fluidd** or **Mainsail** under **WebUI**. This is what opens when you enter the printer’s IP address in a browser. Enable **SSH**, **Creality Bridge**, or **Time-lapse** only if you plan to use them. Bridge can be enabled here, but [Creality Cloud registration](07-registration.md) comes later. You can also [turn on SSH later](11-ssh.md).
+On **Choose your features**, select [**Fluidd**](../features/05-fluidd/overview.md) or [**Mainsail**](../features/06-mainsail/overview.md) under **WebUI**. This is what opens when you enter the printer’s IP address in a browser. Enable **SSH**, **Creality Bridge**, or **Time-lapse** only if you plan to use them. Bridge can be enabled here, but [Creality Cloud registration](07-registration.md) comes later. You can also [turn on SSH later](11-ssh.md).
 
 ![Choose your features with WebUI, SSH, Creality Bridge and Time-lapse options](../images/touchscreen/first-run-features.png)
 
@@ -28,21 +30,9 @@ For an unmodified printer, leave the hardware options off. For a modified printe
 
 The wizard shows the current operation and marks the completed ones. Depending on your setup, expect homing, cutter and heater checks, nozzle PID, and input shaping. Follow the prompts on the printer and wait for each operation to finish.
 
-![Wizard timeline during homing](../images/touchscreen/first-run-calibration-home.png)
-
 ![Wizard timeline while measuring input shaping](../images/touchscreen/first-run-calibration-input-shaping.png)
 
-![Wizard timeline during nozzle heater calibration](../images/touchscreen/first-run-calibration-nozzle-pid.png)
-
-After saving, the wizard may restart Klipper and show **Reconnecting**. Wait for it to finish before tapping through again. If it doesn’t advance, check the exact error in **Fluidd** or **Mainsail** before restarting anything. Read the message before choosing **Restart Klipper**. The [first-run recovery guide](../faq/first-run-recovery.md) explains when to wait and when to restart.
-
-![Fluidd showing a Klippy error and restart controls](../images/walkthroughs/fluidd-klipper-error.png)
-
-![Mainsail showing a Klipper error and restart controls](../images/walkthroughs/mainsail-klipper-error.png)
-
-*These browser examples show a simulated configuration error, not a normal restart.*
-
-![First-run wizard waiting for Klipper to reconnect](../images/touchscreen/first-run-reconnecting.png)
+Wait while the wizard saves the settings and Klipper reconnects. If setup does not advance, see [First-time setup is stuck waiting for Klipper](../faq/first-run-recovery.md).
 
 ## 5. Open the web interface
 

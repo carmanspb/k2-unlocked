@@ -20,6 +20,10 @@ A compatible package release can update supported apps and services. A change to
 
 If the setup wizard says filament is still loaded, [clear the toolhead and continue setup](filament-left-loaded.md).
 
+## First-time setup is stuck waiting for Klipper
+
+If the wizard is no longer making progress, [check the Klipper status and resume setup](first-run-recovery.md).
+
 ## Why are some controls unavailable?
 
 The touchscreen disables certain movement, calibration, and file actions while the printer is busy. Other controls depend on the hardware and packages installed. See [Controls when the printer is busy](../features/01-touchscreen/23-touchscreen-control-availability.md) and [Print Watch options](../guides/05-monitoring.md).

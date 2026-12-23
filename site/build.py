@@ -255,7 +255,7 @@ def main():
             for component, children in components.items()
         ]]},
         {"Guides": [keys["guides"], *[keys[route] for route in owner_guides]]},
-        {"FAQ": [keys["faq"], keys["filament-left-loaded"]]},
+        {"FAQ": [keys["faq"], keys["filament-left-loaded"], keys["first-run-recovery"]]},
         {"Development": keys["development"]},
         {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
         {"Want to help?": keys["want-to-help"]},
