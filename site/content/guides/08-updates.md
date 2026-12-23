@@ -1,55 +1,66 @@
-# How to update
+# Updating K2 Unlocked
 
-Read the release notes before updating. They identify the printer models, starting versions, and update method for that release.
+There are two ways to update K2 Unlocked. Most updates do not require installing the firmware again.
 
-| What changes | Update path |
+| What is changing? | How to update |
 | --- | --- |
-| Touchscreen or another compatible app or service | Signed K2 Unlocked APK packages for the installed Platform generation, when the release provides an approved package update. |
-| Kernel, boot compatibility, or a new major Platform generation | Complete K2 Unlocked firmware image. Run Compatibility Check when required by the release and follow the installation instructions. |
+| K2 Unlocked apps, services or printer configuration | [Package updates](#package-updates) |
+| Kernel, boot compatibility or a new Platform generation | [Full firmware upgrade](#full-firmware-upgrades) |
 
 ## Package updates
 
-1. When the printer is idle, open **Settings → System → Software updates**.
-2. Tap the refresh icon. If **Package updates** appears, open it and tap **Review changes**.
-3. Review the packages and versions, then tap **Update**. Wait for **Packages have been updated**. If the touchscreen restarts, reopen **Installed software** from **Software updates** to check the versions.
+### From the touchscreen
 
-**Update packages automatically** applies to packages only. K2 System uses the signed feed configured for your installed Platform generation, resolves required dependencies, and leaves unrelated Alpine packages alone. The touchscreen uses K2 System’s maintenance and idle checks. Use the supported update control so those checks run.
+1. When the printer is idle, open **Settings → System → Software updates**. Tap the refresh icon at the top to check for available updates.
 
-![Review changes on the touchscreen before applying package updates](../images/touchscreen/package-review.png)
+   ![Software updates screen with Package updates and Review changes](../images/touchscreen/software-updates.png)
 
-![Touchscreen confirming the package updates finished](../images/touchscreen/packages-updated.png)
+2. Open **Package updates – Review changes**. Review the new versions and tap individual entries for their release notes.
 
-*Touchscreen demo captures. Your package list and versions depend on what’s installed.*
+   ![Package updates review with grouped releases and the Update button](../images/touchscreen/package-review.png)
 
-## Check from SSH
+3. Tap **Update** and wait for **Packages have been updated**. If prompted to restart the printer, do so before starting another print.
 
-If you already have [SSH access](11-ssh.md) on the selected beta, you can ask K2 System to check the printer’s own configured feed. Run this in the printer’s shell. It refreshes and displays the package plan without asking K2 System to install it.
+   ![Packages have been updated confirmation](../images/touchscreen/packages-updated.png)
+
+If you prefer, enable **Update packages automatically**. It applies only to package updates, not full firmware changes.
+
+### From SSH
+
+[Connect over SSH](11-ssh.md) as root. Keep the printer idle, turn off heaters, and make sure nobody starts a print or another update while you run these commands:
 
 ```sh
-python3 - <<'PYTHON'
-import json
-import socket
-
-with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-    connection.settimeout(60)
-    connection.connect("/run/k2-unlocked/system.sock")
-    connection.sendall(b'{"version":1,"method":"packages.check"}\n')
-    with connection.makefile("rb") as response:
-        reply = json.loads(response.readline())
-if "error" in reply:
-    raise SystemExit(reply["error"].get("message", "Package check failed"))
-print(json.dumps(reply["result"], indent=2))
-PYTHON
+apk --repositories-file /etc/apk/k2-unlocked.repositories update
+apk --repositories-file /etc/apk/k2-unlocked.repositories upgrade 'k2-*'
 ```
 
-Use **Software updates → Review changes** to install a compatible offer. The raw APK CLI does not perform the same reviewed-plan, maintenance, and recovery checks. The SSH example sends the same versioned check request used by K2 System clients. It is a package check only. For a full firmware offer, check the touchscreen.
+The repository file is already configured for your installed K2 Unlocked Platform and release channel. Keep the quotes around `k2-*`. APK updates installed K2 packages and required dependencies, not your entire Alpine system.
+
+> [!NOTE]
+> SSH uses APK directly. It does not perform the touchscreen updater’s coordinated service and idle checks. It also won't automatically add a newly introduced K2 package unless required by a dependency. Use the touchscreen for those changes.
 
 ## Full firmware upgrades
 
-If **Firmware update available** appears, read the offer and the release notes before selecting **Update firmware**. Clear filament from the printhead when prompted and keep the printer idle. The updater backs up printer and service settings before replacing the K2 slot. A healthy trial boot restores the original default firmware selection. The new image starts with fresh settings and replaces extra software installed in the old slot. See [Keep settings and files](10-storage.md) and the [installation guide](../get-k2-unlocked/02-install.md).
+### Option 1. From K2 Unlocked
 
-![Touchscreen confirmation before starting a full firmware update](../images/touchscreen/firmware-confirmation.png)
+When a newer compatible firmware with a different Platform or kernel is available, **Settings → System → Software updates** shows **Firmware update available**.
 
-*Touchscreen demo capture. If the updater doesn’t offer full firmware on your build, follow that release’s instructions.*
+Unload filament, wait for the printer to cool, and make sure it is idle. Open the offer, review the release notes and tap **Update firmware**.
 
-[How the signed package feed works](../features/13-package-feed/overview.md) · [Owner guides](overview.md) · [First-run recovery](../faq/first-run-recovery.md)
+![Confirmation before starting a full firmware update](../images/touchscreen/firmware-confirmation.png)
+
+The updater checks the downloads and loads the new kernel with its installer into RAM. It checks that the kernel is running on the expected hardware before replacing firmware. It saves your printer configuration and makes Creality the default boot firmware as a fallback **before** writing the K2 Unlocked slot. It then verifies the writes and boots K2 Unlocked once.
+
+Keep the printer powered on throughout. If the new firmware starts and passes its startup checks, the installer restores your previous default boot selection. If it fails, the Creality slot remains the fallback. Recovery is not guaranteed in every failure case.
+
+A full upgrade starts with fresh printer settings and replaces the old K2 writable filesystem; it keeps shared files including G-code and timelapses. Extra apps you installed yourself need reinstalling. Your archived configuration is available in **Configuration Files → backups**; see [Keep settings and files](10-storage.md).
+
+### Option 2. From Creality
+
+If the touchscreen doesn't offer the update, or you prefer to upgrade from stock firmware:
+
+1. [Switch to Creality](16-switch-firmware.md).
+2. For a new kernel, run the [compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) before you install.
+3. [Install the latest compatible K2 Unlocked firmware and boot it once](../get-k2-unlocked/02-install.md). Check that it works, then [make it the default](../get-k2-unlocked/03-make-default.md).
+
+*Screenshots use touchscreen demo data.*
