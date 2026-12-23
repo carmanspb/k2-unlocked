@@ -107,6 +107,84 @@ class LogCollectorTests(unittest.TestCase):
             ])
             self.assertEqual(archive.read("print-watch/failed-print/frame-0001.jpeg"), b"print-2")
 
+    def capture_archive(self, groups=None):
+        output = Pipe()
+        with patch("subprocess.run", side_effect=FileNotFoundError), zipfile.ZipFile(output, "w") as archive:
+            notes = COLLECTOR["collect"](archive, self.root, groups)
+        archive = zipfile.ZipFile(io.BytesIO(output.getvalue()))
+        self.addCleanup(archive.close)
+        self.assertIsNone(archive.testzip())
+        return archive, notes
+
+    def test_collects_threshold_inputs_from_the_default_with_old_or_missing_config(self):
+        data = COLLECTOR["DATA"]
+        config = str(COLLECTOR["PRINT_WATCH_CONFIG"])
+        directory = f"{data}/scratch/print-watch/failed-print-threshold"
+        session = f"{directory}/failed-print-threshold-ABCD2345"
+        raw = b"synthetic NV12 input"
+        self.write(f"{session}/frame-0001.nv12", raw)
+        self.write(f"{session}/frames.jsonl", b'{"score":0.8,"image_file":"frame-0001.nv12"}\n')
+        self.write(f"{session}/summary.json", b'{"status":{"alerts":0}}')
+        for saved in (None, b"[print_watch]\n", b"[print_watch]\nfailed_print_threshold_capture_dir=\n"):
+            with self.subTest(config=saved):
+                if saved is not None:
+                    self.write(config, saved)
+                archive, notes = self.capture_archive(["print-watch"])
+                self.assertEqual(archive.read("print-watch/failed-print-threshold/frame-0001.nv12"), raw)
+                self.assertIn("print-watch/failed-print-threshold/frames.jsonl", archive.namelist())
+                self.assertIn("print-watch/failed-print-threshold/summary.json", archive.namelist())
+                self.assertIn("Print Watch failed-print-threshold capture: latest saved capture", notes)
+
+    def test_latest_threshold_crossing_wins_over_an_older_confirmed_detection(self):
+        data = COLLECTOR["DATA"]
+        custom = f"{data}/scratch/print-watch/trial"
+        default = f"{data}/scratch/print-watch/failed-print-threshold"
+        self.write(str(COLLECTOR["PRINT_WATCH_CONFIG"]),
+                   ('{"failed_print_threshold_capture_dir":"/' + custom + '"}').encode())
+        for directory, name, alerts, stamp in ((custom, "ALPHA", 1, 10), (default, "BRAVO", 0, 20)):
+            session = f"{directory}/failed-print-threshold-{name}"
+            summary = self.write(f"{session}/summary.json", ('{"status":{"alerts":' + str(alerts) + '}}').encode())
+            self.write(f"{session}/frame-0001.jpeg", name.encode())
+            os.utime(summary.parent, (stamp, stamp))
+        archive, notes = self.capture_archive(["print-watch"])
+        self.assertEqual(archive.read("print-watch/failed-print-threshold/frame-0001.jpeg"), b"BRAVO")
+        self.assertEqual(len(archive.namelist()), len(set(archive.namelist())))
+
+    def test_collects_exact_bed_alert_frames_and_summary(self):
+        self.write(str(COLLECTOR["PRINT_WATCH_CONFIG"]),
+                   b"[print_watch]\nbed_debris_alert_capture_dir=/mnt/UDISK/bed-alerts\n")
+        directory = "mnt/UDISK/bed-alerts"
+        session = f"{directory}/bed-debris-alert-12345"
+        self.write(f"{session}/summary.json", b'{"metrics":{"alerts":1}}')
+        for number in (7, 8):
+            self.write(f"{session}/frame-{number:04d}.nv12", bytes([number]) * 345600)
+        self.write(f"{session}/private.cfg", b"not diagnostic input")
+        self.write(f"{session}/unrelated.nv12", b"not diagnostic input")
+        (self.root / session / "frame-0009.nv12").symlink_to("private.cfg")
+        archive, notes = self.capture_archive()
+        members = [name for name in archive.namelist() if name.startswith("print-watch/")]
+        self.assertEqual(sorted(members), ["print-watch/bed-debris-alert/frame-0007.nv12",
+                                         "print-watch/bed-debris-alert/frame-0008.nv12",
+                                         "print-watch/bed-debris-alert/summary.json"])
+        self.assertEqual(archive.read(members[0]), bytes([7]) * 345600)
+
+    def test_does_not_follow_capture_directory_symlinks(self):
+        self.write(str(COLLECTOR["PRINT_WATCH_CONFIG"]),
+                   b"[print_watch]\nbed_debris_alert_capture_dir=/mnt/UDISK/redirect\n")
+        secret = self.write("private/bed-debris-alert-123/frame-0001.nv12", b"unrelated private input")
+        redirect = self.root / "mnt/UDISK/redirect"
+        redirect.symlink_to(secret.parent.parent, target_is_directory=True)
+        archive, notes = self.capture_archive(["print-watch"])
+        self.assertEqual(archive.namelist(), [])
+        self.assertTrue(any("unavailable" in note for note in notes))
+
+    def test_other_log_groups_do_not_collect_print_watch_images(self):
+        data = COLLECTOR["DATA"]
+        self.write(f"{data}/scratch/print-watch/failed-print-threshold/failed-print-threshold-ABCD/frame-0001.nv12", b"input")
+        archive, notes = self.capture_archive(["camera"])
+        self.assertEqual(archive.namelist(), [])
+        self.assertFalse(any("Print Watch" in note for note in notes))
+
     def test_collects_selected_application_and_boot_groups(self):
         data = COLLECTOR["DATA"]
         camera = b"Dec 21 10:07:03 fixture-host user.notice k2-camera: test frame\n"
