@@ -416,6 +416,7 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False, firmwa
                 "release_tag": approved["release_tag"], "sha256": approved["sha256"],
                 "repository": repository,
                 "channel": feed_manifest.get("candidate_channel", "stable"),
+                "repository_scope": feed_manifest.get("repository_scope", "major"),
                 "packages": {name: entry["version"] for name, entry in feed_manifest["packages"].items()},
             }))
         else:

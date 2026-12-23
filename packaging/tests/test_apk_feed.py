@@ -162,6 +162,42 @@ class PublicationTests(unittest.TestCase):
         releases = [{"tag_name": "platform-0.1.0-alpha.1-feed-1", "draft": False}]
         self.assertEqual(PUBLISHER.select_candidates(releases, {})["0"], releases[0])
 
+    def test_scoped_testing_urls_and_frozen_legacy_paths_stage_together(self):
+        for channel in ('alpha', 'beta'):
+            with self.subTest(channel=channel), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                version = f'2.0.1-{channel}.1'
+                active = {'release_tag': f'platform-{version}-feed-4', 'sha256': 'a' * 64,
+                          'repository_scope': 'platform'}
+                old = {'release_tag': f'platform-2.0.0-{channel}.1-feed-3', 'sha256': 'b' * 64}
+                publication = {'channels': {}, 'signing_key_sha256': PUBLISHER.digest(PUBLISHER.PUBLIC_KEY),
+                               'prerelease_channels': {channel: {'2': active}},
+                               'prerelease_archives': {channel: {'v2': old}}}
+                registry = root / 'registry.json'
+                registry.write_text(json.dumps(dict(publication, schema_version=1)))
+                with patch.object(PUBLISHER, 'stage_repository') as stage:
+                    PUBLISHER.stage(registry, root, channel=channel)
+                self.assertEqual({call.args[1].relative_to(root).as_posix() for call in stage.call_args_list},
+                                 {f'{channel}/v2', f'{channel}/v{version}'})
+                self.assertEqual(PUBLISHER.repository_url(channel, '2', platform_version=version),
+                                 f'https://dev.k2unlocked.org/{channel}/v{version}/armv7/Packages.adb')
+                publication['prerelease_archives'][channel] = {'v3': old}
+                with self.assertRaisesRegex(ValueError, 'Archived feed path'):
+                    PUBLISHER.publication_entries(publication, channel)
+
+    def test_scoped_feed_cannot_be_served_at_a_shared_url_or_claim_extra_platforms(self):
+        entry = {'release_tag': 'platform-2.0.1-beta.1-feed-4', 'repository_scope': 'platform'}
+        manifest = {'repository_scope': 'platform', 'platform_version': '2.0.1-beta.1',
+                    'platform_rootfs_sha256': 'a' * 64, 'compatible_platforms': {'2.0.1-beta.1': 'a' * 64}}
+        PUBLISHER.validate_repository_scope(manifest, entry, 'beta')
+        with self.assertRaisesRegex(ValueError, 'repository scope'):
+            PUBLISHER.validate_repository_scope(manifest, {'release_tag': entry['release_tag']}, 'beta')
+        with self.assertRaisesRegex(ValueError, 'repository scope'):
+            PUBLISHER.validate_repository_scope(manifest, entry, 'stable')
+        manifest['compatible_platforms']['2.0.0-beta.1'] = 'b' * 64
+        with self.assertRaisesRegex(ValueError, 'exact supported rootfs'):
+            PUBLISHER.validate_repository_scope(manifest, entry, 'beta')
+
     def test_empty_registry_preserves_key_pin(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -328,3 +364,47 @@ class PublicationTests(unittest.TestCase):
                 self.assertIn("lib/apk/db/installed", files)
                 self.assertEqual(archive.extractfile(files["etc/apk/keys/k2-unlocked.rsa.pub"]).read(),
                                  public.read_bytes())
+
+            for channel in ('alpha', 'beta'):
+                with self.subTest(channel=channel):
+                    legacy_manifest = dict(manifest, schema_version=1, candidate_channel=channel)
+                    legacy_manifest.pop('repository_scope', None)
+                    (folder / 'manifest.json').write_text(json.dumps(legacy_manifest))
+                    legacy_bundle = root / f'{channel}-legacy.tar.gz'
+                    with tarfile.open(legacy_bundle, 'w:gz') as archive:
+                        for path in folder.iterdir():
+                            archive.add(path, arcname=path.name)
+                    legacy_entry = {'release_tag': 'platform-1.0.0-feed-1',
+                                    'sha256': PUBLISHER.digest(legacy_bundle)}
+                    manifest.update(schema_version=2, candidate_channel=channel, repository_scope='platform',
+                                    compatible_platforms={'1.0.0': PUBLISHER.digest(platform)})
+                    (folder / 'manifest.json').write_text(json.dumps(manifest))
+                    with tarfile.open(bundle, 'w:gz') as archive:
+                        for path in folder.iterdir():
+                            archive.add(path, arcname=path.name)
+                    entry = {'release_tag': 'platform-1.0.0-feed-2', 'sha256': PUBLISHER.digest(bundle),
+                             'repository_scope': 'platform'}
+                    registry.write_text(json.dumps({'schema_version': 1,
+                        'signing_key_sha256': PUBLISHER.digest(public), 'channels': {},
+                        'prerelease_channels': {channel: {'1': entry}},
+                        'prerelease_archives': {channel: {'v1': legacy_entry}}}))
+                    scratch = root / channel
+                    scratch.mkdir()
+                    site = scratch / 'site'
+                    site.mkdir()
+                    with patch.object(PUBLISHER, 'REGISTRY', registry), patch.object(PUBLISHER, 'PUBLIC_KEY', public):
+                        _, repository, _ = PUBLISHER.install(platform, bundle, scratch / 'installed.tar', scratch)
+                        PUBLISHER.stage(registry, site, channel=channel, candidate_bundles={
+                            entry['sha256']: bundle, legacy_entry['sha256']: legacy_bundle})
+                    expected = f'https://dev.k2unlocked.org/{channel}/v1.0.0/armv7/Packages.adb'
+                    self.assertEqual(repository, expected)
+                    with tarfile.open(scratch / 'installed.tar') as archive:
+                        files = {name.lstrip('./'): name for name in archive.getnames()}
+                        self.assertEqual(archive.extractfile(files['etc/apk/k2-unlocked.repositories']).read(),
+                                         (expected + '\n').encode())
+                        world = archive.extractfile(files['etc/apk/world']).read().decode()
+                        self.assertIn('fixture-base', world)
+                    self.assertEqual((site / channel / 'v1/armv7/Packages.adb').read_bytes(),
+                                     (folder / 'armv7/Packages.adb').read_bytes())
+                    self.assertEqual((site / channel / 'v1.0.0/armv7/Packages.adb').read_bytes(),
+                                     (folder / 'armv7/Packages.adb').read_bytes())

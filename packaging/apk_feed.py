@@ -53,11 +53,50 @@ def channel_entries(publication, channel):
     return publication.get("prerelease_channels", {}).get(channel, {})
 
 
-def repository_url(channel, major):
+def repository_url(channel, major, *, platform_version=None):
     if channel not in RELEASE_CHANNELS or not re.fullmatch(r"[0-9]+", str(major)):
         raise ValueError("Invalid APK release channel or Platform major")
     base = FEED_URL if channel == "stable" else f"{DEVELOPMENT_FEED_URL}/{channel}"
-    return f"{base}/v{major}/{ARCH}/Packages.adb"
+    version = str(major)
+    if platform_version is not None:
+        if (channel == 'stable' or not VERSION.fullmatch(platform_version)
+                or platform_version.split('.', 1)[0] != str(major)):
+            raise ValueError('Invalid testing Platform repository version')
+        version = platform_version
+    return f"{base}/v{version}/{ARCH}/Packages.adb"
+
+
+def repository_path(channel, entry):
+    major, version, _ = parse_tag(entry['release_tag'])
+    scope = entry.get('repository_scope', 'major')
+    if scope not in {'major', 'platform'} or (scope == 'platform' and channel == 'stable'):
+        raise ValueError('Invalid feed repository scope')
+    return 'v' + (version if scope == 'platform' else major)
+
+
+def publication_entries(publication, channel):
+    """Keep frozen testing URLs alongside the current feed for each major."""
+    archived = publication.get('prerelease_archives', {}).get(channel, {})
+    entries = dict(archived) if channel != 'stable' else {}
+    for path, entry in entries.items():
+        if path != repository_path(channel, entry):
+            raise ValueError('Archived feed path differs from its approved identity')
+    for entry in channel_entries(publication, channel).values():
+        path = repository_path(channel, entry)
+        if path in entries and entries[path] != entry:
+            raise ValueError('Current feed would overwrite a frozen repository')
+        entries[path] = entry
+    return entries
+
+
+def validate_repository_scope(manifest, entry, channel):
+    if manifest.get('repository_scope', 'major') != entry.get('repository_scope', 'major'):
+        raise ValueError('Signed feed repository scope differs from the approved registry')
+    repository_path(channel, entry)
+    if manifest.get('repository_scope') == 'platform':
+        expected = {manifest['platform_version']: manifest['platform_rootfs_sha256']}
+        if manifest.get('compatible_platforms') != expected:
+            raise ValueError('Platform-scoped feed must identify its exact supported rootfs')
 
 
 def load_registry(path=None, key=None):
@@ -69,10 +108,15 @@ def load_registry(path=None, key=None):
         raise ValueError("Registry must pin the approved public signing key")
     if set(publication.get("prerelease_channels", {})) - {"alpha", "beta"}:
         raise ValueError("Invalid prerelease feed channels")
+    if set(publication.get('prerelease_archives', {})) - {'alpha', 'beta'}:
+        raise ValueError('Invalid archived testing channels')
     for channel in RELEASE_CHANNELS:
         for major, entry in channel_entries(publication, channel).items():
             if parse_tag(entry["release_tag"])[0] != major or not HASH.fullmatch(entry["sha256"]):
                 raise ValueError(f"Invalid {channel} feed registry entry for Platform v{major}")
+        for entry in publication_entries(publication, channel).values():
+            if not HASH.fullmatch(entry.get('sha256', '')):
+                raise ValueError('Invalid archived feed checksum')
     return publication
 
 
@@ -105,7 +149,10 @@ def unpack(bundle, folder, expected_platform, expected_hash):
                 raise ValueError(f"Unexpected APK bundle path: {member.name}")
         archive.extractall(folder, filter="data")
     manifest = json.loads((folder / "manifest.json").read_text())
-    if (manifest["schema_version"] != 1 or manifest["platform_version"] != expected_platform
+    scoped = manifest.get('repository_scope') == 'platform'
+    if (manifest['schema_version'] != (2 if scoped else 1)
+            or (scoped and manifest.get('candidate_channel') not in {'alpha', 'beta'})
+            or manifest["platform_version"] != expected_platform
             or manifest["architecture"] != ARCH or manifest.get("test_only")
             or not manifest.get("signed")):
         raise ValueError("Expected a signed production bundle for the approved Platform version")
@@ -212,45 +259,44 @@ def pending_candidate(candidate, publication, lookup):
     return request_active(candidate, lookup)
 
 
-def stage(registry, site, *, candidate_bundle=None, channel="stable"):
-    publication = load_registry(registry)
-    channels = channel_entries(publication, channel)
-    candidate_major = None
-    if candidate_bundle is not None:
-        matches = [major for major, entry in channels.items() if entry["sha256"] == digest(candidate_bundle)]
-        if len(matches) != 1:
-            raise ValueError("Candidate bundle must match exactly one reviewed registry entry")
-        candidate_major = matches[0]
-    if not channels:
-        return
-    trusted_key_sha256 = publication["signing_key_sha256"]
-    apk_root = site / ("apk" if channel == "stable" else channel)
-    apk_root.mkdir()
-    keys = apk_root / "keys"
-    keys.mkdir()
+def stage_repository(entry, folder, channel, trusted_key, bundle=None):
+    tag = entry['release_tag']
+    _, platform, _ = parse_tag(tag)
     with tempfile.TemporaryDirectory() as directory:
-        for major, entry in sorted(channels.items()):
-            tag = entry["release_tag"]
-            _, platform, _ = parse_tag(tag)
-            if major == candidate_major:
-                bundle = candidate_bundle
-            else:
-                download = Path(directory) / major
-                download.mkdir()
-                run("gh", "release", "download", tag, "--repo", FEED_REPOSITORY,
-                    "--pattern", "apk-feed.tar.gz", "--dir", str(download))
-                bundle = download / "apk-feed.tar.gz"
-            folder = apk_root / f"v{major}"
-            manifest = unpack(bundle, folder, platform, entry["sha256"])
-            if manifest.get("candidate_channel", "stable") != channel:
-                raise ValueError(f"Signed feed does not belong to {channel}")
-            verify_signatures(folder, manifest, trusted_key_sha256)
-            shutil.copyfile(PUBLIC_KEY, keys / "k2-unlocked.rsa.pub")
-            print(f"Staged verified Platform v{major} from {tag}", flush=True)
+        if bundle is None:
+            run('gh', 'release', 'download', tag, '--repo', FEED_REPOSITORY,
+                '--pattern', 'apk-feed.tar.gz', '--dir', directory)
+            bundle = Path(directory) / 'apk-feed.tar.gz'
+        manifest = unpack(bundle, folder, platform, entry['sha256'])
+        if manifest.get('candidate_channel', 'stable') != channel:
+            raise ValueError(f'Signed feed does not belong to {channel}')
+        validate_repository_scope(manifest, entry, channel)
+        verify_signatures(folder, manifest, trusted_key)
+    print(f'Staged verified {channel}/{folder.name} from {tag}', flush=True)
 
 
-def install(platform_tar, bundle, destination, scratch):
-    """Install approved packages using native host APK, without target service scripts."""
+def stage(registry, site, *, candidate_bundle=None, candidate_bundles=None, channel="stable"):
+    publication = load_registry(registry)
+    entries = publication_entries(publication, channel)
+    bundles = dict(candidate_bundles or {})
+    if candidate_bundle is not None:
+        bundles[digest(candidate_bundle)] = candidate_bundle
+    for checksum, bundle in bundles.items():
+        if digest(bundle) != checksum or sum(entry['sha256'] == checksum for entry in entries.values()) != 1:
+            raise ValueError('Candidate bundle must match exactly one reviewed registry entry')
+    if not entries:
+        return
+    apk_root = site / ('apk' if channel == 'stable' else channel)
+    apk_root.mkdir()
+    keys = apk_root / 'keys'
+    keys.mkdir()
+    for path, entry in sorted(entries.items()):
+        stage_repository(entry, apk_root / path, channel, publication['signing_key_sha256'],
+                         bundles.get(entry['sha256']))
+    shutil.copyfile(PUBLIC_KEY, keys / 'k2-unlocked.rsa.pub')
+
+
+def approved_installation(platform_tar, bundle, scratch):
     publication = load_registry()
     bundle_hash = digest(bundle)
     matches = [(channel, major, entry) for channel in RELEASE_CHANNELS
@@ -264,6 +310,7 @@ def install(platform_tar, bundle, destination, scratch):
     manifest = unpack(bundle, folder, platform, approved["sha256"])
     if manifest.get("candidate_channel", "stable") != channel:
         raise ValueError("Signed feed channel differs from the approved registry")
+    validate_repository_scope(manifest, approved, channel)
     image = verify_signatures(folder, manifest, publication["signing_key_sha256"])
     actual_base_hash = digest(platform_tar)
     compatible = manifest.get("compatible_platforms", {
@@ -273,10 +320,17 @@ def install(platform_tar, bundle, destination, scratch):
         raise ValueError("Feed was not validated against the selected Platform rootfs")
     if not valid_inventory(manifest["packages"]):
         raise ValueError("Approved feed lacks the complete firmware package inventory")
+    repository = repository_url(channel, major, platform_version=(
+        manifest['platform_version'] if manifest.get('repository_scope') == 'platform' else None))
+    return manifest, folder, approved, image, repository
+
+
+def install(platform_tar, bundle, destination, scratch):
+    """Install approved packages using native host APK, without target service scripts."""
+    manifest, folder, approved, image, repository = approved_installation(platform_tar, bundle, scratch)
     expected = scratch / "expected.txt"
     expected.write_text("".join(f"{name}-{entry['version']}\n"
                                 for name, entry in sorted(manifest["packages"].items())))
-    repository = repository_url(channel, major)
     recipe = (
         "docker", "run", "--rm", "--pull=never", "--network", "none",
         "-e", f"K2_REPOSITORY={repository}",

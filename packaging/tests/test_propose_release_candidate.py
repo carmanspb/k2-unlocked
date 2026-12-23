@@ -21,6 +21,35 @@ class ProposalTests(unittest.TestCase):
                           'full_firmware': True, 'platform': {'version': '1.1.0-beta.1'},
                           'feed': {'release_tag': 'platform-1.1.0-beta.1-feed-3', 'bundle_sha256': 'a' * 64}}
 
+    def test_platform_scoped_feed_archives_old_url_and_updates_only_its_platform(self):
+        self.candidate['feed']['repository_scope'] = 'platform'
+        original = copy.deepcopy(self.registry)
+        result = proposal.proposed_registry(self.candidate, self.registry)
+        self.assertEqual(self.registry, original)
+        archived = result['prerelease_archives']['beta']
+        self.assertEqual(archived['v1'], self.registry['prerelease_channels']['beta']['1'])
+        self.assertEqual(result['prerelease_channels']['beta']['1']['repository_scope'], 'platform')
+        next_candidate = copy.deepcopy(self.candidate)
+        next_candidate['platform']['version'] = '1.2.0-beta.1'
+        next_candidate['feed']['release_tag'] = 'platform-1.2.0-beta.1-feed-4'
+        next_result = proposal.proposed_registry(next_candidate, result)
+        self.assertEqual(next_result['prerelease_archives']['beta']['v1.1.0-beta.1'],
+                         result['prerelease_channels']['beta']['1'])
+        self.assertIn('v1', next_result['prerelease_archives']['beta'])
+        next_candidate['feed']['release_tag'] = 'platform-1.2.0-beta.1-feed-5'
+        same_platform = proposal.proposed_registry(next_candidate, next_result)
+        self.assertEqual(same_platform['prerelease_archives'], next_result['prerelease_archives'])
+        next_candidate['platform']['version'] = '1.1.0-beta.1'
+        next_candidate['feed']['release_tag'] = 'platform-1.1.0-beta.1-feed-6'
+        with self.assertRaisesRegex(ValueError, 'frozen testing Platform'):
+            proposal.proposed_registry(next_candidate, same_platform)
+        next_candidate['platform']['version'] = '1.2.0-beta.1'
+        next_candidate['feed']['release_tag'] = 'platform-1.2.0-beta.1-feed-6'
+        next_candidate['feed'].pop('repository_scope')
+        with self.assertRaisesRegex(ValueError, 'shared major URL'):
+            proposal.proposed_registry(next_candidate, same_platform)
+
+
     def test_proposes_new_snapshot_without_mutating_registry(self):
         original = copy.deepcopy(self.registry)
         result = proposal.proposed_registry(self.candidate, self.registry)

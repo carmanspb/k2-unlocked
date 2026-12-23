@@ -191,8 +191,10 @@ def validate_apk_state(archive, members):
     from apk_feed import BED_DEBRIS_MODEL, FAILED_PRINT_MODEL, PUBLIC_KEY, repository_url, parse_tag
 
     feed = json.loads(read_member(archive, members, "etc/k2-unlocked/apk-feed.json"))
-    major, _, _ = parse_tag(feed["release_tag"])
-    repository = repository_url(feed.get("channel", "stable"), major)
+    require(feed.get("repository_scope", "major") in {"major", "platform"}, "Invalid installed APK repository scope")
+    major, version, _ = parse_tag(feed["release_tag"])
+    repository = repository_url(feed.get("channel", "stable"), major, platform_version=(
+        version if feed.get("repository_scope") == "platform" else None))
     require(feed["repository"] == repository
             and read_member(archive, members, "etc/apk/k2-unlocked.repositories") == (repository + "\n").encode(),
             "Incorrect installed APK repository")
