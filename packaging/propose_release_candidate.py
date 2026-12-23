@@ -40,7 +40,21 @@ def proposed_registry(candidate, registry):
         target = proposed['channels']
     else:
         target = proposed.setdefault('prerelease_channels', {}).setdefault(candidate['channel'], {})
-    target[major] = {'release_tag': feed['release_tag'], 'sha256': feed['bundle_sha256']}
+    entry = {'release_tag': feed['release_tag'], 'sha256': feed['bundle_sha256']}
+    if 'repository_scope' in feed:
+        entry['repository_scope'] = feed['repository_scope']
+    path = apk_feed.repository_path(candidate['channel'], entry)
+    if previous and previous.get('repository_scope') == 'platform':
+        require(entry.get('repository_scope') == 'platform', 'Cannot return a testing feed to a shared major URL')
+    if previous and candidate['channel'] != 'stable' and path != apk_feed.repository_path(candidate['channel'], previous):
+        archived = proposed.setdefault('prerelease_archives', {}).setdefault(candidate['channel'], {})
+        previous_path = apk_feed.repository_path(candidate['channel'], previous)
+        require(previous_path not in archived or archived[previous_path] == previous,
+                'Cannot overwrite a frozen testing feed')
+        archived[previous_path] = copy.deepcopy(previous)
+    require(path not in proposed.get('prerelease_archives', {}).get(candidate['channel'], {}),
+            'Cannot update a frozen testing Platform repository')
+    target[major] = entry
     if 'source' in feed:
         target[major]['source'] = copy.deepcopy(feed.get('origin_source', feed['source']))
     if 'source' in candidate['platform'] or 'release_tag' in candidate['platform']:
@@ -61,6 +75,9 @@ def verify_proposal(candidate, registry_path, output, base_commit, transport):
         feed = root / 'artifacts/apk-feed.tar.gz'
         manifest = apk_feed.unpack(feed, root / 'verified-feed', candidate['platform']['version'],
                                    candidate['feed']['bundle_sha256'])
+        apk_feed.validate_repository_scope(manifest,
+            apk_feed.channel_entries(registry, candidate['channel'])[candidate['platform']['version'].split('.')[0]],
+            candidate['channel'])
         reused = (candidate.get('release_feed') is False
                   and candidate['feed'].get('source', {}).get('repository') == 'carmanspb/k2-unlocked')
         require(reused or manifest.get('candidate_channel') == candidate['channel'],

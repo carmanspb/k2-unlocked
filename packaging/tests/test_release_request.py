@@ -240,12 +240,14 @@ class BaselineAndRelayTests(unittest.TestCase):
         selection = {'channel': 'alpha', 'new_feed': False, 'platform': {'version': '1.0.0'},
                      'components': {'component': {'release_tag': 'v1.0.0'}},
                      'previous_feed': {'release_tag': 'platform-1.0.0-feed-4', 'sha256': 'a' * 64,
+                                       'repository_scope': 'platform',
                                        'source': {'repository': 'carmanspb/k2-unlocked-package-feed'}},
                      'orchestration': {'request_id': 123, 'workflow_commit': 'b' * 40, 'full_firmware': True}}
         source = {'repository': coordinator.REPOSITORY, 'artifact_id': 456}
         candidate = coordinator.relay_candidate(selection, source)
         self.assertEqual(candidate['feed']['source'], source)
         self.assertEqual(candidate['feed']['origin_source'], selection['previous_feed']['source'])
+        self.assertEqual(candidate['feed']['repository_scope'], 'platform')
         self.assertEqual(candidate['release_projects'], [])
         self.assertFalse(candidate['release_feed'])
         self.assertFalse(candidate['release_platform'])

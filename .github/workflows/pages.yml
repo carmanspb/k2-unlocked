@@ -93,7 +93,7 @@ jobs:
           major, _, _ = apk_feed.parse_tag(candidate['feed']['release_tag'])
           entries = apk_feed.channel_entries(publication, candidate['channel'])
           selected = {major: entries[major]}
-          registry = {**publication, 'channels': {}, 'prerelease_channels': {}}
+          registry = {**publication, 'channels': {}, 'prerelease_channels': {}, 'prerelease_archives': {}}
           if candidate['channel'] == 'stable':
               registry['channels'] = selected
           else:
