@@ -22,7 +22,7 @@
         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest(".k2-image-gallery a");
     const thumbnail = link?.querySelector("img");
-    if (!thumbnail) return;
+    if (!thumbnail || !/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(new URL(link.href).pathname)) return;
 
     event.preventDefault();
     screenshot.src = link.href;
