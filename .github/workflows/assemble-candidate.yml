@@ -184,3 +184,33 @@ jobs:
           name: firmware-candidate
           path: release-assets
           if-no-files-found: error
+
+  provenance:
+    name: Report selected build inputs
+    needs: version
+    if: needs.version.outputs.selected == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: main
+          path: .release-tools
+          persist-credentials: false
+      - name: Trace component versions and build attempts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B packaging/release_provenance.py --projects .release-tools/config/projects.toml > release-provenance.md
+          cat release-provenance.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-provenance-${{ github.run_attempt }}
+          path: release-provenance.md
+          if-no-files-found: error

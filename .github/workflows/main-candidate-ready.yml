@@ -1,18 +1,17 @@
 name: Check selected candidate before promotion
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
   contents: read
   actions: read
-  statuses: write
 
 jobs:
   candidate-ready:
-    name: Report exact selected candidate readiness
+    name: release/candidate-ready
     if: github.repository == 'carmanspb/k2-unlocked'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -20,17 +19,29 @@ jobs:
       - name: Check out trusted readiness control code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - name: Check out the pinned attempt-aware artifact selector
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-package-feed
-          ref: main
+          ref: 7a8e8e61ba21d2bbed7fa01b2fe217492b7ebfc2
           path: .release-tools
           persist-credentials: false
       - name: Verify the existing assembly without rebuilding firmware
         env:
           GH_TOKEN: ${{ github.token }}
-          CONTROL_TOKEN: ${{ github.token }}
-        run: python3 -B packaging/release_candidate_ready.py
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
+          test "$GITHUB_HEAD_REF" = develop
+          PYTHONPATH=packaging:.release-tools/scripts python3 -B - <<'PY'
+          import os
+          from release_candidate_ready import evaluate
+          result = evaluate(os.environ['HEAD_SHA'])
+          if not result['ready']:
+              raise SystemExit('Assembly pending. Retry after completion.' if result['pending']
+                               else 'No verified assembly matches this candidate.')
+          print('Candidate readiness verified', result)
+          PY

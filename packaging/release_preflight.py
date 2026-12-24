@@ -8,6 +8,12 @@ import subprocess
 
 def preflight(plan, projects, manifest, api, *, platform=None, token=None):
     from collect_release_requirements import requirements
+    from release_inventory import inventory
+
+    if token is not None:
+        if not token:
+            raise ValueError('Missing source preflight token')
+        inventory(plan, projects, api)
 
     branch = 'main' if plan['channel'] == 'stable' else 'develop'
     selected = set(plan['components'])
