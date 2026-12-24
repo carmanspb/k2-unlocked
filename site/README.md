@@ -47,11 +47,11 @@ the banner. Owner guides and FAQ sources are in `site/content/guides/` and
 sets the order, and the Markdown H1 supplies the full menu label.
 The compatibility check is adapted from
 the [GPL-3.0 Platform guide](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md).
-The measured comparison is in `site/content/performance/`.
+Both comparisons under **Features → Performance** are in `site/content/features/02-performance-comparisons/`.
 
 Component folders in `site/content/features/` use numbers for sidebar order, such
-as `01-touchscreen` and `03-klipper`. Each contains an `overview.md` followed by
-numbered files such as `01-klipper-homing.md`. Guides use the same convention.
+as `03-touchscreen` and `05-klipper`. Each contains an `overview.md` followed by
+numbered files such as `01-klipper-homing.md`. Guides and FAQ use the same convention.
 The builder sorts by number and reads the Markdown H1 for the navigation label.
 Change the number to reorder an entry, and update relative links to any file
 you rename. Keep the remainder of its name to preserve the website URL.

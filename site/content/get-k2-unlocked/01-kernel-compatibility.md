@@ -9,7 +9,7 @@
     TL;DR? [Jump to instructions](#before-you-begin)
 
 ## Why should I run it?
-[K2 Unlocked kernel](../features/02-platform/02-platform-kernel.md) was fully tested on **my** "daily driver" Creality K2 Plus with CFS</br>
+[K2 Unlocked kernel](../features/00-platform/02-platform-kernel.md) was fully tested on **my** "daily driver" Creality K2 Plus with CFS</br>
 There is no guarantee that Creality did not silently introduce new mainboard revision, that use different hardware components.
 Hardware revisions, including mainboards with different components, may behave differently.
 Another limitation is in the kernel, that Creality FW uses. It does not allow proper test of another kernel in memory as,for example, Ubuntu does.

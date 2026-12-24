@@ -50,7 +50,7 @@ The Platform owns the operating system, role separation, security, hardware supp
 
 One of the main challenges is the printer's limited CPU and memory. The same hardware has to handle motion control, the message broker, the touchscreen, camera streaming and image processing, on-device AI inference and other services. The Linux kernel, operating system and individual services are tuned specifically for the K2 SoC. The Print Watch models were trained for K2 camera views, and their weights and inference pipeline were optimized to reduce CPU and memory usage without compromising detection accuracy.
 
-> *I may have gone a little overboard with the optimizations. See the [K2 Plus performance comparison with stock firmware](../performance/performance-comparison.md)*
+> *I may have gone a little overboard with the optimizations. See the [K2 Plus performance comparison with stock firmware](../features/02-performance-comparisons/01-performance.md)*
 
 ## Automated builds, dependency resolution and distribution
 
@@ -64,7 +64,7 @@ That build can then be automatically installed on real hardware and tested end t
 
 The [Package Feed](https://github.com/carmanspb/k2-unlocked-package-feed) determines which other packages and versions each component needs. It combines the requirements declared by each project with the packages available on the target Alpine Linux base. A change in one component can affect the dependencies of another, even when its source code hasn’t changed.
 
-The feed workflow automatically builds Alpine packages (APKs) from the selected components, tests installation and signs the resulting package repository. K2 Unlocked maintains three separate feeds, **Stable**, **Beta** and **Alpha**. The printer’s release channel and installed platform determine which [package updates](../features/13-package-feed/overview.md) it can install.
+The feed workflow automatically builds Alpine packages (APKs) from the selected components, tests installation and signs the resulting package repository. K2 Unlocked maintains three separate feeds, **Stable**, **Beta** and **Alpha**. The printer’s release channel and installed platform determine which [package updates](../features/14-package-feed/overview.md) it can install.
 
 Applications and services can ship through the package feeds independently. Kernel and platform upgrades require a full firmware release. 
 

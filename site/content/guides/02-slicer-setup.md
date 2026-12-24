@@ -75,6 +75,6 @@ Open **Device → Add Printer**. Use **Scan to Add** to find the printer or **Ma
 
 ## Start a print
 
-Slice and send the file. When the printer asks for your filament assignments, [match each filament to a loaded spool](../features/00-multicolor/02-multicolor-print.md).
+Slice and send the file. When the printer asks for your filament assignments, [match each filament to a loaded spool](../features/04-multicolor/04-multicolor-print.md).
 
 To swap colors by hand on the external spool holder, add both colors in the slicer and assign the second color where you want the change. Map both colors to **External**. When the **Change filament** dialog opens, replace the filament and select **Resume print**.

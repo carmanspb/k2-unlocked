@@ -16,7 +16,7 @@ Measure from the nozzle center to the center of the sensing coil. Enter the sign
 
 ## 3. Apply, calibrate, and check the mesh
 
-Apply the settings while idle, wait for Klipper to reconnect, then clear the bed and follow the calibration prompts. After a scan, inspect the [3D bed mesh](../features/01-touchscreen/13-touchscreen-bed-mesh-viewer.md). If the probe borrows clearance from the edge or the mesh covers the wrong area, stop and check the mount and both offset signs before trying again.
+Apply the settings while idle, wait for Klipper to reconnect, then clear the bed and follow the calibration prompts. After a scan, inspect the [3D bed mesh](../features/03-touchscreen/13-touchscreen-bed-mesh-viewer.md). If the probe borrows clearance from the edge or the mesh covers the wrong area, stop and check the mount and both offset signs before trying again.
 
 ![Touchscreen showing the 3D bed mesh viewer](../images/features/mesh.png)
 

@@ -112,9 +112,10 @@
     });
   }
 
+  let loadingComponents = false;
   release.details.addEventListener("toggle", async function loadComponents() {
-    if (!release.details.open) return;
-    release.details.removeEventListener("toggle", loadComponents);
+    if (!release.details.open || loadingComponents) return;
+    loadingComponents = true;
     try {
       const response = await fetch(releasePage);
       if (!response.ok) return;
@@ -123,6 +124,7 @@
       const firmware = article.querySelector("h1 a:not(.headerlink)");
       const componentHeading = article.querySelector("h2").cloneNode(true);
       componentHeading.querySelector(".headerlink")?.remove();
+      const caption = article.querySelector("h2 + p");
       const table = article.querySelector("table");
       const firmwareList = element("ul", "k2-status-list k2-release-list");
       addReleaseRow(firmwareList, firmware.textContent.trim(), firmware.href);
@@ -132,9 +134,14 @@
         if (anchor) addReleaseRow(list, row.cells[0].textContent.trim(), anchor.href);
       }
       release.panel.replaceChildren(firmwareList,
-        element("strong", "k2-release-heading", componentHeading.textContent.trim()), list);
+        element("strong", "k2-release-heading", componentHeading.textContent.trim()));
+      if (caption) release.panel.append(element("p", "k2-status-caption", caption.textContent.trim()));
+      release.panel.append(list);
+      release.details.removeEventListener("toggle", loadComponents);
     } catch {
-      // Keep the link to the release repositories available if the page fails to load.
+      // Keep the fallback link available and retry on the next open.
+    } finally {
+      loadingComponents = false;
     }
   });
 

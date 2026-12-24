@@ -4,4 +4,6 @@ Start with **First-time setup** when the touchscreen wizard opens. The other gui
 
 The touchscreen screenshots use demonstration data. Fluidd and Mainsail examples marked **simulated** come from a test printer fixture.
 
-If the wizard stopped and you’re looking for a fix, go straight to [first-run recovery](../faq/first-run-recovery.md).
+If the wizard stopped and you’re looking for a fix, go straight to [first-run recovery](../faq/06-first-run-recovery.md).
+
+## All guides

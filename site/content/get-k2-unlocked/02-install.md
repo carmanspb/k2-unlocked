@@ -3,7 +3,7 @@
 !!! abstract "At a glance"
     - **What's next?** Install K2 Unlocked in the other firmware slot and **boot it once**. Stock Creality stays your default while you try it.
     - **Who is it for?** K2 Plus and K2 Pro owners whose printer passed the [kernel compatibility check](01-kernel-compatibility.md).
-    - **What to do after installation?** [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/02-slicer-setup.md), [start a print](../features/01-touchscreen/04-touchscreen-start-a-print.md).
+    - **What to do after installation?** [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/02-slicer-setup.md), [start a print](../features/03-touchscreen/04-touchscreen-start-a-print.md).
     - **I love it. What's next?** Keep K2 Unlocked by [making it the default](03-make-default.md)
 
 ## Why boot once?
@@ -63,7 +63,7 @@ Do not cut power while the installer is writing. After it has restarted the prin
 ## Step 4. Use it!!
  - Finish first time [setup wizard](../guides/01-setup.md),
  - [Set up your slicer](../guides/02-slicer-setup.md) and slice a test print.
- - Run a print as you usually do or [start it from touchscreen](../features/01-touchscreen/04-touchscreen-start-a-print.md)
+ - Run a print as you usually do or [start it from touchscreen](../features/03-touchscreen/04-touchscreen-start-a-print.md)
 
 
 ## Remove installation files

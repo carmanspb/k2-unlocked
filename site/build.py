@@ -15,7 +15,6 @@ from urllib.parse import quote, unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "site"
 CONTENT = SOURCE / "content"
-GUIDES = CONTENT / "guides"
 GET_K2_UNLOCKED = CONTENT / "get-k2-unlocked"
 FEATURES = CONTENT / "features"
 GUIDE_ROUTES = {
@@ -54,6 +53,12 @@ def numbered_entries(paths):
         prefixes.add(number)
         entries.append((number, match[2], path))
     return [(slug, path) for _, slug, path in sorted(entries)]
+
+
+def section_sources(folder, aliases=None):
+    overview = folder / "overview.md"
+    entries = numbered_entries(p for p in folder.glob("*.md") if p != overview)
+    return {source: (aliases or {}).get(slug, slug) for slug, source in entries}
 
 
 def feature_sources():
@@ -186,10 +191,11 @@ def main():
         parser.error("Use a separate site output directory")
 
     feature_files, components = feature_sources()
-    guide_overview = GUIDES / "overview.md"
+    sections = {
+        "guides": section_sources(CONTENT / "guides", GUIDE_ROUTES),
+        "faq": section_sources(CONTENT / "faq"),
+    }
     installation_pages = numbered_entries(GET_K2_UNLOCKED.glob("*.md"))
-    guide_files = {source: GUIDE_ROUTES.get(slug, slug)
-                   for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
     printer_compatibility = HOME.with_name("Printer-compatibility.md")
     compatibility_dropdown = HOME.with_name("Compatibility-dropdown.md")
     support_table = re.search(
@@ -211,25 +217,24 @@ def main():
                 f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
                 f'<p>{description}</p></li>'
             )
-    sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
+    sources = {**feature_files, HOME: "home",
                printer_compatibility: "printer-compatibility",
                compatibility_dropdown: "compatibility-dropdown",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
                HOME.with_name("Licenses-and-credits.md"): "licenses-and-credits",
-               CONTENT / "faq/README.md": "faq",
-               CONTENT / "faq/first-run-recovery.md": "first-run-recovery",
-               CONTENT / "faq/filament-left-loaded.md": "filament-left-loaded",
-               **{source: route for route, source in installation_pages},
-               CONTENT / "performance/performance-comparison.md": "performance"}
+               **{source: route for route, source in installation_pages}}
+    for section, files in sections.items():
+        sources[CONTENT / section / "overview.md"] = section
+        sources.update(files)
     route_sources = {}
     for source, route in sources.items():
         if route in route_sources:
             first = route_sources[route].relative_to(ROOT)
             raise ValueError(f"Duplicate page URL {route}.html: {first} and {source.relative_to(ROOT)}")
         route_sources[route] = source
-    overviews = {*components, "guides", "faq"}
+    overviews = {*components, *sections}
     keys = {route: (f"features/{route}/index.md" if route in components else
                     f"{route}/index.md" if route in overviews else
                     "index.md" if route == "home" else f"{route}.md")
@@ -251,8 +256,8 @@ def main():
             {titles[component]: [keys[component], *[keys[route] for route in children]]}
             for component, children in components.items()
         ]]},
-        {"Guides": [keys["guides"], *[{"How to update": keys[route]} if route == "updates" else keys[route] for route in guide_files.values()]]},
-        {"FAQ": [keys["faq"], keys["filament-left-loaded"], keys["first-run-recovery"]]},
+        *[{label: [keys[section], *[keys[route] for route in sections[section].values()]]}
+          for section, label in (("guides", "Guides"), ("faq", "FAQ"))],
         {"Development": keys["development"]},
         {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
         {"Want to help?": keys["want-to-help"]},
@@ -272,10 +277,9 @@ def main():
                                         '<ul id="printer-support" class="k2-status-list k2-owner-models">\n'
                                         + "\n".join(model_rows) + "\n</ul>")
             if route in components:
-                heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
-                markup += "\n\n" + heading + links(components[route], page) + "\n"
-            if route == "guides":
-                markup += "\n\n## All guides\n\n" + links(guide_files.values(), page) + "\n"
+                markup += "\n\n" + links(components[route], page) + "\n"
+            if route in sections:
+                markup += "\n\n" + links(sections[route].values(), page) + "\n"
             destination = read_dir / page
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(markup)
@@ -299,7 +303,6 @@ def main():
     redirect(output, "walkthroughs.html", "guides/index.html")
     aliases = {f"#{route.removeprefix('touchscreen-')}": f"{route}.html" for route in components["touchscreen"]}
     aliases.update({"#touchscreen": "features/touchscreen/index.html",
-                    "#touchscreen-guides": "features/touchscreen/index.html#all-feature-guides",
                     "#bed-mesh": "touchscreen-bed-mesh-viewer.html",
                     "#platform": "features/platform/index.html"})
     redirect(output, "features.html", "features/index.html", aliases)
