@@ -194,7 +194,7 @@ def customize_pages(output, licenses):
         page.write_text(html)
 
 
-def main():
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--project", type=Path, help="Keep staged Markdown and the generated zensical.toml here")
@@ -202,18 +202,13 @@ def main():
     output = args.output.resolve()
     if output == ROOT or output == SOURCE or output.is_relative_to(SOURCE):
         parser.error("Use a separate site output directory")
+    return args, output
 
-    feature_files, components = feature_sources()
-    sections = {
-        "guides": section_sources(CONTENT / "guides", GUIDE_ROUTES),
-        "faq": section_sources(CONTENT / "faq"),
-    }
-    installation_pages = numbered_entries(GET_K2_UNLOCKED.glob("*.md"))
-    printer_compatibility = HOME.with_name("Printer-compatibility.md")
-    compatibility_dropdown = HOME.with_name("Compatibility-dropdown.md")
+
+def printer_support_rows():
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
-        printer_compatibility.with_name("Printer-support.md").read_text(),
+        HOME.with_name("Printer-support.md").read_text(),
     )
     if not support_table:
         raise ValueError("Missing printer support table in Printer-support.md")
@@ -230,9 +225,13 @@ def main():
                 f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
                 f'<p>{description}</p></li>'
             )
+    return model_rows
+
+
+def page_sources(feature_files, sections, installation_pages):
     sources = {**feature_files, HOME: "home",
-               printer_compatibility: "printer-compatibility",
-               compatibility_dropdown: "compatibility-dropdown",
+               HOME.with_name("Printer-compatibility.md"): "printer-compatibility",
+               HOME.with_name("Compatibility-dropdown.md"): "compatibility-dropdown",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
@@ -241,6 +240,10 @@ def main():
     for section, files in sections.items():
         sources[CONTENT / section / "overview.md"] = section
         sources.update(files)
+    return sources
+
+
+def page_layout(sources, components, sections):
     route_sources = {}
     for source, route in sources.items():
         if route in route_sources:
@@ -254,12 +257,10 @@ def main():
             for route in sources.values()}
     routes = {source: keys[route] for source, route in sources.items()}
     titles = {route: title(source) for source, route in sources.items() if source != HOME}
+    return keys, routes, titles
 
-    def links(children, page):
-        return "\n".join(
-            f"- [{titles[route]}]({relative_path(Path(keys[route]), Path(page).parent)})" for route in children
-        )
 
+def site_navigation(keys, titles, components, sections, installation_pages):
     navigation = [
         {"Home": "index.md"},
         {"Will it work on my printer?": keys["printer-compatibility"]},
@@ -275,48 +276,63 @@ def main():
         {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
         {"Want to help?": keys["want-to-help"]},
     ]
+    return navigation
 
-    with TemporaryDirectory(prefix="k2-zensical-") as temp:
-        project = Path(temp)
-        read_dir = project / "read"
-        read_dir.mkdir()
-        shutil.copytree(SOURCE / "assets", read_dir / "assets")
-        shutil.copyfile(ROOT / "assets/banner.png", read_dir / "banner.png")
-        for source, route in sources.items():
-            page = Path(keys[route])
-            markup = render_source(source, page, routes, read_dir)
-            if source in {printer_compatibility, compatibility_dropdown}:
-                markup = markup.replace("{{printer-support}}",
-                                        '<ul id="printer-support" class="k2-status-list k2-owner-models">\n'
-                                        + "\n".join(model_rows) + "\n</ul>")
-            if route in components:
-                markup += "\n\n" + links(components[route], page) + "\n"
-            if route in sections:
-                markup += "\n\n" + links(sections[route].values(), page) + "\n"
-            destination = read_dir / page
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(markup)
-        index = ["# Features"]
-        for component, children in components.items():
-            page = Path("features/index.md")
-            overview = relative_path(Path(keys[component]), page.parent)
-            entries = links(children, page)
-            if not children:
-                markup = (read_dir / keys[component]).read_text()
-                entries = overview_links(markup, overview)
-            index.extend((f"## [{titles[component]}]({overview}) {{#feature-{component}}}", entries))
-        (read_dir / "features/index.md").write_text("\n\n".join(index) + "\n")
-        config = (SOURCE / "zensical.toml").read_text()
-        (project / "zensical.toml").write_text(config.replace("[project]\n", "[project]\nnav = " + toml(navigation) + "\n", 1))
-        if args.project:
-            shutil.copytree(project, args.project, dirs_exist_ok=True)
-        subprocess.run([sys.executable, "-m", "zensical", "build", "--clean"], cwd=project, check=True)
-        customize_pages(project / "built", Path(keys["licenses-and-credits"]).with_suffix(".html"))
-        shutil.copyfile(SOURCE / "404.html", project / "built/404.html")
-        shutil.copytree(project / "built", output, dirs_exist_ok=True)
 
+def stage_content(project, sources, keys, routes, titles, components, sections, model_rows):
+    def links(children, page):
+        return "\n".join(
+            f"- [{titles[route]}]({relative_path(Path(keys[route]), Path(page).parent)})" for route in children
+        )
+
+    read_dir = project / "read"
+    read_dir.mkdir()
+    shutil.copytree(SOURCE / "assets", read_dir / "assets")
+    shutil.copyfile(ROOT / "assets/banner.png", read_dir / "banner.png")
+    for source, route in sources.items():
+        page = Path(keys[route])
+        markup = render_source(source, page, routes, read_dir)
+        if route in {"printer-compatibility", "compatibility-dropdown"}:
+            markup = markup.replace("{{printer-support}}",
+                                    '<ul id="printer-support" class="k2-status-list k2-owner-models">\n'
+                                    + "\n".join(model_rows) + "\n</ul>")
+        if route in components:
+            markup += "\n\n" + links(components[route], page) + "\n"
+        if route in sections:
+            markup += "\n\n" + links(sections[route].values(), page) + "\n"
+        destination = read_dir / page
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(markup)
+    write_features_index(read_dir, keys, titles, components, links)
+
+
+def write_features_index(read_dir, keys, titles, components, links):
+    index = ["# Features"]
+    for component, children in components.items():
+        page = Path("features/index.md")
+        overview = relative_path(Path(keys[component]), page.parent)
+        entries = links(children, page)
+        if not children:
+            markup = (read_dir / keys[component]).read_text()
+            entries = overview_links(markup, overview)
+        index.extend((f"## [{titles[component]}]({overview}) {{#feature-{component}}}", entries))
+    (read_dir / "features/index.md").write_text("\n\n".join(index) + "\n")
+
+
+def render_site(project, navigation, keys, output, staged_project):
+    config = (SOURCE / "zensical.toml").read_text()
+    (project / "zensical.toml").write_text(config.replace("[project]\n", "[project]\nnav = " + toml(navigation) + "\n", 1))
+    if staged_project:
+        shutil.copytree(project, staged_project, dirs_exist_ok=True)
+    subprocess.run([sys.executable, "-m", "zensical", "build", "--clean"], cwd=project, check=True)
+    customize_pages(project / "built", Path(keys["licenses-and-credits"]).with_suffix(".html"))
+    shutil.copyfile(SOURCE / "404.html", project / "built/404.html")
+    shutil.copytree(project / "built", output, dirs_exist_ok=True)
+
+
+def write_redirects(output, keys, components, sections):
     (output / ".nojekyll").touch()
-    for route in overviews:
+    for route in (*components, *sections):
         redirect(output, f"{route}.html", keys[route].removesuffix(".md") + ".html")
     redirect(output, "walkthroughs.html", "guides/index.html")
     aliases = {f"#{route.removeprefix('touchscreen-')}": f"{route}.html" for route in components["touchscreen"]}
@@ -324,6 +340,27 @@ def main():
                     "#bed-mesh": "touchscreen-bed-mesh-viewer.html",
                     "#platform": "features/platform/index.html"})
     redirect(output, "features.html", "features/index.html", aliases)
+
+
+def main():
+    args, output = parse_args()
+    feature_files, components = feature_sources()
+    sections = {
+        "guides": section_sources(CONTENT / "guides", GUIDE_ROUTES),
+        "faq": section_sources(CONTENT / "faq"),
+    }
+    installation_pages = numbered_entries(GET_K2_UNLOCKED.glob("*.md"))
+    sources = page_sources(feature_files, sections, installation_pages)
+    keys, routes, titles = page_layout(sources, components, sections)
+    navigation = site_navigation(keys, titles, components, sections, installation_pages)
+    model_rows = printer_support_rows()
+
+    with TemporaryDirectory(prefix="k2-zensical-") as temp:
+        project = Path(temp)
+        stage_content(project, sources, keys, routes, titles, components, sections, model_rows)
+        render_site(project, navigation, keys, output, args.project)
+
+    write_redirects(output, keys, components, sections)
 
 
 if __name__ == "__main__":
