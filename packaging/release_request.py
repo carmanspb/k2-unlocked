@@ -96,6 +96,8 @@ def finish_noop(plan):
 def baseline_previous(registry, candidate, major, channel='stable'):
     entry = apk_feed.channel_entries(registry, channel)[major]
     previous = {'release_tag': entry['release_tag'], 'sha256': entry['sha256']}
+    if 'repository_scope' in entry:
+        previous['repository_scope'] = entry['repository_scope']
     if 'source' in entry:
         previous['source'] = entry['source']
     if candidate and candidate['feed']['release_tag'] == entry['release_tag']:
@@ -403,6 +405,8 @@ def relay_candidate(selection, source):
     context = selection['orchestration']
     previous = selection['previous_feed']
     feed = {'release_tag': previous['release_tag'], 'bundle_sha256': previous['sha256'], 'source': source}
+    if 'repository_scope' in previous:
+        feed['repository_scope'] = previous['repository_scope']
     if 'source' in previous:
         feed['origin_source'] = previous['source']
     return {'schema_version': 1, 'channel': selection['channel'], 'full_firmware': True,

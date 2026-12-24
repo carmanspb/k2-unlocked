@@ -55,6 +55,10 @@ The assembler installs the splash and enables boot cleanup for standard
 firmware. Developer Boot is assembled locally with its own storage and
 optional startup report services.
 
+Both assembly schemas install `k2-logs` at `/usr/bin/k2-logs`. See
+[Collect printer logs](../docs/development/collect-printer-logs.md) for usage
+and source locations.
+
 Firmware assembly includes the files in `assets/licenses/` under
 `/usr/share/licenses/`. The firmware ZIP exports the licenses from that same
 verified assembled filesystem. For APK-based Camera releases, verify that

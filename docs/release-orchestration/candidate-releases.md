@@ -132,3 +132,24 @@ assembly still receives only the verified distribution-owned artifact.
 Permission failures, source mismatches, and corrupt assets fail verification.
 They do not authorize a fallback to another version or a rebuild. Normal
 available CI inputs continue to use their selected artifact IDs.
+
+## Platform-specific testing repositories
+
+New alpha and beta feeds use manifest schema 2 with `repository_scope: "platform"`.
+The approved registry entry and the candidate feed descriptor carry that scope.
+The Assembler writes `https://dev.k2unlocked.org/CHANNEL/vPLATFORM_VERSION/armv7/Packages.adb`
+into the firmware and validates the installed repository URL against its receipt.
+The signed feed must name exactly the selected Platform rootfs as compatible.
+
+When a testing release moves to a different Platform version, proposal tooling
+copies the previous entry into `prerelease_archives.CHANNEL`, keyed by its
+repository folder. Package Feed's Pages deployment stages these frozen entries
+alongside both current testing channels. This preserves legacy `vMAJOR` URLs and
+older exact-version paths. Component-only updates can still advance the active
+feed for the same Platform. Frozen paths cannot receive a different feed.
+Stable repositories keep their existing paths and compatibility policy.
+
+Deploy the Assembler support through `main` before enabling schema-2 feed
+preparation and testing Pages deployment. Old Assembler versions reject the new
+manifest schema. Both the current and archived feeds retain their exact bundle
+checksums, provenance descriptors, and signature verification.

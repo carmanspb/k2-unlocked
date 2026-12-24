@@ -58,6 +58,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/feed-validation"
           args=()
+          registry=config/apk-feeds.json
           if [[ "$EVENT_NAME" == pull_request ]]; then
             if git diff --quiet "$BASE_SHA" HEAD -- config/apk-feeds.json config/release-candidate.json config/k2-unlocked.rsa.pub; then
               python3 -B -c 'import sys; sys.path.insert(0, "packaging"); import apk_feed; apk_feed.load_registry()'
@@ -82,13 +83,38 @@ jobs:
           if [[ "$active" == true ]]; then
             channel=$(python3 -B -c 'import json; print(json.load(open("config/release-candidate.json"))["channel"])')
             args+=(--channel "$channel")
+            git show "$BASE_SHA:config/apk-feeds.json" > "$RUNNER_TEMP/base-apk-feeds.json"
+            registry="$RUNNER_TEMP/candidate-apk-feeds.json"
+            python3 -B - "$RUNNER_TEMP/base-apk-feeds.json" "$registry" <<'PYCODE'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          import apk_feed
+          from propose_release_candidate import proposed_registry
+
+          candidate = json.loads(Path('config/release-candidate.json').read_text())
+          base = apk_feed.load_registry(Path(sys.argv[1]))
+          publication = apk_feed.load_registry()
+          if publication != proposed_registry(candidate, base):
+              raise ValueError('Release candidate registry must match the exact update to the PR base')
+          # Older testing feeds can remain drafts. Validate the new bundle here.
+          major, _, _ = apk_feed.parse_tag(candidate['feed']['release_tag'])
+          entries = apk_feed.channel_entries(publication, candidate['channel'])
+          selected = {major: entries[major]}
+          registry = {**publication, 'channels': {}, 'prerelease_channels': {}, 'prerelease_archives': {}}
+          if candidate['channel'] == 'stable':
+              registry['channels'] = selected
+          else:
+              registry['prerelease_channels'][candidate['channel']] = selected
+          Path(sys.argv[2]).write_text(json.dumps(registry))
+          PYCODE
             python3 -B packaging/prepare_candidate_inputs.py \
               --candidate config/release-candidate.json --artifacts "$RUNNER_TEMP/candidate-inputs" \
               --output "$RUNNER_TEMP/candidate-inputs.json"
             args+=(--candidate-bundle "$RUNNER_TEMP/candidate-inputs/apk-feed.tar.gz")
           fi
           python3 -B packaging/apk_feed.py \
-            --registry config/apk-feeds.json --site "$RUNNER_TEMP/feed-validation" "${args[@]}"
+            --registry "$registry" --site "$RUNNER_TEMP/feed-validation" "${args[@]}"
   deploy:
     needs: validate-feeds
     if: github.ref == 'refs/heads/main'

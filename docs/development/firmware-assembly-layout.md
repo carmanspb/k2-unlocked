@@ -49,6 +49,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   └── k2-unlocked/                 # Immutable defaults and image metadata
 ├── usr/
 │   ├── bin/                         # Python, FFmpeg and administration tools
+│   │   └── k2-logs                  # SSH log collector
 │   ├── sbin/                        # Dropbear, nginx and system daemons
 │   ├── lib/
 │   │   ├── [packaged shared libraries]
@@ -138,6 +139,7 @@ Use `~/printer_data/` for files that must survive a firmware update.
     │   └── touchscreen/
     │       └── thumbnails/          # Generated file-list and print previews
     ├── scratch/
+    │   ├── creality-bridge/          # LAN uploads and Cloud transfer staging
     │   ├── nginx/                    # Upload and proxy buffer spill files
     │   └── timelapse/                # Capture frames and intermediate renders
     ├── update                     # Restricted update state
@@ -238,8 +240,9 @@ Bridge reuses the issued credentials in
 └── web/current -> /var/www/fluidd or /var/www/mainsail
 
 /var/log/                            # Bounded RAM-backed logs
-├── messages                        # System, Camera, and Touchscreen logs
-└── k2-unlocked/creality-bridge/creality-bridge.log
+├── messages                        # System and tagged application logs
+├── nginx-access.log                # HTTP access records
+└── rc.log                          # OpenRC startup output
 
 /tmp/                                # Bounded RAM-backed temporary files
 ```
@@ -263,13 +266,38 @@ access for their respective service accounts. The services bound scratch
 use, clean up stale temporary files, and keep scratch outside the web file
 browsers and backups. Assembly verifies the upload path with a large file.
 
+Creality Bridge stages LAN uploads, Cloud downloads and decoded G-code, and
+Cloud timelapse uploads in `/mnt/UDISK/.k2-unlocked/scratch/creality-bridge/`.
+The assembled `k2-data-layout` manifest includes this directory when the Bridge
+application is selected. After verifying a writable UDISK mount, Data Layout
+creates missing directories and repairs ownership and permissions before
+Bridge starts. It repeats this repair at each boot or explicit Data Layout
+restart; it does not continuously watch for deleted directories.
+
+Bridge holds an exclusive process lock on its staging directory, removes its
+abandoned staging files at startup, and deletes temporary files after transfer
+completion or failure. Aggregate staging reservations are limited to 768 MiB,
+with 16 MiB of free disk space retained. This temporary data lives on UDISK
+instead of the RAM-backed `/tmp`. Credentials and registration state remain
+in `system/creality-bridge-state/`.
+
+The `[bridge] temporary_directory` setting selects the staging root. Existing
+configurations without it use `tmp/` under the Bridge state directory. An
+explicit `[lan] upload_directory` overrides LAN staging only. See the
+[Data Layout contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/docs/k2-data-layout.md)
+for provisioning and the
+[Bridge configuration](https://github.com/carmanspb/k2-unlocked-creality-bridge/blob/develop/docs/configuration.md)
+for storage settings.
+
 Platform owns the top-level runtime and log directories. Klipper and
 Moonraker write to their service-owned directories under
 `/mnt/UDISK/.k2-unlocked/printer_data/logs/`. Both rotate at midnight.
 Klipper keeps five backups and Moonraker keeps two. Moonraker exposes these
-logs for browsing and download. Camera and both Touchscreen processes send
-tagged output to the RAM-backed system log. The trial uses BusyBox syslog
-rotation at 128 KiB with two backups.
+logs for browsing and download. Camera, Creality Bridge, Print Watch,
+Timelapse, K2 System, and both touchscreen processes send tagged output to
+the RAM-backed system log. BusyBox rotates `messages` and
+`nginx-access.log` at 128 KiB with two backups per file. Use the bundled
+collector to [collect printer logs over SSH](collect-printer-logs.md).
 
 Klipper and Moonraker also own their socket directories. Assembly
 adds the Moonraker account to the Klipper group in `/etc/group` so it can

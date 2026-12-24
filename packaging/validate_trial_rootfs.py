@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 
 from prepare_ota import check_payload_content, check_protected_path, require
-from stage_trial_rootfs import APP_SERVICES, DEFAULTS, PRINT_WATCH, STARTUP, recorder_services
+from stage_trial_rootfs import APP_SERVICES, DEFAULTS, LOG_COLLECTOR_TARGET, PRINT_WATCH, STARTUP, recorder_services
 from trial_tree import names, read_member
 from verify_trial_inputs import ASSEMBLY_INPUTS_DIGEST, open_artifact
 
@@ -81,6 +81,9 @@ def validate_services(archive, members):
 
 
 def validate_payloads(archive, members):
+    collector = members.get(LOG_COLLECTOR_TARGET)
+    require(collector is not None and collector.isfile() and collector.mode == 0o755,
+            "Missing executable log collector: " + LOG_COLLECTOR_TARGET)
     recorder = tuple("usr/sbin/" + name for name in recorder_services(members))
     for path in (*recorder, "usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
                  "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
@@ -122,7 +125,7 @@ def validate_settings(archive, members):
     backup_path = ".k2-unlocked/printer_data/config/backups"
     backup = directories.get(backup_path, {})
     require(backup.get("user") == "root" and backup.get("group") == "k2-config"
-            and backup.get("mode") == "0750", f"Expected root:k2-config 0750 at {backup_path}")
+            and backup.get("mode") == "3770", f"Expected root:k2-config 3770 at {backup_path}")
     for name, mode in (
         (".k2-unlocked/printer_data/config", "2770"),
         (".k2-unlocked/printer_data/upload-tmp", "2770"),
@@ -188,8 +191,10 @@ def validate_apk_state(archive, members):
     from apk_feed import BED_DEBRIS_MODEL, FAILED_PRINT_MODEL, PUBLIC_KEY, repository_url, parse_tag
 
     feed = json.loads(read_member(archive, members, "etc/k2-unlocked/apk-feed.json"))
-    major, _, _ = parse_tag(feed["release_tag"])
-    repository = repository_url(feed.get("channel", "stable"), major)
+    require(feed.get("repository_scope", "major") in {"major", "platform"}, "Invalid installed APK repository scope")
+    major, version, _ = parse_tag(feed["release_tag"])
+    repository = repository_url(feed.get("channel", "stable"), major, platform_version=(
+        version if feed.get("repository_scope") == "platform" else None))
     require(feed["repository"] == repository
             and read_member(archive, members, "etc/apk/k2-unlocked.repositories") == (repository + "\n").encode(),
             "Incorrect installed APK repository")
