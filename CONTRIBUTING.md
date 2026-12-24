@@ -2,6 +2,10 @@
 
 Start with the [repository layout](docs/development/repository-layout.md). Contribute to the repository that owns the behavior; this repository assembles the distribution and its approved releases. Discuss substantial changes in an issue before implementation.
 
+## Website and owner guides
+
+Read the [owner guides](https://k2unlocked.org/guides/index.html) on the website. To make a correction or add a guide, edit the [Markdown source in `site/content/`](site/content/) and follow the [local preview instructions](site/README.md) to check your changes.
+
 ## Bugs, improvements, and discussions
 
 Use the main K2 Unlocked repository for [bug reports, improvement requests, and discussions](docs/development/bug-reports.md), including topics that span multiple components.

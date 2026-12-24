@@ -372,8 +372,8 @@ remain available. Testing deployment updates both populated testing channels;
 it does not change the stable site.
 
 For stable full firmware, also confirm that the
-[firmware installation guide](../user-guide/install.md) and
-[Compatibility Check guide](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md)
+[firmware installation guide](https://k2unlocked.org/install.html) ([Markdown](../../site/content/get-k2-unlocked/02-install.md)) and
+[Compatibility Check guide](https://k2unlocked.org/kernel-compatibility.html) ([Markdown](../../site/content/get-k2-unlocked/01-kernel-compatibility.md))
 locate the expected published assets. A release pipeline test does not qualify
 a live printer installation.
 
