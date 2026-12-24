@@ -23,7 +23,7 @@ on `main`. Choose the channel and the following inputs.
 | `release-all-components` | Off | Enable to check all application components for changes. This does not select Platform. |
 | `platform` | Off | Enable to prepare Platform, including kernel and Compatibility Check as needed. |
 | `approved-platform-major` | Empty | Enter an exact owner-approved major, such as `2.0.0`, only with Platform selected. |
-| `force-rebuild` | Off | Bypass selected source build reuse for diagnostics. It does not force a version bump or a new release. |
+| `force-rebuild` | Off | Rebuild eligible inputs. An exact verified stable draft keeps its original bytes and edited notes. This option does not bump versions. |
 | `camera` | Off | Check Camera. |
 | `config` | Off | Check printer configurations. |
 | `creality-bridge` | Off | Check Creality Bridge. |
@@ -225,7 +225,7 @@ or recovery of its source assets.
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `channel` | `alpha` | Select alpha or beta on `develop`; `main` prepares stable. Select the branch appropriate to the requested release. |
-| `force-rebuild` | False | Rebuild instead of restoring a verified payload. Unchanged version checksums must still match. |
+| `force-rebuild` | False | Rebuild eligible payloads. Preserve matching stable drafts and require unchanged version checksums to match. |
 | `initial-version` | Empty | One-time owner-selected initial semantic version, without the tag prefix. Leave empty after the baseline is configured. |
 | `request_id` | Empty | Optional orchestration trace identifier. The release orchestration workflow supplies it when applicable; leave empty for a standalone diagnostic. |
 

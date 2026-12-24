@@ -44,6 +44,29 @@ selected component repositories. For alpha or beta, the changes only need to
 be in `develop`. Before starting, confirm the intended changes have passed
 CI and no other release request is active.
 
+## Check release inputs
+
+Before dispatching builds, the coordinator checks access to the selected
+branches and preparation workflows, checks stable promotion history and
+looks for duplicate releases. It also checks merged runtime dependencies.
+A direct change on `main`, even a README edit, can break the promotion
+proof. Bring the change into `develop` and use a normal two-parent promotion.
+
+The coordinator sees only releases visible to its read token. Each component
+uses its own draft access to check the exact calculated version before
+building. A matching stable draft keeps its verified files and edited notes,
+even with **Force rebuild**. A conflicting source or checksum stops recovery.
+Do not delete drafts to retry a run. Check the reported run links for other
+failed and pending preparations before retiring a request.
+
+## Review the assembly report
+
+Open **Report selected build inputs** in the assembly run or download
+`release-provenance-<attempt>`. Match the source commit, workflow commit,
+run attempt, artifact ID and SHA-256 against the selected candidate.
+The report distinguishes build steps from verified reuse. Unknown means
+the run did not provide enough evidence. Check that run before approval.
+
 ## Select a release
 
 1. Open [01 Prepare selected release](https://github.com/carmanspb/k2-unlocked/actions/workflows/prepare-selected-release.yml)

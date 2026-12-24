@@ -26,7 +26,7 @@ on:
         type: string
         default: ''
       force-rebuild:
-        description: Rebuild selected inputs for troubleshooting and verify unchanged identities
+        description: Rebuild eligible inputs and preserve verified matching stable drafts
         type: boolean
         default: false
       camera:
@@ -162,6 +162,7 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: ${{ steps.preflight-repositories.outputs.names }}
           permission-contents: read
+          permission-actions: read
           permission-pull-requests: read
       - name: Preserve and verify the complete selection
         id: request
