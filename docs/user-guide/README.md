@@ -1,7 +1,11 @@
 # Printer-owner guides
 
-- [Install K2 Unlocked](install.md): check compatibility, download stable firmware,
-  try a one-time boot, and make K2 Unlocked the default.
-- [Switch between K2 Unlocked and Creality](switch-firmware.md): choose which
-  installed firmware starts by default.
-- [K2 kernel compatibility check](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md): check the kernel before installation.
+Visit [K2 Unlocked](https://k2unlocked.org/) for the website or [browse the owner guides](https://k2unlocked.org/guides/index.html).
+
+| Task | Website | Markdown source |
+| --- | --- | --- |
+| Check printer compatibility | [Run the compatibility check](https://k2unlocked.org/kernel-compatibility.html) | [Compatibility check Markdown](../../site/content/get-k2-unlocked/01-kernel-compatibility.md) |
+| Install the firmware | [Install K2 Unlocked](https://k2unlocked.org/install.html) | [Installation Markdown](../../site/content/get-k2-unlocked/02-install.md) |
+| Switch firmware | [Switch between K2 Unlocked and Creality](https://k2unlocked.org/switch-firmware.html) | [Switch firmware Markdown](../../site/content/guides/10-switch-firmware.md) |
+
+The website uses the Markdown in [`site/content/`](../../site/content/). Start at the [Guides overview source](../../site/content/guides/overview.md) to browse or edit the guides in this repository.

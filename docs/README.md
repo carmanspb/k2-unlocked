@@ -2,9 +2,10 @@
 
 ## Printer-owner guides
 
-- [Install K2 Unlocked](user-guide/install.md): compatibility check, stable firmware download, one-time trial, and default selection.
-- [Switch between K2 Unlocked and Creality](user-guide/switch-firmware.md): choose the firmware to start on the next boot.
-- [Performance comparison](performance/performance-comparison.md): CPU and memory measurements by stage on a K2 Plus.
+- [Owner guides](https://k2unlocked.org/guides/index.html) · [Guide index and Markdown sources](user-guide/README.md)
+- [Install K2 Unlocked](https://k2unlocked.org/install.html) · [Installation Markdown](../site/content/get-k2-unlocked/02-install.md)
+- [Switch between K2 Unlocked and Creality](https://k2unlocked.org/switch-firmware.html) · [Switch firmware Markdown](../site/content/guides/10-switch-firmware.md)
+- [Performance comparison](https://k2unlocked.org/performance.html) · [Performance Markdown](../site/content/features/02-performance-comparisons/01-performance.md)
 
 ## Development policies
 

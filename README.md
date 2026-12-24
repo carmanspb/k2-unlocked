@@ -2,22 +2,22 @@
   <img src="assets/banner.png" alt="Project Banner" width="830" />
   </p>
 <p align="center">
-  <!--<a href="https://github.com/carmanspb/k2-unlocked/releases/latest">
+ <a href="https://github.com/carmanspb/k2-unlocked/releases/latest">
   <img alt="K2 Unlocked " src="https://img.shields.io/github/v/release/carmanspb/k2-unlocked?filter=%21%2A-%2A&amp;label=Stable&amp;color=238636">
 </a>
-&ensp; -->
-<a href="https://github.com/carmanspb/k2-unlocked/releases">
+&ensp;
+ <!--<a href="https://github.com/carmanspb/k2-unlocked/releases">
   <img alt="K2 Unlocked" src="https://img.shields.io/github/v/release/carmanspb/k2-unlocked?include_prereleases&amp;filter=%2A-beta%2A&amp;sort=semver&amp;label=Beta&amp;color=8250DF">
 </a>
-&ensp;
+&nbsp;&nbsp;-->
 <a href="LICENSE">
   <img alt="License: GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-0969DA?style=flat">
 </a>
-&ensp;
+&nbsp;&nbsp;
   <a href="https://github.com/sponsors/carmanspb">
     <img alt="Sponsor Me!" src="https://img.shields.io/badge/Sponsor%20Me!-white?style=social&amp;logo=github">
   </a>
-  &ensp;
+  &nbsp;&nbsp;
 <a href="https://ko-fi.com/k2unlocked">
   <img alt="Support K2 Unlocked on Ko-fi" src="https://img.shields.io/badge/Ko--fi-white?logo=kofi&amp;logoColor=F16061&amp;style=social">
 </a>
@@ -26,16 +26,15 @@
 
 
 <h4 align="center">
-  <a href="https://k2unlocked.org">Get K2 Unlocked</a> &middot;
-  <a href="https://k2unlocked.org">Features</a> &middot;
-  <a href="docs/README.md">Documentation</a> &middot;
-  <a href="CONTRIBUTING.md">Contributing</a> &middot;
-  <a href="#help-improve-k2-unlocked">Help improve K2 Unlocked</a>
-</h3>
+  <a href="https://k2unlocked.org/install.html"><strong>Get K2 Unlocked</strong></a> &middot;
+  <a href="https://k2unlocked.org/features/index.html">Features</a> &middot;
+  <a href="https://k2unlocked.org/features/performance-comparisons/index.html">Performance</a> &middot;
+  <a href="https://k2unlocked.org/want-to-help.html">Contributing</a>
+</h4>
 
 <br>
 
-K2 Unlocked is modern alternative firmware for the Creality K2 series printers. It combines a custom Linux system, K2-specific optimizations, open-source printing tools and much more in one firmware image. All tuned for efficiency.
+K2 Unlocked is free modern alternative firmware for the Creality K2 series printers. It combines a custom Linux system, K2-specific optimizations, open-source printing tools and much more in one firmware image. All tuned for efficiency.
 
 
 ## K2 Unlocked is based on 
@@ -54,8 +53,10 @@ K2 Unlocked is modern alternative firmware for the Creality K2 series printers. 
 
 ## Help improve K2 Unlocked
 
-- **Share a failed-print timelapse.** If you caught a print going wrong on camera, share the clip in a GitHub issue. Include your printer model and a sentence about what went wrong. It can help improve Print Watch.
-- **Test on a K2 or K2 Pro.** Most testing so far has been on the K2 Plus. If you’d like to help test beta builds on either model, open an issue and tell me which printer you have.
+See [Want to help?](https://k2unlocked.org/want-to-help.html) for ways to contribute ([Markdown source](site/content/home/Want-to-help.md)).
+
+- **[Share a failed-print timelapse](https://k2unlocked.org/want-to-help.html#share-print-watch-examples).** If you caught a print going wrong on camera, share the clip in a GitHub issue. Include your printer model and a sentence about what went wrong. It can help improve Print Watch.
+- **[Test on a K2 or K2 Pro](https://k2unlocked.org/want-to-help.html#help-test-k2-printers).** Most testing so far has been on the K2 Plus. If you’d like to help test beta builds on either model, open an issue and tell me which printer you have.
 - **Contribute a fix or improve the docs.** See the [contributing guide](CONTRIBUTING.md) for how to get started.
 
 ## Licenses and third-party notices
@@ -103,7 +104,7 @@ separately agree in writing or applicable law requires it. Reporting a problem d
 
 ## AI usage
 
-K2 Unlocked Projects are built using my custom AI software factory framework.
+K2 Unlocked Projects are built using my [custom AI software factory framework](https://k2unlocked.org/development.html#ai-software-development-factory).
 It uses multiple local and mainstream AI models and covers all software lifecycle.
 Development is spec based, research, profiling, architecture decisions and design fully done by me. 
 All PRs are human reviewed.

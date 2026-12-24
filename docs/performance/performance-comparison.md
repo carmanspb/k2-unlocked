@@ -6,15 +6,25 @@ The highest one-minute system load was **45% lower at idle** (0.62 vs. 1.12) and
 During active printing, the Print Watch model runner was the largest measured CPU and RAM user on K2 Unlocked. Whole-printer CPU also includes kernel and driver work for hardware-accelerated camera processing.
 Print Watch uses a model with about 41% more parameters than Creality’s spaghetti detector. Its timed checks run every 5 seconds by default, compared with the 25-second interval reported in the stock firmware teardown.
 
-<table>
-<tr>
-<td><a href="k2-unlocked-performance.png"><img src="k2-unlocked-performance.png" width="430" alt="K2 Unlocked 4.0.0-beta.1 measurements on K2 Plus for idle, camera streaming, homing, print startup, and active print"></a></td>
-<td><a href="stock-creality-performance.png"><img src="stock-creality-performance.png" width="430" alt="Stock Creality 1.1.8.0 measurements on K2 Plus for idle, Creality Print camera streaming, homing, print startup, and active print"></a></td>
-</tr>
-</table>
+## Test scope
 
-*Images are clickable*
+These are recorded measurements on one K2 Plus running K2 Unlocked 4.0.0-beta.1 and stock Creality 1.1.8.0. They measure CPU, load, and memory during the workloads below. The comparison does not establish print-speed gains or results for K2 Pro or newer firmware.
 
+[![K2 Unlocked measurements across five stages](k2-unlocked-performance.png)](k2-unlocked-performance.png)
+
+[![Stock Creality measurements across five stages](stock-creality-performance.png)](stock-creality-performance.png)
+
+## Average CPU across both cores
+
+| Workload | K2 Unlocked | Stock Creality |
+| --- | ---: | ---: |
+| Idle | 8.11% | 41.89% |
+| Camera streaming | 11.38% | 56.16% |
+| Homing | 43.11% | 58.13% |
+| Print startup | 18.12% | 55.39% |
+| Active print | 37.87% | 62.11% |
+
+Available memory during active printing ranged from 215.74 to 247.64 MiB on K2 Unlocked and 241.51 to 291.75 MiB on stock. The Print Watch model runner used 16.48% CPU and 70.38 MiB of sampled resident memory in the K2 Unlocked active-print capture.
 
 ## Stages Measured
 
