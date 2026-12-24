@@ -1,11 +1,9 @@
-# Review filament in Fluidd before starting
+# Filament mapping before printing
 
-Open the uploaded G-code from **Jobs** and check that the file is the one you want to print. When material or color metadata is present, review the suggested CFS slot for each tool. Change any assignment that does not match the spool you intended.
+The print dialog in **Jobs** shows each filament in the G-code file alongside its assigned spool. K2 Fluidd uses the material and colour information from the slicer to suggest matching CFS slots.
 
-If the metadata request fails, retry it or choose the slot manually when Fluidd requires a mapping. If you select an unloaded external spool, follow the load prompt before starting. A file that reports no filament or tool use can start without a CFS mapping.
+Each assignment can be changed before the print starts. The external spool is also available for single-filament prints.
 
 [![Fluidd print dialog matching purple, red and green PLA to slots 1A, 1B and 1C](../../images/features/fluidd-print.png)](../../images/features/fluidd-print.png)
 
-*Captured in Fluidd with simulated spool and file data. No job was started.*
-
-[See the complete CFS workflow](../04-multicolor/overview.md).
+[CFS card](01-fluidd-cfs.md) · [Multicolour printing](../04-multicolor/04-multicolor-print.md)

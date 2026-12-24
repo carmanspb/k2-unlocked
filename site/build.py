@@ -61,6 +61,19 @@ def section_sources(folder, aliases=None):
     return {source: (aliases or {}).get(slug, slug) for slug, source in entries}
 
 
+def overview_links(markup, overview):
+    """Use the same Markdown heading IDs as the rendered overview."""
+    from markdown import Markdown
+
+    parser = Markdown(extensions=["fenced_code", "attr_list", "toc"],
+                      extension_configs={"toc": {"toc_depth": "2-2"}})
+    parser.convert(markup)
+    return "\n".join(
+        f"- [{heading['name']}]({overview}#{heading['id']})"
+        for heading in parser.toc_tokens
+    )
+
+
 def feature_sources():
     sources = {}
     children = {}
@@ -287,7 +300,11 @@ def main():
         for component, children in components.items():
             page = Path("features/index.md")
             overview = relative_path(Path(keys[component]), page.parent)
-            index.extend((f"## [{titles[component]}]({overview}) {{#feature-{component}}}", links(children, page)))
+            entries = links(children, page)
+            if not children:
+                markup = (read_dir / keys[component]).read_text()
+                entries = overview_links(markup, overview)
+            index.extend((f"## [{titles[component]}]({overview}) {{#feature-{component}}}", entries))
         (read_dir / "features/index.md").write_text("\n\n".join(index) + "\n")
         config = (SOURCE / "zensical.toml").read_text()
         (project / "zensical.toml").write_text(config.replace("[project]\n", "[project]\nnav = " + toml(navigation) + "\n", 1))

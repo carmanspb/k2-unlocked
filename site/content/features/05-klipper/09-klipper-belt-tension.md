@@ -4,7 +4,7 @@ On the K2 Plus, K2 Klipper uses the original Creality tension sensors and motori
 
 ## How much can the tensioners move?
 
-Each tensioner has a motorized slider. The [K2 Plus profile](../13-config/01-config-model-profiles.md) limits the slider to **5 mm of total travel** from one end to the other. The controller reports its position in **0.01 mm** increments. A slider halfway along its travel has 2.5 mm available in either direction.
+Each tensioner has a motorized slider. The K2 Plus profile limits the slider to **5 mm of total travel** from one end to the other. The controller reports its position in **0.01 mm** increments. A slider halfway along its travel has 2.5 mm available in either direction.
 
 ## How K2 Klipper measures and adjusts the belts
 

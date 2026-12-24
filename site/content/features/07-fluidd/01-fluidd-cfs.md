@@ -1,11 +1,9 @@
-# Fluidd CFS card
+# CFS card
 
-The K2 layout places the CFS card near the camera and printer status. The card appears when Klipper reports the K2 CFS interface. Check the connected units, slot colors, separate external spool, and nozzle icon that identifies the currently loaded spool.
+The CFS card shows the material and colour of each spool in the connected CFS units and on the external holder. A nozzle icon marks the loaded spool. During a filament change, the spool being loaded or unloaded rotates on screen.
 
-You can load or unload an eligible slot, refresh RFID where supported, and edit material or color. If a slot does not report the expected spool after a change, wait for the loading state to settle and check the filament path before trying again.
+The card includes controls for loading and unloading filament, reading [RFID tags](../04-multicolor/02-multicolor-rfid.md) and editing spool details. Available controls depend on the printer’s current state.
 
 [![Fluidd CFS controls showing four slots, the external spool, and the loaded slot](../../images/features/fluidd-cfs.png)](../../images/features/fluidd-cfs.png)
 
-*Captured in Fluidd with simulated printer data. Slot 1A is shown feeding the nozzle.*
-
-Next, [choose which slots the file will use](02-fluidd-print-dialog.md).
+[Filament mapping before printing](02-fluidd-print-dialog.md) · [Full CFS integration](../04-multicolor/overview.md)

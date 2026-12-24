@@ -10,4 +10,4 @@ In **Files → Timelapses**, you can browse completed recordings, copy them to a
 
 </div>
 
-[Record and export a time-lapse](../11-timelapse/01-timelapse-export.md) · [USB drive settings](26-touchscreen-storage.md)
+[K2 Time-lapse recording and USB export](../11-timelapse/overview.md#recording-library) · [USB drive settings](26-touchscreen-storage.md)

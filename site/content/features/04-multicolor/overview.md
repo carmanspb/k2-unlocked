@@ -40,6 +40,4 @@ Manage spools from the touchscreen, Fluidd or Mainsail. All three show the same 
 
 </div>
 
-*Screenshots use simulated printer data.*
-
 ## CFS features

@@ -1,4 +1,4 @@
-# Touchscreen
+# K2 Touchscreen
 
 From [Home](00-touchscreen-home-screen.md), choose a file, [match the filament](03-touchscreen-material-aware-filament-mapping.md) and start a print. Once the job starts, Home shows the model, progress and remaining time. Tap the history icon to see [recent printer messages](06-touchscreen-status-history.md).
 

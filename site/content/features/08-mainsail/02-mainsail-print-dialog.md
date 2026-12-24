@@ -1,11 +1,9 @@
-# Choose spools in the Mainsail print dialog
+# Filament mapping before printing
 
-Open the job in **G-Code Files**. Review the suggested slots and confirm that each filament maps to an eligible spool. Mainsail can handle files that report only a total filament amount. If metadata cannot be read, use manual mapping where available.
+The print dialog in **G-Code Files** shows each filament in the G-code file alongside its assigned spool. K2 Mainsail uses the material and colour information from the slicer to suggest matching CFS slots.
 
-If the dialog warns that nothing loaded matches or that the external spool is empty, resolve the warning before starting. You can cancel while metadata is loading and return after the file is ready.
+Each assignment can be changed before the print starts. The external spool is also available for single-filament prints.
 
 [![Mainsail print dialog matching purple, red and green PLA to slots 1A, 1B and 1C](../../images/features/mainsail-print.png)](../../images/features/mainsail-print.png)
 
-*Captured in Mainsail with simulated spool and file data. No job was started.*
-
-[See the complete CFS workflow](../04-multicolor/overview.md).
+[CFS panel](01-mainsail-cfs.md) · [Multicolour printing](../04-multicolor/04-multicolor-print.md)

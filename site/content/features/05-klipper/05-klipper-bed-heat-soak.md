@@ -11,6 +11,6 @@ The timer starts once the bed temperature stabilises. If it drifts more than **2
 
 After [bed-assisted chamber heating](04-klipper-chamber-heating.md), K2 Klipper waits for the bed temperature to stabilise and skips the timed soak.
 
-The K2 Plus and K2 Pro [printer profiles](../13-config/overview.md) set the temperature threshold and both soak times in `[k2_print_warmup]`.
+The K2 Plus and K2 Pro printer profiles set the temperature threshold and both soak times in `[k2_print_warmup]`.
 
 [Print start](03-klipper-print-start.md) · [Precise Z homing](01-klipper-homing.md#precise-z-homing-at-print-start)

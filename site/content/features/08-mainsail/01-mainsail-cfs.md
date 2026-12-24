@@ -1,11 +1,9 @@
-# Mainsail CFS panel
+# CFS panel
 
-The K2 CFS panel waits for Klipper to become ready, then shows connected units, slot colors, and a separate external spool. Use the panel to load or unload, refresh supported RFID tags, or edit the selected spool with the shared filament presets.
+The CFS panel shows the material and colour of each spool in the connected CFS units and on the external holder. A nozzle icon marks the loaded spool. During a filament change, the spool being loaded or unloaded rotates on screen.
 
-When you switch to a different spool, the editor resets to that spool’s values. Check the selected slot before saving. If the panel is empty after startup, confirm that Klipper is ready and that CFS is reported by the printer.
+The panel includes controls for loading and unloading filament, reading [RFID tags](../04-multicolor/02-multicolor-rfid.md) and editing spool details. Available controls depend on the printer’s current state.
 
 [![Mainsail CFS controls showing four slots, the external spool, and the loaded slot](../../images/features/mainsail-cfs.png)](../../images/features/mainsail-cfs.png)
 
-*Captured in Mainsail with simulated printer data. Slot 1A is shown feeding the nozzle.*
-
-Next, [choose which slots the file will use](02-mainsail-print-dialog.md).
+[Filament mapping before printing](02-mainsail-print-dialog.md) · [Full CFS integration](../04-multicolor/overview.md)

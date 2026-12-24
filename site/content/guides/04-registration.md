@@ -3,7 +3,7 @@
 Make sure printer is connected to the network and Creality Bridge is enabled.
 
 >[!TIP]
->For local printing alone, see [Creality Print on your network](../features/12-creality-bridge/02-bridge.md#find-the-printer-on-your-local-network).
+>For local printing alone, see [Creality Print on your network](../features/12-creality-bridge/overview.md#creality-print).
 
 ## 1. Export and upload the key
 

@@ -1,4 +1,4 @@
-# Platform
+# K2 Platform
 
 ## What runs on the printer?
 

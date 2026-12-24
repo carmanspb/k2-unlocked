@@ -7,7 +7,7 @@ K2 Klipper uses custom homing routines optimized for the K2 Plus and K2 Pro. **I
 1. **Lower the bed and home the head.** If the Z position is unknown, the bed moves down to the bottom switches while the toolhead homes Y, then X. The K2 Plus has two Z motors and two bottom switches. The K2 Pro has one of each.
 2. **Clean the nozzle.** With the bed down, the toolhead moves to the back of the printer. It passes the nozzle across the scraper over the waste chute, then wipes the tip on the rear brush. The head stays at the back so the camera can see the whole plate.
 3. **Raise the bed and clear loose filament.** At Z = 60 mm, the side fan runs at full speed to blow loose strands off the plate. The bed slows at Z = 25 mm. The fan returns to its previous speed at the end of the rise.
-4. **Move to the centre.** If [bed debris detection](../10-print-watch/01-print-watch-bed-debris.md) is enabled, Print Watch checks the plate during the rise. Once the check clears, the toolhead moves to the centre of the bed. The fan sweep works independently of the camera check.
+4. **Move to the centre.** If [bed debris detection](../10-print-watch/overview.md#bed-debris) is enabled, Print Watch checks the plate during the rise. Once the check clears, the toolhead moves to the centre of the bed. The fan sweep works independently of the camera check.
 5. **Set the initial Z reference.** If the nozzle is still too hot, the printer waits for it to cool. The bed rises until PRTouch detects the nozzle touching the plate, then backs away slightly.
 
 If K2 Klipper already knows Z, it can skip the trip to the bottom switches. Homing only X and Y skips nozzle cleaning and probing altogether.

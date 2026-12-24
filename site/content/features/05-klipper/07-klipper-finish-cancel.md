@@ -10,7 +10,7 @@ To reduce stringing, the extruder first pulls back a little filament to relieve 
 2. The head moves diagonally, **5 mm on each axis**, to break the strand before it stretches across the print.
 3. The bed drops the rest of the way to give the nozzle **10 mm of clearance**.
 
-These are the defaults in the [K2 print macros](https://github.com/carmanspb/k2-unlocked-config/blob/develop/printer/klipper/macros.cfg). The initial drop, diagonal move and final drop each have their own speed setting. K2 Klipper limits the moves to the available travel.
+These are the defaults in the K2 print macros. The initial drop, diagonal move and final drop each have their own speed setting. K2 Klipper limits the moves to the available travel.
 
 ## Pause and resume
 

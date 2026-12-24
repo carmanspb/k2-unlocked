@@ -1,6 +1,6 @@
 # Print start
 
-The [K2 printer profiles](../13-config/overview.md) use the temperatures from your sliced file and the [filament assignments](../04-multicolor/04-multicolor-print.md) for this job. Several steps overlap so the printer spends less time waiting for the heaters.
+The K2 printer profiles use the temperatures from your sliced file and the [filament assignments](../04-multicolor/04-multicolor-print.md) for this job. Several steps overlap so the printer spends less time waiting for the heaters.
 
 1. **Heat the bed and home the axes.** The chamber light comes on and the bed starts heating. If the nozzle is hot, it cools while the printer [homes any axes that need it](01-klipper-homing.md).
 2. **Prepare the nozzle and bed.** The printer cleans the nozzle during warmup. Depending on the chamber temperature, K2 Klipper uses the bed to [help heat the chamber](04-klipper-chamber-heating.md) or runs a [bed heat soak](05-klipper-bed-heat-soak.md).

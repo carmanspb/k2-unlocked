@@ -10,7 +10,7 @@ Alpine's APK package manager lets you install extra tools and [update supported 
 
 You can control individual services from [Fluidd](../07-fluidd/overview.md), [Mainsail](../08-mainsail/overview.md) and the [touchscreen](../03-touchscreen/overview.md) without rebooting the printer. For example, if the camera feed stops, you can check the camera service and restart it from either web dashboard. On the touchscreen, you can restart Klipper under **System → Restart**.
 
-[OpenRC](../01-platform-services/overview.md) starts services in the order they need. [Moonraker](../06-moonraker/02-moonraker-files-services.md) connects both web dashboards to the services you can control, while the touchscreen uses K2 System to apply hardware changes and restart Klipper.
+[OpenRC](../01-platform-services/overview.md) starts services in the order they need. [Moonraker](../06-moonraker/overview.md) connects both web dashboards to the services you can control, while the touchscreen uses K2 System to apply hardware changes and restart Klipper.
 
 ## Remote access and file transfers
 

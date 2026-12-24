@@ -1,7 +1,9 @@
-# Mainsail
+# K2 Mainsail
 
-Use the K2 dashboard to check the chamber and CFS without leaving Mainsail. The [CFS panel](01-mainsail-cfs.md) shows the spool at the nozzle. The [print dialog](02-mainsail-print-dialog.md) lets you review which slot supplies each filament before starting.
+K2 Mainsail is based on [Mainsail](https://mainsail.xyz/) 2.19.0 development code at commit [a67ee22](https://github.com/mainsail-crew/mainsail/commit/a67ee229b66b0835d1f5482c6d335bfaaa9a1630), dated December 8, 2026.
 
-The first public beta builds on upstream [Mainsail 2.19.0 development code](https://github.com/mainsail-crew/mainsail/commit/a67ee229b66b0835d1f5482c6d335bfaaa9a1630). It adds the K2 panel and filament selection, plus chamber-light control in the [camera view](../09-camera/01-camera-live.md).
+K2 Mainsail connects to [K2 Klipper](../05-klipper/overview.md) through [K2 Moonraker](../06-moonraker/overview.md). The dashboard shows the chamber camera, print status and CFS spools. The power menu includes controls for time-lapse recording, Print Watch and printer services.
 
-[Open Fluidd or Mainsail](../03-touchscreen/28-touchscreen-fluidd-and-mainsail.md) · [Full CFS integration](../04-multicolor/overview.md)
+[Web interface settings](../03-touchscreen/28-touchscreen-fluidd-and-mainsail.md) · [Full CFS integration](../04-multicolor/overview.md)
+
+## K2 features

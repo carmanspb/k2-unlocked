@@ -53,6 +53,8 @@ Component folders in `site/content/features/` use numbers for sidebar order, suc
 as `03-touchscreen` and `05-klipper`. Each contains an `overview.md` followed by
 numbered files such as `01-klipper-homing.md`. Guides and FAQ use the same convention.
 The builder sorts by number and reads the Markdown H1 for the navigation label.
+For components without numbered pages, the Features index links to the H2
+headings in `overview.md` in document order. These stay on the same page.
 Change the number to reorder an entry, and update relative links to any file
 you rename. Keep the remainder of its name to preserve the website URL.
 

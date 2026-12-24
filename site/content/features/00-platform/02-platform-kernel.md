@@ -4,7 +4,7 @@ K2 Unlocked brings Linux 6.18.66 to K2 Plus and K2 Pro, with hardware support an
 
 ## One kernel for K2 Plus and K2 Pro
 
-The kernel automatically selects the [hardware configuration for your model](../13-config/01-config-model-profiles.md). Both printers use the same kernel image while retaining their own display, networking, and restart settings.
+The kernel automatically selects the hardware configuration for your model. Both printers use the same kernel image while retaining their own display, networking, and restart settings.
 
 ## USB accessories and hubs
 

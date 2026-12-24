@@ -12,4 +12,4 @@ For Cloud access, [register the printer](../../guides/04-registration.md). The t
 
 </div>
 
-[How Creality Bridge works](../12-creality-bridge/02-bridge.md)
+[How Creality Bridge works](../12-creality-bridge/overview.md)
