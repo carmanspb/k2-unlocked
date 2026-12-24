@@ -1,51 +1,82 @@
 # Development
 
->  Note about AI usage
-> *K2 unlocked code was mostly written and maintained by my own AI software development factory.*
-> *No, It was not "vibecoded". In my carear I have wear a lot of hats. I help teams improve how they work, lead technical programs, and manage products.I've built a few products of my own, too.*
-> *I closely work with software team, and I am not far from my roots as a Senior Software Developer*
-> *And my AI software factory follows a lot of things I set up in my teams*
+> **An important note about AI usage**
+>
+> *I use my own AI software development factory to write and maintain most of the K2 Unlocked code.*
+> 
+> *No, It was not "vibe-coded"*
+>
+> *I’ve worn a lot of hats throughout my career. I help teams improve how they work, lead technical programs, and manage products. I’ve built a few products of my own, too.*
+> *I still work closely with software development teams, and I’m never too far from my roots as a senior software developer.*
+>
+> *When I built my AI software factory, I applied many of the same engineering and delivery practices I’ve introduced to the teams I work with.*
 
-## AI Software DEvelopment Factory
-It is a separate project by itself.
-I used K2 Unlocked to level up the implementation I already had.
+## AI software development factory
 
-A custom AI software factory coordinates multiple local and mainstream AI models between different stages of implementation. Foe example: code creation, testing, documentation,code review, end-to-end testing, deployment, etc.
-It has mix of mandatory deterministic and prompt gates to do the delivery.All subagents have a separation of concerns and can not change work of other stream on a level of worktrees access.
-All development is based on standardized document that combines specs, architecture and user story parts.
+The factory is a separate project of mine. I was already using parts of it in my daily work  when I started K2 Unlocked.
+K2 Unlocked became a stress test for it and drove improvements along the way.
 
-Specs creation is usually done when I have a free time to speak with agent: while i am driving or doing chores.
-Through discussion I identify the need, architecture and implementation details and let the agent to fill the rest and update Jira.
-After I am happy with spec content it moves into ready for development with priority
+I use a mix of local and hosted AI models for coding, testing, documentation, code review, deployment, and end-to-end testing, etc.
+Each of the roles has it predefined role, that guides it behavior.
+Each stage is gated by both deterministic checks and prompt-based reviews. 
+Each agent has a specific responsibility with restricted access at the Git worktree level so agents working in parallel can’t change each other’s work.
+Functionality drift is mostly reduced by separation of future state and existing state (code) of each feature with mandatory test coverage.
+Of course , it has a lot of MCPs,Context Tools, token-friendly Code Search Tools, token usage optimizations, etc...
 
-Orchestration agent is mostly feeds the pipeline of ready for development specs and coordinates dispatch of models based on their role and complexity of task.
-It also responsible for work brakedown and parallelization when appropriate.
+All development starts with a standard document that brings the user story, technical requirements, and architecture together.
 
-After I review and merge code I define deployment time so orchestrator can coordinate build, deployment and end-to-end testing.
+I usually start a spec whenever I have time to talk it through with an agent, often while I’m driving or doing chores. 
+I work through the need, the architecture, and the implementation details, then let the agent fill in the rest and update Jira. 
+
+I want to make it clear: I own architectural and integration decisions, priorities, acceptance criteria, and release decisions. 
+Agents operate within those boundaries. Project specific Agent guidelines just add project specifics, but do not change the workflow.
+
+Once I’m happy with the spec, I set its priority and move it to **Ready for Development**.
+The orchestration agent picks up specs from that queue, breaks the work down into tasks, and decide based on ruleset which workflow is most suitable for the implementation and what tasks can run in parallel. 
+It assigns each task to a model based on the role it needs to fill and the complexity of the work.
+
+After I review and merge the code, I decide when to deploy. The orchestration agent then coordinates the build, deployment, and end-to-end testing.
+And of course, I "eat my own dog food". K2 Unlocked has been my only one K2 FW I have been using for my prints.
 
 ## System architecture
 
-K2 unlocked is a mix of K2Unlocked implementation and open source apps.
-Thus strict following principles of separation of concerns across repositories, Architectural decisions and APIs.
+K2 Unlocked combines software developed specifically for the K2 with customizationf and performance improvements in existing open-source projects. Each repository owns a distinct part of the system, with well-defined responsibilities and shared interfaces.
 
-The platform provides the operating system and installer. Each component repository maintains its own source code and packaging.
-The distribution repository defines which versions ship together, how existing installations migrate and which hardware configurations a release supports.
-The touchscreen, Fluidd and Mainsail share a single printer control system.
-All three use the Moonraker API to communicate with Klipper. 
-Printer profiles and macros define hardware-specific behavior in one place, so changes to a probing routine or filament change sequence apply across all three interfaces.
+The touchscreen, Fluidd and Mainsail all communicate with Klipper through the Moonraker API. Hardware-specific behavior, including probing, calibration and filament changes, is defined in shared printer profiles and macros rather than implemented separately in each interface. Services such as Camera, Print Watch and Creality Bridge have their own responsibilities and can be maintained independently.System-level operations are owned by dedicated services.
 
-## Automated builds, dependencies identification and distribution
+The Platform owns the operating system, roles separation, security,  hardware support and installation, including the dual-slot boot and recovery mechanisms. The distribution defines which component versions ship together, which hardware configurations are supported, and how existing installations migrate.
 
-!To rewrite....
+One of the main challenges is the printer's limited CPU and memory. The same hardware has to handle motion control, message broker, the touchscreen, camera streaming and image processing , on-device AI inference and other services. The Linux kernel, operating system and individual services are tuned specifically for the K2 SoC. The Print Watch models were trained for K2 camera views, and their weights and inference pipeline were optimized to reduce CPU and memory usage without compromising detection accuracy.
 
-The distribution records the selected component versions and checksums for each firmware build. Changes to the release selection, package feed configuration or packaging on `develop` trigger the [firmware build workflow](https://github.com/carmanspb/k2-unlocked/blob/develop/.github/workflows/assemble-candidate.yml).
+> *I may have gone a little overboard with the optimizations. See the [K2 Plus performance comparison with stock firmware](../performance/performance-comparison.md)*
 
-GitHub Actions calculates the firmware version from the distribution and component changes, generates release notes, verifies the selected build artifacts and tests package installation. It then assembles and validates the firmware candidate. Release approval is a separate step.
+## Automated builds, dependency resolution and distribution
 
-K2 Unlocked supports two update paths.
+### Component builds and versioning
 
-- **Full firmware releases** include the kernel and operating system. The [dual-slot installer](../get-k2-unlocked/02-install.md) writes to the inactive slot and supports a one-time trial boot.
-- **Individual package updates** deliver applications and services through a [signed package feed](../features/13-package-feed/overview.md). The installed platform and release channel determine which updates are available.
+Each repository has its own build workflow and release cycle. The workflow assigns versions automatically based on changes in that project.
+A new touchscreen build, for example, can ship while Klipper, Moonraker and the operating system stay at their current versions.
+So it can be automatically installed on real hardware and be tested end-to-end
+
+### Package feeds
+
+The [Package Feed](https://github.com/carmanspb/k2-unlocked-package-feed) determines which other packages and versions each component needs. It combines the requirements declared by each project with the packages available on the target Alpine Linux base. A change in one component can affect the dependencies of another, even when its source code hasn’t changed.
+
+The feed workflow automatically builds Alpine packages (APKs) from the selected components, tests installation and signs the resulting package repository. K2 Unlocked maintains three separate feeds, **Stable**, **Beta** and **Alpha**. The printer’s release channel and installed platform determine which [package updates](../features/13-package-feed/overview.md) it can install.
+
+Applications and services can ship through the package feeds independently. Kernel and platform upgrades require a full firmware release. 
+
+### Firmware assembly and release verification
+
+The [K2 Unlocked distribution](https://github.com/carmanspb/k2-unlocked) coordinates the release across projects. Its [automated build workflow](https://github.com/carmanspb/k2-unlocked/blob/develop/.github/workflows/assemble-candidate.yml) calculates the firmware version and generates release notes from changes across the distribution and its components.
+
+The workflow verifies the selected builds against their recorded checksums, tests package installation and combines the full package set with the kernel, operating system and installer. It then runs integration checks on the assembled firmware.
+
+A successful build is not the end of the release process. I deploy the release candidate to my K2 Plus for end-to-end testing on real hardware. This includes verifying the update or installation process and testing the affected printer functionality.
+
+If something fails, the fix goes back into the relevant component, and a new release candidate is built and tested.
+
+After all tests looks green all develop branches are merged into main and new stable release is triggered, followed by another round of automated tests.
 
 ## Source repositories
 
@@ -54,10 +85,10 @@ K2 Unlocked supports two update paths.
 | [K2 Unlocked distribution](https://github.com/carmanspb/k2-unlocked) | Component selection, integration tests, firmware assembly and recovery |
 | [Platform](https://github.com/carmanspb/k2-unlocked-platform) | Linux kernel, device trees, Alpine Linux root filesystem, toolchain and dual-slot installer |
 | [Platform Services](https://github.com/carmanspb/k2-unlocked-platform-services) | System services, startup order and dependencies |
-| [Package Feed](https://github.com/carmanspb/k2-unlocked-package-feed) | Signed packages and update channels |
+| [Package Feed](https://github.com/carmanspb/k2-unlocked-package-feed) | Dependency resolution, APK packaging and signed update feeds |
 | [Printer Configuration](https://github.com/carmanspb/k2-unlocked-config) | Printer and board profiles, hardware options, shared macros and configuration migrations |
 | [Klipper](https://github.com/carmanspb/k2-unlocked-klipper) | Motion control, probing, calibration and CFS operation |
-| [Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker) | Printer API Brocker |
+| [Moonraker](https://github.com/carmanspb/k2-unlocked-moonraker) | Printer API broker |
 | [Fluidd](https://github.com/carmanspb/k2-unlocked-fluidd) | Fluidd web interface and K2 integrations |
 | [Mainsail](https://github.com/carmanspb/k2-unlocked-mainsail) | Mainsail web interface and K2 integrations |
 | [Native Touchscreen](https://github.com/carmanspb/k2-unlocked-touchscreen) | Native application for the printer display |
