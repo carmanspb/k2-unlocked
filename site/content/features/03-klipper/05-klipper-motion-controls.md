@@ -4,7 +4,7 @@ The host checks controller readiness and protection before managed motion. Servi
 
 ## Belt adjustment and resonance
 
-K2 Plus can adjust its equipped belt tensioners one at a time. The selected Plus profile uses a 140 N target and 2% tolerance. Each correction settles and is measured again. The routine stops on a travel or calibration limit. K2 Pro does not expose this motorized belt adjustment through the selected profile.
+K2 Plus can tighten loose belts and relax overtightened belts, adjusting one tensioner at a time. See the [belt tension calibration guide](../../guides/09-belt-tension.md). The selected Plus profile uses a 140 N target and 2% tolerance. Each correction settles and is measured again. The routine stops on a travel or calibration limit. K2 Pro does not expose this motorized belt adjustment through the selected profile.
 
 Both models have a profile for the K2 accelerometer and input shaping. Follow the instructions on the touchscreen, with the printer idle and the chamber clear.
 
