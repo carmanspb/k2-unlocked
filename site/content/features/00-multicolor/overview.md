@@ -4,7 +4,7 @@ For a sign with lettering in a different colour from its base, each file filamen
 
 | Check the spools | Assign them to the job |
 | --- | --- |
-| [![Touchscreen showing filament slots and the external spool](../../images/touchscreen/filament.png)](01-multicolor-spools.md) | [![Touchscreen matching the file's filaments to printer slots](../../images/touchscreen/mapping-review.png)](02-multicolor-print.md) |
+| [![Touchscreen showing filament slots and the external spool](../../images/features/filament.png)](01-multicolor-spools.md) | [![Touchscreen matching the file's filaments to printer slots](../../images/features/mapping-review.png)](02-multicolor-print.md) |
 
 *Screenshots show the K2 Unlocked touchscreen with demonstration data.*
 

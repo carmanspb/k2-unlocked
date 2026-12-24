@@ -4,6 +4,6 @@ A multicolour file carries the materials and colours assigned in the slicer. On 
 
 If an expected slot is unavailable, check its material in [Filament](10-touchscreen-cfs-support.md), then return to the file and review the assignment again. Match the colours on screen to the spools you actually loaded before you start.
 
-![Filament mapping review before a print](../../images/touchscreen/mapping-review.png)
+![Filament mapping review before a print](../../images/features/mapping-review.png)
 
-![Source picker showing compatible and incompatible filament slots](../../images/touchscreen/mapping.png)
+![Source picker showing compatible and incompatible filament slots](../../images/features/mapping.png)

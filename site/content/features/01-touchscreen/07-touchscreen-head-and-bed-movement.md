@@ -4,4 +4,4 @@ Open **Move** to home the printer and position the head or bed. Use X and Y for 
 
 The motor button beside the [bed mesh shortcut](13-touchscreen-bed-mesh-viewer.md) lets you release the motors after confirming the on-screen prompt. The extrusion controls let you feed or retract filament once the nozzle reaches the required temperature. During a print, the Move page explains why manual movement is unavailable.
 
-![Move tab with axis, homing, bed mesh, and extrusion controls](../../images/touchscreen/move.png)
+![Move tab with axis, homing, bed mesh, and extrusion controls](../../images/features/move.png)

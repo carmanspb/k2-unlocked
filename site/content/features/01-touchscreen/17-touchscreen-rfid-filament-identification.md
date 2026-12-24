@@ -4,6 +4,6 @@ Look for an RFID mark on the spool in **Filament**. Tap it to see what the CFS r
 
 For an untagged spool, [enter the material and colour yourself](10-touchscreen-cfs-support.md#add-details-for-a-new-spool) so you'll recognise it when mapping a file.
 
-![CFS spool with an RFID mark and the unit temperature and humidity](../../images/touchscreen/rfid-filament.png)
+![CFS spool with an RFID mark and the unit temperature and humidity](../../images/features/rfid-filament.png)
 
-![CFS preferences with RFID options](../../images/touchscreen/refill.png)
+![CFS preferences with RFID options](../../images/features/refill.png)

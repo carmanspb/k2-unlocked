@@ -161,7 +161,7 @@ def redirect(output, old, destination, fragments=None):
 
 def customize_pages(output, licenses):
     """Add the footer link and version the assets that control the header."""
-    assets = ("assets/zensical-k2.css", "assets/header-status.js", "assets/page-outline.js")
+    assets = ("assets/styles/zensical-k2.css", "assets/js/nav-icons.js", "assets/js/header-status.js", "assets/js/page-outline.js", "assets/js/image-preview.js")
     revisions = {asset: sha256((output / asset).read_bytes()).hexdigest()[:12] for asset in assets}
     footer_row = re.compile(r'<div class="md-footer-meta__inner md-grid">')
     for page in output.rglob("*.html"):
@@ -190,12 +190,8 @@ def main():
     installation_pages = numbered_entries(GET_K2_UNLOCKED.glob("*.md"))
     guide_files = {source: GUIDE_ROUTES.get(slug, slug)
                    for slug, source in numbered_entries(p for p in GUIDES.glob("*.md") if p != guide_overview)}
-    owner_guide_names = (
-        "01-setup.md", "07-registration.md", "08-updates.md", "11-ssh.md",
-        "12-cartographer.md", "15-slicer-setup.md", "16-switch-firmware.md",
-    )
-    owner_guides = [guide_files[GUIDES / name] for name in owner_guide_names]
     printer_compatibility = HOME.with_name("Printer-compatibility.md")
+    compatibility_dropdown = HOME.with_name("Compatibility-dropdown.md")
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
         printer_compatibility.with_name("Printer-support.md").read_text(),
@@ -217,6 +213,7 @@ def main():
             )
     sources = {**feature_files, **guide_files, HOME: "home", guide_overview: "guides",
                printer_compatibility: "printer-compatibility",
+               compatibility_dropdown: "compatibility-dropdown",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
@@ -249,12 +246,12 @@ def main():
         {"Home": "index.md"},
         {"Will it work on my printer?": keys["printer-compatibility"]},
         {"Get K2 Unlocked": [keys[route] for route, _ in installation_pages]},
-        {"How to update": keys["updates"]},
+        {"How to update": keys["updates"].removesuffix(".md") + ".html#updating-k2-unlocked"},
         {"Features": ["features/index.md", *[
             {titles[component]: [keys[component], *[keys[route] for route in children]]}
             for component, children in components.items()
         ]]},
-        {"Guides": [keys["guides"], *[{"How to update": keys[route]} if route == "updates" else keys[route] for route in owner_guides]]},
+        {"Guides": [keys["guides"], *[{"How to update": keys[route]} if route == "updates" else keys[route] for route in guide_files.values()]]},
         {"FAQ": [keys["faq"], keys["filament-left-loaded"], keys["first-run-recovery"]]},
         {"Development": keys["development"]},
         {"Request a feature": keys["want-to-help"].removesuffix(".md") + ".html#request-a-feature"},
@@ -270,7 +267,7 @@ def main():
         for source, route in sources.items():
             page = Path(keys[route])
             markup = render_source(source, page, routes, read_dir)
-            if source == printer_compatibility:
+            if source in {printer_compatibility, compatibility_dropdown}:
                 markup = markup.replace("{{printer-support}}",
                                         '<ul id="printer-support" class="k2-status-list k2-owner-models">\n'
                                         + "\n".join(model_rows) + "\n</ul>")
@@ -278,7 +275,7 @@ def main():
                 heading = "" if route == "touchscreen" else "## Feature guides {#component-features}\n\n"
                 markup += "\n\n" + heading + links(components[route], page) + "\n"
             if route == "guides":
-                markup += "\n\n## All guides\n\n" + links(owner_guides, page) + "\n"
+                markup += "\n\n## All guides\n\n" + links(guide_files.values(), page) + "\n"
             destination = read_dir / page
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(markup)

@@ -2,11 +2,11 @@
 
 Turn on **Time-lapse** in first-run software choices or in **Settings → General → Time-lapse** where available. The recorder pauses with the print. After the job ends, wait for processing to finish and find the MP4 under **Settings → Storage → Time-lapse videos**.
 
-![First-run feature selection with a separate Time-lapse switch](../../images/touchscreen/first-run-features.png)
+![First-run feature selection with a separate Time-lapse switch](../../images/features/first-run-features.png)
 
 | Open Storage | Find the recording |
 | --- | --- |
-| ![Touchscreen Storage screen with the time-lapse library entry](../../images/touchscreen/storage.png) | ![Touchscreen time-lapse library with save controls for recorded clips](../../images/touchscreen/recordings.png) |
+| ![Touchscreen Storage screen with the time-lapse library entry](../../images/features/storage.png) | ![Touchscreen time-lapse library with save controls for recorded clips](../../images/features/recordings.png) |
 
 *Touchscreen captures show the menus and demo files, not a completed USB transfer.*
 

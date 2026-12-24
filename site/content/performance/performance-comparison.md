@@ -10,9 +10,9 @@ Print Watch uses a model with about 41% more parameters than Creality’s spaghe
 
 These are recorded measurements on one K2 Plus running K2 Unlocked 4.0.0-beta.1 and stock Creality 1.1.8.0. They measure CPU, load, and memory during the workloads below. The comparison does not establish print-speed gains or results for K2 Pro or newer firmware.
 
-[![K2 Unlocked measurements across five stages](k2-unlocked-performance.png)](k2-unlocked-performance.png)
+[![K2 Unlocked measurements across five stages](../images/performance/k2-unlocked-performance.png)](../images/performance/k2-unlocked-performance.png)
 
-[![Stock Creality measurements across five stages](stock-creality-performance.png)](stock-creality-performance.png)
+[![Stock Creality measurements across five stages](../images/performance/stock-creality-performance.png)](../images/performance/stock-creality-performance.png)
 
 ## Average CPU across both cores
 

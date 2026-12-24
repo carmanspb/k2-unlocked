@@ -8,7 +8,7 @@ Before opening the job, check that the material and colour shown for each slot m
 | Fluidd | [Dedicated CFS card](../05-fluidd/01-fluidd-cfs.md) |
 | Mainsail | [Dashboard CFS panel](../06-mainsail/01-mainsail-cfs.md) |
 
-![Touchscreen asking for material and colour details for a newly inserted spool](../../images/touchscreen/filament-insertion.png)
+![Touchscreen asking for material and colour details for a newly inserted spool](../../images/features/filament-insertion.png)
 
 *Touchscreen capture with demonstration data.*
 

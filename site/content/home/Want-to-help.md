@@ -1,12 +1,6 @@
 # Want to help?
 
-I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I haven’t tested, or a short clip that shows where Print Watch got it wrong can all help make it better.
-
-## Request a feature
-
-Want K2 Unlocked to do something it doesn't do today? [Search existing issues](https://github.com/carmanspb/k2-unlocked/issues?q=is%3Aissue) first. If someone already suggested it, add your use case to that issue.
-
-Otherwise, [open a feature request on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=feature_request.yml). Tell us what you're trying to do, what gets in the way now, and what would make it easier. A printer model and one real example help.
+> *I built K2 Unlocked for my own K2 Plus. A fix, a report from a printer I haven’t tested, or a short clip that shows where Print Watch got it wrong can all help make it better.*
 
 ## Work on the code or docs
 
@@ -29,6 +23,12 @@ Already ran a kernel check and it flagged something? [See what the check covers 
 - [Failed print sample](https://github.com/carmanspb/k2-unlocked/issues/new?template=failed_print_sample.yml): Share a good print that was flagged or a failure the model caught or missed. A chamber timelapse or snapshots just before and after the problem help show when it became visible.
 
 Include your printer model and K2 Unlocked version, what you expected, and what happened. GitHub issues and their attachments are public. Share only media you have permission to contribute. Remove personal details, device identifiers, and identifying metadata, and don’t upload passwords, keys, or account screenshots. The sample forms ask for permission to use the media to train and evaluate Print Watch. If you’d rather file a report without sharing media or granting that permission, use the [Bug report form](https://github.com/carmanspb/k2-unlocked/issues/new?template=bug_report.yml). Use [Discussions](https://github.com/carmanspb/k2-unlocked/discussions) for setup questions.
+
+## Request a feature
+
+Want K2 Unlocked to do something it doesn't do today? [Search existing issues](https://github.com/carmanspb/k2-unlocked/issues?q=is%3Aissue) first. If someone already suggested it, add your use case to that issue.
+
+Otherwise, [open a feature request on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=feature_request.yml). Tell us what you're trying to do, what gets in the way now, and what would make it easier. A printer model and one real example help.
 
 ## Support the project
 

@@ -4,6 +4,6 @@ Open **Settings → Network** to check Ethernet and Wi-Fi. If you're connecting 
 
 After connecting, use the address shown for that connection to open [Fluidd or Mainsail](32-touchscreen-fluidd-and-mainsail.md) from another device on the same network.
 
-![Network settings showing Ethernet and Wi-Fi](../../images/touchscreen/network.png)
+![Network settings showing Ethernet and Wi-Fi](../../images/features/network.png)
 
-![Wi-Fi connection details](../../images/touchscreen/wifi.png)
+![Wi-Fi connection details](../../images/features/wifi.png)

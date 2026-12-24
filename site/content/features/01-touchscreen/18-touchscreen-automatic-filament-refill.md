@@ -4,8 +4,8 @@ Turn on **Auto refill** in the CFS preferences if you want printing to continue 
 
 Open **Auto refill sequence** to see which spools are grouped together. If the sequence shows no matches, check the slot details before relying on a backup.
 
-![Automatic refill setting in CFS preferences](../../images/touchscreen/refill.png)
+![Automatic refill setting in CFS preferences](../../images/features/refill.png)
 
-![Refill sequence with no matching spools](../../images/touchscreen/refill-sequence.png)
+![Refill sequence with no matching spools](../../images/features/refill-sequence.png)
 
-![Refill sequence grouping spools that share material and colour](../../images/touchscreen/refill-sequence-matching.png)
+![Refill sequence grouping spools that share material and colour](../../images/features/refill-sequence-matching.png)

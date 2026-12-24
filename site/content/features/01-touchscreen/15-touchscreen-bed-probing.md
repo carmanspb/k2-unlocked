@@ -4,4 +4,4 @@ Open **Bed mesh** and tap **Probe** to start a new measurement while the printer
 
 When probing finishes, open the [mesh view](13-touchscreen-bed-mesh-viewer.md) to inspect the result.
 
-![Bed probing in progress](../../images/touchscreen/meshing.png)
+![Bed probing in progress](../../images/features/meshing.png)

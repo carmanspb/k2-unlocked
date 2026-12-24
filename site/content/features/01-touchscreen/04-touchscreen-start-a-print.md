@@ -4,8 +4,6 @@ After you [choose the file](02-touchscreen-print-files-and-previews.md), turn on
 
 Home opens as the job starts. Watch the status message there to see what the printer is doing before the first layer. Once printing begins, the same screen shows [live progress](05-touchscreen-live-print-status.md).
 
-[Printing and filament guide](../../guides/03-printing.md)
+![File preview with the calibration option and Start printing button](../../images/features/file.png)
 
-![File preview with the calibration option and Start printing button](../../images/touchscreen/file.png)
-
-![Home showing a print starting](../../images/touchscreen/print-starting.png)
+![Home showing a print starting](../../images/features/print-starting.png)

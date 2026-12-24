@@ -4,4 +4,4 @@ Use the printer's spool holder for filament you feed by hand. Open **Filament** 
 
 When you start a print, check that the mapping points to the spool holder for any filament you intend to feed from it.
 
-![Filament tab showing the external spool holder and its edit control](../../images/touchscreen/no-cfs.png)
+![Filament tab showing the external spool holder and its edit control](../../images/features/no-cfs.png)

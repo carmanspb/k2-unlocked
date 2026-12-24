@@ -1,5 +1,6 @@
 # Will it work on my printer?
-> *I own a K2 Plus, so most of my testing has been on that printer. I use automated tests whenever possible for new functionality, but it is also my daily driver. I’ve already completed many real prints end to end using K2 Unlocked.*
+> *I own a K2 Plus with one CFS. Beta testing has been also done on K2 Plus.
+> I use automated tests whenever possible, but it is also my daily driver. I’ve already completed many real prints end to end using K2 Unlocked.*
 
 
 ### Here is where support for each K2 model stands today:

@@ -4,4 +4,4 @@ If one part fails on a plate with several parts, tap the object button on Home. 
 
 The file needs separate object data from the slicer for the touchscreen to identify each part.
 
-![Objects on the build plate as shown on the touchscreen](../../images/touchscreen/objects.png)
+![Objects on the build plate as shown on the touchscreen](../../images/features/objects.png)

@@ -4,7 +4,7 @@ Open the camera card in Fluidd or Mainsail on the printer's network. Use the cha
 
 | 1. Find the camera card | 2. Open a larger view |
 | --- | --- |
-| [![Fluidd dashboard showing the chamber camera and the expand control](../../images/feature-web/fluidd-camera-home.png)](../../images/feature-web/fluidd-camera-home.png) | [![Fluidd expanded chamber view with the chamber light button](../../images/feature-web/fluidd-camera-expanded.png)](../../images/feature-web/fluidd-camera-expanded.png) |
+| [![Fluidd dashboard showing the chamber camera and the expand control](../../images/features/fluidd-camera-home.png)](../../images/features/fluidd-camera-home.png) | [![Fluidd expanded chamber view with the chamber light button](../../images/features/fluidd-camera-expanded.png)](../../images/features/fluidd-camera-expanded.png) |
 
 *Fluidd screenshots replay a recorded K2 chamber frame on a demo connection. They show the dashboard controls, not a live WebRTC test.*
 

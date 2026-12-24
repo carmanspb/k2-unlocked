@@ -4,15 +4,15 @@ A feature-rich [responsive](37-touchscreen-performance.md) interface with everyd
 
 | Home screen | Live print status |
 | --- | --- |
-| [![Home screen with CFS](../../images/touchscreen/idle.png)](01-touchscreen-home-screen.md) | [![Live print status and controls](../../images/touchscreen/home.png)](05-touchscreen-live-print-status.md) |
+| [![Home screen with CFS](../../images/features/idle.png)](01-touchscreen-home-screen.md) | [![Live print status and controls](../../images/features/home.png)](05-touchscreen-live-print-status.md) |
 
 | 3D bed mesh | CFS support |
 | --- | --- |
-| [![Interactive 3D bed mesh](../../images/touchscreen/mesh.png)](13-touchscreen-bed-mesh-viewer.md) | [![Four CFS units and their filament slots](../../images/touchscreen/multi-cfs.png)](10-touchscreen-cfs-support.md) |
+| [![Interactive 3D bed mesh](../../images/features/mesh.png)](13-touchscreen-bed-mesh-viewer.md) | [![Four CFS units and their filament slots](../../images/features/multi-cfs.png)](10-touchscreen-cfs-support.md) |
 
 | Bed-debris detection | Failed-print detection |
 | --- | --- |
-| [![Bed debris alert with a Retry homing button](../../images/touchscreen/bed-debris-latest.png)](28-touchscreen-bed-debris-detection.md) | [![Print attention alert with options to continue, cancel, or exclude an object](../../images/touchscreen/failed-print-latest.png)](29-touchscreen-failed-print-detection.md) |
+| [![Bed debris alert with a Retry homing button](../../images/features/bed-debris-latest.png)](28-touchscreen-bed-debris-detection.md) | [![Print attention alert with options to continue, cancel, or exclude an object](../../images/features/failed-print-latest.png)](29-touchscreen-failed-print-detection.md) |
 
 [See the touchscreen performance measurements](37-touchscreen-performance.md).
 

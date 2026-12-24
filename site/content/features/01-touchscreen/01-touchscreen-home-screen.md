@@ -6,6 +6,6 @@ The tiles on the right show the current temperatures for the nozzle, bed, and ch
 
 With a CFS connected, the printer illustration shows the loaded spool colours. Tap the spool strip to open [Filament](10-touchscreen-cfs-support.md) and see what's in each slot. If you use the [external spool](16-touchscreen-external-spool.md), the strip shows the spool holder.
 
-![Home with the printer illustration, CFS spool strip, and controls](../../images/touchscreen/idle.png)
+![Home with the printer illustration, CFS spool strip, and controls](../../images/features/idle.png)
 
-![Home with an external spool holder](../../images/touchscreen/idle-no-cfs.png)
+![Home with an external spool holder](../../images/features/idle-no-cfs.png)

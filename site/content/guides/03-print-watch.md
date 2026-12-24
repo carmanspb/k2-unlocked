@@ -1,23 +1,47 @@
 # Respond to a Print Watch alert
 
-## The printer detected something on the bed
+## Bed debris detected
 
-![Bed debris alert with Retry homing button](../images/touchscreen/bed-debris-latest.png)
+Left the last print on the plate? Wait for the printer to stop moving, then clear the bed. Check for a loose skirt or a bit of support material, too.
 
-Inspect the bed after motion stops. Clear the plate and tap **Retry homing** (or **Retry and continue** during print startup) when it's safe.
+<div class="k2-image-gallery" markdown="block">
 
-## The printer paused for a suspected print failure
+<figure markdown="block">
 
-![Print attention prompt with an option to continue, cancel, or exclude an object](../images/touchscreen/failed-print-latest.png)
+**Homing the printer**
 
-Inspect the print. If it looks good, tap **Continue print**. Cancel if the job cannot continue safely. If **Exclude object** is available, you can remove the affected object from the print and continue printing the others.
+[![Cancel homing or Retry homing](../images/features/bed-debris-latest.png)](../images/features/bed-debris-latest.png)
 
-## The printer paused because filament may not be extruding
+<figcaption markdown="span">Tap **Retry homing** once the bed is clear.</figcaption>
 
-![Filament may not be extruding alert with Cancel print and Continue print buttons](../images/touchscreen/no-extrusion-alert.png)
+</figure>
 
-Print Watch detected insufficient filament movement during printing. Filament may still be loaded, but it may not be reaching the nozzle. Check the filament path, extruder and nozzle for a blockage. Correct the problem and confirm that filament feeds normally before tapping **Continue print**. If you cannot recover the print, tap **Cancel print**.
+<figure markdown="block">
 
-A spool that has actually run out is a different event. The filament sensor and CFS handle runout, not this Print Watch alert. See [filament change and recovery](../features/00-multicolor/03-multicolor-change-and-recovery.md).
+**Starting a print**
 
-*Screenshots show the touchscreen with demo data.*
+[![Cancel print or Retry and continue](../images/features/bed-debris-print-start.png)](../images/features/bed-debris-print-start.png)
+
+<figcaption markdown="span">Tap **Retry and continue**. The printer repeats setup and starts the print.</figcaption>
+
+</figure>
+
+</div>
+
+## Print needs attention
+
+Check whether the parts are still stuck to the plate and the nozzle is laying down filament where it should. If everything looks good, tap **Continue print**.
+
+![Paused print with Cancel print, Exclude object and Continue print](../images/features/failed-print-latest.png)
+
+Printing six parts and one came loose? If you see **Exclude object**, select the failed part and confirm. The printer will skip it for the rest of the job. If the loose part could get in the way and you can't safely clear it, tap **Cancel print**.
+
+## Filament may not be extruding
+
+You can have a full spool and still print in midair. Check whether the spool turns freely and the filament feeds through the extruder. Check the nozzle for a clog.
+
+![Filament warning with Cancel print and Continue print](../images/features/no-extrusion-alert.png)
+
+Before you tap **Continue print**, make sure filament comes out of the nozzle and check the last layer. If the printer has already skipped several layers, I'd cancel the print and start over.
+
+If the spool is empty, see [filament change and recovery](../features/00-multicolor/03-multicolor-change-and-recovery.md).

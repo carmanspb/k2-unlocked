@@ -10,4 +10,4 @@ When both interfaces are installed, you can reach either one directly. Replace `
 | `http://PRINTER_IP:4408/` | Fluidd |
 | `http://PRINTER_IP:4409/` | Mainsail |
 
-![Fluidd and Mainsail options in Features](../../images/touchscreen/software.png)
+![Fluidd and Mainsail options in Features](../../images/features/software.png)

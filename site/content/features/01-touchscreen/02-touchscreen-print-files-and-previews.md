@@ -4,6 +4,6 @@ Tap **Print a file** on Home to browse your jobs. Thumbnails help you recognise 
 
 Check the preview before starting, especially if you have several versions of the same model. From the file screen you can [review filament sources](03-touchscreen-material-aware-filament-mapping.md) and [start the print](04-touchscreen-start-a-print.md). The touchscreen protects the file currently printing from deletion.
 
-![Print file list with model thumbnails](../../images/touchscreen/files.png)
+![Print file list with model thumbnails](../../images/features/files.png)
 
-![Selected file showing the model preview, print estimates, and Start printing button](../../images/touchscreen/file.png)
+![Selected file showing the model preview, print estimates, and Start printing button](../../images/features/file.png)

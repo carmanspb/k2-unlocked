@@ -4,4 +4,4 @@ Open Home during a print to see the model preview and how far the job has progre
 
 Use the buttons below the status to [pause, resume, or stop](21-touchscreen-print-controls.md). The plate button opens the [object view](22-touchscreen-skip-print-objects.md). Tap the status message or the history icon beside it to read [earlier messages](06-touchscreen-status-history.md).
 
-![Home during a print with the model preview, progress, and print controls](../../images/touchscreen/home.png)
+![Home during a print with the model preview, progress, and print controls](../../images/features/home.png)

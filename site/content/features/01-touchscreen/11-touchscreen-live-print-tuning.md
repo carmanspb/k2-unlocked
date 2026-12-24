@@ -4,4 +4,4 @@ Open **Tune** during a print to adjust speed, flow, or Z offset. Speed changes h
 
 Use the small Z-offset steps to adjust the nozzle-to-bed gap while you watch how the first layer goes down.
 
-![Tune tab with speed, flow, and Z-offset controls](../../images/touchscreen/tune.png)
+![Tune tab with speed, flow, and Z-offset controls](../../images/features/tune.png)

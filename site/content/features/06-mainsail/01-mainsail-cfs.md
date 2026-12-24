@@ -4,7 +4,7 @@ The K2 CFS panel waits for Klipper to become ready, then shows connected units, 
 
 When you switch to a different spool, the editor resets to that spool’s values. Check the selected slot before saving. If the panel is empty after startup, confirm that Klipper is ready and that CFS is reported by the printer.
 
-[![Mainsail dashboard showing four CFS slots, the external spool, and the loaded slot](../../images/feature-web/mainsail-cfs.png)](../../images/feature-web/mainsail-cfs.png)
+[![Mainsail dashboard showing four CFS slots, the external spool, and the loaded slot](../../images/features/mainsail-cfs.png)](../../images/features/mainsail-cfs.png)
 
 *Captured in Mainsail with a simulated printer connection. Slot 1A is shown feeding the nozzle.*
 

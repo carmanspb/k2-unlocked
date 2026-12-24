@@ -2,7 +2,7 @@
 
 When the printer changes filament, the touchscreen can show the active operation. If the spool runs out and **Automatic refill** is enabled, a compatible CFS can switch to a spare with matching material and exact colour code. Two shades that look alike can have different codes.
 
-![Touchscreen showing the CFS filament load in progress](../../images/touchscreen/cfs-loading-home.png)
+![Touchscreen showing the CFS filament load in progress](../../images/features/cfs-loading-home.png)
 
 *Touchscreen capture from a demonstration, not a refill test.*
 

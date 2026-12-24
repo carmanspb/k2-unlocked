@@ -4,7 +4,7 @@ The K2 layout places the CFS card near the camera and printer status. The card a
 
 You can load or unload an eligible slot, refresh RFID where supported, and edit material or color. If a slot does not report the expected spool after a change, wait for the loading state to settle and check the filament path before trying again.
 
-[![Fluidd dashboard showing four CFS slots, the external spool, and the loaded slot](../../images/feature-web/fluidd-cfs.png)](../../images/feature-web/fluidd-cfs.png)
+[![Fluidd dashboard showing four CFS slots, the external spool, and the loaded slot](../../images/features/fluidd-cfs.png)](../../images/features/fluidd-cfs.png)
 
 *Captured in Fluidd with a simulated printer connection. Slot 1A is shown feeding the nozzle.*
 

@@ -8,7 +8,7 @@ The kernel automatically selects the [hardware configuration for your model](../
 
 ## USB accessories and hubs
 
-Support for USB hubs, storage, and serial devices allows [accessories such as Cartographer](../../guides/12-cartographer.md) to connect to the printer. Each accessory still needs its matching application configuration.
+Support for USB hubs, storage, and serial devices allows [accessories such as Cartographer](../../guides/08-cartographer.md) to connect to the printer. Each accessory still needs its matching application configuration.
 
 ## Lower CPU load during camera streaming
 

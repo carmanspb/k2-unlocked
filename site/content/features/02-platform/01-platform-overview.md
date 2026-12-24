@@ -4,7 +4,7 @@ K2 Unlocked uses Alpine Linux 3.25.0 as its base operating system. It provides t
 
 ## Package management
 
-Alpine's APK package manager lets you install extra tools and [update supported K2 packages](../13-package-feed/overview.md). The base system's packages are pinned to tested versions, so routine package updates leave that foundation intact. Base-system upgrades arrive through [new firmware images](../../guides/08-updates.md#full-firmware-upgrades).
+Alpine's APK package manager lets you install extra tools and [update supported K2 packages](../13-package-feed/overview.md). The base system's packages are pinned to tested versions, so routine package updates leave that foundation intact. Base-system upgrades arrive through [new firmware images](../../guides/05-updates.md#full-firmware-upgrades).
 
 ## Individual service control
 
@@ -12,7 +12,7 @@ Alpine's APK package manager lets you install extra tools and [update supported 
 
 ## Remote access and file transfers
 
-Dropbear provides password-authenticated [SSH access](../../guides/11-ssh.md) for administration and troubleshooting. SFTP and modern SCP clients can transfer files over the same connection.
+Dropbear provides password-authenticated [SSH access](../../guides/06-ssh.md) for administration and troubleshooting. SFTP and modern SCP clients can transfer files over the same connection.
 
 The SFTP helper runs only during file transfers, without a separate background service or listening port.
 

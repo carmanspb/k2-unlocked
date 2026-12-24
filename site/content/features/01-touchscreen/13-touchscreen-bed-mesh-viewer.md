@@ -4,6 +4,6 @@ Tap the mesh icon on **Move** to see the measured surface of the build plate. Dr
 
 You can inspect the mesh during a print. When the printer is idle, you can also [preview and manage saved profiles](14-touchscreen-saved-bed-meshes.md) or [probe the plate again](15-touchscreen-bed-probing.md).
 
-![Bed mesh with height range and the front edge marked](../../images/touchscreen/mesh.png)
+![Bed mesh with height range and the front edge marked](../../images/features/mesh.png)
 
-![The same bed mesh rotated to show the surface from another angle](../../images/touchscreen/mesh-rotated.png)
+![The same bed mesh rotated to show the surface from another angle](../../images/features/mesh-rotated.png)

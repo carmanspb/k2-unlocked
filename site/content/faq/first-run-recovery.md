@@ -2,7 +2,7 @@
 
 After you confirm the hardware options, the wizard applies your settings and may restart Klipper. Seeing **Reconnecting** for a short time is normal.
 
-![First-run wizard waiting for Klipper to reconnect](../images/touchscreen/first-run-reconnecting.png)
+![First-run wizard waiting for Klipper to reconnect](../images/features/first-run-reconnecting.png)
 
 If setup stops progressing, keep the printer idle and open its IP address in Fluidd or Mainsail.
 
@@ -12,11 +12,6 @@ If setup stops progressing, keep the printer idle and open its IP address in Flu
 - **Klipper reports an error:** Read the error message. Fix the named configuration problem before restarting Klipper. If you're unsure, save the exact message and ask for help.
 - **Klipper is ready:** Return to the touchscreen.
 
-![Fluidd showing a Klippy error and restart controls](../images/walkthroughs/fluidd-klipper-error.png)
-
-![Mainsail showing a Klipper error and restart controls](../images/walkthroughs/mainsail-klipper-error.png)
-
-*Simulated browser examples showing a configuration error.*
 
 If the problem is resolved but Klipper still needs a restart, use its restart control in Fluidd or Mainsail. Never restart during a print or calibration. Wait until Klipper reports ready, then return to the touchscreen.
 

@@ -1,17 +1,32 @@
 # Website preview
 
-From the repository root, install the pinned documentation builder, render the
-site, and serve the generated pages locally.
+From the repository root, create the Python environment next to the checkout.
+This keeps the builder and generated site outside the repository and out of
+temporary storage.
 
 ```sh
-python3 -m venv /tmp/k2-pages-venv
-/tmp/k2-pages-venv/bin/pip install -r site/requirements.txt
-/tmp/k2-pages-venv/bin/python site/build.py --output /tmp/k2-owner-pages
-python3 site/check_links.py /tmp/k2-owner-pages
-python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/k2-owner-pages
+pages_workspace="$(cd .. && pwd -P)"
+python3 -m venv "$pages_workspace/.k2-pages-venv"
+"$pages_workspace/.k2-pages-venv/bin/python" -m pip install -r site/requirements.txt
 ```
 
-Open http://127.0.0.1:8766/. Rebuild after editing the original Markdown.
+To rebuild after editing Markdown, run:
+
+```sh
+pages_workspace="$(cd .. && pwd -P)"
+"$pages_workspace/.k2-pages-venv/bin/python" site/build.py --output ../.k2-owner-pages
+python3 site/check_links.py ../.k2-owner-pages
+```
+
+To start the preview after a reboot, run:
+
+```sh
+python3 -m http.server 8766 --bind 127.0.0.1 --directory ../.k2-owner-pages
+```
+
+Open http://127.0.0.1:8766/. Keep the server running in its terminal while
+previewing. Refresh the page after a rebuild.
+
 Pass `--project /tmp/k2-zensical-project` to save the staged Markdown and
 generated `zensical.toml` for inspection.
 
@@ -19,6 +34,11 @@ generated `zensical.toml` for inspection.
 
 All website Markdown and its local screenshots live under `site/content/`.
 The website build reads these copies. Repository documentation is edited separately.
+
+Edit the header's Compatibility panel in `site/content/home/Compatibility-dropdown.md`.
+Its first heading labels the control. The rest is the dropdown body. The
+`{{printer-support}}` marker inserts the shared rows from `Printer-support.md`,
+which also appear on the full compatibility page.
 
 Edit the homepage in `site/content/home/Home.md`. The Markdown image link controls
 the banner. Owner guides and FAQ sources are in `site/content/guides/` and
@@ -36,8 +56,9 @@ The builder sorts by number and reads the Markdown H1 for the navigation label.
 Change the number to reorder an entry, and update relative links to any file
 you rename. Keep the remainder of its name to preserve the website URL.
 
-Put owner screenshots in `site/content/images/` and reference them relative to the
-Markdown file. The build stages referenced images and converts Markdown links
+Keep page images in `site/content/images/` under `home/`, `features/`,
+`guides/`, or `performance/`. Reference them relative to the Markdown file.
+When pages share an image, link to the existing copy. The build stages referenced images and converts Markdown links
 before rendering. Zensical creates the HTML, search, and page outlines.
 
 ## Pages

@@ -64,7 +64,7 @@ Follow the [recovery steps](#recovery) if stock Creality does not return within 
 >
 > To the extent permitted by applicable law, the project's authors, contributors and distributors are not liable for losses or damage arising from use of the test and have no obligation to provide support, recovery, repairs, replacement hardware or compensation, unless separately agreed in writing or required by law. Reporting a problem does not create such an obligation.
 
-- Confirm root SSH access to stock Creality and Internet access from the printer to GitHub. [Creality SSH guide](https://bbraeu.github.io/Creality-Helper-Script-Wiki-K2/firmwares/ssh-connection/)
+- Confirm root SSH access to stock Creality and Internet access from the printer to GitHub.
 - Make sure you have at least 500 MB on /mnt/UDISK for the compatibility test files and logs
   ```sh
   df -h /mnt/UDISK

@@ -4,12 +4,12 @@ Open **Thermals** to see the current readings and targets for the heaters your p
 
 When the screen shows two temperatures with an arrow between them, the first is the current reading and the second is the target. Use **Turn heaters off** when the printer is idle and you want it to cool down.
 
-![Thermals tab showing current and target temperatures](../../images/touchscreen/thermals.png)
+![Thermals tab showing current and target temperatures](../../images/features/thermals.png)
 
-![Thermals tab with Turn heaters off available](../../images/touchscreen/thermals-idle.png)
+![Thermals tab with Turn heaters off available](../../images/features/thermals-idle.png)
 
-![Nozzle temperature presets and custom target](../../images/touchscreen/temperature.png)
+![Nozzle temperature presets and custom target](../../images/features/temperature.png)
 
-![Bed target temperature controls](../../images/touchscreen/bed-temperature.png)
+![Bed target temperature controls](../../images/features/bed-temperature.png)
 
-![Chamber target temperature controls](../../images/touchscreen/chamber-temperature.png)
+![Chamber target temperature controls](../../images/features/chamber-temperature.png)

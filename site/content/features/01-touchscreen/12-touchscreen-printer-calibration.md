@@ -6,6 +6,6 @@ The K2 Plus also shows **Z tilt Adjust** and [**Belt tension**](../../guides/09-
 
 Use **Full bed mesh** to [measure the plate again](15-touchscreen-bed-probing.md). To inspect the result or choose a [saved profile](14-touchscreen-saved-bed-meshes.md), open [Bed mesh](13-touchscreen-bed-mesh-viewer.md) from **Move**.
 
-![Calibrate tab on a K2 Plus](../../images/touchscreen/calibrate.png)
+![Calibrate tab on a K2 Plus](../../images/features/calibrate.png)
 
-![Calibrate tab on a K2 Pro](../../images/touchscreen/calibrate-k2-pro.png)
+![Calibrate tab on a K2 Pro](../../images/features/calibrate-k2-pro.png)
