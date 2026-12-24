@@ -7,7 +7,7 @@ body:
       value: |
         K2 Pro owners: tell us what you can help test, such as homing, a print from start to finish, the touchscreen, or CFS if fitted. Base K2 owners: get in touch if you'd like to help bring up support. If you've already run a kernel compatibility check, passing, failing, and inconclusive results are all useful.
 
-        You don't need to run a test to volunteer. Use only a check offered for your exact printer setup, and read the [compatibility-check guide and risk notice](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/user-guide/kernel-compatibility.md) first. This form does not authorize installing firmware on unsupported models. The base K2 is not currently supported for installation.
+        You don't need to run a test to volunteer. Use only a check offered for your exact printer setup, and read the [compatibility-check guide and risk notice](https://k2unlocked.org/kernel-compatibility.html#before-you-begin) ([Markdown](https://github.com/carmanspb/k2-unlocked/blob/develop/site/content/get-k2-unlocked/01-kernel-compatibility.md#before-you-begin)) first. This form does not authorize installing firmware on unsupported models. The base K2 is not currently supported for installation.
 
         This issue and its attachments are public. Remove serial numbers, MAC and IP addresses, names, account details, passwords, keys, and other identifying information. Do not attach the full diagnostic ZIP, raw configuration, or backups. A short redacted excerpt is enough.
   - type: dropdown

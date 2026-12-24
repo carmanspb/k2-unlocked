@@ -33,5 +33,3 @@ Turn on **Creality Cloud**, give the printer a few minutes to connect, then refr
 ![Creality Bridge screen showing the Creality Cloud registration scudded ](../images/guides/cloud-success.png)
 )
 ![Creality Bridge screen showing the Creality Cloud switch enabled](../images/guides/bridge-cloud-on.png)
-
-

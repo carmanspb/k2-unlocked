@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Owner guides and FAQ
+    url: https://k2unlocked.org/guides/index.html
+    about: Find setup instructions and answers to common questions.
   - name: Discussion
     url: https://github.com/carmanspb/k2-unlocked/discussions
     about: Ask a question, get help with your setup, or discuss how you use K2 Unlocked.

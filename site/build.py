@@ -312,6 +312,7 @@ def main():
             shutil.copytree(project, args.project, dirs_exist_ok=True)
         subprocess.run([sys.executable, "-m", "zensical", "build", "--clean"], cwd=project, check=True)
         customize_pages(project / "built", Path(keys["licenses-and-credits"]).with_suffix(".html"))
+        shutil.copyfile(SOURCE / "404.html", project / "built/404.html")
         shutil.copytree(project / "built", output, dirs_exist_ok=True)
 
     (output / ".nojekyll").touch()

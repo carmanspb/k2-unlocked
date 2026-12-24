@@ -8,7 +8,7 @@
 
 ## Help test K2 printers
 
-Most of my testing has been on the K2 Plus. 
+Most of my testing has been on the K2 Plus.
 I’ve done basic kernel checks on the K2 Pro. Now I’m looking for Pro owners to try everyday workflows and tell me what works and what needs adjusting.
 
 If you own a K2 Pro, I'd like your help testing what happens in actual use: homing, starting and finishing a print, using the touchscreen, or printing with CFS if you have one. [Tell me what you can help test](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Volunteer to test**. If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).

@@ -1,7 +1,7 @@
 # 3. Make K2 Unlocked the default
 
 !!! abstract "At a glance"
-    After a successful [one-time trial](02-install.md#step-3-try-k2-unlocked), make K2 Unlocked start on every reboot. 
+    After a successful [one-time trial](02-install.md#step-3-try-k2-unlocked), make K2 Unlocked start on every reboot.
     Choose either the touchscreen or the SSH command. Neither option reinstalls the firmware or erases stock Creality.
 
 ## Option 1. On the touchscreen

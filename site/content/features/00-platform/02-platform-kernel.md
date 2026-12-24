@@ -1,4 +1,4 @@
-# How Linux supports the K2 hardware
+#  K2-tuned Linux 6.18.66 kernel
 
 K2 Unlocked brings Linux 6.18.66 to K2 Plus and K2 Pro, with hardware support and optimizations for the printer.
 

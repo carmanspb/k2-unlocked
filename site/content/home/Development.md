@@ -3,7 +3,7 @@
 > **An important note about AI usage**
 >
 > *I use my own AI software development factory to write and maintain most of the K2 Unlocked code.*
-> 
+>
 > *No, it was not "vibe-coded"*
 >
 > *I’ve worn a lot of hats throughout my career. I help teams improve how they work, lead technical programs, and manage products. I’ve built a few products of my own, too.*
@@ -19,17 +19,17 @@ K2 Unlocked became a stress test for it and drove improvements along the way.
 I use a mix of local and mainstream AI models for coding, testing, documentation, code review, deployment, and end-to-end testing, among other tasks:
 
  - Each agent has a predefined role that guides its behavior.
- - Each stage is gated by both deterministic checks and prompt-based reviews. 
+ - Each stage is gated by both deterministic checks and prompt-based reviews.
  - Each agent has a specific responsibility with restricted access at the Git worktree level so agents working in parallel can’t change each other’s work.
  - Separating the intended behavior of each feature from its current implementation, together with mandatory test coverage, helps reduce functionality drift.
 
 Of course, it has a lot of MCPs, context tools, token-friendly code search tools, and token usage optimizations.
 
 All development starts with a standard document that brings the user story, technical requirements, and architecture together.
-I usually start a spec whenever I have time to talk it through with an agent, often while I’m driving or doing chores. 
-I work through the need, the architecture, and the implementation details, then let the agent fill in the rest and update Jira. 
+I usually start a spec whenever I have time to talk it through with an agent, often while I’m driving or doing chores.
+I work through the need, the architecture, and the implementation details, then let the agent fill in the rest and update Jira.
 
-I want to make it clear: I own architectural and integration decisions, priorities, acceptance criteria, and release decisions. 
+I want to make it clear: I own architectural and integration decisions, priorities, acceptance criteria, and release decisions.
 Agents operate within those boundaries. Project-specific agent guidelines supplement the workflow without changing it.
 
 Once I’m happy with the spec, I set its priority and move it to **Ready for Development**.
@@ -66,7 +66,7 @@ The [Package Feed](https://github.com/carmanspb/k2-unlocked-package-feed) determ
 
 The feed workflow automatically builds Alpine packages (APKs) from the selected components, tests installation and signs the resulting package repository. K2 Unlocked maintains three separate feeds, **Stable**, **Beta** and **Alpha**. The printer’s release channel and installed platform determine which [package updates](../features/14-package-feed/overview.md) it can install.
 
-Applications and services can ship through the package feeds independently. Kernel and platform upgrades require a full firmware release. 
+Applications and services can ship through the package feeds independently. Kernel and platform upgrades require a full firmware release.
 
 ### Firmware assembly and release verification
 
@@ -100,7 +100,7 @@ Once all required tests pass, the develop branches are merged into their stable 
 
 ## Contributing
   You don't need to use my AI software development factory to contribute to K2 Unlocked. Pick the repository that owns the functionality you're interested in and follow its contribution guidelines.
-  
+
 - [Contribution guidelines](https://github.com/carmanspb/k2-unlocked/blob/main/CONTRIBUTING.md)
 - [Repository layout and ownership](https://github.com/carmanspb/k2-unlocked/blob/main/docs/development/repository-layout.md)
 - [Bug reports](https://github.com/carmanspb/k2-unlocked/blob/main/docs/development/bug-reports.md)

@@ -1,7 +1,8 @@
 # Licenses & Credits
 
 
-K2 Unlocked is distributed under [GNU General Public License, version 3](https://github.com/carmanspb/k2-unlocked/blob/main/LICENSE).
+K2 Unlocked is free and will never lock features behind a paywall.
+Tt is distributed under [GNU General Public License, version 3](https://github.com/carmanspb/k2-unlocked/blob/main/LICENSE).
 Each component retains its own license and copyright notices. See the [project’s license and notice index](https://github.com/carmanspb/k2-unlocked/blob/main/assets/licenses/LICENSES-AND-THIRD-PARTY-NOTICES.txt) for the files included in the license bundle.
 
 | Component | License and notices |

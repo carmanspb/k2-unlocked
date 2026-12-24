@@ -4,7 +4,7 @@ K2 System downloads the firmware ZIP and `updater.cpio.gz` after the user
 confirms an upgrade. The updater runs in RAM so it can replace the K2 Unlocked
 slot the printer just booted from. The other slot holds Creality for recovery.
 
-For a [first installation](../user-guide/install.md), use the firmware ZIP
+For a [first installation](https://k2unlocked.org/install.html) ([Markdown](../../site/content/get-k2-unlocked/02-install.md)), use the firmware ZIP
 and follow the Compatibility Check instructions. There is no separate updater
 download for the user.
 

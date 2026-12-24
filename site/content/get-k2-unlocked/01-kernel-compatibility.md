@@ -15,7 +15,7 @@ Hardware revisions, including mainboards with different components, may behave d
 Another limitation is in the kernel, that Creality FW uses. It does not allow proper test of another kernel in memory as,for example, Ubuntu does.
 
 > [!TIP]
-> Check current [Will it work on my printer?](../home/Printer-compatibility.md) first. 
+> Check current [Will it work on my printer?](../home/Printer-compatibility.md) first.
 
 ## How exactly does the check protects stock Creality fw?
 
@@ -53,7 +53,7 @@ the backups.
 Follow the [recovery steps](#recovery) if stock Creality does not return within the wait shown before the test.
 
 >[!NOTE]
->**There is still a risk.** The check writes to printer storage and boots a different kernel. A failure can cause data loss, prevent the printer from booting, or damage hardware. Keep the test directory and backups until the report verifies restoration. 
+>**There is still a risk.** The check writes to printer storage and boots a different kernel. A failure can cause data loss, prevent the printer from booting, or damage hardware. Keep the test directory and backups until the report verifies restoration.
 >I had plenty of kernels fail to start while I was developing it. And I have a backup of my bootloader and haven’t had to use it.
 
 ## Before you begin
@@ -88,7 +88,7 @@ umask 077 &&
 ```
 
 > [!TIP]
-> To select an exact published version, add `--release RELEASE_TAG` to the last line. Use the full tag, including any alpha or beta suffix. 
+> To select an exact published version, add `--release RELEASE_TAG` to the last line. Use the full tag, including any alpha or beta suffix.
 
 Wait for `Installed kernel-test` message. If setup fails or says the bundle supplies
 setup tools only, stop here.

@@ -135,7 +135,7 @@ the download. The owner runs cleanup after accepting and normally booting the
 installed default, or explicitly discards a trial after returning to the original
 default. Cleanup preserves persistent data and refuses pending recovery or updates.
 
-See [Remove installation files](../user-guide/install.md#remove-installation-files)
+See [Remove installation files](https://k2unlocked.org/install.html#remove-installation-files) ([Markdown](../../site/content/get-k2-unlocked/02-install.md#remove-installation-files))
 for the owner commands and the [Platform installation-file lifecycle](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/docs/development/installation-files.md)
 for inventory, locking, and interruption handling.
 

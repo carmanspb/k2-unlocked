@@ -1,4 +1,4 @@
-# What’s included in Alpine Linux?
+# Based on Alpine Linux 3.25.0
 
 K2 Unlocked uses Alpine Linux 3.25.0 as its base operating system. It provides the networking, tools, libraries, and service management needed by the printer applications, without a desktop environment.
 

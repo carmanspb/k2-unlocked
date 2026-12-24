@@ -43,4 +43,3 @@ If the message gives a command for just one axis, you can use it in Console inst
 ## If the tensioner itself needs calibration
 
 If the module calibration is missing or invalid, the automatic routine stops. This is different from changing belt tension. [Switch back to Creality](10-switch-firmware.md) and follow the [K2 Plus Belt Auto Tension Module Calibration Process](https://wiki.creality.com/en/k2-flagship-series/k2-plus/belt-auto-tension-calibration), using the calibration firmware specified by Creality. After returning to K2 Unlocked, check the readings before rerunning belt tension.
-

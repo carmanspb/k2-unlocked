@@ -7,14 +7,14 @@
     - **I love it. What's next?** Keep K2 Unlocked by [making it the default](03-make-default.md)
 
 ## Why boot once?
-It just a safety precaution. 
-Kernel failure, is not only one thing that can go wrong during boot of Linux system. 
-Installer boots K2 Unlocked the same way as [kernel compatibility check](01-kernel-compatibility.md). 
+It just a safety precaution.
+Kernel failure, is not only one thing that can go wrong during boot of Linux system.
+Installer boots K2 Unlocked the same way as [kernel compatibility check](01-kernel-compatibility.md).
 
 ## What happens to stock Creality?
 
-The installer checks your printer, verifies the downloaded package, and writes K2 Unlocked to the slot you are **not** booted from. It verifies it before requesting a one-time boot. 
-The running stock firmware stays in place and remains the default. The old contents of the other slot are overwritten, not backed up. 
+The installer checks your printer, verifies the downloaded package, and writes K2 Unlocked to the slot you are **not** booted from. It verifies it before requesting a one-time boot.
+The running stock firmware stays in place and remains the default. The old contents of the other slot are overwritten, not backed up.
 Stock Creality stays your default while you try **K2 Unlocked**. Simple reboot or powercycle will return you to stock.
 
 >[!NOTE]

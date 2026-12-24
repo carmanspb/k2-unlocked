@@ -21,7 +21,7 @@ python3 site/check_links.py ../.k2-owner-pages
 To start the preview after a reboot, run:
 
 ```sh
-python3 -m http.server 8766 --bind 127.0.0.1 --directory ../.k2-owner-pages
+python3 site/serve.py 8766 --bind 127.0.0.1 --directory ../.k2-owner-pages
 ```
 
 Open http://127.0.0.1:8766/. Keep the server running in its terminal while
@@ -69,3 +69,5 @@ The existing Pages workflow uses the same website build, then stages the
 signed APK feed at `/apk/` and firmware metadata at `/firmware/`. The shared
 image is still available at `/banner.png`. Prior flat component overview URLs
 redirect to section index pages. Detailed guide URLs retain their flat paths.
+
+The custom 404 reuses the printer and failed-print artwork from the [touchscreen repository](https://github.com/carmanspb/k2-unlocked-touchscreen).

@@ -2,7 +2,7 @@
 
 K2 Unlocked uses a set of OpenRC services to connect the Linux platform, printer hardware and applications. OpenRC starts each service as soon as its dependencies are ready.
 
-## Services and their roles
+## Services List
 
 | Service | What it does |
 | --- | --- |

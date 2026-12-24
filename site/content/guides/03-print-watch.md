@@ -34,7 +34,7 @@ Check whether the parts are still stuck to the plate and the nozzle is laying do
 
 ![Paused print with Cancel print, Exclude object and Continue print](../images/features/failed-print-latest.png)
 
-Printing six parts and one came loose? If you see **Exclude object**, select the failed part and confirm. 
+Printing six parts and one came loose? If you see **Exclude object**, select the failed part and confirm.
 Print watch caught up a spaghetti? And you are printing only one part? Bummer, you  probably will need to cancel it.
 If the loose part could get in the way and you can't safely clear it, tap **Cancel print**.
 
