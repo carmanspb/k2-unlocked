@@ -34,14 +34,13 @@ Check whether the parts are still stuck to the plate and the nozzle is laying do
 
 ![Paused print with Cancel print, Exclude object and Continue print](../images/features/failed-print-latest.png)
 
-Printing six parts and one came loose? If you see **Exclude object**, select the failed part and confirm. The printer will skip it for the rest of the job. If the loose part could get in the way and you can't safely clear it, tap **Cancel print**.
+Printing six parts and one came loose? If you see **Exclude object**, select the failed part and confirm. 
+Print watch caught up a spaghetti? And you are printing only one part? Bummer, you  probably will need to cancel it.
+If the loose part could get in the way and you can't safely clear it, tap **Cancel print**.
 
 ## Filament may not be extruding
 
 You can have a full spool and still print in midair. Check whether the spool turns freely and the filament feeds through the extruder. Check the nozzle for a clog.
+You can move toolhead, change extruder temperature, and change filament if needed during this pause.
 
 ![Filament warning with Cancel print and Continue print](../images/features/no-extrusion-alert.png)
-
-Before you tap **Continue print**, make sure filament comes out of the nozzle and check the last layer. If the printer has already skipped several layers, I'd cancel the print and start over.
-
-If the spool is empty, see [filament change and recovery](../features/00-multicolor/03-multicolor-change-and-recovery.md).

@@ -16,15 +16,16 @@
 The factory is a separate project of mine. I was already using parts of it in my daily work when I started K2 Unlocked.
 K2 Unlocked became a stress test for it and drove improvements along the way.
 
-I use a mix of local and hosted AI models for coding, testing, documentation, code review, deployment, and end-to-end testing, among other tasks.
-Each agent has a predefined role that guides its behavior.
-Each stage is gated by both deterministic checks and prompt-based reviews. 
-Each agent has a specific responsibility with restricted access at the Git worktree level so agents working in parallel can’t change each other’s work.
-Separating the intended behavior of each feature from its current implementation, together with mandatory test coverage, helps reduce functionality drift.
+I use a mix of local and mainstream AI models for coding, testing, documentation, code review, deployment, and end-to-end testing, among other tasks:
+
+ - Each agent has a predefined role that guides its behavior.
+ - Each stage is gated by both deterministic checks and prompt-based reviews. 
+ - Each agent has a specific responsibility with restricted access at the Git worktree level so agents working in parallel can’t change each other’s work.
+ - Separating the intended behavior of each feature from its current implementation, together with mandatory test coverage, helps reduce functionality drift.
+
 Of course, it has a lot of MCPs, context tools, token-friendly code search tools, and token usage optimizations.
 
 All development starts with a standard document that brings the user story, technical requirements, and architecture together.
-
 I usually start a spec whenever I have time to talk it through with an agent, often while I’m driving or doing chores. 
 I work through the need, the architecture, and the implementation details, then let the agent fill in the rest and update Jira. 
 
@@ -32,10 +33,11 @@ I want to make it clear: I own architectural and integration decisions, prioriti
 Agents operate within those boundaries. Project-specific agent guidelines supplement the workflow without changing it.
 
 Once I’m happy with the spec, I set its priority and move it to **Ready for Development**.
-The orchestration agent picks up specs from that queue, breaks the work down into tasks, and decides, based on a ruleset, which workflow is most suitable for the implementation and which tasks can run in parallel.
-It assigns each task to a model based on the role it needs to fill and the complexity of the work.
+The orchestration agent picks up specs from that queue, breaks the work down into tasks, and uses a ruleset to decide which workflow to follow and which tasks can run in parallel.
+It selects the model and capability tier for each task based on its role and complexity.
 
 After I review and merge the code, I decide when to deploy. The orchestration agent then coordinates the build, deployment, and end-to-end testing.
+
 And of course, I "eat my own dog food": K2 Unlocked is the only firmware I use for my K2 prints.
 
 ## System architecture
@@ -97,7 +99,8 @@ Once all required tests pass, the develop branches are merged into their stable 
 | [Creality Bridge](https://github.com/carmanspb/k2-unlocked-creality-bridge) | Integration with Creality Print and Creality Cloud services |
 
 ## Contributing
-
+  You don't need to use my AI software development factory to contribute to K2 Unlocked. Pick the repository that owns the functionality you're interested in and follow its contribution guidelines.
+  
 - [Contribution guidelines](https://github.com/carmanspb/k2-unlocked/blob/main/CONTRIBUTING.md)
 - [Repository layout and ownership](https://github.com/carmanspb/k2-unlocked/blob/main/docs/development/repository-layout.md)
 - [Bug reports](https://github.com/carmanspb/k2-unlocked/blob/main/docs/development/bug-reports.md)
