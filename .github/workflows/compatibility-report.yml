@@ -1,0 +1,42 @@
+name: Title compatibility reports
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  title:
+    if: contains(github.event.issue.labels.*.name, 'compatibility report')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Add the selected printer model and result to the title
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+
+          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as event:
+              issue = json.load(event)['issue']
+          # Read only the form's first two answers. Ignore headings in pasted logs.
+          body = (issue.get('body') or '').replace('\r\n', '\n')
+          answers = re.match(
+              r'\A\s*### Printer model\s+(K2 Plus|K2 Pro|Base K2)\s+'
+              r'### Compatibility result\s+'
+              r'(Passed|Failed|Inconclusive or interrupted|Blocked|Inventory only)\s+'
+              r'### What did you run\?\s', body)
+          if answers:
+              model, result = answers.groups()
+              title = f'[Compatibility report] {model} — {result}'
+              extra = issue['title'].removeprefix('[Compatibility report]').strip()
+              if extra:
+                  title += ' · ' + extra
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{issue['number']}"
+              subprocess.run(['gh', 'api', '--silent', '--method', 'PATCH', endpoint,
+                              '--raw-field', 'title=' + title[:256]], check=True)
