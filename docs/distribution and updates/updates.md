@@ -6,8 +6,8 @@ results and asks K2 System to perform the selected operation.
 | Available change | Action |
 | --- | --- |
 | Compatible new or updated K2 packages | Install the package plan and its required dependencies together. |
-| Newer firmware with the same Platform and kernel | Keep using the installed generation's package feed. |
-| Newer firmware with a different Platform or kernel, or both | Offer a [full firmware upgrade](../development/firmware-upgrades.md), even if no packages are available. |
+| Only the Platform minor or patch changed | Keep using the installed generation's package feed. |
+| Newer firmware changes Alpine Linux, the kernel or the Platform major | Offer a [full firmware upgrade](../development/firmware-upgrades.md), even if no packages are available. |
 
 Automatic updates apply only to packages. Firmware notifications remain
 available when automatic package updates are off. A firmware upgrade

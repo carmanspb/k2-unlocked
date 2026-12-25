@@ -273,7 +273,8 @@ Open the workflow run and wait for it to succeed:
 
 - **Full firmware:** CI installs the approved APKs into the Platform image,
   verifies the assembled firmware, and creates the firmware ZIP, checksum and
-  `updater.cpio.gz` from the selected Platform tools.
+  `updater.cpio.gz` using the [pinned updater source](../../.github/actions/assemble-firmware/action.yml).
+  The ZIP records the assembled Alpine release for signed update checks.
 - **Component-only release:** CI verifies the APK installation without
   creating a firmware ZIP or changing the K2 Unlocked firmware version.
 
