@@ -14,31 +14,33 @@ The `CR0CN200400C10` mainboard uses the K2 Pro device tree. Creality supplies di
 
 For the LCD, match the full value after `lcm_id=` in the stock boot arguments. Both Pro displays use MIPI DSI and need different startup commands.
 
+**Verification status**　🟢 Verified　 🟡 Pending verification　 🟠 Partial support　 🔴 Unavailable or disabled
+
 | Component | Hardware or firmware variant | Kernel support | Loading and verification |
 | --- | --- | --- | --- |
-| LCD | `st7701_9bit_mipi_tjc_480_800` | Built-in, MIPI DSI | Automatic selection, pending verification on real hardware. |
-| LCD | `nv3049_mipi_tjc39_480_800` | Built-in, MIPI DSI | Automatic selection, pending verification on real hardware. |
-| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | The compatibility check asks you to tap five targets. |
-| Mainboard | `CR0CN200400C10` | K2 Pro device tree | Basic boot checks completed. Printing still needs verification. |
-| Main MCU | `120_G32`, firmware `003` | Built-in UART | Klipper uses `ttyS2`. Pending verification on this revision. |
-| Main MCU | `120_G50`, firmware `005` | Built-in UART | Klipper uses `ttyS2`. Pending verification on this revision. |
-| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | Klipper uses `ttyS3`. Pending verification on this revision. |
-| Nozzle MCU | `130_G50`, firmware `025` | Built-in UART | Klipper uses `ttyS3`. Pending verification on this revision. |
-| Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | Klipper communicates over RS-485. Calibration needs verification on each revision. |
-| Belt controller | `023_C03`, firmware `001` | Built-in UART | The Pro profile leaves automatic belt tensioning disabled. |
-| RFID reader | `010_G21`, firmware `010` | Built-in UART | Uses RS-485 and pin PA5. Pending verification. |
-| Wi-Fi | AIC8800DC | SDIO built in, separate driver modules | The development build selects the driver by SDIO ID. Pending verification on real hardware. Use Ethernet for testing. |
-| Wi-Fi | AIC8800D80 | SDIO built in, separate driver modules | The development build selects the driver by SDIO ID. Pending verification on real hardware. Use Ethernet for testing. |
-| Ethernet | RMII | Built-in, `dwmac-sun8i` | Automatic detection. Check the wired connection on your printer. |
-| Chamber camera | UnionImage CCX1F4013 | Built-in USB video | Creality bundles this firmware. The driver checks for H.264 at 720p and 15 FPS on the chamber port. Pending verification. |
-| Chamber camera | `STD-8126V2` | Built-in USB video | Creality has a Pro profile for this camera. The same 720p check applies. Pending verification. |
-| Nozzle camera | USB `32e6:9221` on hub port `1.2`, if fitted | Built-in USB video | Automatic mapping to `/dev/k2-nozzle-camera`. Streaming stays off. Pending verification. |
-| CFS | `G30`, firmware 150 | Built-in UART | Klipper handles communication. Pending verification on each revision. |
-| CFS | `G32`, firmware 153 | Built-in UART | Klipper handles communication. Pending verification on each revision. |
-| CFS | `G31`, firmware 236, 238 | Built-in UART | Klipper handles communication. Drying functions still need testing. |
-| CFS | `G51`, firmware 237, 238 | Built-in UART | Klipper handles communication. Drying functions still need testing. |
-| Storage | eMMC with A/B firmware slots | Built-in MMC | The compatibility check verifies both slots. |
-| USB probe | Cartographer | Built-in CDC ACM | One matching probe with a serial number gets `/dev/k2-cartographer`. See [Cartographer setup](../guides/08-cartographer.md). |
+| LCD | `st7701_9bit_mipi_tjc_480_800` | Built-in, MIPI DSI | 🟡 Pending · Automatic selection. |
+| LCD | `nv3049_mipi_tjc39_480_800` | Built-in, MIPI DSI | 🟡 Pending · Automatic selection. |
+| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🟡 Pending · The compatibility check asks you to tap five targets. |
+| Mainboard | `CR0CN200400C10` | K2 Pro device tree | 🟠 Partial · Basic boot checks completed. Printing still needs verification. |
+| Main MCU | `120_G32`, firmware `003` | Built-in UART | 🟡 Pending · Klipper uses `ttyS2`. |
+| Main MCU | `120_G50`, firmware `005` | Built-in UART | 🟡 Pending · Klipper uses `ttyS2`. |
+| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟡 Pending · Klipper uses `ttyS3`. |
+| Nozzle MCU | `130_G50`, firmware `025` | Built-in UART | 🟡 Pending · Klipper uses `ttyS3`. |
+| Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟡 Pending · Klipper communicates over RS-485. Calibration needs verification on each revision. |
+| Belt controller | `023_C03`, firmware `001` | Built-in UART | 🔴 Disabled · The Pro profile leaves automatic belt tensioning disabled. |
+| RFID reader | `010_G21`, firmware `010` | Built-in UART | 🟡 Pending · Uses RS-485 and pin PA5. |
+| Wi-Fi | AIC8800DC | SDIO built in, separate driver modules | 🟡 Pending · The development build selects the driver by SDIO ID. Use Ethernet for testing. |
+| Wi-Fi | AIC8800D80 | SDIO built in, separate driver modules | 🟡 Pending · The development build selects the driver by SDIO ID. Use Ethernet for testing. |
+| Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟡 Pending · Automatic detection. Check the wired connection on your printer. |
+| Chamber camera | UnionImage CCX1F4013 | Built-in USB video | 🟡 Pending · Creality bundles this firmware. The driver checks for H.264 at 720p and 15 FPS on the chamber port. |
+| Chamber camera | `STD-8126V2` | Built-in USB video | 🟡 Pending · Creality has a Pro profile for this camera. The same 720p check applies. |
+| Nozzle camera | USB `32e6:9221` on hub port `1.2`, if fitted | Built-in USB video | 🟡 Pending · Automatic mapping to `/dev/k2-nozzle-camera`. Streaming stays off. |
+| CFS | `G30`, firmware 150 | Built-in UART | 🟡 Pending · Klipper handles communication. |
+| CFS | `G32`, firmware 153 | Built-in UART | 🟡 Pending · Klipper handles communication. |
+| CFS | `G31`, firmware 236, 238 | Built-in UART | 🟠 Partial · Klipper handles communication. Drying functions still need testing. |
+| CFS | `G51`, firmware 237, 238 | Built-in UART | 🟠 Partial · Klipper handles communication. Drying functions still need testing. |
+| Storage | eMMC with A/B firmware slots | Built-in MMC | 🟡 Pending · The compatibility check verifies both slots. |
+| USB probe | Cartographer | Built-in CDC ACM | 🟡 Pending · One matching probe with a serial number gets `/dev/k2-cartographer`. See [Cartographer setup](../guides/08-cartographer.md). |
 
 ## Check your printer
 

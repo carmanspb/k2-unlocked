@@ -16,34 +16,36 @@ This table reflects compatibility checks and installation reports. Please [submi
 **Built-in** means the kernel includes the driver. **Module** means the platform loads a separate driver. For components with their own firmware, the kernel provides the connection and Klipper handles communication.
 
 
+**Verification status**　🟢 Verified　 🟡 Pending verification　 🟠 Partial support　 🔴 Unavailable or disabled
+
 | Component | Hardware or firmware variant | Kernel support | Loading and verification |
 | --- | --- | --- | --- |
-| LCD | `gc9503cv_ue_480_800` | Built-in, RGB with SPI | Automatic selection. Tested on the reference K2 Plus. |
-| LCD | `st7701_9bit_spi_tjc_480_800` | Built-in, RGB with SPI | Automatic selection, pending verification on real hardware. |
-| LCD | `st7701_9bit_spi_tjc_lc_480_800` | Built-in, RGB with SPI | Automatic selection, pending verification on real hardware. |
-| LCD | `st7701_9bit_spi_tjc_lc6_480_800` | Built-in, RGB with SPI | Automatic selection, pending verification on real hardware. |
-| LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | Automatic selection, pending verification on real hardware. |
-| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | The compatibility check asks you to tap five targets. |
-| Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | Boot and print tests passed on this board with the GC9503CV UE display. |
-| Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | Same stock profile as C13. Pending verification on this board. |
-| Mainboard | `CR0CN240319C14`, structure 0 | K2 Plus device tree | Same stock profile as C13. Pending verification on this board. |
-| Main MCU | `130_G32`, firmware `020` | Built-in UART | Klipper uses `ttyS2`. Pending verification on this revision. |
-| Main MCU | `140_G32`, firmware `022` | Built-in UART | Klipper uses `ttyS2`. Pending verification on this revision. |
-| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | Klipper uses `ttyS3`. Pending verification on this revision. |
-| Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | Klipper communicates over RS-485. Calibration needs verification on each revision. |
-| Belt controller | `023_C03`, firmware `001` | Built-in UART | Klipper controls X and Y tensioners over RS-485. Pending verification. |
-| RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | Uses RS-485 and pin PA5. Pending verification. |
-| Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | The platform loads the driver and checks the radio ID. |
-| Wi-Fi | AP6212A / BCM43438 | Potential `brcmfmac` module support | Radio setup and calibration files still needed. |
-| Ethernet | RMII | Built-in, `dwmac-sun8i` | Automatic detection. Check the wired connection on your printer. |
-| Chamber camera | USB `1d6c:0103` | Built-in USB video | Automatic mapping to `/dev/k2-chamber-camera` prefers the dedicated USB controller. |
-| Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | Automatic mapping to `/dev/k2-nozzle-camera`. Streaming stays off. Pending verification. |
-| CFS | `G30`, firmware 142, 150 | Built-in UART | Klipper handles communication. Pending verification on each revision. |
-| CFS | `G32`, firmware 142, 152, 153 | Built-in UART | Klipper handles communication. Pending verification on each revision. |
-| CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART | Klipper handles communication. Drying functions still need testing. |
-| CFS | `G51`, firmware 237, 239 | Built-in UART | Klipper handles communication. Drying functions still need testing. |
-| Storage | eMMC with A/B firmware slots | Built-in MMC | The compatibility check verifies both slots. |
-| USB probe | Cartographer | Built-in CDC ACM | One matching probe with a serial number gets `/dev/k2-cartographer`. See [Cartographer setup](../guides/08-cartographer.md). |
+| LCD | `gc9503cv_ue_480_800` | Built-in, RGB with SPI | 🟢 Verified · Automatic selection. Tested on the reference K2 Plus. |
+| LCD | `st7701_9bit_spi_tjc_480_800` | Built-in, RGB with SPI | 🟡 Pending · Automatic selection. |
+| LCD | `st7701_9bit_spi_tjc_lc_480_800` | Built-in, RGB with SPI | 🟡 Pending · Automatic selection. |
+| LCD | `st7701_9bit_spi_tjc_lc6_480_800` | Built-in, RGB with SPI | 🟡 Pending · Automatic selection. |
+| LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | 🟡 Pending · Automatic selection. |
+| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🟡 Pending · The compatibility check asks you to tap five targets. |
+| Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | 🟢 Verified · Boot and print tests passed on this board with the GC9503CV UE display. |
+| Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | 🟡 Pending · Same stock profile as C13. |
+| Mainboard | `CR0CN240319C14`, structure 0 | K2 Plus device tree | 🟡 Pending · Same stock profile as C13. |
+| Main MCU | `130_G32`, firmware `020` | Built-in UART | 🟡 Pending · Klipper uses `ttyS2`. |
+| Main MCU | `140_G32`, firmware `022` | Built-in UART | 🟡 Pending · Klipper uses `ttyS2`. |
+| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟡 Pending · Klipper uses `ttyS3`. |
+| Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟡 Pending · Klipper communicates over RS-485. Calibration needs verification on each revision. |
+| Belt controller | `023_C03`, firmware `001` | Built-in UART | 🟡 Pending · Klipper controls X and Y tensioners over RS-485. |
+| RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | 🟡 Pending · Uses RS-485 and pin PA5. |
+| Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟡 Pending · The platform loads the driver and checks the radio ID. |
+| Wi-Fi | AP6212A / BCM43438 | Potential `brcmfmac` module support | 🔴 Unavailable · Radio setup and calibration files still needed. |
+| Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟡 Pending · Automatic detection. Check the wired connection on your printer. |
+| Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟡 Pending · Automatic mapping to `/dev/k2-chamber-camera` prefers the dedicated USB controller. |
+| Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟡 Pending · Automatic mapping to `/dev/k2-nozzle-camera`. Streaming stays off. |
+| CFS | `G30`, firmware 142, 150 | Built-in UART | 🟡 Pending · Klipper handles communication. |
+| CFS | `G32`, firmware 142, 152, 153 | Built-in UART | 🟡 Pending · Klipper handles communication. |
+| CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART | 🟠 Partial · Klipper handles communication. Drying functions still need testing. |
+| CFS | `G51`, firmware 237, 239 | Built-in UART | 🟠 Partial · Klipper handles communication. Drying functions still need testing. |
+| Storage | eMMC with A/B firmware slots | Built-in MMC | 🟡 Pending · The compatibility check verifies both slots. |
+| USB probe | Cartographer | Built-in CDC ACM | 🟡 Pending · One matching probe with a serial number gets `/dev/k2-cartographer`. See [Cartographer setup](../guides/08-cartographer.md). |
 
 ## Check your printer
 
