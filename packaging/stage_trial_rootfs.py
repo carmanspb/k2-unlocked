@@ -347,6 +347,8 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
     require(f"etc/init.d/{PRINT_WATCH}" in (members if apk_managed else entries),
             f"Missing required service: {PRINT_WATCH}")
     recorders = recorder_services(members if apk_managed else entries)
+    if apk_managed:
+        overlay.link("etc/runlevels/default/k2-creality-bridge", "/etc/init.d/k2-creality-bridge")
     for service in (*STARTUP, *APP_SERVICES, PRINT_WATCH, *recorders, "dropbear", "nginx"):
         overlay.link(f"etc/runlevels/default/{service}", f"/etc/init.d/{service}")
     return {"etc/init.d/dropbear", dropbear_config, "etc/rc.conf", nginx_init_path, nginx_config}

@@ -446,7 +446,9 @@ class AssembledTrial(unittest.TestCase):
                              "/etc/init.d/k2-timelapse")
             self.assertEqual(staged.getmember("etc/runlevels/default/k2-print-watch").linkname,
                              "/etc/init.d/k2-print-watch")
-            self.assertNotIn("etc/runlevels/default/k2-creality-bridge", staged.getnames())
+            self.assertEqual(staged.getmember("etc/runlevels/default/k2-creality-bridge").linkname,
+                             "/etc/init.d/k2-creality-bridge")
+            self.assertNotIn("etc/runlevels/boot/k2-creality-bridge", staged.getnames())
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)

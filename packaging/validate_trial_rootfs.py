@@ -42,6 +42,9 @@ def audit_credentials(archive, members):
 
 def validate_services(archive, members):
     services = (*STARTUP, *APP_SERVICES, PRINT_WATCH, *recorder_services(members), "k2-bootsplash", "dropbear", "nginx")
+    apk_managed = "etc/k2-unlocked/apk-feed.json" in members
+    if apk_managed:
+        services += ("k2-creality-bridge",)
     ssh_prepare = members.get("etc/init.d/k2-ssh-prepare")
     require(ssh_prepare and ssh_prepare.isfile() and ssh_prepare.mode & 0o111,
             "Missing executable SSH preparation service")
@@ -64,7 +67,6 @@ def validate_services(archive, members):
         script = read_member(archive, members, f"etc/init.d/{name}")
         require(not re.search(rb"\bk2-(?:storage|provision|startup-checker)\b", script),
                 f"Legacy OpenRC dependency: {name}")
-    apk_managed = "etc/k2-unlocked/apk-feed.json" in members
     require(not any(path in members for path in (
         "etc/init.d/k2-storage", "etc/init.d/k2-startup-checker",
         "etc/init.d/k2-ssh", "etc/init.d/k2-dev-wifi",
@@ -72,10 +74,8 @@ def validate_services(archive, members):
         "etc/init.d/k2-boot-confirm", "etc/init.d/k2-firmware-update",
     )), "The trial contains excluded startup services")
     if apk_managed:
-        require("etc/init.d/k2-creality-bridge" in members
-                and "etc/runlevels/default/k2-creality-bridge" not in members
-                and "etc/runlevels/boot/k2-creality-bridge" not in members,
-                "Bridge must be installed but not enabled on the current Platform")
+        require("etc/runlevels/boot/k2-creality-bridge" not in members,
+                "Bridge must start in the default runlevel")
     else:
         require("etc/init.d/k2-creality-bridge" not in members, "The legacy trial excludes Bridge")
 
