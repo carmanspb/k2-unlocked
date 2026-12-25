@@ -15,15 +15,15 @@
         },
         "version": "2.0.3"
       },
-      "release_tag": "platform-2.0.3-feed-7",
-      "sha256": "85b24ea85269910d0ffcc760b375c5538cb184238bdd556e648aa2c9cee187ab",
+      "release_tag": "platform-2.0.3-feed-8",
+      "sha256": "ba6a88b55320f8d5ae1331a5000b9c3896fbe93eabc2031cc8791a18997e87f8",
       "source": {
-        "artifact_id": 17848825751,
+        "artifact_id": 17873144572,
         "branch": "main",
         "repository": "carmanspb/k2-unlocked-package-feed",
         "run_attempt": 1,
-        "run_id": 51784628107,
-        "sha256": "c5a30f2e89983bd991cedd29a08145d902f80aa375b73f9f3ab5cd4c810d6e82",
+        "run_id": 51849853436,
+        "sha256": "c80040a41747d1f279470d023303ac2b66e537039e8291c10b896b6f0bdaead1",
         "source_commit": "45d98db71fff6f38e38a0e1814a6d8cb7fd61fd4",
         "workflow": ".github/workflows/prepare-release.yml"
       }

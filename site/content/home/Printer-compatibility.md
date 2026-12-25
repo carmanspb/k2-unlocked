@@ -3,7 +3,11 @@
 > I use automated tests whenever possible, but it is also my daily driver. I’ve already completed many real prints end to end using K2 Unlocked.*
 
 
-### Here is where support for each K2 model stands today:
+## Hardware variants
+
+Creality uses different parts in printers sold under the same model name. The K2 Unlocked kernel includes support for most of the documented components. Some variants still need testing or confirmation from owners.
+
+### Here’s where support for each K2 model stands today
 
 {{printer-support}}
 
