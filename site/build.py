@@ -205,10 +205,11 @@ def parse_args():
     return args, output
 
 
-def printer_support_rows():
+def printer_support_rows(routes):
+    source = HOME.with_name("Printer-support.md")
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
-        HOME.with_name("Printer-support.md").read_text(),
+        source.read_text(),
     )
     if not support_table:
         raise ValueError("Missing printer support table in Printer-support.md")
@@ -218,7 +219,15 @@ def printer_support_rows():
     for row in support_table[0].splitlines():
         cells = [cell.strip() for cell in row.strip("|").split("|")]
         if len(cells) == 3 and cells[0] not in {"Printer", "---"}:
-            model, label, description = map(escape, cells)
+            model, label = map(escape, cells[:2])
+            description = cells[2]
+            hardware_link = re.search(r"\s+\[([^\]]+)\]\(([^\s()]+)\)$", description)
+            if hardware_link:
+                text, target = hardware_link.groups()
+                href = Path(routes[source.with_name(target)]).with_suffix(".html").as_posix()
+                description = f'{escape(description[:hardware_link.start()])} <a href="{escape(href)}">{escape(text)}</a>'
+            else:
+                description = escape(description)
             state = status_classes[label]
             model_rows.append(
                 f'<li class="k2-model-row"><strong>{model}</strong>'
@@ -231,6 +240,8 @@ def printer_support_rows():
 def page_sources(feature_files, sections, installation_pages):
     sources = {**feature_files, HOME: "home",
                HOME.with_name("Printer-compatibility.md"): "printer-compatibility",
+               HOME.with_name("K2-Plus-hardware.md"): "k2-plus-hardware",
+               HOME.with_name("K2-Pro-hardware.md"): "k2-pro-hardware",
                HOME.with_name("Compatibility-dropdown.md"): "compatibility-dropdown",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
@@ -353,7 +364,7 @@ def main():
     sources = page_sources(feature_files, sections, installation_pages)
     keys, routes, titles = page_layout(sources, components, sections)
     navigation = site_navigation(keys, titles, components, sections, installation_pages)
-    model_rows = printer_support_rows()
+    model_rows = printer_support_rows(routes)
 
     with TemporaryDirectory(prefix="k2-zensical-") as temp:
         project = Path(temp)
