@@ -22,14 +22,14 @@ Stock Creality stays your default while you try **K2 Unlocked**. Simple reboot o
 
 ## Before you begin
 
-The development installer checks the running Creality firmware before installation.
+The development installer checks your printer model and firmware version automatically.
 
 | Printer | Minimum stock version |
 | --- | --- |
-| [K2 Plus](../home/K2-Plus-hardware.md) | 1.1.5.5 |
-| [K2 Pro](../home/K2-Pro-hardware.md) | 1.1.8.0 |
+| K2 Plus | 1.1.5.5 |
+| K2 Pro | 1.1.8.0 |
 
-A passing kernel check alone does not establish installer eligibility. If the installer stops, read the message and check the version and printer model. If a hardware report appears, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Paste the reviewed block into **Hardware report** and include the redacted error separately. Keep the full log private. Nothing is uploaded automatically.
+If the installer stops, follow the message it shows. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Installation**. If a prerequisite stopped you, select **Blocked**. Paste the reviewed hardware report or, if none appeared, the error with private details removed. Nothing is uploaded automatically.
 
 > [!WARNING]
 > Install at your own risk. Installation can cause printer damage or data loss, and recovery is not guaranteed. The firmware is provided “as is,” without warranty to the extent permitted by applicable law. Do not disconnect power while the installer is writing firmware.
@@ -48,17 +48,15 @@ umask 077 && mkdir -p /mnt/UDISK/k2-unlocked/installation && cd /mnt/UDISK/k2-un
   python3 setup.py
 ```
 
-### Optional hardware report
+### Share a report without installing (optional)
 
-With the development installer downloaded, run this command from the installation package directory.
+To help us track which printers work, run this command after downloading the development installer. It collects the details automatically without installing anything or rebooting.
 
 ```sh
 cd /mnt/UDISK/k2-unlocked/installation/package && python3 k2-install.py --hardware-report
 ```
 
-This prints the detected hardware without requesting a boot or installation. On stock firmware, it shows the stock system identifiers. During a full K2 Unlocked trial, it also checks the running Wi-Fi driver and whether the printer is associated with a network. Association alone does not verify internet access.
-
-Help us track which hardware works and which needs support. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) even if everything worked. Review the text from **Hardware report** through **End hardware report** and paste it into the **Hardware report** field. GitHub issues are public. Keep logs, ZIP files and backups private.
+Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Select **Inventory only** and **Read-only hardware report**. Review the text from **Hardware report** through **End hardware report** and paste it into the form. Leave any `unknown` entries as they are. Keep full logs and backups private.
 
 ## Step 2. Start the one-time trial
 

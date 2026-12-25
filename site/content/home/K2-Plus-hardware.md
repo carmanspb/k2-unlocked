@@ -48,4 +48,4 @@ This table reflects compatibility checks and installation reports. Please [submi
 ## Check your printer
 
 [Run the compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and tap each of the five targets as it appears.
-If the screen stays blank or misses a tap, [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Include your stock firmware version and LCD identifier if available.
+If the screen stays blank or misses a tap, [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Paste the generated hardware report if available and describe what appeared on screen.

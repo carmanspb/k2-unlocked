@@ -46,7 +46,7 @@ Keep the ZIP for your records. It includes your printer's serial number, MAC add
 
 K2 Pro boot checks don't tell us how the printer behaves in everyday use. Its configuration or specific features may need adjustments. If you have a K2 Pro, [help test real printer functions](../../home/Want-to-help.md#help-test-k2-printers), including homing, a print from start to finish, the touchscreen, or CFS if fitted. Base K2 owners can get in touch about bringing up support without installing an unsupported build.
 
-Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) for passed, failed and inconclusive checks. Review the hardware block and paste it into **Hardware report**. You can also use the form to volunteer. You don't need a test run or logs to volunteer.
+Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) for passed, failed and inconclusive checks. Review the hardware block and paste it into **Hardware report**. To volunteer, use the [separate testing form](https://github.com/carmanspb/k2-unlocked/issues/new?template=volunteer.yml). You don't need a test run or logs to volunteer.
 
 Run only a check offered for your exact setup. See [printer support](../../home/Printer-compatibility.md#printer-support) for the current status.
 
