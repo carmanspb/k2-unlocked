@@ -30,7 +30,7 @@ runs:
       uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       with:
         repository: carmanspb/k2-unlocked-platform
-        ref: e418cf3a324e8b98cbcbefc5bddc1b0b402f20d1
+        ref: e4b1a615c49fc1e46c8f098cd76c46cb9d73c340
         path: .ram-updater
         persist-credentials: false
         sparse-checkout: |

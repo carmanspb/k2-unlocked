@@ -133,7 +133,10 @@ The [assembly action](../.github/actions/assemble-firmware/action.yml)
 pins the RAM updater source separately from the Platform release. To ship
 an updater fix, review and update that commit pin. The packer takes runtime
 files from the assembled root filesystem and binds `updater.cpio.gz` to the
-exact ZIP digest. The manual installer still uses the selected Platform tools.
+exact ZIP digest. The updater requires a version of `k2-application-settings`
+with `-merge-printer` support and both model templates from the assembled
+image. Include Platform Services when first releasing this change.
+The manual installer still uses the selected Platform tools.
 
 Assembly copies `/etc/alpine-release` from the image into the ZIP manifest
 as `alpine_version`. Pages signs it as `alpine` when present. Older ZIPs
