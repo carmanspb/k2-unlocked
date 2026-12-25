@@ -380,11 +380,6 @@
 .k2-status-list { list-style: none; padding: 0; margin: .4rem 0; }
 .k2-status-list li + li { border-top: 1px solid var(--k2-border); }
 
-.k2-release-heading {
-  display: block;
-  margin-block-start: .65rem;
-}
-
 .k2-release-link {
   display: flex;
   align-items: center;
@@ -393,6 +388,18 @@
   padding-block: .34rem;
   color: var(--md-default-fg-color);
 }
+
+.k2-release-list { margin: 0; }
+
+.k2-release-list .k2-release-firmware {
+  margin-block-end: .4rem;
+  padding-inline: .45rem;
+  border-radius: .3rem;
+  background: var(--k2-border);
+  font-weight: 650;
+}
+
+.k2-release-list .k2-release-firmware + li { border-top: 0; }
 
 .k2-release-version {
   flex-shrink: 0;
@@ -470,6 +477,8 @@
 
 .k2-release-control .k2-status-panel {
   inset-inline: 0 auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .k2-release-badge {
@@ -520,7 +529,6 @@
     inset-inline: .45rem;
     width: auto;
     inset-block-start: 100%;
-    max-height: min(22rem, 55dvh);
   }
 }
 
