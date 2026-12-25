@@ -95,6 +95,10 @@ def platform_files():
     accounts = ("root", "klipper", "moonraker", "touchscreen", "camera", "nginx", "k2-config")
     ids = "".join(f"{name}:x:{uid}:\n" for uid, name in enumerate(accounts)).encode()
     return {
+        "usr/libexec/k2-unlocked/video-device": SERVICE,
+        "usr/libexec/k2-unlocked/serial-device": SERVICE,
+        "etc/mdev.conf": (b"-video[0-9]+ root:video 0660 */usr/libexec/k2-unlocked/video-device\n"
+                          b"-ttyACM[0-9]+ root:dialout 0660 */usr/libexec/k2-unlocked/serial-device\n"),
         "etc/passwd": ids, "etc/group": ids, "etc/rc.conf": b"# fixture\n",
         "etc/k2-unlocked/default-root.sha512": b"fixture\n",
         "usr/libexec/k2-unlocked/network-ready": b"#!/bin/sh\nexit 0\n",
@@ -116,9 +120,34 @@ def config_files():
     return files
 
 
+def module_files():
+    root = "lib/modules/fixture/"
+    drivers = ("brcmfmac", "brcmutil", "cfg80211", "aic8800_bsp", "aic8800_fdrv")
+    files = {root + name + ".ko": ARM_ELF + b"vermagic=fixture ARMv7" for name in drivers}
+    files[root + "modules.dep"] = "".join(name + ".ko:\n" for name in drivers).encode()
+    files[root + "modules.alias"] = b"alias sdio:c07vC8A1d0082 aic8800_bsp\n"
+    return files
+
+
+class HardwarePayload(unittest.TestCase):
+    def test_partial_and_wrong_release_drivers(self):
+        for name, message in (("aic8800_fdrv", "Missing or duplicate"), ("brcmfmac", "Wrong kernel")):
+            files = {**platform_files(), **module_files()}
+            path = "lib/modules/fixture/" + name + ".ko"
+            if name == "brcmfmac":
+                files[path] = ARM_ELF + b"vermagic=other ARMv7"
+            else:
+                del files[path]
+            with tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "fixture.tar"
+                archive(output, files)
+                with tarfile.open(output) as staged, self.assertRaisesRegex(ValueError, message):
+                    validate_trial_rootfs.validate_hardware(staged, validate_trial_rootfs.names(staged))
+
+
 def kernel_files(directory):
     modules = directory / "modules.tar"
-    archive(modules, {"lib/modules/fixture/demo.ko": b"module"})
+    archive(modules, module_files())
     boot = b"ANDROID!".ljust(16 * 1024 * 1024, b"\0")
     manifest = {
         "model": "shared", "module_release": "fixture", "boot_image": "boot.img",

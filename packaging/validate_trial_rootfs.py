@@ -80,18 +80,51 @@ def validate_services(archive, members):
         require("etc/init.d/k2-creality-bridge" not in members, "The legacy trial excludes Bridge")
 
 
+def validate_hardware(archive, members):
+    rules = read_member(archive, members, "etc/mdev.conf")
+    for name, prefix in (("video-device", b"-video[0-9]+"), ("serial-device", b"-ttyACM[0-9]+")):
+        path = "usr/libexec/k2-unlocked/" + name
+        entry = members.get(path)
+        require(entry and entry.isfile() and entry.size and entry.mode & 0o111,
+                f"Missing executable hardware hook: {path}")
+        require(any(line.endswith(b"*/" + path.encode()) and line.split()[:1] == [prefix]
+                    for line in rules.splitlines()), f"Missing mdev rule for {name}")
+    modules = [path for path in members if path.startswith("lib/modules/") and path.endswith(".ko")]
+    releases = {path.split("/")[2] for path in modules}
+    require(len(releases) == 1, "Expected modules for exactly one kernel release")
+    release = releases.pop()
+    root = f"lib/modules/{release}/"
+    aliases = read_member(archive, members, root + "modules.alias")
+    dependencies = read_member(archive, members, root + "modules.dep")
+    expected = {"brcmfmac", "brcmutil", "cfg80211"}
+    # Older Broadcom-only kernels remain installable. Reject partial AIC bundles.
+    if b"aic8800" in aliases or any("/aic8800" in path for path in modules):
+        expected.update(("aic8800_bsp", "aic8800_fdrv"))
+    for name in sorted(expected):
+        matches = [path for path in modules if path.endswith("/" + name + ".ko")]
+        require(len(matches) == 1, f"Missing or duplicate Wi-Fi module: {name}")
+        path = matches[0]
+        data = read_member(archive, members, path, 32 * 1024 * 1024)
+        require(data.startswith(b"\x7fELF\x01\x01") and data[18:20] == b"\x28\x00" and
+                b"vermagic=" + release.encode() + b" " in data, f"Wrong kernel or architecture: {name}")
+        require(any(line.startswith(path[len(root):].encode() + b":") for line in dependencies.splitlines()),
+                f"Unindexed Wi-Fi module: {name}")
+
+
 def validate_payloads(archive, members):
     collector = members.get(LOG_COLLECTOR_TARGET)
     require(collector is not None and collector.isfile() and collector.mode == 0o755,
             "Missing executable log collector: " + LOG_COLLECTOR_TARGET)
     recorder = tuple("usr/sbin/" + name for name in recorder_services(members))
-    for path in (*recorder, "usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
+    for path in (*recorder, "usr/sbin/k2-network", "usr/sbin/k2-bootsplash", "usr/sbin/k2-boot-cleanup", "usr/sbin/k2-application-settings",
                  "usr/lib/k2-unlocked/klipper/klippy/chelper/c_helper.so",
                  "usr/lib/k2-unlocked/camera/k2-camera",
                  "usr/lib/k2-unlocked/print-watch/runner",
                  "usr/lib/k2-unlocked/touchscreen/k2-unlocked-screen"):
         entry = members.get(path)
         require(entry is not None and entry.isfile(), f"Missing ARMv7 executable or library: {path}")
+        if path == "usr/sbin/k2-network":
+            require(entry.mode & 0o111, "Network service is not executable")
         with archive.extractfile(entry) as stream:
             header = stream.read(20)
         require(header.startswith(b"\x7fELF\x01\x01") and header[18:20] == b"\x28\x00",
@@ -99,8 +132,7 @@ def validate_payloads(archive, members):
     for web in ("mainsail", "fluidd"):
         require(f"var/www/{web}/index.html" in members and f"var/www/{web}/config.json" in members,
                 f"Incomplete web client: {web}")
-    require(any(PurePosixPath(path).suffix == ".ko" for path in members if path.startswith("lib/modules/")),
-            "No kernel modules in staged tree")
+    validate_hardware(archive, members)
 
 
 def validate_settings(archive, members):
