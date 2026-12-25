@@ -83,6 +83,19 @@
     }
   }
 
+  const releaseLists = new Map();
+  async function fetchReleaseSeries(repository, prefix) {
+    if (!releaseLists.has(repository)) {
+      releaseLists.set(repository, fetch(
+        `https://api.github.com/repos/${organization}/${repository}/releases?per_page=100`,
+        { signal: AbortSignal.timeout(5000) }
+      ).then(response => response.ok ? response.json() : []).catch(() => []));
+    }
+    const releases = await releaseLists.get(repository);
+    return releases.find(({ draft, prerelease, tag_name }) =>
+      !draft && !prerelease && tag_name?.startsWith(prefix))?.tag_name;
+  }
+
   const versionLabel = tag => tag.replace(/^v(?=\d)/i, "");
   const releaseUrl = (base, tag) => `${base}/tag/${encodeURIComponent(tag)}`;
   const firmwareTag = fetchRelease(distribution);
@@ -99,16 +112,18 @@
     if (url.origin !== "https://github.com" || !match) return;
 
     const repository = match[1];
-    const item = element("li");
+    const item = element("li", repository === distribution ? "k2-release-firmware" : "");
     const anchor = link("", base, "k2-release-link");
     anchor.append(element("span", "k2-release-name", label));
     item.append(anchor);
     list.append(item);
-    const lookup = repository === distribution ? firmwareTag : fetchRelease(repository);
+    const series = url.searchParams.get("q");
+    const lookup = series ? fetchReleaseSeries(repository, series) :
+      repository === distribution ? firmwareTag : fetchRelease(repository);
     lookup.then(tag => {
       if (!tag) return;
-      anchor.append(element("span", "k2-release-version", versionLabel(tag)));
-      anchor.href = releaseUrl(base, tag);
+      anchor.append(element("span", "k2-release-version", series ? tag.slice(series.length) : versionLabel(tag)));
+      anchor.href = releaseUrl(url.origin + url.pathname, tag);
     });
   }
 
@@ -121,22 +136,14 @@
       if (!response.ok) return;
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const article = page.querySelector(".md-content__inner");
-      const firmware = article.querySelector("h1 a:not(.headerlink)");
-      const componentHeading = article.querySelector("h2").cloneNode(true);
-      componentHeading.querySelector(".headerlink")?.remove();
-      const caption = article.querySelector("h2 + p");
       const table = article.querySelector("table");
-      const firmwareList = element("ul", "k2-status-list k2-release-list");
-      addReleaseRow(firmwareList, firmware.textContent.trim(), firmware.href);
       const list = element("ul", "k2-status-list k2-release-list");
       for (const row of table.tBodies[0].rows) {
         const anchor = row.cells[1]?.querySelector("a");
         if (anchor) addReleaseRow(list, row.cells[0].textContent.trim(), anchor.href);
       }
-      release.panel.replaceChildren(firmwareList,
-        element("strong", "k2-release-heading", componentHeading.textContent.trim()));
-      if (caption) release.panel.append(element("p", "k2-status-caption", caption.textContent.trim()));
-      release.panel.append(list);
+      if (!list.childElementCount) return;
+      release.panel.replaceChildren(list);
       release.details.removeEventListener("toggle", loadComponents);
     } catch {
       // Keep the fallback link available and retry on the next open.
