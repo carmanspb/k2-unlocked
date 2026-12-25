@@ -22,4 +22,4 @@ K2 Moonraker passes restart and shutdown requests to K2 System. It also reports 
 
 ## CPU use during printing and at idle
 
-In the [K2 Unlocked vs. stock Creality comparison](../02-performance-comparisons/01-performance.md#test-scope) on a K2 Plus, Moonraker used **44.5% less CPU during printing** (2.91% vs. 5.24%) and **69% less at idle** (1.85% vs. 5.97%).
+In the [K2 Unlocked vs. stock Creality comparison](../02-performance-comparisons/01-performance.md) on a K2 Plus, Moonraker used **44.5% less CPU during printing** (2.91% vs. 5.24%) and **69% less at idle** (1.85% vs. 5.97%).

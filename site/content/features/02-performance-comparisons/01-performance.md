@@ -6,10 +6,6 @@ The highest one-minute system load was **45% lower at idle** (0.62 vs. 1.12) and
 During active printing, the Print Watch model runner used slightly more CPU than Klipper (9.80% vs. 9.67%). Klipper had the highest sampled resident memory use at 50.45 MiB, followed by the model runner at 42.03 MiB. Whole-printer CPU also includes kernel and driver work for hardware-accelerated camera processing.
 Print Watch uses a model with about 41% more parameters than Creality’s spaghetti detector. Its timed checks run every 5 seconds by default, compared with the 25-second interval reported in the stock firmware teardown.
 
-## Test scope
-
-These are recorded measurements on one K2 Plus running K2 Unlocked 4.2.0-beta.1 and stock Creality 1.1.8.0. They measure CPU, load, and memory during the workloads below. The comparison does not establish print-speed gains or results for K2 Pro or newer firmware.
-
 <div class="k2-image-gallery" markdown="block">
 
 [![K2 Unlocked measurements across five stages](../../images/performance/k2-unlocked-performance.png)](../../images/performance/k2-unlocked-performance.png)
