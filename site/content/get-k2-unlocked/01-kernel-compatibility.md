@@ -50,6 +50,8 @@ the backups.
 
 ### Additional diagnostics in the development build
 
+Copy the block from **Copy for printer compatibility** through **End hardware report** into the compatibility form for any result. You can find it at the end of the checklist or in `summary.txt`. Check the details before posting. An unknown value means the check could not identify that component. Keep the ZIP private.
+
 | Check | What it tells you |
 | --- | --- |
 | Chamber camera | The trial requests 30 H.264 frames at 15 FPS on the dedicated chamber port. It uses 1080p on the Plus and 720p on the Pro. It records timing and errors without saving images. Unknown camera IDs are recorded for review. |
