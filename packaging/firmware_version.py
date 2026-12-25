@@ -61,10 +61,28 @@ def read_release_json(repository, asset):
     return json.loads(data)
 
 
+def stable_history(record, resolve_tag):
+    """A previously published draft is history only while its original tag still matches."""
+    if record['prerelease'] or not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', record['tag_name']):
+        return False
+    if not record['draft']:
+        return True
+    if not record.get('published_at'):
+        return False
+    target = record['target_commitish']
+    if not SHA.fullmatch(target) or resolve_tag(record['tag_name']) != target:
+        raise ValueError(f"Formerly published firmware {record['tag_name']} differs from its tag")
+    return True
+
+
 def firmware_baseline(repository, source):
     lines = subprocess.check_output([
         'gh', 'api', '--paginate', f'repos/{repository}/releases?per_page=100', '--jq', '.[] | @json',
     ], text=True)
+
+    def local_tag(tag):
+        return subprocess.check_output(['git', 'rev-parse', '--verify', f'{tag}^{{commit}}'], text=True).strip()
+
     releases = []
     seen = set()
     for line in lines.splitlines():
@@ -74,7 +92,7 @@ def firmware_baseline(repository, source):
         if not match:
             continue
         channel = match[4] or 'stable'
-        if release['prerelease'] != (channel != 'stable') or (channel == 'stable' and release['draft']):
+        if release['prerelease'] != (channel != 'stable') or (channel == 'stable' and not stable_history(release, local_tag)):
             continue
         firmware = f'k2-unlocked-{tag}.zip'
         assets = {asset['name']: asset for asset in release['assets']}
@@ -87,14 +105,15 @@ def firmware_baseline(repository, source):
         seen.add(tag)
         order = (*map(int, match.groups()[:3]), {'alpha': 0, 'beta': 1, 'stable': 2}[channel],
                  int(match[5] or 0))
-        releases.append((order, tag, channel, assets))
+        releases.append((order, tag, channel, assets, release))
 
-    for _, tag, channel, assets in sorted(releases, key=lambda item: item[0], reverse=True):
+    for _, tag, channel, assets, release in sorted(releases, key=lambda item: item[0], reverse=True):
         identity = read_release_json(repository, assets['release-identity.json'])
         commit = identity.get('source_commit', '')
         if (identity.get('repository') != repository or identity.get('tag') != tag
                 or identity.get('version') != tag[1:] or identity.get('channel') != channel
-                or not SHA.fullmatch(commit)):
+                or not SHA.fullmatch(commit)
+                or (channel == 'stable' and release['draft'] and commit != release['target_commitish'])):
             raise ValueError(f'Firmware baseline identity differs for {tag}')
         ancestor = subprocess.run(['git', 'merge-base', '--is-ancestor', commit, source],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
