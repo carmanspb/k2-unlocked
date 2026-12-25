@@ -29,7 +29,7 @@ The development installer checks the running Creality firmware before installati
 | [K2 Plus](../home/K2-Plus-hardware.md) | 1.1.5.5 |
 | [K2 Pro](../home/K2-Pro-hardware.md) | 1.1.8.0 |
 
-A passing kernel check alone does not establish installer eligibility. If the installer stops, read the message and check the version and printer model. If the cause is unclear, review the **Copy for printer compatibility** block and paste it into the [compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) with the redacted error. Keep the full log private. Nothing is uploaded automatically.
+A passing kernel check alone does not establish installer eligibility. If the installer stops, read the message and check the version and printer model. If a hardware report appears, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Paste the reviewed block into **Hardware report** and include the redacted error separately. Keep the full log private. Nothing is uploaded automatically.
 
 > [!WARNING]
 > Install at your own risk. Installation can cause printer damage or data loss, and recovery is not guaranteed. The firmware is provided “as is,” without warranty to the extent permitted by applicable law. Do not disconnect power while the installer is writing firmware.
@@ -57,6 +57,8 @@ cd /mnt/UDISK/k2-unlocked/installation/package && python3 k2-install.py --hardwa
 ```
 
 This prints the detected hardware without requesting a boot or installation. On stock firmware, it shows the stock system identifiers. During a full K2 Unlocked trial, it also checks the running Wi-Fi driver and whether the printer is associated with a network. Association alone does not verify internet access.
+
+Help us track which hardware works and which needs support. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) even if everything worked. Review the text from **Hardware report** through **End hardware report** and paste it into the **Hardware report** field. GitHub issues are public. Keep logs, ZIP files and backups private.
 
 ## Step 2. Start the one-time trial
 

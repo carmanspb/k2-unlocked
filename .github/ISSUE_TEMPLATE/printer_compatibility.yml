@@ -17,6 +17,7 @@ body:
       options:
         - Volunteer to test
         - Share a compatibility check result
+        - Share an installer or hardware report
     validations:
       required: true
   - type: dropdown
@@ -29,6 +30,15 @@ body:
         - K2
     validations:
       required: true
+  - type: textarea
+    id: hardware_report
+    attributes:
+      label: Hardware report
+      description: |
+        Help us track which hardware works and which needs support. Successful checks are useful too.
+        Paste from “Hardware report” through “End hardware report” after reviewing the details.
+        Leave this blank if no report appeared or you are volunteering. Skip any version or board fields already included in your report.
+      render: text
   - type: input
     id: board_revision
     attributes:
@@ -48,7 +58,7 @@ body:
     id: test_details
     attributes:
       label: What can you test, or what did you run?
-      description: If you're volunteering, say what you can help test. If you ran a check, list the relevant steps and tell us what you expected and what happened.
+      description: If you're volunteering, say what you can help test. Describe what you saw on the screen, whether taps registered, and any hardware you replaced or added. If a step stopped, include the exact error after removing private details.
   - type: dropdown
     id: result
     attributes:

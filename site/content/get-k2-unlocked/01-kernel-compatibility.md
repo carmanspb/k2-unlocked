@@ -4,7 +4,7 @@
     - **Why was it created?** I did not want to brick my printer.
     - **What does it do?** Temporarily boots the K2 Unlocked kernel in the inactive firmware slot, checks basic hardware and restores the slot afterward.
     - **Who is it for?** K2 Plus and K2 Pro owners. K2 support is still in development. A pass verifies kernel compatibility, not printing.
-    - **What if it fails?** Follow the [recovery steps](#recovery) and [share](../home/Want-to-help.md#help-test-k2-printers)  your results to help improve support.
+    - **What if it fails?** Follow the [recovery steps](#recovery) and [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help improve support.
 
     TL;DR? [Jump to instructions](#before-you-begin)
 
@@ -52,7 +52,7 @@ the backups.
 
 Preflight verifies the package, stock boot mode, printer model, LCD selector, firmware slots and test files. The screen and touch tests run during the trial boot. If preflight stops after verifying the package, you can share the stock hardware block and a redacted error. A package verification failure may prevent the block from appearing.
 
-Copy the block from **Copy for printer compatibility** through **End hardware report** into **What can you test, or what did you run?** on the [compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Include a redacted error if the check stopped. You can find it at the end of the checklist or in `summary.txt`. Check the details before posting. An unknown value means the check could not identify that component. Keep the ZIP private.
+Help us track which hardware works and which needs support. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) even if everything worked. Review the text from **Hardware report** through **End hardware report** and paste it into the **Hardware report** field. GitHub issues are public. Keep logs, ZIP files and backups private. If the check stopped, include the redacted error separately. An unknown value means the check could not identify that component.
 
 | Check | What it tells you |
 | --- | --- |
@@ -134,7 +134,9 @@ It also restores the test slot and saves a [results ZIP](#what-is-in-the-results
 **What happens next?**
 
 - **Passed:** Continue to [Install K2 Unlocked](02-install.md).
-- **Failed or inconclusive:** Stop before installation. Once restoration is confirmed, [open the printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and select **Share a compatibility check result**. Include your printer model, stock firmware version and the failed step. Please upload a redacted screenshot or the relevant lines from `summary.txt`. GitHub issues are public. Remove serial numbers, network addresses and personal details. Keep the full ZIP and backups private.
+- **Failed or inconclusive:** Stop before installation. Include the failed step and any redacted error in your report.
+
+Once restoration is confirmed, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) for any result. Paste the reviewed hardware block from the end of the checklist or `summary.txt` into **Hardware report**. Keep the full ZIP and backups private.
 
 You can run `--report` again to view the saved result.
 

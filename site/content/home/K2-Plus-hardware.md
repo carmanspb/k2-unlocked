@@ -7,7 +7,7 @@ Owners have completed prints on several K2 Plus printers running K2 Unlocked. Cr
 The **reference K2 Plus** is *my* printer I use for boot and print tests. It has a `CR0CN240319C13` mainboard (structure 0) and a GC9503CV UE display.
 Creality selects the same printer configuration for the C10 and C14 boards listed below.
 
-This table reflects compatibility checks and installation reports. Please [share your results](Want-to-help.md#help-test-k2-printers) to help me keep it up to date.
+This table reflects compatibility checks and installation reports. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help me keep it up to date.
 
 **Minimum stock Creality firmware for the development installer** · 1.1.5.5. Check the version on the printer before installing.
 
@@ -48,4 +48,4 @@ This table reflects compatibility checks and installation reports. Please [share
 ## Check your printer
 
 [Run the compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and tap each of the five targets as it appears.
-If the screen stays blank or misses a tap, [share your results](Want-to-help.md#help-test-k2-printers). Include your stock firmware version and LCD identifier if available.
+If the screen stays blank or misses a tap, [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Include your stock firmware version and LCD identifier if available.

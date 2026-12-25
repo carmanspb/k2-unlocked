@@ -15,7 +15,7 @@ If you own a K2 Pro, I'd like your help testing what happens in actual use: homi
 
 If you own a **base K2** and want to help bring up support, [get in touch in GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions) or use the same form. The base K2 isn't supported for installation yet.
 
-Already ran a kernel check and it flagged something? [See what the check covers and share your result](../features/00-platform/03-platform-compatibility.md#volunteer-or-share-a-result).
+Already ran a kernel check? Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), even if everything worked. Paste the reviewed hardware block into **Hardware report**. This helps us track which hardware works and which needs support.
 
 ## Share Print Watch examples
 
