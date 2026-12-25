@@ -4,6 +4,7 @@
     "k2-unlocked-camera": {
       "artifact_id": 17848400111,
       "branch": "main",
+      "fallback_release_tag": "v3.2.0",
       "repository": "carmanspb/k2-unlocked-camera",
       "run_attempt": 1,
       "run_id": 51783711272,
@@ -15,6 +16,7 @@
     "k2-unlocked-config": {
       "artifact_id": 17846984206,
       "branch": "main",
+      "fallback_release_tag": "v3.0.1",
       "repository": "carmanspb/k2-unlocked-config",
       "run_attempt": 1,
       "run_id": 51783715035,
@@ -26,6 +28,7 @@
     "k2-unlocked-creality-bridge": {
       "artifact_id": 17846939696,
       "branch": "main",
+      "fallback_release_tag": "v2.2.1",
       "repository": "carmanspb/k2-unlocked-creality-bridge",
       "run_attempt": 1,
       "run_id": 51783718536,
@@ -37,6 +40,7 @@
     "k2-unlocked-fluidd": {
       "artifact_id": 17846889533,
       "branch": "main",
+      "fallback_release_tag": "k2-v1.42.3",
       "repository": "carmanspb/k2-unlocked-fluidd",
       "run_attempt": 1,
       "run_id": 51783722500,
@@ -46,19 +50,20 @@
       "workflow_commit": "75b1693f84b17a86f2f03abb89fd61be040fe48b"
     },
     "k2-unlocked-klipper": {
-      "artifact_id": 17847532707,
+      "artifact_id": 17872299056,
       "branch": "main",
       "repository": "carmanspb/k2-unlocked-klipper",
       "run_attempt": 1,
-      "run_id": 51783725973,
-      "sha256": "a008ec47c18ca64b0c43eb545dcec495bd44fad198db7a8af25057a0bc990d34",
-      "source_commit": "7d5bd69784e5d896cee03d138d82769f063ec362",
+      "run_id": 51849383735,
+      "sha256": "e2942c99652422c0ac99df1801e6681abbb9e6547c399a72e74014bc86ebd542",
+      "source_commit": "60bb84e29083de2e1ae5575deb07cfb8e26804bb",
       "workflow": ".github/workflows/prepare-release.yml",
-      "workflow_commit": "add83f1c6e1a700d47711348044920267dfc97a5"
+      "workflow_commit": "a888df4c06945346622c1e6f0b393fad277d3927"
     },
     "k2-unlocked-mainsail": {
       "artifact_id": 17847683995,
       "branch": "main",
+      "fallback_release_tag": "k2-v2.22.3",
       "repository": "carmanspb/k2-unlocked-mainsail",
       "run_attempt": 1,
       "run_id": 51783729709,
@@ -70,6 +75,7 @@
     "k2-unlocked-moonraker": {
       "artifact_id": 17848310852,
       "branch": "main",
+      "fallback_release_tag": "k2-v1.1.1",
       "repository": "carmanspb/k2-unlocked-moonraker",
       "run_attempt": 1,
       "run_id": 51783733119,
@@ -81,6 +87,7 @@
     "k2-unlocked-platform-services": {
       "artifact_id": 17847423962,
       "branch": "main",
+      "fallback_release_tag": "v4.0.2",
       "repository": "carmanspb/k2-unlocked-platform-services",
       "run_attempt": 1,
       "run_id": 51783736055,
@@ -92,6 +99,7 @@
     "k2-unlocked-print-watch": {
       "artifact_id": 17847579522,
       "branch": "main",
+      "fallback_release_tag": "bed-debris-v1.1.4",
       "repository": "carmanspb/k2-unlocked-print-watch",
       "run_attempt": 1,
       "run_id": 51783739805,
@@ -103,6 +111,7 @@
     "k2-unlocked-print-watch-failed-print": {
       "artifact_id": 17848126798,
       "branch": "main",
+      "fallback_release_tag": "failed-print-v1.0.2",
       "repository": "carmanspb/k2-unlocked-print-watch",
       "run_attempt": 1,
       "run_id": 51783743273,
@@ -114,6 +123,7 @@
     "k2-unlocked-touchscreen": {
       "artifact_id": 17847393306,
       "branch": "main",
+      "fallback_release_tag": "v1.11.2",
       "repository": "carmanspb/k2-unlocked-touchscreen",
       "run_attempt": 1,
       "run_id": 51783746580,
@@ -124,23 +134,23 @@
     }
   },
   "feed": {
-    "bundle_sha256": "85b24ea85269910d0ffcc760b375c5538cb184238bdd556e648aa2c9cee187ab",
-    "release_tag": "platform-2.0.3-feed-7",
+    "bundle_sha256": "ba6a88b55320f8d5ae1331a5000b9c3896fbe93eabc2031cc8791a18997e87f8",
+    "release_tag": "platform-2.0.3-feed-8",
     "source": {
-      "artifact_id": 17848825751,
+      "artifact_id": 17873144572,
       "branch": "main",
       "repository": "carmanspb/k2-unlocked-package-feed",
       "run_attempt": 1,
-      "run_id": 51784628107,
-      "sha256": "c5a30f2e89983bd991cedd29a08145d902f80aa375b73f9f3ab5cd4c810d6e82",
+      "run_id": 51849853436,
+      "sha256": "c80040a41747d1f279470d023303ac2b66e537039e8291c10b896b6f0bdaead1",
       "source_commit": "45d98db71fff6f38e38a0e1814a6d8cb7fd61fd4",
       "workflow": ".github/workflows/prepare-release.yml"
     }
   },
-  "full_firmware": true,
+  "full_firmware": false,
   "orchestration": {
-    "request_id": 51783333136,
-    "workflow_commit": "7bba44bca13a693eff3e54d1652a8185fabc8e78"
+    "request_id": 51849292955,
+    "workflow_commit": "1da0abb28e17fc5d6fcab57bfd1cabd01266c38a"
   },
   "platform": {
     "source": {
@@ -157,29 +167,19 @@
     "version": "2.0.3"
   },
   "prepared_inputs": {
-    "artifact_id": 17848538688,
+    "artifact_id": 17873404034,
     "branch": "main",
     "repository": "carmanspb/k2-unlocked",
-    "run_id": 51785865853,
-    "sha256": "ebf009bbb009a66f74aa7da1c0fd3996591a6ebc7786985ab103635fad6a427d",
-    "source_commit": "7bba44bca13a693eff3e54d1652a8185fabc8e78",
+    "run_id": 51851129036,
+    "sha256": "f76324581c2ee960cda9658d48804aef16d86b99d52aa83630170b23fa50fde9",
+    "source_commit": "1da0abb28e17fc5d6fcab57bfd1cabd01266c38a",
     "workflow": ".github/workflows/propose-release-candidate.yml",
-    "workflow_commit": "7bba44bca13a693eff3e54d1652a8185fabc8e78"
+    "workflow_commit": "1da0abb28e17fc5d6fcab57bfd1cabd01266c38a"
   },
   "release_feed": true,
   "release_platform": false,
   "release_projects": [
-    "k2-unlocked-camera",
-    "k2-unlocked-config",
-    "k2-unlocked-creality-bridge",
-    "k2-unlocked-fluidd",
-    "k2-unlocked-klipper",
-    "k2-unlocked-mainsail",
-    "k2-unlocked-moonraker",
-    "k2-unlocked-platform-services",
-    "k2-unlocked-print-watch",
-    "k2-unlocked-print-watch-failed-print",
-    "k2-unlocked-touchscreen"
+    "k2-unlocked-klipper"
   ],
   "schema_version": 1,
   "version_inputs": {
@@ -198,7 +198,7 @@
       "k2-unlocked-config": "3.0.1-r0",
       "k2-unlocked-creality-bridge": "2.2.1-r1",
       "k2-unlocked-fluidd": "1.42.3-r0",
-      "k2-unlocked-klipper": "2.8.1-r0",
+      "k2-unlocked-klipper": "2.8.2-r0",
       "k2-unlocked-mainsail": "2.22.3-r0",
       "k2-unlocked-moonraker": "1.1.1-r1",
       "k2-unlocked-ngnix-config": "2.0.0-r1",
