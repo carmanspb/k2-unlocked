@@ -38,7 +38,9 @@ def build(work, destination, version, *, updater_source):
                                     'bin/busybox', 'etc/k2-unlocked/fw_env.config',
                                     'bin/kmod', 'sbin/modprobe', 'sbin/ip', 'sbin/wpa_supplicant',
                                     'usr/sbin/iw', 'usr/sbin/k2-network', 'usr/sbin/dropbear',
-                                    'usr/bin/dropbearkey')]
+                                    'usr/bin/dropbearkey', 'usr/sbin/k2-application-settings',
+                                    'etc/k2-unlocked/defaults/klipper/K2Plus.cfg',
+                                    'etc/k2-unlocked/defaults/klipper/K2Pro.cfg')]
             image.extractall(root, members=selected, filter='data')
         subprocess.run([sys.executable, '-B', packer, '--rootfs', root,
                         '--archive', destination / f'k2-unlocked-v{version}.zip',

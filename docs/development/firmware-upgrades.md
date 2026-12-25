@@ -90,14 +90,19 @@ in case the backup or settings changed after the initial checks.
    under `/mnt/UDISK/.k2-unlocked/printer_data/config/backups/config-firmware-*.tar.gz`.
    This includes printer settings, calibration and K2 service settings.
    Existing backups, `.tk` and Moonraker secret files are excluded.
+   The updater runs the new image’s K2 Application Settings service in RAM.
+   It merges the live Klipper `SAVE_CONFIG` block into the matching K2 Plus or
+   K2 Pro template and comments out conflicting defaults in that file. A
+   malformed block stops the upgrade before slot selection or writes.
 2. Record the original default, K2 slot and target identity in `pending.json`
    in the staging directory. Select Creality as the persistent default and
    verify the selection before writing either partition.
 3. Write and read back `rootfs.ext4`, then `boot.img` on the K2 slot.
    The fresh writable filesystem replaces local modifications and extra
    installed applications. There is no writable filesystem backup.
-4. After both readbacks pass, clear the archived configuration so startup
-   creates fresh defaults and runs the normal setup wizard. Keep previous
+4. After both readbacks pass, install the merged `printer.cfg` if calibration
+   was present. Clear the other archived settings so startup creates fresh
+   defaults and runs the normal setup wizard. Keep previous
    backups, shared G-code and timelapses. Users can download the archive
    from **Configuration Files → backups** in Fluidd or Mainsail.
 5. Write `verified.json` and request a one-time boot into K2 Unlocked.
