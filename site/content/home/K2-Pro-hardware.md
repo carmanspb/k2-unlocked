@@ -6,6 +6,8 @@ The K2 Pro has completed basic boot checks. Printing and everyday printer functi
 
 The `CR0CN200400C10` mainboard uses the K2 Pro device tree. Creality supplies different firmware images for the G32 and G50 main controllers. A successful boot only verifies the Linux side of the board.
 
+**Minimum stock Creality firmware for the development installer** · 1.1.8.0. Check the version on the printer before installing.
+
 ## Hardware variants
 
 **Built-in** means the kernel includes the driver. **Module** means the platform loads a separate driver. For components with their own firmware, the kernel provides the connection and Klipper handles communication.

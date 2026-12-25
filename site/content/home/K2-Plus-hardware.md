@@ -9,6 +9,8 @@ Creality selects the same printer configuration for the C10 and C14 boards liste
 
 This table reflects compatibility checks and installation reports. Please [share your results](Want-to-help.md#help-test-k2-printers) to help me keep it up to date.
 
+**Minimum stock Creality firmware for the development installer** · 1.1.5.5. Check the version on the printer before installing.
+
 ## Hardware variants
 
 **Built-in** means the kernel includes the driver. **Module** means the platform loads a separate driver. For components with their own firmware, the kernel provides the connection and Klipper handles communication.

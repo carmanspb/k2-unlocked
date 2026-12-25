@@ -22,6 +22,15 @@ Stock Creality stays your default while you try **K2 Unlocked**. Simple reboot o
 
 ## Before you begin
 
+The development installer checks the running Creality firmware before installation.
+
+| Printer | Minimum stock version |
+| --- | --- |
+| [K2 Plus](../home/K2-Plus-hardware.md) | 1.1.5.5 |
+| [K2 Pro](../home/K2-Pro-hardware.md) | 1.1.8.0 |
+
+A passing kernel check alone does not establish installer eligibility. If the installer stops, read the message and check the version and printer model. If the cause is unclear, review the **Copy for printer compatibility** block and paste it into the [compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) with the redacted error. Keep the full log private. Nothing is uploaded automatically.
+
 > [!WARNING]
 > Install at your own risk. Installation can cause printer damage or data loss, and recovery is not guaranteed. The firmware is provided “as is,” without warranty to the extent permitted by applicable law. Do not disconnect power while the installer is writing firmware.
 

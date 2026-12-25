@@ -50,6 +50,8 @@ the backups.
 
 ### Additional diagnostics in the development build
 
+Preflight verifies the package, stock boot mode, printer model, LCD selector, firmware slots and test files. The screen and touch tests run during the trial boot. If preflight stops after verifying the package, you can share the stock hardware block and a redacted error. A package verification failure may prevent the block from appearing.
+
 Copy the block from **Copy for printer compatibility** through **End hardware report** into the compatibility form for any result. You can find it at the end of the checklist or in `summary.txt`. Check the details before posting. An unknown value means the check could not identify that component. Keep the ZIP private.
 
 | Check | What it tells you |
