@@ -1,24 +1,16 @@
-name: Printer compatibility
-description: Volunteer to test K2 Pro printer features, help bring up base K2 support, or share a kernel check result.
-title: "[Printer compatibility]: "
+name: Compatibility report
+description: Tell us which hardware works on your K2 Plus, K2 Pro or base K2 and where a check or installation stopped.
+title: "[Compatibility report]"
+labels: ["compatibility report"]
 body:
   - type: markdown
     attributes:
       value: |
-        K2 Pro owners: tell us what you can help test, such as homing, a print from start to finish, the touchscreen, or CFS if fitted. Base K2 owners: get in touch if you'd like to help bring up support. If you've already run a kernel compatibility check, passing, failing, and inconclusive results are all useful.
+        Successful reports help us confirm working hardware. Failed and incomplete reports help us find missing support.
+        Leave the title as it is. GitHub will add your model and result after submission.
 
-        You don't need to run a test to volunteer. Use only a check offered for your exact printer setup, and read the [compatibility-check guide and risk notice](https://k2unlocked.org/kernel-compatibility.html#before-you-begin) ([Markdown](https://github.com/carmanspb/k2-unlocked/blob/develop/site/content/get-k2-unlocked/01-kernel-compatibility.md#before-you-begin)) first. This form does not authorize installing firmware on unsupported models. The base K2 is not currently supported for installation.
-
-        This issue and its attachments are public. Remove serial numbers, MAC and IP addresses, names, account details, passwords, keys, and other identifying information. Do not attach the full diagnostic ZIP, raw configuration, or backups. A short redacted excerpt is enough.
-  - type: dropdown
-    id: purpose
-    attributes:
-      label: What are you here to do?
-      options:
-        - Volunteer to test
-        - Share a compatibility check result
-    validations:
-      required: true
+        This report is public. Remove serial numbers, network addresses, passwords and personal details. Keep full logs, diagnostic ZIP files and backups private.
+        Only run checks offered for your model. The base K2 is not supported for installation.
   - type: dropdown
     id: printer_model
     attributes:
@@ -26,43 +18,52 @@ body:
       options:
         - K2 Plus
         - K2 Pro
-        - K2
+        - Base K2
     validations:
       required: true
-  - type: input
-    id: board_revision
-    attributes:
-      label: Mainboard revision (if known)
-      description: Enter the board revision, not the serial number. Leave this blank if you don't already know it.
-  - type: input
-    id: stock_firmware
-    attributes:
-      label: Stock Creality firmware version (if known)
-      description: Include the version the printer was running before the test, or the current stock version if you're volunteering.
-  - type: input
-    id: unlocked_version
-    attributes:
-      label: K2 Unlocked release or compatibility build (if known)
-      description: Include the test bundle or kernel build if available. Leave this blank if you haven't used either.
-  - type: textarea
-    id: test_details
-    attributes:
-      label: What can you test, or what did you run?
-      description: If you're volunteering, say what you can help test. If you ran a check, list the relevant steps and tell us what you expected and what happened.
   - type: dropdown
     id: result
     attributes:
-      label: Overall result (if you ran the check)
-      description: Use the result in the report, if one was saved.
+      label: Compatibility result
+      description: Use the final result shown. Choose Blocked if a prerequisite stopped you before the trial or installation.
       options:
         - Passed
         - Failed
         - Inconclusive or interrupted
-        - Not run
+        - Blocked
+        - Inventory only
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: What did you run?
+      options:
+        - Compatibility check
+        - Preflight only
+        - Installation
+        - Read-only hardware report
+    validations:
+      required: true
+  - type: textarea
+    id: hardware_report
+    attributes:
+      label: Hardware report
+      description: |
+        Paste the reviewed block from “Hardware report” through “End hardware report”.
+        If no block appeared, enter the redacted error or describe where the printer stopped. Include the stock firmware and test build if known.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: What did you observe?
+      description: Describe any blank screen, missed taps, camera problems or recovery steps. Mention any replaced parts or accessories.
   - type: upload
     id: logs
     attributes:
       label: Redacted screenshot or log excerpt (optional)
-      description: Share only the relevant lines or screen. Check for serial numbers, addresses, names and secrets. Leave the full report ZIP out.
+      description: Share only the relevant screen or lines. Remove identifying details and keep the full ZIP private.
     validations:
       required: false
