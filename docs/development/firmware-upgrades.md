@@ -65,16 +65,26 @@ The touchscreen sends one JSON request per line to the printer's
   check status before sending another request.
 
 The [handoff](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_handoff.py)
-rechecks printer readiness, heater state and the staged image, loads the
-target kernel and RAM updater with kexec, stops services and switches kernels.
+checks the staged image, required UDISK directories and conflicting update
+handoffs while K2 is still running. K2 System checks idle and heater state.
+Only then does the launcher load the kernel and RAM updater with kexec.
+K2 System stops services before the kernel switch.
 The touchscreen and SSH can disconnect here. Neither download nor handoff
-writes the firmware partitions.
+writes the firmware partitions. Even when the kernel version is unchanged,
+kexec starts the installer in RAM so the running K2 slot can be replaced.
+The installer verifies which kernel booted. It runs no separate Compatibility Check.
 
 ## What the RAM updater changes
 
 [The RAM updater](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_ram.py)
 checks the model, target kernel, UDISK and both slot identities. Either A
 or B can hold K2 Unlocked. The running slot and the user's default can differ.
+
+Before selecting Creality or writing any partition, the updater checks
+the configuration layout and reset prerequisites. An active handoff or
+invalid legacy version record stops the operation. Current installations
+need no legacy version record. The updater checks again before deletion
+in case the backup or settings changed after the initial checks.
 
 1. [Archive and verify the configuration](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_config.py)
    under `/mnt/UDISK/.k2-unlocked/printer_data/config/backups/config-firmware-*.tar.gz`.
