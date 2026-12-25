@@ -38,16 +38,6 @@ A passing kernel check alone does not establish installer eligibility. If the in
 - Start from your default stock Creality firmware. Finish any print,unload filament,clean the bed, turn the heaters off, and let the printer cool.
 - SSH to the printer. The printer needs Internet access to reach GitHub.
 
-### Optional hardware report
-
-With the development installer downloaded, run this command from the installation package directory.
-
-```sh
-python3 k2-install.py --hardware-report
-```
-
-This prints the detected hardware without requesting a boot or installation. On stock firmware, it shows the stock system identifiers. During a full K2 Unlocked trial, it also checks the running Wi-Fi driver and whether the printer is associated with a network. Association alone does not verify internet access.
-
 ## Step 1. Download the firmware
 
 Run this in the printer’s SSH session:
@@ -57,6 +47,16 @@ umask 077 && mkdir -p /mnt/UDISK/k2-unlocked/installation && cd /mnt/UDISK/k2-un
   python3 -c "from urllib.request import urlretrieve; urlretrieve('https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/installer/setup.py', 'setup.py')" &&
   python3 setup.py
 ```
+
+### Optional hardware report
+
+With the development installer downloaded, run this command from the installation package directory.
+
+```sh
+cd /mnt/UDISK/k2-unlocked/installation/package && python3 k2-install.py --hardware-report
+```
+
+This prints the detected hardware without requesting a boot or installation. On stock firmware, it shows the stock system identifiers. During a full K2 Unlocked trial, it also checks the running Wi-Fi driver and whether the printer is associated with a network. Association alone does not verify internet access.
 
 ## Step 2. Start the one-time trial
 
