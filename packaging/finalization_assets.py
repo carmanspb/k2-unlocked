@@ -56,7 +56,7 @@ def previous_full_release(source, transport, channel="stable", target_tag=None):
                 continue
         else:
             revision = transport.github_json(REPOSITORY, 'commits/' + record['tag_name'])['sha']
-        if transport.service_source_contains(REPOSITORY, revision, source):
+        if transport.release_source_contains(REPOSITORY, revision, source):
             return {'release': record, 'source': revision}
     return None
 
