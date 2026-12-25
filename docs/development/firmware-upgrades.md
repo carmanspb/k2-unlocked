@@ -11,8 +11,9 @@ download for the user.
 ## How an upgrade reaches the printer
 
 1. [Assembly](../../packaging/firmware_installer.py) builds the RAM updater
-   using the target Platform tools. Finalization requires both the ZIP and
-   the updater on a full firmware release.
+   from a [pinned Platform commit](../../.github/actions/assemble-firmware/action.yml)
+   and the target image's runtime. Reusing a Platform release keeps the same
+   root filesystem and kernel. It can still pick up a reviewed updater fix.
 2. After publication, [04 Deploy GitHub Pages](../../.github/workflows/pages.yml)
    selects the newest eligible release in each channel, verifies both asset
    digests and signs the metadata. See the [deployment checks](../release-orchestration/release.md#step-6-deploy-and-verify-updates).
@@ -25,10 +26,16 @@ K2 System reads the installed version from `/etc/k2-unlocked/firmware-version`.
 On older images it looks up `/etc/k2-unlocked/assembly-inputs.sha256` in
 the signed assembly map. An unidentified build cannot accept an offer.
 
-The release must be newer and **either** the Platform version
-(`K2_PLATFORM_VERSION` in `/usr/lib/os-release`) **or** the kernel release
-(`/proc/sys/kernel/osrelease`) must differ. A newer ZIP containing only
-package changes leaves the printer on its [APK feed](../distribution%20and%20updates/updates.md).
+K2 System offers newer firmware when the kernel release, Alpine Linux
+version or Platform major changes. It compares the signed fields with
+`/proc/sys/kernel/osrelease`, `/etc/alpine-release` and the major part of
+`K2_PLATFORM_VERSION` in `/usr/lib/os-release`. Older releases lack the
+signed `alpine` field, so only the kernel and Platform major can be compared.
+
+A Platform patch or minor bump alone leaves a stable printer on its
+[APK feed](../distribution%20and%20updates/updates.md). Testing images may
+use [version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories).
+Older K2 System versions compare the full Platform version until updated.
 
 ## From confirmation to restart
 
@@ -58,16 +65,26 @@ The touchscreen sends one JSON request per line to the printer's
   check status before sending another request.
 
 The [handoff](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_handoff.py)
-rechecks printer readiness, heater state and the staged image, loads the
-target kernel and RAM updater with kexec, stops services and switches kernels.
+checks the staged image, required UDISK directories and conflicting update
+handoffs while K2 is still running. K2 System checks idle and heater state.
+Only then does the launcher load the kernel and RAM updater with kexec.
+K2 System stops services before the kernel switch.
 The touchscreen and SSH can disconnect here. Neither download nor handoff
-writes the firmware partitions.
+writes the firmware partitions. Even when the kernel version is unchanged,
+kexec starts the installer in RAM so the running K2 slot can be replaced.
+The installer verifies which kernel booted. It runs no separate Compatibility Check.
 
 ## What the RAM updater changes
 
 [The RAM updater](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_ram.py)
 checks the model, target kernel, UDISK and both slot identities. Either A
 or B can hold K2 Unlocked. The running slot and the user's default can differ.
+
+Before selecting Creality or writing any partition, the updater checks
+the configuration layout and reset prerequisites. An active handoff or
+invalid legacy version record stops the operation. Current installations
+need no legacy version record. The updater checks again before deletion
+in case the backup or settings changed after the initial checks.
 
 1. [Archive and verify the configuration](https://github.com/carmanspb/k2-unlocked-platform/blob/develop/platform/update/firmware_config.py)
    under `/mnt/UDISK/.k2-unlocked/printer_data/config/backups/config-firmware-*.tar.gz`.

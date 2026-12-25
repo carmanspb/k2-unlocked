@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
-from trial_tree import names, read_member
+from trial_tree import names
 from verify_trial_inputs import verify
 
 PACKER = 'platform/update/pack-firmware-ram.py'
@@ -22,21 +22,14 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def build(work, destination, version):
+def build(work, destination, version, *, updater_source):
     manifest = json.loads((work / 'inputs.json').read_bytes())
-    tools = verify(manifest, work / 'artifacts')['platform-tools']
-    with tempfile.TemporaryDirectory() as scratch, tarfile.open(tools) as archive:
-        files = names(archive)
-        if PACKER not in files:
-            print('Legacy Platform tools. Publishing manual installation assets only.')
-            return
-        directory = Path(scratch)
-        for name, member in files.items():
-            if member.isfile() and name.startswith(('platform/update/', 'shared/', 'compatibility-check/support/')):
-                path = directory / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(read_member(archive, files, name))
-        root = directory / 'root'
+    verify(manifest, work / 'artifacts')
+    packer = updater_source.resolve(strict=True) / PACKER
+    if not packer.is_file():
+        raise ValueError('Missing RAM updater packer')
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch) / 'root'
         with tarfile.open(work / 'rootfs.tar') as image:
             members = names(image)
             selected = [item for name, item in members.items()
@@ -47,7 +40,7 @@ def build(work, destination, version):
                                     'usr/sbin/iw', 'usr/sbin/k2-network', 'usr/sbin/dropbear',
                                     'usr/bin/dropbearkey')]
             image.extractall(root, members=selected, filter='data')
-        subprocess.run([sys.executable, '-B', directory / PACKER, '--rootfs', root,
+        subprocess.run([sys.executable, '-B', packer, '--rootfs', root,
                         '--archive', destination / f'k2-unlocked-v{version}.zip',
                         '--output', destination / 'updater.cpio.gz'], check=True)
 
@@ -63,6 +56,11 @@ def sign(assets, destination, key, history=None, public=PUBLIC):
         raise ValueError('Expected assembled firmware')
     result = dict(version=version, platform=manifest['platform_version'], kernel=manifest['kernel_release'],
                   firmware_sha256=digest(firmware), installer_sha256=digest(assets / 'updater.cpio.gz'))
+    if 'alpine_version' in manifest:
+        alpine = manifest['alpine_version']
+        if not isinstance(alpine, str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', alpine):
+            raise ValueError('Invalid Alpine release')
+        result['alpine'] = alpine
     notes = assets / 'release-notes.md'
     if notes.is_file() and notes.stat().st_size <= 40000:
         result['notes'] = notes.read_text()
@@ -88,6 +86,7 @@ if __name__ == '__main__':
     assemble.add_argument('work', type=Path)
     assemble.add_argument('destination', type=Path)
     assemble.add_argument('version')
+    assemble.add_argument('--updater-source', type=Path, required=True)
     publish = commands.add_parser('sign')
     publish.add_argument('assets', type=Path)
     publish.add_argument('destination', type=Path)

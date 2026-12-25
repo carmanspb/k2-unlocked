@@ -67,7 +67,7 @@ artifact digests. A component's own major version does not by itself trigger
 a major distribution upgrade.
 
 K2 System offers a [full firmware upgrade](../development/firmware-upgrades.md)
-when newer firmware changes the Platform version or kernel release.
+when newer firmware changes the Alpine version, kernel release or Platform major.
 The distribution major alone does not determine eligibility. Bootloader
 and peripheral firmware are outside ordinary package updates.
 
