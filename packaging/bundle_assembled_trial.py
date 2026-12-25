@@ -63,6 +63,20 @@ def write_package(release, slot, boot, data, installer, switcher, cleanup, licen
 
 
 
+def firmware_identity(rootfs):
+    with tarfile.open(rootfs) as assembled:
+        members = names(assembled)
+        if "etc/k2-unlocked/firmware-version" not in members:
+            return {}
+        release = read_member(assembled, members, "usr/lib/os-release", 8192).decode()
+        platform = re.findall(r'^K2_PLATFORM_VERSION="?([0-9a-z.-]+)"?$', release, re.M)
+        require(len(platform) == 1, "Missing Platform version")
+        alpine = read_member(assembled, members, "etc/alpine-release", 64).decode().strip()
+        require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", alpine), "Invalid Alpine release")
+        version = read_member(assembled, members, "etc/k2-unlocked/firmware-version", 128).decode().strip()
+        return {"platform_version": platform[0], "alpine_version": alpine, "firmware_version": version}
+
+
 def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
     paths = verify(manifest, artifact_dir)
     require(receipt.get("layout") == "squashfs-overlay"
@@ -87,16 +101,7 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
                 "Boot image does not fit the boot slot")
         boot_digest = hashlib.sha256(boot).hexdigest()
         require(boot_digest == kernel_record["files"][boot_name], "Boot image digest differs")
-        with tarfile.open(rootfs) as assembled:
-            members = names(assembled)
-            identity = {}
-            if "etc/k2-unlocked/firmware-version" in members:
-                release = read_member(assembled, members, "usr/lib/os-release", 8192).decode()
-                platform = re.findall(r'^K2_PLATFORM_VERSION="?([0-9a-z.-]+)"?$', release, re.M)
-                require(len(platform) == 1, "Missing Platform version")
-                identity = {"platform_version": platform[0],
-                            "firmware_version": read_member(assembled, members,
-                                                            "etc/k2-unlocked/firmware-version", 128).decode().strip()}
+        identity = firmware_identity(rootfs)
         data = json.dumps({
             **identity,
             "schema": 1,

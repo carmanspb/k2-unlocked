@@ -11,8 +11,9 @@ download for the user.
 ## How an upgrade reaches the printer
 
 1. [Assembly](../../packaging/firmware_installer.py) builds the RAM updater
-   using the target Platform tools. Finalization requires both the ZIP and
-   the updater on a full firmware release.
+   from a [pinned Platform commit](../../.github/actions/assemble-firmware/action.yml)
+   and the target image's runtime. Reusing a Platform release keeps the same
+   root filesystem and kernel. It can still pick up a reviewed updater fix.
 2. After publication, [04 Deploy GitHub Pages](../../.github/workflows/pages.yml)
    selects the newest eligible release in each channel, verifies both asset
    digests and signs the metadata. See the [deployment checks](../release-orchestration/release.md#step-6-deploy-and-verify-updates).
@@ -25,10 +26,16 @@ K2 System reads the installed version from `/etc/k2-unlocked/firmware-version`.
 On older images it looks up `/etc/k2-unlocked/assembly-inputs.sha256` in
 the signed assembly map. An unidentified build cannot accept an offer.
 
-The release must be newer and **either** the Platform version
-(`K2_PLATFORM_VERSION` in `/usr/lib/os-release`) **or** the kernel release
-(`/proc/sys/kernel/osrelease`) must differ. A newer ZIP containing only
-package changes leaves the printer on its [APK feed](../distribution%20and%20updates/updates.md).
+K2 System offers newer firmware when the kernel release, Alpine Linux
+version or Platform major changes. It compares the signed fields with
+`/proc/sys/kernel/osrelease`, `/etc/alpine-release` and the major part of
+`K2_PLATFORM_VERSION` in `/usr/lib/os-release`. Older releases lack the
+signed `alpine` field, so only the kernel and Platform major can be compared.
+
+A Platform patch or minor bump alone leaves a stable printer on its
+[APK feed](../distribution%20and%20updates/updates.md). Testing images may
+use [version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories).
+Older K2 System versions compare the full Platform version until updated.
 
 ## From confirmation to restart
 
