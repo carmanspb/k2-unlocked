@@ -15,7 +15,7 @@ Hardware revisions, including mainboards with different components, may behave d
 Another limitation is in the kernel, that Creality FW uses. It does not allow proper test of another kernel in memory as,for example, Ubuntu does.
 
 > [!TIP]
-> Check [printer compatibility](../home/Printer-compatibility.md) first. For individual parts, see [K2 Plus hardware support](../home/K2-Plus-hardware.md) or [K2 Pro hardware support](../home/K2-Pro-hardware.md).
+> Check current [Will it work on my printer?](../home/Printer-compatibility.md) first.
 
 ## How exactly does the check protects stock Creality fw?
 
@@ -47,19 +47,6 @@ the backups.
 | Touchscreen | Whether the test kernel detects a direct multitouch input device. |
 | Touchscreen input | Check includes touchscreen test, that ask you to touch 5 different targer touchscreen targets as they appear. If you skip them, the test continues after five minutes and leaves the touchscreen unverified.|
 | Printer storage (UDISK) | Whether the test kernel can access the printer’s shared storage. |
-
-### Additional diagnostics in the development build
-
-Preflight verifies the package, stock boot mode, printer model, LCD selector, firmware slots and test files. The screen and touch tests run during the trial boot. If preflight stops after verifying the package, you can share the stock hardware block and a redacted error. A package verification failure may prevent the block from appearing.
-
-Copy the block from **Copy for printer compatibility** through **End hardware report** into the compatibility form for any result. You can find it at the end of the checklist or in `summary.txt`. Check the details before posting. An unknown value means the check could not identify that component. Keep the ZIP private.
-
-| Check | What it tells you |
-| --- | --- |
-| Chamber camera | The trial requests 30 H.264 frames at 15 FPS on the dedicated chamber port. It uses 1080p on the Plus and 720p on the Pro. It records timing and errors without saving images. Unknown camera IDs are recorded for review. |
-| Controller versions | After restoration, the report asks stock Klipper for the main and nozzle MCU versions and reads available stock startup records. |
-
-These observations do not determine the kernel verdict. A missing camera or unavailable controller version can leave a diagnostic unverified.
 
 ## What if the printer hangs?
 
@@ -134,7 +121,7 @@ It also restores the test slot and saves a [results ZIP](#what-is-in-the-results
 **What happens next?**
 
 - **Passed:** Continue to [Install K2 Unlocked](02-install.md).
-- **Failed or inconclusive:** Stop before installation. Once restoration is confirmed, [open the printer compatibility form](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and select **Share a compatibility check result**. Include your printer model, stock firmware version and the failed step. Please upload a redacted screenshot or the relevant lines from `summary.txt`. GitHub issues are public. Remove serial numbers, network addresses and personal details. Keep the full ZIP and backups private.
+- **Failed or inconclusive:** Please [share your result](../home/Want-to-help.md#help-test-k2-printers) to help identify the problem and improve support for your printer. Do not proceed with installation.
 
 You can run `--report` again to view the saved result.
 

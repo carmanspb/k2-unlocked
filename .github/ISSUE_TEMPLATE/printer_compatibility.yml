@@ -59,12 +59,6 @@ body:
         - Failed
         - Inconclusive or interrupted
         - Not run
-  - type: textarea
-    id: hardware_summary
-    attributes:
-      label: Printer hardware summary (optional)
-      description: Paste the reviewed Copy for printer compatibility block from the terminal or summary.txt. Remove personal identifiers. Keep the full ZIP private.
-      render: text
   - type: upload
     id: logs
     attributes:
