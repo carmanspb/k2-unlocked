@@ -8,6 +8,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -39,6 +40,20 @@ class FinalizationAssetTests(unittest.TestCase):
                      'rootfs_sha256': hashlib.sha256(b'rootfs').hexdigest()}
         self.inner = {'profile': 'firmware', 'assembly_inputs': self.inputs, 'assembly_inputs_sha256': checksum,
                       'files': {'boot.img': hashlib.sha256(b'boot').hexdigest(), 'rootfs.ext4': self.slot['rootfs_sha256']}}
+
+    def test_previous_firmware_requires_reachable_release_source(self):
+        record = {'tag_name': 'v1.2.3', 'created_at': '2026-12-01', 'draft': False,
+                  'prerelease': False, 'assets': [{'name': 'k2-unlocked-v1.2.3.zip'}]}
+        revision, source = 'a' * 40, 'b' * 40
+        provider = SimpleNamespace(github_json=Mock(return_value={'sha': revision}),
+                                   release_source_contains=Mock())
+        for reachable in (True, False):
+            with self.subTest(reachable=reachable), patch.object(
+                    assets.subprocess, 'check_output', return_value=json.dumps([[record]])):
+                provider.release_source_contains.return_value = reachable
+                expected = {'release': record, 'source': revision} if reachable else None
+                self.assertEqual(assets.previous_full_release(source, provider), expected)
+                provider.release_source_contains.assert_called_with(assets.REPOSITORY, revision, source)
 
     def archive(self, *, wrong_member=False, updater_name='updater.cpio.gz'):
         firmware = io.BytesIO()
