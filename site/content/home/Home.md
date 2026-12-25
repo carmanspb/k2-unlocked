@@ -1,7 +1,7 @@
 # ![K2 Unlocked. Fully open, tuned for efficiency, community driven.](../../../assets/banner.png)
 **K2 Unlocked is free alternative firmware that gets more out of your Creality K2.**
 
-It runs on a [K2-tuned Linux 6.18.66 kernel](../features/00-platform/02-platform-kernel.md)  and a lean [Alpine Linux 3.25.0 base](../features/00-platform/01-platform-overview.md), with Klipper and Moonraker under the hood. Control your printer through Fluidd, Mainsail, or a [feature-rich, responsive touchscreen](../features/03-touchscreen/overview.md).
+It runs on a [K2-tuned Linux 6.18.66 kernel](../features/00-platform/02-platform-kernel.md)  and a lean [Alpine Linux 3.25.1 base](../features/00-platform/01-platform-overview.md), with Klipper and Moonraker under the hood. Control your printer through Fluidd, Mainsail, or a [feature-rich, responsive touchscreen](../features/03-touchscreen/overview.md).
 
 Map multicolor jobs to your loaded spools with full [CFS integration](../features/04-multicolor/overview.md), or use a [Cartographer 3D probe](../features/03-touchscreen/34-touchscreen-cartographer-integration.md), [FlowTech hotend](../features/03-touchscreen/36-touchscreen-flowtech-hotend-integration.md), or [DXC2 extruder](../features/03-touchscreen/35-touchscreen-dxc2-extruder-integration.md) with built-in support.
 

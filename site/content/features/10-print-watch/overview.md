@@ -46,6 +46,6 @@ The NCNN model runner uses ARM NEON instructions on a single thread. Release tes
 
 The default timed interval is **5 seconds**, compared with **25 seconds** reported for stock Creality’s spaghetti detector. The K2 failed-print model has about **41% more parameters**.
 
-In the [K2 Plus active-print comparison](../02-performance-comparisons/01-performance.md#test-scope), the whole printer averaged **31.32% CPU** on K2 Unlocked and **62.11%** on stock Creality. The camera processes also used less CPU (2.47% vs. 4.40%). The more frequent checks used more processing time for detection itself. The K2 model runner averaged 9.80% CPU, compared with 0.24% for the stock AI process.
+In the [K2 Plus active-print comparison](../02-performance-comparisons/01-performance.md), the whole printer averaged **31.32% CPU** on K2 Unlocked and **62.11%** on stock Creality. The camera processes also used less CPU (2.47% vs. 4.40%). The more frequent checks used more processing time for detection itself. The K2 model runner averaged 9.80% CPU, compared with 0.24% for the stock AI process.
 
 [Print Watch settings](../03-touchscreen/29-touchscreen-print-watch-settings.md) · [Responding to Print Watch alerts](../../guides/03-print-watch.md)

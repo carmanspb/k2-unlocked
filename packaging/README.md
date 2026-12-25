@@ -33,8 +33,9 @@ K2 files and APK state. The original merged tar remains the input to validation
 and license export. Model checks read back the writable image before bundling.
 Each slot owns its own application installation and updates.
 Assembly provisions the public key and Platform-major repository configuration.
-The standard startup selection remains unchanged: Creality Bridge is
-installed but not enabled by default pending Platform account/layout support.
+Standard APK images start Creality Bridge in the default OpenRC runlevel.
+On a fresh installation, Creality Print is enabled on the local network and
+Creality Cloud stays off until the owner enables it.
 
 Schema 1 remains available for local developer trials with manually
 supplied component archives. Both schemas use an artifacts object keyed by role. Each
