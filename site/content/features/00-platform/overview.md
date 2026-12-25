@@ -3,7 +3,7 @@
 ## What runs on the printer?
 
 - The [Linux 6.18.66 LTS kernel](02-platform-kernel.md) lets the software talk to the hardware. It selects the right configuration for your K2 Plus or K2 Pro and handles the touchscreen, Wi-Fi, Ethernet and USB devices.
-- [Alpine Linux 3.25.0](01-platform-overview.md) provides the tools and libraries the apps use. The ARMv7 build includes Python for Klipper and Moonraker, and nginx serves Fluidd and Mainsail when you open the printer’s address in your browser.
+- [Alpine Linux 3.25.1](01-platform-overview.md) provides the tools and libraries the apps use. The ARMv7 build includes Python for Klipper and Moonraker, and nginx serves Fluidd and Mainsail when you open the printer’s address in your browser.
 
 ## How does it all fit in 300 MiB?
 

@@ -1,8 +1,6 @@
 # [K2 Unlocked firmware](https://github.com/carmanspb/k2-unlocked/releases)
 
-## K2 Unlocked component releases
-
-These versions come from K2 Unlocked’s release repositories. Our customized builds of Klipper, Moonraker, Fluidd, and Mainsail have separate versions from their upstream projects.
+## K2 Unlocked components
 
 | Component | GitHub releases |
 | --- | --- |

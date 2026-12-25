@@ -49,7 +49,7 @@ The decoder stays ready for closely spaced requests, then exits after **10 secon
 
 ## 44% lower camera CPU use and 14% lower peak memory use during printing {#cpu-and-memory-use-during-printing}
 
-In the [K2 Plus comparison](../02-performance-comparisons/01-performance.md#test-scope), the camera processes averaged **44% less CPU** and used **14% less peak resident memory** during active printing.
+In the [K2 Plus comparison](../02-performance-comparisons/01-performance.md), the camera processes averaged **44% less CPU** and used **14% less peak resident memory** during active printing.
 
 | Camera processes | K2 Unlocked | Stock Creality |
 | --- | ---: | ---: |
