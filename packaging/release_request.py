@@ -13,6 +13,7 @@ import tomllib
 import zipfile
 
 import apk_feed
+from firmware_version import stable_history
 from prepare_candidate_inputs import validate_platform_manifest
 from prepare_ota import require
 from release_request_lock import delete_owned_ref
@@ -238,10 +239,22 @@ def select(plan, manifest, baseline_platform, components, prepared_platform, pri
         current_requires = prepared_component.get('requires', [])
         changed |= sorted(map(lambda row: json.dumps(row, sort_keys=True), prior_requires)) != sorted(
             map(lambda row: json.dumps(row, sort_keys=True), current_requires))
+    publish_platform = False
     if plan['platform']:
         require(type(prepared_platform['release_required']) is bool, 'Platform must declare whether a release is required')
         require(int(prepared_platform['version'].split('.', 1)[0]) >= int(manifest['platform_version'].split('.', 1)[0]),
                 'An archived Platform major cannot replace the newest active feed')
+        publish_platform = prepared_platform['release_required']
+        if plan['channel'] == 'stable':
+            version = prepared_platform['version']
+            approved = manifest.get('compatible_platforms', {}).get(version)
+            if version == manifest['platform_version']:
+                approved = manifest['platform_rootfs_sha256']
+            actual = prepared_platform['rootfs_sha256']
+            require(approved is None or approved == actual,
+                    f'Platform {version} rootfs SHA-256 differs from the signed feed. '
+                    f'Approved {approved}, prepared {actual}. Restore the verified base or version the changed inputs '
+                    'before starting a new request.')
         result['platform'] = {'version': prepared_platform['version'], 'source': prepared_platform['source']}
         changed |= (prepared_platform['version'] != manifest['platform_version']
                     or prepared_platform['rootfs_sha256'] != manifest['platform_rootfs_sha256'])
@@ -265,7 +278,7 @@ def select(plan, manifest, baseline_platform, components, prepared_platform, pri
     result['orchestration'] = {'request_id': plan['request_id'], 'workflow_commit': plan['workflow_commit'],
                                'full_firmware': full, 'feed_release_tag': feed_tag,
                                'release_projects': plan['components'] if changed else [],
-                               'release_platform': plan['platform'] if changed else False}
+                               'release_platform': bool(changed and publish_platform)}
     result['new_feed'] = bool(changed)
     return result
 
@@ -274,7 +287,12 @@ def previous_firmware(channel):
     env = {**os.environ, 'GH_TOKEN': os.environ['ROOT_TOKEN']}
     releases = [json.loads(line) for line in subprocess.check_output(['gh', 'api', '--paginate',
         f'repos/{REPOSITORY}/releases?per_page=100', '--jq', '.[] | @json'], text=True, env=env).splitlines()]
-    choices = [item for item in releases if (item['draft'] if channel != 'stable' else not item['draft'])
+
+    def resolve_tag(tag):
+        return api(REPOSITORY, 'git/ref/tags/' + tag, root=True)['object']['sha']
+
+    choices = [item for item in releases
+               if (item['draft'] and item['prerelease'] if channel != 'stable' else stable_history(item, resolve_tag))
                and any(asset['name'] == 'release-identity.json' for asset in item['assets'])
                and any(asset['name'] == 'assembly-inputs.json' for asset in item['assets'])]
     for release in sorted(choices, key=lambda item: item['id'], reverse=True):
@@ -290,6 +308,9 @@ def previous_firmware(channel):
                 require(asset.get('digest') == 'sha256:' + apk_feed.digest(path), 'Prior firmware receipt checksum differs')
                 files[name] = json.loads(path.read_text())
             identity = files['release-identity.json']
+            if channel == 'stable' and release['draft']:
+                require(identity.get('tag') == release['tag_name'] and identity.get('source_commit') == release['target_commitish'],
+                        'Formerly published firmware receipt differs from its tag')
             if identity['repository'] == REPOSITORY and identity['channel'] == channel and identity['version']:
                 return {'identity': identity, 'inputs': files['assembly-inputs.json']}
     return None

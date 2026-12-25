@@ -110,9 +110,8 @@ partial releases for that channel.
 separately, and leave **Approved Platform major** empty unless you explicitly
 want a new major version.
 
-**Force rebuild** bypasses source build reuse for the selected projects. It
-does not force a new version or prevent reuse of unchanged APKs. Use it to
-diagnose a build problem; leave it off for normal releases. See
+**Force rebuild** rebuilds eligible inputs. It does not allocate a new
+version or prevent reuse of unchanged APKs. Leave it off for normal releases. See
 [all workflow options](workflow-options.md#01-prepare-selected-release)
 for the complete list and defaults.
 
@@ -419,6 +418,23 @@ Open the failed run and identify its failed step first.
 | A draft exists without all assets | Retry finalization after confirming the draft belongs to the intended version and source. Do not delete or recreate it. |
 | APK deployment fails | Fix the Pages configuration or retry deployment of the verified signed repository. Do not rebuild the packages. |
 | Source, asset or signature mismatch | Stop and correct the underlying selection. Never overwrite the released version or bypass the verification. |
+
+### Replace a withdrawn stable release
+
+Keep the previous tags and release receipts. A stable firmware release
+returned to draft still counts toward version history when GitHub records
+a previous publication and the tag matches the recorded source. An unpublished draft alone
+does not establish that history.
+
+For a replacement root filesystem, prepare a new Platform version. The
+coordinator compares the selected root filesystem checksum with the signed
+feed before requesting dependency approval. A version already listed there
+must retain its original bytes, even when the release is now a draft.
+
+If a failed request already selected the old build, follow
+[Abandon a request](#abandon-a-request) and start a new request after the
+changes reach the release branches. Retrying the old request preserves its
+original inputs.
 
 ### Retry finalization
 

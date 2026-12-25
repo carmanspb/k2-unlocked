@@ -6,10 +6,28 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from firmware_version import bump, firmware_baseline, select_version
+from firmware_version import bump, firmware_baseline, select_version, stable_history
 
 
 class FirmwareVersionTests(unittest.TestCase):
+    def test_only_tagged_formerly_published_drafts_count_as_stable_history(self):
+        commit = 'a' * 40
+        draft = dict(tag_name='v5.3.0', draft=True, target_commitish=commit, prerelease=False)
+        self.assertFalse(stable_history(draft, self.fail))
+        draft['published_at'] = '2026-12-24T22:11:33Z'
+        self.assertTrue(stable_history(draft, lambda tag: commit))
+        self.assertFalse(stable_history(dict(draft, prerelease=True), self.fail))
+        with self.assertRaisesRegex(ValueError, 'differs from its tag'):
+            stable_history(draft, lambda tag: 'b' * 40)
+
+    def test_replacement_advances_past_withdrawn_stable_version(self):
+        identity = dict(version='5.3.0', channel='stable', source_commit='a' * 40)
+        before = dict(platform='2.0.2', packages={'camera': '3.2.0-r0'})
+        candidate = dict(channel='stable', version_inputs=dict(before, platform='2.0.3'))
+        result = select_version('5.3.0', '5.2.0', (identity, before), candidate, 'b' * 40, 'c' * 64)
+        self.assertEqual(result['version'], '5.3.1')
+        self.assertEqual(result['existing-version'], '')
+
     def test_highest_component_change(self):
         before = {'platform': '0.1.0-alpha.1', 'packages': {'a': '1.0.0_alpha1-r0', 'b': '1.0.0-r0'}}
         self.assertEqual(bump('0.1.0', before, {'platform': '0.1.0', 'packages': {'a': '1.0.1-r0', 'b': '1.2.0-r0'}}), (0, 2, 0))

@@ -38,7 +38,7 @@ def inspect_drafts(rows, prefix, source):
         elif row['target_commitish'] == source:
             print(f'{tag} matches the selected source. Exact asset verification is still required.')
         else:
-            print(f'{tag} belongs to another source. It cannot be reused for this source.')
+            print(f'{tag} targets another commit. Preparation will verify whether the inputs allow reuse.')
     return problems
 
 

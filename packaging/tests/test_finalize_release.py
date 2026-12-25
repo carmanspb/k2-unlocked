@@ -16,6 +16,16 @@ import finalize_release as finalize
 
 
 class FinalizerTests(unittest.TestCase):
+    def test_replacement_notes_use_tagged_withdrawn_firmware(self):
+        record = dict(tag_name='v5.3.0', draft=True, prerelease=False, created_at='2026-12-24',
+                      target_commitish='a' * 40, published_at='2026-12-24T22:11:33Z',
+                      assets=[{'name': 'k2-unlocked-v5.3.0.zip'}, {'name': 'apk-feed-manifest.json'}])
+        transport = Mock()
+        transport.github_json.return_value = {'object': {'sha': 'a' * 40}}
+        with patch.object(finalize.assets.subprocess, 'check_output', return_value=json.dumps([[record]])):
+            previous = finalize.assets.previous_full_release('b' * 40, transport, 'stable', 'v5.3.1')
+        self.assertEqual(previous, {'source': 'a' * 40, 'release': record})
+
     def test_beta_notes_compare_against_prior_complete_beta_draft(self):
         rows = [{'tag_name': tag, 'draft': True, 'prerelease': True, 'created_at': tag,
                  'target_commitish': 'a' * 40,
