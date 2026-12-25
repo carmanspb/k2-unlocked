@@ -12,6 +12,7 @@ import zipfile
 from apk_feed import parse_tag, channel_entries, RELEASE_CHANNELS
 from verify_trial_inputs import manifest_digest
 from finalization_state import REPOSITORY
+from firmware_version import stable_history
 
 
 def release_asset(repository, record, name, destination, transport):
@@ -37,13 +38,16 @@ def json_asset(record, name, destination, transport):
 def previous_full_release(source, transport, channel="stable", target_tag=None):
     pages = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
                                               f'repos/{REPOSITORY}/releases?per_page=100']))
+    def resolve_tag(tag):
+        return transport.github_json(REPOSITORY, 'git/ref/tags/' + tag)['object']['sha']
+
     records = [record for page in pages for record in page if record['tag_name'] != target_tag
                and any(asset['name'] == f"k2-unlocked-{record['tag_name']}.zip" for asset in record['assets'])]
     for record in sorted(records, key=lambda row: row['created_at'], reverse=True):
         if record['prerelease']:
             if channel == 'stable' or not re.search(rf'-{channel}\.[0-9]+$', record['tag_name']):
                 continue
-        elif record['draft']:
+        elif not stable_history(record, resolve_tag):
             continue
         if record['draft']:
             revision = record['target_commitish']

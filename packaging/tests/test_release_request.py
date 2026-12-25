@@ -33,6 +33,28 @@ def manifest():
 
 
 class ReleaseRequestTests(unittest.TestCase):
+    def test_withdrawn_firmware_requires_matching_tag_and_receipts(self):
+        commit = 'a' * 40
+        identity = dict(repository=coordinator.REPOSITORY, tag='v5.3.0', version='5.3.0',
+                        source_commit=commit, channel='stable')
+        release = dict(id=1, tag_name='v5.3.0', prerelease=False, draft=True, published_at='2026-12-24T22:11:33Z',
+                       target_commitish=commit, assets=[])
+        with tempfile.TemporaryDirectory() as directory:
+            for name, value in [('release-identity.json', identity), ('assembly-inputs.json', {})]:
+                path = Path(directory) / name
+                path.write_text(json.dumps(value))
+                release['assets'].append(dict(name=name, url=str(path), digest='sha256:' + coordinator.apk_feed.digest(path)))
+
+            def download(args, stdout, **kwargs):
+                stdout.write(Path(args[-1]).read_bytes())
+
+            with patch.dict(coordinator.os.environ, ROOT_TOKEN='test'), patch.object(
+                    coordinator.subprocess, 'check_output', return_value=json.dumps(release)), patch.object(
+                    coordinator.subprocess, 'run', side_effect=download), patch.object(
+                    coordinator, 'api', return_value={'object': {'sha': commit}}):
+                self.assertEqual(coordinator.previous_firmware('stable')['identity'], identity)
+                self.assertIsNone(coordinator.previous_firmware('beta'))
+
     def test_prior_requirements_follow_the_model_package(self):
         repo = 'k2-unlocked-print-watch'
         package = coordinator.apk_feed.FAILED_PRINT_MODEL
@@ -272,6 +294,29 @@ class SelectionBoundaryTests(unittest.TestCase):
         self.assertTrue(result['new_feed'])
         self.assertEqual(result['components'][FLUIDD], {'release_tag': 'v1.2.3'})
         self.assertEqual(result['history']['k2-network'], [{'version': '1.0.0', 'source_commit': 'a' * 40}])
+
+    def test_stable_rebuild_cannot_replace_a_validated_rootfs_before_approval(self):
+        plan = coordinator.make_plan(options(channel='stable', platform=True, **{'force-rebuild': True}),
+                                     PROJECTS, 123, 'a' * 40)
+        platform = {'version': '1.0.0', 'source': {}, 'rootfs_sha256': 'e' * 64, 'release_required': True}
+        with self.assertRaisesRegex(ValueError, 'Platform 1.0.0.*' + 'f' * 64 + '.*' + 'e' * 64):
+            self.select(plan, PROJECTS, platform)
+        self.assertTrue(self.select(plan, PROJECTS, dict(platform, rootfs_sha256='f' * 64))['no_op'])
+        self.assertTrue(self.select(plan, PROJECTS, dict(platform, version='1.0.1'))['new_feed'])
+        for channel in ('alpha', 'beta'):
+            self.assertTrue(self.select(dict(plan, channel=channel), PROJECTS, platform)['new_feed'])
+
+    def test_stable_component_update_on_verified_platform(self):
+        plan = coordinator.make_plan(options(channel='stable', platform=True, fluidd=True), PROJECTS, 123, 'a' * 40)
+        projects = copy.deepcopy(PROJECTS)
+        projects[FLUIDD]['prepared'] = {'source': {'run_id': 333}, 'release_required': True,
+                                      'packages': {FLUIDD: {'version': '1.2.4', 'sha256': 'b' * 64}}}
+        platform = {'version': '1.0.0', 'source': {'run_id': 321}, 'rootfs_sha256': 'f' * 64,
+                    'release_required': False}
+        result = self.select(plan, projects, platform)
+        self.assertTrue(result['new_feed'])
+        self.assertEqual(result['platform']['source'], platform['source'])
+        self.assertFalse(result['orchestration']['release_platform'])
 
     def test_unchanged_platform_is_noop(self):
         plan = coordinator.make_plan(options(platform=True), PROJECTS, 123, 'a' * 40)
