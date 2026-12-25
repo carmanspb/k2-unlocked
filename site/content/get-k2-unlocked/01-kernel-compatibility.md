@@ -4,20 +4,17 @@
     - **Why was it created?** I did not want to brick my printer.
     - **What does it do?** Temporarily boots the K2 Unlocked kernel in the inactive firmware slot, checks basic hardware and restores the slot afterward.
     - **Who is it for?** K2 Plus and K2 Pro owners. K2 support is still in development. A pass verifies kernel compatibility, not printing.
-    - **What if it fails?** Follow the [recovery steps](#recovery) and [share](../home/Want-to-help.md#help-test-k2-printers)  your results to help improve support.
+    - **What if it fails?** Follow the [recovery steps](#recovery) and [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help improve support.
 
     TL;DR? [Jump to instructions](#before-you-begin)
 
 ## Why should I run it?
-[K2 Unlocked kernel](../features/00-platform/02-platform-kernel.md) was fully tested on **my** "daily driver" Creality K2 Plus with CFS</br>
-There is no guarantee that Creality did not silently introduce new mainboard revision, that use different hardware components.
-Hardware revisions, including mainboards with different components, may behave differently.
-Another limitation is in the kernel, that Creality FW uses. It does not allow proper test of another kernel in memory as,for example, Ubuntu does.
 
-> [!TIP]
-> Check current [Will it work on my printer?](../home/Printer-compatibility.md) first.
+Two printers of the same model can have different screens or other parts. The check tries the K2 Unlocked kernel on your own printer before you install.
 
-## How exactly does the check protects stock Creality fw?
+Start with your [printer model](../home/Printer-compatibility.md). The check identifies the hardware automatically. You do not need to open the printer or look up part numbers.
+
+## How does the check protect stock Creality firmware?
 
 Creality K2 printers have two firmware slots, A and B.<br/>
 The tool checks which slot is currently running and confirms that it is also the
@@ -38,15 +35,15 @@ the backups.
 
 | Check | What does it show |
 | --- | --- |
-| Model and stock boot setup | Whether used kernel supports your printer and its current boot setup. |
-| A and B firmware slots | Both slots must have their expected kernel and root filesystem partitions before the test can start. |
-| Default boot slot | Whether the running slot matches the default before staging and whether that default is still the same after the test. |
-| Kernel and test filesystem | Whether the expected kernel starts and mounts the test filesystem read-only. |
-| Device tree | Whether the kernel selected the hardware description for your printer model. |
-| Startup evidence | Which CPU cores are online, how much RAM the kernel sees, and what the bounded startup log recorded. |
-| Touchscreen | Whether the test kernel detects a direct multitouch input device. |
-| Touchscreen input | Check includes touchscreen test, that ask you to touch 5 different targer touchscreen targets as they appear. If you skip them, the test continues after five minutes and leaves the touchscreen unverified.|
-| Printer storage (UDISK) | Whether the test kernel can access the printer’s shared storage. |
+| Before the test | The check confirms that your model and boot setup are supported and both firmware slots are available. |
+| Startup | The printer starts the test kernel and loads the settings for your model. |
+| Touchscreen | Tap each of the five targets as it appears. After five minutes the test continues even if you missed a target. |
+| Storage | The test checks whether it can read the printer’s shared storage. |
+| Recovery | The check verifies that your original system is still the default and the other slot was restored. |
+
+The development build also tests the chamber camera without saving images and collects available controller versions. These extra checks can show **Unverified** even when the overall result is **Passed**.
+
+If the check stops before the test starts, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Choose **Blocked** and paste the hardware report if one appeared. Otherwise, describe where the check stopped and include the error with private details removed.
 
 ## What if the printer hangs?
 
@@ -121,7 +118,15 @@ It also restores the test slot and saves a [results ZIP](#what-is-in-the-results
 **What happens next?**
 
 - **Passed:** Continue to [Install K2 Unlocked](02-install.md).
-- **Failed or inconclusive:** Please [share your result](../home/Want-to-help.md#help-test-k2-printers) to help identify the problem and improve support for your printer. Do not proceed with installation.
+- **Failed or inconclusive:** Stop before installation. Include the failed step and any redacted error in your report.
+
+Once restoration is confirmed, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), even if everything worked.
+
+1. Select your printer model, the result shown and **Compatibility check**.
+2. Copy from **Hardware report** through **End hardware report** in the terminal or `summary.txt`. Leave any `unknown` entries as they are.
+3. Review the text and paste it into **Hardware report**. Tell us what you saw, such as a blank screen or a missed tap.
+
+GitHub issues are public. Remove identifying details and keep the full ZIP and backups private.
 
 You can run `--report` again to view the saved result.
 
