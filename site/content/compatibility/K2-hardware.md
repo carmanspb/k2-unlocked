@@ -5,7 +5,7 @@ K2 Unlocked is not supported on this model yet.
 
 ## Hardware variants
 
-I use Scribbler for software compatibility checks. [Check it out on GitHub](https://github.com/destinal/scribbler). Base K2 emulation is still pending.
+I use Scribbler to emulate printer hardware and verify kernel and driver compatibility. [Check it out on GitHub](https://github.com/destinal/scribbler). I haven't run these checks for the base K2 yet.
 
 **Test results** show what I verified. **User reports** show what owners reported for that variant. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
 
