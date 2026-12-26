@@ -39,7 +39,7 @@ I use Scribbler for software compatibility checks. [Check it out on GitHub](http
 | Belt controller | `023_C03`, firmware `001` | Built-in UART | Untested | 🟡 Awaiting user results |
 | RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | Untested | 🟡 Awaiting user results |
 | Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟢 Connected over Wi-Fi. | 🟢 Works |
-| Wi-Fi | AP6212A / BCM43438 | Potential `brcmfmac` module support | 🔴 Missing setup and calibration files. | 🔴 No support yet |
+| Wi-Fi | AP6212A / BCM43438 | Module, `brcmfmac` | Automatic selection, pending verification on real hardware. | 🟡 Awaiting user results |
 | Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟢 100 Mbps link established. | 🟢 Works |
 | Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. | 🟢 Works |
 | Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟢 USB video driver loaded. Streaming disabled. | 🟢 Works |
