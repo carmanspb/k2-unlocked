@@ -22,12 +22,12 @@ Stock Creality stays your default while you try **K2 Unlocked**. Simple reboot o
 
 ## Before you begin
 
-The development installer checks your printer model and firmware version automatically.
+The development installer checks your printer model and stock firmware before downloading the package. Base K2 cannot install K2 Unlocked. On base K2 1.1.7.1 or later, you can [collect a read-only report](01-kernel-compatibility.md).
 
 | Printer | Minimum stock version |
 | --- | --- |
 | K2 Plus | 1.1.5.5 |
-| K2 Pro | 1.1.8.0 |
+| K2 Pro | 1.1.8.3 |
 
 If the installer stops, follow the message it shows. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Installation**. If a prerequisite stopped you, select **Blocked**. Paste the reviewed hardware report or, if none appeared, the error with private details removed. Nothing is uploaded automatically.
 
