@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+src=$(dirname "$(realpath "$0")")
+debugfs -R 'dump /base.squashfs base.squashfs' rootfs.ext4
+debugfs -R 'dump /writable.ext4 writable.ext4' rootfs.ext4
+debugfs -R 'rdump /upper .' writable.ext4 2>debugfs.log
+unsquashfs -no-progress -processors 2 -d root base.squashfs bin lib etc sbin usr/lib usr/bin/python3 'usr/bin/python3.*'
+mkdir -p root/{dev,sys,proc}
+cp -a upper/usr/lib/k2-unlocked/klipper/. root/usr/lib/k2-unlocked/klipper/
+cp -a upper/etc/k2-unlocked root/etc/
+mkdir -p root/tools/probe
+cp "$src/init" root/
+cp "$src/exercise.py" "$src/solo.gcode" root/tools/probe/
+cp fork/tools/k2-klipper/{run.py,print.gcode} root/tools/probe/
+arm-linux-gnueabihf-as fork/tools/k2-kernel/entry.S -o entry.o
+arm-linux-gnueabihf-objcopy -O binary entry.o stub
+arm=./fork/qemu/hw/arm
+cc -O2 -DT113_RS485_TEST -I "$arm" fork/tools/k2-klipper/bus.c "$arm/creality_cfs.c" "$arm/creality_nano.c" -lm -o bus
+cc -O2 -DT113_RS485_TEST -I "$arm" "$src/solo.c" "$arm/creality_cfs.c" "$arm/creality_nano.c" -lm -o solo

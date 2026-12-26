@@ -1,0 +1,134 @@
+# Test Klipper against Creality MCU firmware
+
+Use this guide to check a firmware candidate before testing a printer. The
+[manual workflow](../../.github/workflows/scribbler-klipper.yml) boots an ARM
+Linux guest in RAM. It doesn't install firmware, change slots, contact a
+printer, or start the touchscreen, Moonraker, or web interfaces.
+
+## Choose what to run
+
+| Engine | What runs | What it verifies |
+| --- | --- | --- |
+| `guest` | Candidate kernel, appended device tree, ARM Python environment, packaged Klipper, and model defaults | Linux startup, UART routing, MCU connection, and the selected Klipper test |
+| `host` | Candidate Klipper Python source on the runner with a native C helper and virtual serial paths | The same test without the ARM Linux guest, to help isolate regressions |
+
+Both engines start separate Scribbler processes with `-kernel` for the original
+main and nozzle **application binaries**. These tests don't run the Creality
+bootloader or flash an MCU. Motors, belt electronics, sensors, heaters, and
+filament boxes use behavioral models. The tests can't establish physical
+clearances, stall protection, heater safety, or mesh accuracy.
+
+The independent Platform kernel workflow covers the broader panel and radio
+matrix. This workflow uses one panel per model and groups printers with the
+same MCU wiring. The K2 Plus reference is the F008 C13 profile. The K2 Pro
+uses the F012 template. Proposed Pro MCU pairings don't establish which
+combinations shipped. The G50 applications identify as GD32F502. The pinned
+emulator lacks that family, so the report labels those rows unsupported.
+
+## Prepare the inputs
+
+1. Find a successful **02 Assemble selected firmware candidate** run on
+   `develop`. Use its numeric run ID while its `firmware-candidate` artifact
+   is available. The workflow checks the ZIP, `boot.img`, and `rootfs.ext4`
+   against their checksums. A single candidate fixes the kernel, Klipper,
+   and configuration versions for every row.
+2. Obtain the following files from an authorized Creality firmware extraction
+   under `usr/share/klipper/fw`. Check their SHA-256 values against
+   [the pinned applications](../../tests/scribbler/profiles.py). Keep the
+   binaries outside Git and log archives.
+
+   | Model | File | Actions secret |
+   | --- | --- | --- |
+   | K2 Plus | `F008/mcu0_140_G32-mcu0_022_000.bin` | `K2_MCU_PLUS` |
+   | K2 Pro | `F012/mcu0_120_G32-mcu0_003_000.bin` | `K2_MCU_PRO32` |
+   | Both | `noz0_130_G30-noz0_021_000.bin` in either model folder | `K2_MCU_HEAD30` |
+
+3. For Actions, store the unwrapped Base64 of each required application
+   in its repository secret. For example, from the directory containing
+   the F008 and F012 folders, use the GitHub CLI with maintainer access.
+
+   ```sh
+   base64 -w0 F008/mcu0_140_G32-mcu0_022_000.bin | gh secret set K2_MCU_PLUS -R carmanspb/k2-unlocked
+   ```
+
+   A missing file or digest mismatch fails the affected jobs. The workflow
+   never falls back to a protocol dictionary. Local runs read the files
+   from a directory instead.
+
+## Run the matrix
+
+1. Open **Actions → Test Klipper with Creality MCU firmware in Scribbler**.
+2. Select **Run workflow** on a trusted branch. Enter the candidate run ID.
+3. Choose the printer model, engine, and suite. Start with `K2Plus`,
+   `guest`, and `solo`. Select `all` for both model and suite to cover
+   all profiles. Choose `host` in a separate run for a control.
+4. Open **Summary** and check the row for each main and nozzle firmware pair.
+   Each profile runs in a fresh job. The workflow builds QEMU once, runs at
+   most two tests concurrently, and lets other jobs finish after a failure.
+
+| Suite | Required evidence |
+| --- | --- |
+| `solo` | Motor startup, XYZ homing, virtual SD printing with an external spool, nozzle heating, pause, motion after resume, cancellation, and both heater targets off |
+| `cfs` | Virtual SD print with the simulated G32 153 box, bed and nozzle heat, 11 × 11 probing, slots 0 then 1, pause, resumed motion, and cancellation |
+| `all` | Both jobs and two K2 Plus startup controls. The small-error case uses 0.15° for X, Y, Z, Z1 and 0.06° for the extruder. The zero-error control must observe calibration rejection before motion. |
+
+A missing result, incomplete evidence, or different candidate versions across
+jobs fails the summary. Unsupported rows are excluded from the verdict.
+Download `verdict-*` for versions, image hashes, and checkpoints. Inspect
+`evidence-*` for serial output, Klipper and chip logs, and command lines.
+Review logs before sharing them. A host pass can't confirm kernel behavior.
+
+## Reproduce a row locally
+
+Use Linux with Python 3.12, Git, Bash, GCC, and the packages listed in the
+workflow's build and preparation steps. Run from the distribution checkout.
+Set `CANDIDATE` to the absolute path of the extracted Actions artifact and
+`MCU_DIR` to a directory containing the verified bare application filenames.
+Use only trusted candidate archives. Run these fixtures only in the emulator.
+
+1. Set up an empty workspace and build the pinned emulator.
+
+   ```sh
+   probe="$PWD/tests/scribbler"
+   work=$(mktemp -d)
+   cd "$work"
+   bash "$probe/build.sh"
+   ln -s "$MCU_DIR" firmware
+   python3 "$probe/profiles.py" unpack "$CANDIDATE"
+   bash "$probe/prepare.sh"
+   ```
+
+2. Select one row. The example uses the K2 Plus external spool job.
+   For a host control, replace `guest` with `host` and install the Python
+   dependencies as in **Install host-only Python dependencies**.
+
+   ```sh
+   export ROW
+   ROW=$(python3 "$probe/profiles.py" active K2Plus guest solo | jq -c '.[0]')
+   python3 "$probe/guest.py" && OUTCOME=success python3 "$probe/report.py" record
+   ```
+
+3. Confirm the JSON verdict contains `"passed": true`. Check `serial.log`
+   for the kernel release and `K2 EXIT 0` on a guest run. Use a fresh workspace
+   for each repeat. You can unpack `emulator.tgz` from the build job in place
+   of rebuilding on a compatible runner.
+
+## Extend a profile
+
+1. Update [the pinned Scribbler inputs](../../tests/scribbler/build.sh) and
+   [profile definitions](../../tests/scribbler/profiles.py). Verify the MCU
+   family, application flash layout, and wiring independently. Keep unknown
+   families outside the executable matrix.
+2. Add the machine profile, board bus, and panel selection in
+   [the launcher](../../tests/scribbler/guest.py). Add any required secret
+   to the verification step. Keep the test short and explicit about what
+   the [exercise](../../tests/scribbler/exercise.py) must observe.
+3. Run `python3 -B -m unittest discover -s tests/scribbler` from the
+   repository root. Check a known working profile and a negative control.
+
+Both MCU processes use Scribbler's `-icount shift=3,sleep=on,align=on` and
+`line-rate=on`. The guest and MCUs share `SCRIBBLER_CLOCK_FILE` with the
+launcher default lag limit of 20. A native host process follows wall time,
+so its MCUs use a lag limit of 1. The base, probe, and busy factors are 1.
+Keep these settings fixed when comparing builds. A missed deadline is a
+failure to investigate, even if a later run succeeds.
