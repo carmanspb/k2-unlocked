@@ -40,6 +40,8 @@ Its first heading labels the control. The rest is the dropdown body. The
 `{{printer-support}}` marker inserts the shared rows from `Printer-support.md`,
 which also appear on the full compatibility page. Edit the Status column to change
 the badge text. Set Badge color to `green`, `yellow`, `orange`, or `red`.
+For a vertical split, use a percentage from 0 to 100 followed by two colors.
+For example, `70 green yellow` fills the bottom 70% with green and the rest with yellow.
 
 Edit the homepage in `site/content/home/Home.md`. The Markdown image link controls
 the banner. Owner guides and FAQ sources are in `site/content/guides/` and

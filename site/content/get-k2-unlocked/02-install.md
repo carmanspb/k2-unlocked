@@ -3,7 +3,7 @@
 !!! abstract "At a glance"
     - **What's next?** Install K2 Unlocked in the other firmware slot and **boot it once**. Stock Creality stays your default while you try it.
     - **Who is it for?** K2 Plus on stock **1.1.5.5** or later and K2 Pro on stock **1.1.8.3** or later, after passing the [kernel compatibility check](01-kernel-compatibility.md).
-    - **Only need a hardware report?** You can [share a report without installing](#share-a-report-without-installing-optional) on any stock firmware version, including base K2.
+    - **Only need a hardware report?** You can [share a report without installing](../faq/09-hardware-report.md) on any stock firmware version, including base K2.
     - **What to do after installation?** [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/02-slicer-setup.md), [start a print](../features/03-touchscreen/04-touchscreen-start-a-print.md).
     - **I love it. What's next?** Keep K2 Unlocked by [making it the default](03-make-default.md)
 

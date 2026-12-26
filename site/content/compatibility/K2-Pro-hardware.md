@@ -44,5 +44,7 @@ I use Scribbler for software compatibility checks. [Check it out on GitHub](http
 | USB probe | [Cartographer](../guides/08-cartographer.md) | Built-in CDC ACM | Untested | 🟡 Awaiting user results |
 
 ## Check your printer
+> [!TIP]
+> If you only want to identify your hardware, [collect a read-only hardware report](../faq/09-hardware-report.md).
 
 [Run the compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and tap each of the five targets as it appears. When you [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), paste the generated hardware report if available and tell us which taps registered and whether you used Ethernet or Wi-Fi.

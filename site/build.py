@@ -206,6 +206,20 @@ def parse_args():
     return args, output
 
 
+def printer_badge_attributes(value):
+    colors = {"green": "supported", "yellow": "yellow", "orange": "limited", "red": "pending"}
+    value = value.lower()
+    if value in colors:
+        return f'class="k2-status-tag k2-status-{colors[value]}"'
+
+    match = re.fullmatch(r"(100|[0-9]{1,2})\s+([a-z]+)\s+([a-z]+)", value)
+    if not match or match[2] not in colors or match[3] not in colors:
+        raise ValueError(f"Invalid badge color {value!r} in Printer-support.md. Use a color or a split such as '70 green yellow'.")
+    percent, bottom, top = match.groups()
+    return (f'class="k2-status-tag k2-status-split" style="--k2-badge-fill: {percent}%; '
+            f'--k2-badge-bottom: var(--k2-badge-{bottom}); --k2-badge-top: var(--k2-badge-{top})"')
+
+
 def printer_support_rows(routes):
     source = COMPATIBILITY / "Printer-support.md"
     support_table = re.search(
@@ -214,7 +228,6 @@ def printer_support_rows(routes):
     )
     if not support_table:
         raise ValueError("Missing printer support table in Printer-support.md")
-    badge_colors = {"green": "supported", "yellow": "yellow", "orange": "limited", "red": "pending"}
     model_rows = []
     for row in support_table[0].splitlines():
         cells = [cell.strip() for cell in row.strip("|").split("|")]
@@ -228,13 +241,10 @@ def printer_support_rows(routes):
                 description = f'{escape(description[:hardware_link.start()])} <a href="{escape(href)}">{escape(text)}</a>'
             else:
                 description = escape(description)
-            color = cells[3].lower()
-            if color not in badge_colors:
-                raise ValueError(f"Unknown badge color {color!r} for {cells[0]} in {source.name}")
-            state = badge_colors[color]
+            badge = printer_badge_attributes(cells[3])
             model_rows.append(
                 f'<li class="k2-model-row"><strong>{model}</strong>'
-                f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
+                f'<span {badge}>{label}</span>'
                 f'<p>{description}</p></li>'
             )
     return model_rows

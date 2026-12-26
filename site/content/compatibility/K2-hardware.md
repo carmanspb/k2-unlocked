@@ -1,7 +1,7 @@
 # Base K2 hardware support
 
 Kernel support for the base Creality K2 is in development. Installation of
-K2 Unlocked is not supported on this model yet. The test results for the
+K2 Unlocked is not supported on this model yet.
 
 ## Hardware variants
 

@@ -345,6 +345,10 @@
 .k2-status-control[open] .k2-status-trigger::after { transform: rotate(-90deg); }
 
 .k2-status-tag {
+  --k2-badge-green: #1e4030;
+  --k2-badge-yellow: #473b1f;
+  --k2-badge-orange: #51351c;
+  --k2-badge-red: #50262e;
   display: inline-block;
   padding: .12rem .24rem;
   border-radius: .22rem;
@@ -353,10 +357,15 @@
   white-space: nowrap;
 }
 
-.k2-status-supported { color: #b8f3c4; background: #1e4030; }
-.k2-status-yellow { color: #ffe3a1; background: #473b1f; }
-.k2-status-limited { color: #ffdaad; background: #51351c; }
-.k2-status-pending { color: #ffc3c8; background: #50262e; }
+.k2-status-supported { color: #b8f3c4; background: var(--k2-badge-green); }
+.k2-status-yellow { color: #ffe3a1; background: var(--k2-badge-yellow); }
+.k2-status-split {
+  color: #f1f5de;
+  background: linear-gradient(to top, var(--k2-badge-bottom) var(--k2-badge-fill),
+      var(--k2-badge-top) var(--k2-badge-fill));
+}
+.k2-status-limited { color: #ffdaad; background: var(--k2-badge-orange); }
+.k2-status-pending { color: #ffc3c8; background: var(--k2-badge-red); }
 
 .k2-status-panel {
   position: absolute;
