@@ -1,6 +1,6 @@
 # Kernel Compatibility Test
 
-The compatibility check helps identify [kernel startup and basic hardware problems](02-platform-kernel.md) on your K2 Plus or K2 Pro before [installing K2 Unlocked](../../get-k2-unlocked/02-install.md). It tests the selected kernel on the printer itself and produces a readable result with supporting logs.
+The compatibility check tests [kernel startup and basic hardware](02-platform-kernel.md) on the K2 Plus, K2 Pro and base K2. It saves a report and logs. Only the K2 Plus and K2 Pro support [installation](../../get-k2-unlocked/02-install.md).
 
 ## Checks before making changes
 
@@ -44,7 +44,9 @@ Keep the ZIP for your records. It includes your printer's serial number, MAC add
 
 ## Volunteer or share a result
 
-K2 Pro boot checks don't tell us how the printer behaves in everyday use. Its configuration or specific features may need adjustments. If you have a K2 Pro, [help test real printer functions](../../home/Want-to-help.md#help-test-k2-printers), including homing, a print from start to finish, the touchscreen, or CFS if fitted. Base K2 owners can [share a read-only hardware report](../../faq/09-hardware-report.md) on any stock version. 🔴 No support yet for kernel trials or installation.
+**K2 Pro** passed print tests in emulation. We’re waiting for owners to [confirm how printing works on their printers](../../home/Want-to-help.md#help-test-k2-printers).
+
+**Base K2** now supports a [one-time kernel boot trial](../../get-k2-unlocked/01-kernel-compatibility.md) on Creality firmware **1.1.8.9 or later**. We’re waiting for owners to confirm the results. You can [share a read-only hardware report](../../faq/09-hardware-report.md) on any stock version.
 
 Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) for passed, failed and inconclusive checks. Review the hardware block and paste it into **Hardware report**. To volunteer, use the [separate testing form](https://github.com/carmanspb/k2-unlocked/issues/new?template=volunteer.yml). You don't need a test run or logs to volunteer.
 

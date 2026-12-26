@@ -1,40 +1,58 @@
 # Base K2 hardware support
 
-Kernel support for the base Creality K2 is in development. Installation of
-K2 Unlocked is not supported on this model yet.
+Kernel support for the base Creality K2 is in early development. Installation of K2 Unlocked is not supported on this model yet.
+
+You can help by [running the compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and [sharing your results on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), even if the check only generates a hardware report.
+
+The table below tracks hardware support during development and compatibility reports from printer owners.
+
+**You don’t need to take your printer apart.** To identify your hardware, [run a read-only hardware report](../faq/09-hardware-report.md). The [compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and the installation setup also generate this report automatically.
 
 ## Hardware variants
 
-I use Scribbler to emulate printer hardware and verify kernel and driver compatibility. [Check it out on GitHub](https://github.com/destinal/scribbler). I haven't run these checks for the base K2 yet.
+I use Scribbler to emulate printer hardware and verify kernel and driver compatibility. [Check it out on GitHub](https://github.com/destinal/scribbler).
 
 **Test results** show what I verified. **User reports** show what owners reported for that variant. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
 
+🟢 **Physical printer** · 🔵 **Emulation** · 🟠 **Partial support** · 🔴 **Unavailable or disabled**
+
 | Component | Hardware or firmware variant | Kernel support | Test results | User reports |
 | --- | --- | --- | --- | --- |
-| Mainboard | `CR0CN200400C10`, default F021 profile | In development | 🟠 Scribbler booted the Pro device tree. Native K2 boot pending. | 🟡 Awaiting user results |
-| Mainboard | `CR0CN200400C10`, structure 1 | In development | 🟠 Same kernel path. Z switch and heater settings differ in stock firmware. | 🟡 Awaiting user results |
-| LCD | ST7701 MIPI DSI, 480 × 800 | Shared Pro driver | 🔵 Driver and framebuffer loaded with the Pro device tree. | 🟡 Awaiting user results |
-| LCD | NV3049 MIPI DSI, 480 × 800 | Shared firmware candidate | 🔵 Driver and framebuffer loaded. Panel use on K2 unconfirmed. | 🟡 Awaiting user results |
-| Touchscreen | Goodix GT9xx at `0x14` | Shared Pro driver | 🔵 Goodix input registered in emulation. | 🟡 Awaiting user results |
-| Touchscreen | TLSC6x at `0x2e` | Stock firmware candidate only | 🔴 Missing from the Pro device tree. Physical fitting unconfirmed. | 🟡 Awaiting user results |
-| Main MCU | `ttyS2` | Built-in UART | 🔵 Sent data through the shared serial interface. | 🟡 Awaiting user results |
-| Nozzle MCU | `ttyS3` | Built-in UART | 🔵 Sent data through the shared serial interface. | 🟡 Awaiting user results |
-| Motor controllers | RS-485 on `ttyS5` | Built-in UART | 🔵 Read simulated motor versions. Motion unverified. | 🟡 Awaiting user results |
-| Z alignment | Main MCU pin `PA15` in the default profile | MCU configuration | 🟠 Modelled with and without the switch. Physical fitting unconfirmed. | 🟡 Awaiting user results |
-| Bed heater | Different control settings for structure 1 | MCU configuration | 🟠 Stock settings compared. Heating requires a printer. | 🟡 Awaiting user results |
-| CFS | G30 150 and G32 153 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
-| Wi-Fi | AIC8800DC | Shared firmware candidate | 🔵 SDIO ID matched packaged drivers. Connection unverified. | 🟡 Awaiting user results |
-| Wi-Fi | AIC8800D80 | Shared firmware candidate | 🔵 SDIO ID matched packaged drivers. Connection unverified. | 🟡 Awaiting user results |
-| Ethernet | RMII | Shared Pro driver | 🔵 Driver registered `eth0`. Physical link unverified. | 🟡 Awaiting user results |
-| Chamber camera | H.264 on the dedicated USB port | Shared USB video driver | 🟠 Shared Pro path streamed synthetic video. K2 camera ID unconfirmed. | 🟡 Awaiting user results |
-| Storage | eMMC | Shared MMC driver | 🔵 Read data from emulated eMMC. Slot switching unverified. | 🟡 Awaiting user results |
-| USB probe | CDC ACM | Shared USB driver | 🔵 Generic serial device detected on hub port `1.1`. | 🟡 Awaiting user results |
-| Kernel and installation | Base K2 (F021) | Unavailable | 🔴 Hardware reports only. No kernel trial or installation. | 🔴 No support yet |
+| LCD | `st7701_9bit_mipi_tjc_480_800` | Built-in, MIPI DSI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
+| LCD | `nv3049_mipi_tjc39_480_800` | Built-in, MIPI DSI | 🔵 Driver and framebuffer loaded. Use on retail printers remains unconfirmed. | 🟡 Awaiting user results |
+| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🔵 Input registered. Touch accuracy remains unverified. | 🟡 Awaiting user results |
+| Mainboard | `CR0CN200400C10`, structure 0 | K2 device tree | 🔵 Booted all four LCD and Wi-Fi combinations. | 🟡 Awaiting user results |
+| Mainboard | `CR0CN200400C10`, structure 1 | K2 device tree | 🔵 Booted all four LCD and Wi-Fi combinations. | 🟡 Awaiting user results |
+| Main MCU | `ttyS2` | Built-in UART | 🔵 Sent serial data. MCU firmware unverified. | 🟡 Awaiting user results |
+| Nozzle MCU | `ttyS3` | Built-in UART | 🔵 Sent serial data. MCU firmware unverified. | 🟡 Awaiting user results |
+| Motor controllers | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🔵 Read simulated versions over RS-485 on `ttyS5`. Motion unverified. | 🟡 Awaiting user results |
+| Z alignment | Structure 0 uses `PA15`. Structure 1 disables alignment. | MCU configuration | 🟠 Checked both stock profiles. Switch operation unverified. | 🟡 Awaiting user results |
+| Bed heater | Control settings vary by structure | MCU configuration | 🟠 Compared stock settings. Heating requires a printer. | 🟡 Awaiting user results |
+| CFS | G30 firmware 150 and G32 firmware 153 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
+| Wi-Fi | AIC8800DC | SDIO built in, separate driver modules | 🔵 SDIO ID matched packaged drivers. Connection unverified. | 🟡 Awaiting user results |
+| Wi-Fi | AIC8800D80 | SDIO built in, separate driver modules | 🔵 SDIO ID matched packaged drivers. Connection unverified. | 🟡 Awaiting user results |
+| Ethernet | RMII | Built-in, `dwmac-sun8i` | 🔵 Driver registered `eth0`. Physical link unverified. | 🟡 Awaiting user results |
+| Chamber camera | H.264 on the dedicated USB port | Built-in USB video driver | 🔵 Streamed simulated video with interrupt batching limited to the chamber port. Camera ID unconfirmed. | 🟡 Awaiting user results |
+| Storage | eMMC with A/B firmware slots | Built-in MMC | 🔵 Read emulated storage and tested rollback in both directions. | 🟡 Awaiting user results |
+| USB probe | CDC ACM | Built-in USB serial driver | 🔵 Detected a generic serial device on hub port `1.1`. | 🟡 Awaiting user results |
+| Compatibility check | Base K2 (F021) | One-time kernel trial on [supported stock firmware](Printer-compatibility.md#minimum-stock-creality-firmware) | 🔵 Both panels reached the K2 device tree checkpoint. Both startup logs were recovered. | 🟡 Awaiting user results |
 
 Stock 1.1.8.9 includes a second board profile, `F021_CR0CN200400C10_1`. Bundled firmware versions can differ from the connected hardware.
 
-## Share a read-only report
+## Touchscreen awaiting confirmation from base K2 owners
+
+All five base K2 firmware versions we checked, from 1.1.0.66 to 1.1.8.9, list both Goodix and TLSC6x. Creality includes startup entries for both drivers.
+
+Our reference K2 Plus shows why this matters. Goodix handled touch input at `0x14`, while the stock firmware also listed TLSC6x at `0x2e` as **unbound**. That means no driver attached to that entry. A printer can list both options even when only one controller is fitted.
+
+We haven’t received a report confirming TLSC6x on a base K2. We also have no evidence that Creality reserved it for prototypes or discontinued revisions. If your report lists TLSC6x, please include the **Touch input registered** and **I2C** lines when you share it.
+
+| Component | Hardware or firmware variant | Kernel support | Test results | User reports |
+| --- | --- | --- | --- | --- |
+| Touchscreen | TLSC6x at `0x2e` | No driver configured in K2 Unlocked | 🟡 Touch input unverified | 🟡 No confirmed owner reports |
+
+## Share your results
 
 On any stock version, use the [read-only report instructions](../faq/09-hardware-report.md).
 
-Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Choose **Inventory only** and **Read-only hardware report**. I update this table as I review reports from base K2 owners.
+Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). If you ran the kernel trial, include the result even if it failed. For a read-only report, choose **Inventory only** and **Read-only hardware report**. I update this table as I review reports from base K2 owners.
