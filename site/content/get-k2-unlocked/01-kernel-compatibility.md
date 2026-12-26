@@ -3,10 +3,22 @@
 !!! abstract "At a glance"
     - **Why was it created?** I did not want to brick my printer.
     - **What does it do?** Temporarily boots the K2 Unlocked kernel in the inactive firmware slot, checks basic hardware and restores the slot afterward.
-    - **Who is it for?** K2 Plus and K2 Pro owners. K2 support is still in development. A pass verifies kernel compatibility, not printing.
+    - **Who is it for?** K2 Plus and K2 Pro owners. Base K2 owners can submit a read-only hardware report. A pass verifies kernel compatibility, not printing.
     - **What if it fails?** Follow the [recovery steps](#recovery) and [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help improve support.
 
     TL;DR? [Jump to instructions](#before-you-begin)
+
+## Minimum stock firmware for the development check
+
+| Printer | Minimum Creality firmware | Available action |
+| --- | --- | --- |
+| K2 Plus | 1.1.5.5 | Kernel trial and installation |
+| K2 Pro | 1.1.8.3 | Kernel trial and installation |
+| Base K2 | 1.1.7.1 | Read-only hardware report only |
+
+If your version is older, update through Creality before running setup. If the version cannot be read, setup stops.
+
+On base K2, use `--preflight` after downloading the compatibility tool. It prints a report without staging a kernel or rebooting. [Submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) with **Inventory only** and **Read-only hardware report**. Stop there. The trial and installation instructions apply only to Plus and Pro.
 
 ## Why should I run it?
 
@@ -90,7 +102,15 @@ umask 077 &&
 Wait for `Installed kernel-test` message. If setup fails or says the bundle supplies
 setup tools only, stop here.
 
-## Step 2. Start the check
+### Base K2 only
+
+Run this command and stop after copying the report. Do not proceed to Step 2.
+
+```sh
+cd /mnt/UDISK/k2-unlocked/kernel-test && python3 kernel-test.py --preflight
+```
+
+## Step 2. Start the check on K2 Plus or K2 Pro
 
 ```sh
 cd /mnt/UDISK/k2-unlocked/kernel-test && python3 kernel-test.py --start
