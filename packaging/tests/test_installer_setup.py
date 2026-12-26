@@ -1,8 +1,10 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import runpy
+import shlex
 import stat
 import tempfile
 import unittest
@@ -47,6 +49,87 @@ class OwnerSetup(unittest.TestCase):
             self.assertEqual(selected, [(destination, None)])
             self.assertEqual(destination.parent.stat().st_mode & 0o777, 0o700)
             self.assertFalse(destination.exists())
+
+    def test_documented_entrypoint_preserves_prior_package_launcher_and_receipt(self):
+        page = (ROOT / 'site/content/get-k2-unlocked/02-install.md').read_text()
+        step = page.split('## Step 1. Download the firmware', 1)[1].split('## Step 2.', 1)[0]
+        code = shlex.split(next(line.strip() for line in step.splitlines() if 'python3 -c' in line))[2]
+        source = (ROOT / 'installer/setup.py').read_bytes()
+        load = runpy.run_path
+        uid = os.geteuid()
+        for phase, package_exists, old_launcher, allowed in (
+                ('installed', True, b'old release launcher', False),
+                ('cleaning', False, b'old release launcher', False),
+                ('preparing', True, None, False),
+                ('cleaning', False, None, False),
+                ('cleaned', False, b'old release launcher', True),
+                ('cleaned', False, None, True),
+                (None, True, b'previous download only', False),
+                (None, False, None, True)):
+            with self.subTest(phase=phase, package=package_exists, launcher=old_launcher), \
+                    tempfile.TemporaryDirectory() as folder:
+                workspace = Path(folder) / 'installation'
+                workspace.mkdir(mode=0o700)
+                destination = workspace / 'package'
+                receipt = Path(folder) / 'receipt.json'
+                launcher = workspace / 'setup.py'
+                if package_exists:
+                    destination.mkdir()
+                    (destination / 'manifest.json').write_bytes(b'previous manifest')
+                if old_launcher is not None:
+                    launcher.write_bytes(old_launcher)
+                    launcher.chmod(0o600)
+                if phase is not None:
+                    receipt.write_text(json.dumps({'schema': 1, 'phase': phase}))
+                    receipt.chmod(0o600)
+                original_receipt = receipt.read_bytes() if receipt.exists() else None
+                selected = []
+                downloaded = []
+
+                def retrieve(url, name):
+                    self.assertEqual(url, 'https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/installer/setup.py')
+                    path = Path(name)
+                    self.assertNotEqual(path, launcher)
+                    self.assertNotIn(workspace, path.parents)
+                    path.write_bytes(source)
+                    downloaded.append(path)
+
+                def execute(name, *, run_name):
+                    self.assertEqual(run_name, '__main__')
+                    fixture = load(name)
+                    with patch.dict(fixture['main'].__globals__, DEFAULT_DIRECTORY=destination,
+                                    INSTALLATION_RECEIPT=receipt, check_stock_target=lambda: None,
+                                    prepare=lambda path, tag: selected.append((path, tag))), \
+                            patch('sys.argv', [name]), patch('os.geteuid', side_effect=[0] + [uid] * 10), \
+                            patch('os.umask'):
+                        fixture['main']()
+
+                with patch('urllib.request.urlretrieve', side_effect=retrieve), \
+                        patch('runpy.run_path', side_effect=execute), patch('sys.stderr', io.StringIO()) as error:
+                    scope = {}
+                    try:
+                        if allowed:
+                            exec(code, scope)
+                        else:
+                            with self.assertRaises(SystemExit) as stopped:
+                                exec(code, scope)
+                            self.assertEqual(stopped.exception.code, 1)
+                            self.assertIn('Previous installation files or recovery state remain', error.getvalue())
+                    finally:
+                        # Emulate interpreter exit when unittest retains the traceback.
+                        scope['f'].close()
+                self.assertEqual(len(downloaded), 1)
+                self.assertFalse(downloaded[0].exists())
+                self.assertEqual(selected, [(destination, None)] if allowed else [])
+                self.assertEqual(receipt.read_bytes() if receipt.exists() else None, original_receipt)
+                if package_exists:
+                    self.assertEqual((destination / 'manifest.json').read_bytes(), b'previous manifest')
+                if old_launcher is not None:
+                    self.assertEqual(launcher.read_bytes(), old_launcher)
+                elif allowed:
+                    self.assertEqual(launcher.read_bytes(), source)
+                else:
+                    self.assertFalse(launcher.exists())
 
     def test_release_option_passes_exact_tag_to_setup(self):
         with tempfile.TemporaryDirectory() as folder:

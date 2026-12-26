@@ -44,12 +44,13 @@ If the installer stops, follow the message it shows. Please [submit a compatibil
 
 ## Step 1. Download the firmware
 
+If you previously tried K2 Unlocked and returned to stock, [remove the previous installation files](#remove-installation-files) before downloading a newer release. Keep the old package and launcher until cleanup is complete.
+
 Run this in the printer’s SSH session:
 
 ```sh
-umask 077 && mkdir -p /mnt/UDISK/k2-unlocked/installation && cd /mnt/UDISK/k2-unlocked/installation &&
-  python3 -c "from urllib.request import urlretrieve; urlretrieve('https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/installer/setup.py', 'setup.py')" &&
-  python3 setup.py
+umask 077 &&
+  python3 -c "from tempfile import NamedTemporaryFile; from urllib.request import urlretrieve; from runpy import run_path; f = NamedTemporaryFile(suffix='.py'); urlretrieve('https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/installer/setup.py', f.name); run_path(f.name, run_name='__main__')"
 ```
 
 ## Step 2. Start the one-time trial
@@ -91,10 +92,18 @@ python3 /mnt/UDISK/.k2-unlocked/tools/k2-cleanup.py
 
 The script removes the downloads from `/mnt/UDISK/k2-unlocked/installation/`, not the installed firmware, your settings or printer data, or the firmware switcher. It stops if recovery or an update is pending. If cleanup is interrupted, run the same command again.
 
-If you decided not to keep the trial and are back in your original default firmware, use this instead:
+If you decided not to keep the trial and are back in your original default firmware, use the cleanup tool from the package you installed:
+
+```sh
+python3 /mnt/UDISK/k2-unlocked/installation/package/k2-cleanup.py --discard-trial
+```
+
+This does not require K2 Unlocked to have started. If the package's cleanup tool has already been removed during an earlier cleanup, use the shared copy if available:
 
 ```sh
 python3 /mnt/UDISK/.k2-unlocked/tools/k2-cleanup.py --discard-trial
 ```
 
-That removes the trial downloads. It does not erase the K2 Unlocked slot or restore the old contents of that slot.
+That removes the trial downloads. It does not erase the K2 Unlocked slot or restore the old contents of that slot. If cleanup stops, keep the existing files and share the error in a [compatibility report](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
+
+If you only downloaded the firmware and never started the installer, use the existing package or move the entire installation folder aside before downloading a newer release. Do not move it if an installation or recovery was started.
