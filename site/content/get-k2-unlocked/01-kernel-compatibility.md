@@ -3,7 +3,7 @@
 !!! abstract "At a glance"
     - **Why was it created?** I did not want to brick my printer.
     - **What does it do?** Temporarily boots the K2 Unlocked kernel in the inactive firmware slot, checks basic hardware and restores the slot afterward.
-    - **Who is it for?** Run a kernel trial on K2 Plus with **1.1.5.5** or later, or K2 Pro with **1.1.8.3** or later. A pass verifies kernel compatibility, not printing.
+    - **Who is it for?** Run a kernel trial on K2 Plus with **1.1.5.5** or later, K2 Pro with **1.1.8.3** or later, or base K2 with **1.1.8.9** or later. A pass verifies kernel compatibility, not printing.
     - **Only need a hardware report?** Run the [read-only hardware report](../faq/09-hardware-report.md) on any stock firmware version, including base K2.
     - **What if it fails?** Follow the [recovery steps](#recovery) and [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help improve support.
 
@@ -118,7 +118,8 @@ It also restores the test slot and saves a [results ZIP](#what-is-in-the-results
 
 **What happens next?**
 
-- **Passed:** Continue to [Install K2 Unlocked](02-install.md).
+- **Passed on K2 Plus or K2 Pro:** Continue to [Install K2 Unlocked](02-install.md).
+- **Passed on base K2:** [Share your results](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Installation is not supported on this model.
 - **Failed or inconclusive:** Stop before installation. Include the failed step and any redacted error in your report.
 
 Once restoration is confirmed, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), even if everything worked.
