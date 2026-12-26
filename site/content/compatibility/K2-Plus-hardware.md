@@ -30,23 +30,23 @@ I use Scribbler for software compatibility checks. [Check it out on GitHub](http
 | LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | [5.3.2 blocked installation on two printers](https://github.com/carmanspb/k2-unlocked/issues/231). |
 | Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🟢 GT911 detected and registered for input. | 🟢 Works |
 | Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | 🟢 Boot and print tests passed. | 🟢 Works |
-| Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | Untested. Shares the C13 stock profile. | 🟡 Awaiting user results |
-| Mainboard | `CR0CN240319C14`, structure 0 | K2 Plus device tree | Untested. Shares the C13 stock profile. | 🟡 Awaiting user results |
-| Main MCU | `130_G32`, firmware `020` | Built-in UART | 🔵 Serial port only · `ttyS2`. | 🟡 Awaiting user results |
+| Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
+| Mainboard | `CR0CN240319C14`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
+| Main MCU | `130_G32`, firmware `020` | Built-in UART | 🔵 Data sent on `ttyS2`. MCU firmware unverified. | 🟡 Awaiting user results |
 | Main MCU | `140_G32`, firmware `022` | Built-in UART | 🟢 Klipper connected on `ttyS2`. | 🟢 Works |
 | Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟢 Klipper connected on `ttyS3`. | 🟢 Works |
 | Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟢 Motion verified during prints. Exact motor revisions unconfirmed. | 🟢 Works |
-| Belt controller | `023_C03`, firmware `001` | Built-in UART | Untested | 🟡 Awaiting user results |
-| RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | Untested | 🟡 Awaiting user results |
+| Belt controller | `023_C03`, firmware `001` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
+| RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
 | Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟢 Connected over Wi-Fi. | 🟢 Works |
-| Wi-Fi | AP6212A / BCM43438 | Potential `brcmfmac` module support | 🔴 Missing setup and calibration files. | 🔴 No support yet |
+| Wi-Fi | AP6212A / BCM43438 | Module, `brcmfmac` | 🔵 SDIO ID matched the driver. Automatic selection awaits printer verification. | 🟡 Awaiting user results |
 | Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟢 100 Mbps link established. | 🟢 Works |
 | Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. | 🟢 Works |
 | Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟢 USB video driver loaded. Streaming disabled. | 🟢 Works |
-| CFS | `G30`, firmware 142, 150 | Built-in UART | Untested | 🟡 Awaiting user results |
-| CFS | `G32`, firmware 142, 152, 153 | Built-in UART | Untested | 🟡 Awaiting user results |
-| CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART · Partial support | 🟠 Drying untested. | 🟡 Awaiting user results |
-| CFS | `G51`, firmware 237, 239 | Built-in UART · Partial support | 🟠 Drying untested. | 🟡 Awaiting user results |
+| CFS | `G30`, firmware 142, 150 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
+| CFS | `G32`, firmware 142, 152, 153 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
+| CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
+| CFS | `G51`, firmware 237, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | Storage | eMMC with A/B firmware slots | Built-in MMC | 🟢 Boot and return to stock verified. | 🟢 Works |
 | USB probe | [Cartographer](../guides/08-cartographer.md) | Built-in CDC ACM | 🟢 Klipper connected to the probe. | 🟢 Works |
 
