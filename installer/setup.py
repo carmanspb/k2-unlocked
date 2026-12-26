@@ -155,7 +155,7 @@ def prepare(destination, release_tag=None):
     print('Then: python3 k2-install.py --boot-once')
 
 
-# Platform inventory commit: 9b47f2dfcb81c6567bfe96113c8698ff81721c43
+# Platform inventory commit: 5f13781bdeade8684584b35fca793f3afae8d7e4
 # BEGIN GENERATED INVENTORY (shared/baseline.py)
 class Stock:
     def read(self, path, limit=4096, binary=False):
@@ -405,7 +405,7 @@ def peripheral_details(stock):
 
 def support_snapshot(stock):
     snapshot = optional_detail(lambda: _support_snapshot(stock))
-    return snapshot if isinstance(snapshot, dict) else {'Hardware inventory': 'unavailable'}
+    return snapshot if isinstance(snapshot, dict) else {'Hardware information': 'unavailable'}
 
 
 def _support_snapshot(stock):
@@ -506,7 +506,7 @@ def check_stock_target():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--hardware-report', action='store_true', help='Print inventory without downloading firmware')
+    parser.add_argument('--hardware-report', action='store_true', help='Show the hardware report without downloading firmware')
     parser.add_argument('--directory', type=Path, default=None)
     parser.add_argument('--release', help='Exact published firmware release tag, including prereleases')
     args = parser.parse_args()
@@ -516,12 +516,12 @@ def main():
                     'Use a full release tag such as v0.1.0-alpha.1.')
         require(os.geteuid() == 0, 'Run setup from a root SSH session on the printer.')
         if args.hardware_report:
-            print_inventory('Inventory only')
+            print_inventory('Hardware report only')
             return
         try:
             check_stock_target()
         except ValueError:
-            print_inventory('Inventory only (installation blocked)')
+            print_inventory('Hardware report only (installation blocked)')
             raise
         os.umask(0o077)
         destination = args.directory
