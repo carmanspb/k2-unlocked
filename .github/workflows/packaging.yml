@@ -5,6 +5,7 @@ on:
     paths:
       - 'packaging/**'
       - 'installer/**'
+      - '.github/workflows/sync-inventory.yml'
       - 'assets/licenses/**'
       - 'config/**'
       - '.github/workflows/packaging.yml'
@@ -28,6 +29,11 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Verify the embedded inventory against its exact Platform source
+        run: |
+          sha=$(python3 -B packaging/sync_inventory.py)
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/carmanspb/k2-unlocked-platform/$sha/compatibility-check/installer/install.py" -o "$RUNNER_TEMP/platform.py"
+          python3 -B packaging/sync_inventory.py --source "$RUNNER_TEMP/platform.py"
       - name: Run packaging tests
         env:
           K2_TEST_APK_TRANSACTION: '1'
