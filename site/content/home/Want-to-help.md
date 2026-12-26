@@ -13,7 +13,7 @@ I’ve done basic kernel checks on the K2 Pro. Now I’m looking for Pro owners 
 
 If you own a K2 Pro, I'd like your help testing what happens in actual use: homing, starting and finishing a print, using the touchscreen, or printing with CFS if you have one. [Tell me what you can help test](https://github.com/carmanspb/k2-unlocked/issues/new?template=volunteer.yml). If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
-If you own a **base K2** and want to help bring up support, [get in touch in GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions) or use the same form. The base K2 isn't supported for installation yet.
+If you own a **base K2**, [collect a read-only hardware report](../faq/09-hardware-report.md) on any stock version. 🔴 No support yet for kernel trials or installation.
 
 Ran a compatibility check or tried installing? Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), even if everything worked. Choose your model and result, then paste the hardware report after reviewing it. The tool collects the details for you. If no report appeared, tell us what happened. This helps us track which hardware works and which needs support.
 
