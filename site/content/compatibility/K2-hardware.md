@@ -21,7 +21,6 @@ I use Scribbler to emulate printer hardware and verify kernel and driver compati
 | LCD | `st7701_9bit_mipi_tjc_480_800` | Built-in, MIPI DSI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
 | LCD | `nv3049_mipi_tjc39_480_800` | Built-in, MIPI DSI | 🔵 Driver and framebuffer loaded. Use on retail printers remains unconfirmed. | 🟡 Awaiting user results |
 | Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🔵 Input registered. Touch accuracy remains unverified. | 🟡 Awaiting user results |
-| Touchscreen | TLSC6x at `0x2e` | Stock firmware candidate only | 🔴 No driver configured. Physical fitting unconfirmed. | 🟡 Awaiting user results |
 | Mainboard | `CR0CN200400C10`, structure 0 | K2 device tree | 🔵 Booted all four LCD and Wi-Fi combinations. | 🟡 Awaiting user results |
 | Mainboard | `CR0CN200400C10`, structure 1 | K2 device tree | 🔵 Booted all four LCD and Wi-Fi combinations. | 🟡 Awaiting user results |
 | Main MCU | `ttyS2` | Built-in UART | 🔵 Sent serial data. MCU firmware unverified. | 🟡 Awaiting user results |
@@ -39,6 +38,18 @@ I use Scribbler to emulate printer hardware and verify kernel and driver compati
 | Compatibility check | Base K2 (F021) | One-time kernel trial on [supported stock firmware](Printer-compatibility.md#minimum-stock-creality-firmware) | 🔵 Both panels reached the K2 device tree checkpoint. Both startup logs were recovered. | 🟡 Awaiting user results |
 
 Stock 1.1.8.9 includes a second board profile, `F021_CR0CN200400C10_1`. Bundled firmware versions can differ from the connected hardware.
+
+## Touchscreen awaiting confirmation from base K2 owners
+
+All five base K2 firmware versions we checked, from 1.1.0.66 to 1.1.8.9, list both Goodix and TLSC6x. Creality includes startup entries for both drivers.
+
+Our reference K2 Plus shows why this matters. Goodix handled touch input at `0x14`, while the stock firmware also listed TLSC6x at `0x2e` as **unbound**. That means no driver attached to that entry. A printer can list both options even when only one controller is fitted.
+
+We haven’t received a report confirming TLSC6x on a base K2. We also have no evidence that Creality reserved it for prototypes or discontinued revisions. If your report lists TLSC6x, please include the **Touch input registered** and **I2C** lines when you share it.
+
+| Component | Hardware or firmware variant | Kernel support | Test results | User reports |
+| --- | --- | --- | --- | --- |
+| Touchscreen | TLSC6x at `0x2e` | No driver configured in K2 Unlocked | 🟡 Touch input unverified | 🟡 No confirmed owner reports |
 
 ## Share your results
 

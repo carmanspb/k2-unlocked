@@ -80,6 +80,7 @@
 }
 
 .md-content__inner.md-typeset {
+  padding-block-end: clamp(1.5rem, 3vw, 2.5rem);
   color: var(--md-default-fg-color--light);
   font-size: .8rem;
   line-height: 1.65;

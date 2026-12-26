@@ -2,10 +2,14 @@
 
 **K2 Pro (F012)** · [All models](Printer-compatibility.md) · [K2 Plus hardware](K2-Plus-hardware.md) · [Base K2 hardware](K2-hardware.md)
 
-Creality uses different parts in printers sold under the same model name. The K2 Unlocked kernel includes support for most of the documented components. Some variants still need testing or confirmation from owners.
+Creality uses different parts in printers sold under the same model name. The K2 Unlocked kernel includes support for most of the documented components. Some variants still need testing or confirmation from users.
 
 > [!NOTE]
-> **Minimum stock K2 Pro Creality firmware ** · 1.1.8.3.
+> Minimum supported stock K2 Pro Creality firmware · 1.1.8.3.
+
+The table below tracks hardware support during development and compatibility reports from printer owners.
+
+**You don’t need to take your printer apart.** To identify your hardware, [run a read-only hardware report](../faq/09-hardware-report.md). The [compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and the installation setup on supported models also generate this report automatically.
 
 ## Hardware variants
 
@@ -23,10 +27,10 @@ I use Scribbler to emulate printer hardware and verify kernel and driver compati
 | LCD | `nv3049_mipi_tjc39_480_800` | Built-in, MIPI DSI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
 | Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🔵 Goodix input registered. | 🟡 Awaiting user results |
 | Mainboard | `CR0CN200400C10` | K2 Pro device tree | 🔵 Pro device tree booted into the test environment. | 🟡 Awaiting user results |
-| Main MCU | `120_G32`, firmware `003` | Built-in UART | 🔵 Data sent on `ttyS2`. MCU firmware unverified. | 🟡 Awaiting user results |
-| Main MCU | `120_G50`, firmware `005` | Built-in UART | 🔵 Data sent on `ttyS2`. MCU firmware unverified. | 🟡 Awaiting user results |
-| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🔵 Data sent on `ttyS3`. MCU firmware unverified. | 🟡 Awaiting user results |
-| Nozzle MCU | `130_G50`, firmware `025` | Built-in UART | 🔵 Data sent on `ttyS3`. MCU firmware unverified. | 🟡 Awaiting user results |
+| Main MCU | `120_G32`, firmware `003` | Built-in UART | 🔵 Klipper homed and printed from an external spool with both nozzle MCU variants. | 🟡 Awaiting user results |
+| Main MCU | `120_G50`, firmware `005` | Built-in UART | 🔵 Klipper homed and printed from an external spool with both nozzle MCU variants. | 🟡 Awaiting user results |
+| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🔵 With both main MCU variants, Klipper heated, paused, resumed and cancelled the print. | 🟡 Awaiting user results |
+| Nozzle MCU | `130_G50`, firmware `025` | Built-in UART | 🔵 With both main MCU variants, Klipper heated, paused, resumed and cancelled the print. | 🟡 Awaiting user results |
 | Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
 | RFID reader | `010_G21`, firmware `010` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
 | Wi-Fi | AIC8800DC | SDIO built in, separate driver modules | 🔵 SDIO ID matched packaged drivers. Connection unverified. | 🟡 Awaiting user results |
@@ -36,7 +40,7 @@ I use Scribbler to emulate printer hardware and verify kernel and driver compati
 | Chamber camera | `STD-8126V2` | Built-in USB video | 🔵 Synthetic 720p H.264 stream passed on the chamber port. | 🟡 Awaiting user results |
 | Nozzle camera | USB `32e6:9221` on hub port `1.2`, if fitted | Built-in USB video | 🔵 Synthetic USB camera detected on hub port `1.2`. | 🟡 Awaiting user results |
 | CFS | `G30`, firmware 150 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
-| CFS | `G32`, firmware 153 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
+| CFS | `G32`, firmware 153 | Built-in UART | 🔵 Original firmware reported online and idle in Scribbler with main MCU `120_G32` and nozzle MCU `130_G30`. This startup test did not include printing or filament changes. | 🟡 Awaiting user results |
 | CFS | `G31`, firmware 236, 238 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | CFS | `G51`, firmware 237, 238 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | Storage | eMMC with A/B firmware slots | Built-in MMC | 🔵 Read data from emulated eMMC. Slot switching unverified. | 🟡 Awaiting user results |
