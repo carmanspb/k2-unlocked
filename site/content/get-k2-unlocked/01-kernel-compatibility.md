@@ -3,7 +3,8 @@
 !!! abstract "At a glance"
     - **Why was it created?** I did not want to brick my printer.
     - **What does it do?** Temporarily boots the K2 Unlocked kernel in the inactive firmware slot, checks basic hardware and restores the slot afterward.
-    - **Who is it for?** K2 Plus and K2 Pro owners can run a kernel trial. Base K2 supports hardware reports only. A pass verifies kernel compatibility, not printing.
+    - **Who is it for?** Run a kernel trial on K2 Plus with **1.1.5.5** or later, or K2 Pro with **1.1.8.3** or later. A pass verifies kernel compatibility, not printing.
+    - **Only need a hardware report?** Run the [read-only hardware report](../faq/09-hardware-report.md) on any stock firmware version, including base K2.
     - **What if it fails?** Follow the [recovery steps](#recovery) and [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help improve support.
 
     TL;DR? [Jump to instructions](#before-you-begin)
@@ -13,7 +14,7 @@
 
 Two printers of the same model can have different screens or other parts. The check tries the K2 Unlocked kernel on your own printer before you install.
 
-Start with your [printer model](../compatibility/Printer-compatibility.md). The check identifies the hardware automatically. You do not need to open the printer or look up part numbers.
+Start with your [printer model and minimum stock firmware](../compatibility/Printer-compatibility.md#minimum-stock-creality-firmware). The check identifies the hardware automatically. You do not need to open the printer or look up part numbers.
 
 ## How does the check protect stock Creality firmware?
 

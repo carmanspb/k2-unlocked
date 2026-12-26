@@ -14,7 +14,33 @@
 
   const iconDirectory = new URL("../icons/", document.currentScript.src);
 
+  function linkSectionLandings() {
+    const landings = new Map([
+      ["Will it work on my printer?", "printer-compatibility.html"],
+      ["Get K2 Unlocked", "kernel-compatibility.html"],
+    ]);
+    const labels = document.querySelectorAll(".md-nav--primary > .md-nav__list > li > label.md-nav__link");
+    for (const label of labels) {
+      const title = label.querySelector(".md-ellipsis");
+      const route = landings.get(title?.textContent.trim());
+      if (!route) continue;
+      const destination = label.parentElement.querySelector(`:scope > nav a[href$="/${route}"], :scope > nav a[href="${route}"]`);
+      if (!destination) continue;
+      const container = document.createElement("div");
+      container.className = "md-nav__link md-nav__container";
+      const link = document.createElement("a");
+      link.href = destination.getAttribute("href");
+      link.className = "md-nav__link";
+      if (destination.classList.contains("md-nav__link--active")) link.classList.add("md-nav__link--active");
+      link.append(title);
+      label.setAttribute("aria-label", `Expand ${title.textContent.trim()}`);
+      label.before(container);
+      container.append(link, label);
+    }
+  }
+
   window.document$.subscribe(() => {
+    linkSectionLandings();
     const sidebarLabels = document.querySelectorAll(
       ".md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__link > .md-ellipsis, " +
       ".md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__container > .md-nav__link > .md-ellipsis"

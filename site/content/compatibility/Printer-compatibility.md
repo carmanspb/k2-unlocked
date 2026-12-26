@@ -13,7 +13,7 @@ Creality uses different parts in printers sold under the same model name. The K2
 
 ### Minimum stock Creality firmware
 
-The development compatibility tool and installer can generate a read-only hardware report on any stock version. Only kernel trials and installation require a minimum firmware version.
+The development compatibility tool and installer can generate a [read-only hardware report](../faq/09-hardware-report.md) on any stock version. Only [kernel trials](../get-k2-unlocked/01-kernel-compatibility.md) and [installation](../get-k2-unlocked/02-install.md) require a minimum firmware version.
 
 | Printer | Read-only hardware report | Full hardware check and kernel boot trial | Installation |
 | --- | --- | --- | --- |
