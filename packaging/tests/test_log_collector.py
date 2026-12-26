@@ -85,6 +85,35 @@ class LogCollectorTests(unittest.TestCase):
             self.assertEqual(archive.read("boot/kernel.log"), b"Live kernel log\n")
             self.assertEqual(archive.read("update/report-1.json"), update)
 
+    def test_downloaded_updater_reports_are_exported_verbatim(self):
+        bundle = io.BytesIO()
+        with zipfile.ZipFile(bundle, "w") as report:
+            report.writestr("report.txt", b"LCD check failed")
+            report.writestr("report.json", b'{"status":"blocked"}')
+        files = {"K2-update-report.txt": b"LCD check failed", "K2-update-report.json": b'{"status":"blocked"}',
+                 "K2-update-report.zip": bundle.getvalue(), "K2-upgrade.log": b"Stopped"}
+        for name, content in files.items():
+            self.write(f"mnt/UDISK/{name}", content)
+        self.write("mnt/UDISK/K2-update-report.zip.old", b"unrelated")
+        self.write("mnt/UDISK/firmware.zip", b"private")
+        for groups in (None, ["update"], ["camera"]):
+            out = io.BytesIO()
+            with patch("subprocess.run", side_effect=OSError), zipfile.ZipFile(out, "w") as archive:
+                COLLECTOR["collect"](archive, self.root, groups)
+            with zipfile.ZipFile(out) as archive:
+                self.assertIsNone(archive.testzip())
+                found = {name: archive.read(name) for name in archive.namelist() if name.startswith("update/")}
+                expected = {} if groups == ["camera"] else {"update/" + k: v for k, v in files.items()}
+                self.assertEqual(found, expected)
+
+    def test_missing_and_symlinked_updater_reports_are_skipped(self):
+        private = self.write("mnt/UDISK/private", b"private")
+        (private.parent / "K2-update-report.txt").symlink_to(private)
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            COLLECTOR["collect"](archive, self.root, ["update"])
+            self.assertEqual(archive.namelist(), [])
+
     def test_excludes_retired_jpeg_trial_captures(self):
         self.write(str(COLLECTOR["PRINT_WATCH_CONFIG"]),
                    b"[print_watch]\nfailed_print_capture_dir=/mnt/UDISK/prints\ncapture_dir=/mnt/UDISK/rises\n")
