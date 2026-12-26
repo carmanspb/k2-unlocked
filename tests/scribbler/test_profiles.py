@@ -29,6 +29,11 @@ class Profiles(unittest.TestCase):
         for key in profiles.CFS:
             self.assertEqual(sum(r['box'] == key for r in rows), 5)
         self.assertEqual(len(profiles.matrix('K2Pro', 'guest', 'solo')), 4)
+        scenarios = [profiles.scenario(row) for row in rows]
+        self.assertEqual(scenarios.count('runout-active-cancel'), 1)
+        self.assertEqual(scenarios.count('paused-cancel'), 1)
+        self.assertEqual(scenarios.count('cfs-lifecycle'), 1)
+        self.assertEqual(scenarios.count('standard'), 14)
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
