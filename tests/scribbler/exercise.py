@@ -118,8 +118,14 @@ def snapshot():
 
 def wait_for(label, predicate, timeout=1200):
     deadline = time.monotonic() + timeout
+    previous = None
     while time.monotonic() < deadline:
         state = snapshot()
+        current = (state['print_stats']['state'], phase(state),
+                   state['print_stats']['info']['current_layer'])
+        if previous != current:
+            print('K2 STATE', label, *current, flush=True)
+            previous = current
         if predicate(state):
             return state
         phase = state['print_stats']['state']
@@ -335,4 +341,9 @@ def exercise(model, case, scenario='standard'):
 
 
 if __name__ == '__main__':
-    exercise(*sys.argv[1:])
+    try:
+        exercise(*sys.argv[1:])
+    except Exception:
+        if Path('last.json').is_file():
+            print('K2 LAST STATE', Path('last.json').read_text())
+        raise
