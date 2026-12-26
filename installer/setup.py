@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from urllib.error import HTTPError
@@ -154,6 +155,35 @@ def prepare(destination, release_tag=None):
     print('Then: python3 k2-install.py --boot-once')
 
 
+STOCK_TARGETS = {'F008': ('K2 Plus', (1, 1, 5, 5)), 'F012': ('K2 Pro', (1, 1, 8, 3)),
+                 'F021': ('Base K2', None)}
+
+
+def check_stock_target():
+    """Run before downloading anything, including a locally supplied archive."""
+    try:
+        factory = subprocess.check_output(['/usr/bin/keybox', '-r', 'model'], timeout=10,
+                                          stderr=subprocess.DEVNULL, text=True)
+        records = re.findall(r'(?m)^(?:\[sst\] )?model = (.*)$', factory)
+        if len(records) != 1 or records[0] not in STOCK_TARGETS:
+            raise ValueError('Cannot identify a supported factory printer model.')
+        model, minimum = STOCK_TARGETS[records[0]]
+        if minimum is None:
+            raise ValueError('Base K2 cannot install K2 Unlocked. Only the read-only compatibility '
+                             'report is available on stock firmware 1.1.7.1 or later.')
+        version = subprocess.check_output(['fw_printenv', '-n', 'version'], timeout=10,
+                                          stderr=subprocess.DEVNULL, text=True).strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+        raise ValueError('Cannot read the printer model or stock version. Run from stock Creality firmware.') from error
+    if not re.fullmatch(r'V?[0-9]{1,4}(?:\.[0-9]{1,4}){2,3}', version):
+        raise ValueError('Cannot determine the stock Creality firmware version.')
+    parts = tuple(map(int, version.lstrip('V').split('.')))
+    if parts + (0,) * (4 - len(parts)) < minimum:
+        needed = '.'.join(map(str, minimum))
+        raise ValueError(f'{model} has stock firmware {version}. Update Creality firmware to '
+                         f'{needed} or later before continuing.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=None)
@@ -164,6 +194,7 @@ def main():
             require(re.fullmatch(r'v\d+\.\d+\.\d+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?', args.release),
                     'Use a full release tag such as v0.1.0-alpha.1.')
         require(os.geteuid() == 0, 'Run setup from a root SSH session on the printer.')
+        check_stock_target()
         os.umask(0o077)
         destination = args.directory
         if destination is None:
