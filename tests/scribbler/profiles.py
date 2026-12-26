@@ -1,0 +1,91 @@
+"""Pinned direct-MCU inputs and the manual integration matrix."""
+import base64
+import hashlib
+import json
+import os
+import sys
+import zipfile
+from pathlib import Path
+
+# The first part of a filename identifies the board. The second is its firmware.
+IMAGES = {
+    'PLUS': ('mcu0_140_G32-mcu0_022_000.bin', '846867c1007a8534865c5fd69f5447cdc56c7df50dc3d93b067ff5d22af6b181'),
+    'PRO32': ('mcu0_120_G32-mcu0_003_000.bin', '55551d6b5fcaeeceaa8c2fbc28132a53b28afc01cb8b9412eceed598e5c9b0bc'),
+    'PRO50': ('mcu0_120_G50-mcu0_005_000.bin', '88af7ae8fffdd686f85e3b7a5fb469f07f30293bdb03be5f0ec4f04fa27beb4e'),
+    'HEAD30': ('noz0_130_G30-noz0_021_000.bin', '6915e65bcbc543857a915ea93e4f0000879c851865efe776d83a8c9354be3208'),
+    'HEAD50': ('noz0_130_G50-noz0_025_000.bin', 'c28dc047d80d8f5b1d343cd04581add823e98c09fbb622eed94e1e9bc4dd20ee'),
+}
+
+# The Pro pairings are test candidates. They do not establish shipped combinations.
+MODELS = {
+    'K2Plus': [('PLUS', 'HEAD30')],
+    'K2Pro': [('PRO32', 'HEAD30'), ('PRO32', 'HEAD50'), ('PRO50', 'HEAD30'), ('PRO50', 'HEAD50')],
+}
+PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_800'}
+
+
+def supported(row):
+    # Both G50 binaries declare gd32f502. The pinned emulator has no such family.
+    return row['main'] != 'PRO50' and row['nozzle'] != 'HEAD50'
+
+
+def matrix(model, engine, suite):
+    if engine not in ('host', 'guest') or suite not in ('solo', 'cfs', 'all'):
+        raise ValueError('Unsupported engine or suite')
+    rows = []
+    for printer, pairs in MODELS.items():
+        if model not in ('all', printer):
+            continue
+        for main, nozzle in pairs:
+            cases = ['solo', 'cfs'] if suite == 'all' else [suite]
+            if suite == 'all' and printer == 'K2Plus':
+                cases.extend(['small', 'zero'])
+            for case in cases:
+                rows.append(dict(id=f'{engine}-{main}-{nozzle}-{case}', model=printer, main=main,
+                                 nozzle=nozzle, case=case, engine=engine))
+    if not rows:
+        raise ValueError('No matching hardware')
+    return rows
+
+
+def images(row):
+    if row not in matrix(row['model'], row['engine'], 'all') or not supported(row):
+        raise ValueError('Unsupported profile or MCU family')
+    files = []
+    for key in (row['main'], row['nozzle']):
+        name, digest = IMAGES[key]
+        path = Path('firmware') / name
+        if not path.exists() and os.environ.get(key):
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(base64.b64decode(os.environ[key], validate=True))
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f'Missing or mismatched {name}, check K2_MCU_{key}')
+        files.append(name)
+    return files
+
+
+def unpack(folder):
+    archive, = Path(folder).glob('k2-unlocked-v*.zip')
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if archive.with_suffix('.zip.sha256').read_text().split()[0] != digest:
+        raise ValueError('Candidate ZIP checksum mismatch')
+    with zipfile.ZipFile(archive) as package:
+        manifest = json.loads(package.read('manifest.json'))
+        for name in ('boot.img', 'rootfs.ext4'):
+            data = package.read(name)
+            if hashlib.sha256(data).hexdigest() != manifest['files'][name]:
+                raise ValueError('Checksum mismatch for ' + name)
+            Path(name).write_bytes(data)
+    Path('manifest.json').write_text(json.dumps(dict(manifest, zip_sha256=digest)))
+
+
+if __name__ == '__main__':
+    if sys.argv[1] in ('matrix', 'active'):
+        rows = matrix(*sys.argv[2:])
+        if sys.argv[1] == 'active':
+            rows = [row for row in rows if supported(row)]
+        print(json.dumps(rows))
+    elif sys.argv[1] == 'unpack':
+        unpack(sys.argv[2])
+    elif sys.argv[1] == 'images':
+        images(json.loads(os.environ['ROW']))
