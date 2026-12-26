@@ -20,6 +20,8 @@ suite. Full firmware builds run the matrix once even when Klipper changed.
 
 One build supplies the emulator to 17 independent jobs. Each of the five
 main/nozzle pairings runs an external spool and two direct CFS tests.
+The Pro G32/G30 pairing uses two G30 CFS units in one row and four G32
+CFS units in the other; the remaining eight direct CFS rows use one unit.
 Two additional Plus jobs check motor calibration. The ten longer CFS jobs
 are listed first. Only one integration suite runs at a time. Package-only and host runs use up to five runners. The emulator cache key includes the build script and its pinned fork revision. Full guest runs use up to ten runners, subject to runner
 availability. The final table includes failed and missing rows even when a
@@ -116,9 +118,12 @@ Tests use K2 Unlocked's guarded calibration entry points, not unrestricted
 upstream calibration primitives.
 
 A missing result, incomplete evidence, or different candidate versions across
-jobs fails the summary. Guest CFS jobs also require the toolhead trace
-empty → A → empty → B → empty → A → empty → B. Slot selection alone can mean
-preload. Feed timeouts and zero simulated cutter strokes appear as caveats.
+jobs fails the summary. Guest CFS jobs require actual cold discovery of
+each distinct unit identity and matching physical toolhead transitions:
+empty → first unit A → empty → last unit B → empty → first unit A → empty → last unit B.
+The four-unit fixture uses logical slots 0 and 13, but resolves the physical
+unit by the identity that Klipper actually discovered rather than assuming
+an enumeration order. Slot selection alone can mean preload. Feed timeouts and zero simulated cutter strokes appear as caveats.
 Neither indicates a verified physical cut.
 Download `firmware-validation`, `klipper-validation` or `host-klipper-validation`
 for the consolidated table and `verdict-*` for versions, image hashes, and checkpoints. Inspect

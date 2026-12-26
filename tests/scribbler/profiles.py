@@ -53,6 +53,14 @@ def matrix(model, engine, suite):
 
 
 
+def unit_count(row):
+    if row['engine'] != 'guest' or not row['box']:
+        return 0
+    if row['main'] == 'PRO32' and row['nozzle'] == 'HEAD30':
+        return {'G30-150': 2, 'G32-153': 4}[row['box']]
+    return 1
+
+
 def scenario(row):
     if row['case'] == 'solo' and row['nozzle'] == 'HEAD30':
         if row['engine'] == 'guest' and row['main'] == 'PLUS':

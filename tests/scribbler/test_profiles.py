@@ -11,6 +11,7 @@ from unittest.mock import patch
 import box
 import profiles
 import report
+import topology
 
 
 class Profiles(unittest.TestCase):
@@ -34,6 +35,9 @@ class Profiles(unittest.TestCase):
         self.assertEqual(scenarios.count('paused-cancel'), 1)
         self.assertEqual(scenarios.count('cfs-lifecycle'), 1)
         self.assertEqual(scenarios.count('standard'), 14)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(4), 1)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(2), 1)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(1), 8)
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
@@ -62,7 +66,7 @@ class Profiles(unittest.TestCase):
 
     def test_host_does_not_prove_kernel(self):
         control = profiles.matrix('K2Plus', 'host', 'solo')[0]
-        output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\n"
+        output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\nK2 STEP no CFS cold discovery\n"
                   "K2 STEP repeat production warmup cancel\nK2 STEP preparing guards\n"
                   "K2 STEP production homed and meshed\nK2 STEP same file restarted\n"
                   "K2 STEP active guards\nK2 STEP paused guards\nK2 STEP resumed motion\n"
@@ -99,7 +103,8 @@ class Profiles(unittest.TestCase):
 
     def test_preload_is_not_a_change(self):
         row = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
-        result = dict(row, versions=self.version, passed=True)
+        result = dict(row, versions=self.version, passed=True,
+                      topology=topology.evidence(1, {'1': topology.unit_uid(0)}))
         path = Path(row['id'] + '.json')
         for slots, expected in [([0, 1], False), (report.CFS_TRACE, True)]:
             Path('toolhead.tsv').write_text(''.join(f'5 {slot} 7 0 0.0\n' for slot in slots))
@@ -152,6 +157,7 @@ class Profiles(unittest.TestCase):
         subprocess.run(['bash', str(source / 'prepare.sh')], env=env, check=True)
         staged = Path('root/tools/probe')
         self.assertEqual((staged / 'exercise.py').read_bytes(), (source / 'exercise.py').read_bytes())
+        self.assertEqual((staged / 'topology.py').read_bytes(), (source / 'topology.py').read_bytes())
         for fixture in (source / 'fixtures').glob('*.gcode'):
             self.assertEqual((staged / 'fixtures' / fixture.name).read_bytes(), fixture.read_bytes())
 

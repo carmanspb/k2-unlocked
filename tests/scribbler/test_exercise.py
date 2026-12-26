@@ -128,7 +128,8 @@ class Startup(unittest.TestCase):
                     FileNotFoundError(), {'state': 'ready', 'state_message': ''}]) as rpc, \
                 patch.object(exercise, 'sample', return_value={
                     'motor_control': {'motor_ready': True},
-                    'toolhead': {'homed_axes': ''}}):
+                    'toolhead': {'homed_axes': ''},
+                    'box': {'driver_ready': True, 'boxes': []}}):
             exercise.startup('solo')
         self.assertEqual(rpc.call_count, 3)
 

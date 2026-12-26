@@ -23,10 +23,11 @@ import profile
 import run
 
 
-def initramfs(model, case, scenario):
+def initramfs(model, case, scenario, units):
     Path('root/model').write_text(model)
     Path('root/case').write_text(case)
     Path('root/scenario').write_text(scenario)
+    Path('root/units').write_text(str(units))
     paths = [str(p.relative_to('root')) for p in Path('root').rglob('*')
              if not any(part in ('scipy', 'moonraker', 'gstreamer-1.0') for part in p.parts)]
     with open('init.cpio', 'wb') as dest:
@@ -153,7 +154,7 @@ def wait_for_job(procs, row):
     previous = None
     actions = controls.Actions(row)
     while time.monotonic() < deadline:
-        if 'box' in procs:
+        if any(key.startswith('box') for key in procs):
             for _ in range(10):
                 previous = box.observe(previous)
                 time.sleep(.1)
@@ -192,7 +193,7 @@ def launch(row):
     if host:
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
-        initramfs(model, case, profiles.scenario(row))
+        initramfs(model, case, profiles.scenario(row), profiles.unit_count(row))
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))
         os.environ['SCRIBBLER_CLOCK_FILE'] = str(Path('clock').resolve())
     with ExitStack() as stack:
@@ -202,7 +203,7 @@ def launch(row):
         else:
             cmd = guest(model, profiles.PANELS[model], case)
             if row['box']:
-                procs['box'] = box.connect(stack, run.start, row['box'], cmd)
+                procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row)))
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
         procs['serial'] = run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL)

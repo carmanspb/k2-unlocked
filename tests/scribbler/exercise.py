@@ -8,13 +8,14 @@ import time
 from pathlib import Path
 
 from run import command, require, rpc, sample
+import topology
 
 FILE = 'real-print.gcode'
 BED_PHASES = {'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'}
 SENSOR = 'filament_switch_sensor filament_sensor'
 
 
-def startup(case):
+def startup(case, units=0):
     for _ in range(240):
         time.sleep(.5)
         if not Path('api').exists():
@@ -37,9 +38,23 @@ def startup(case):
                 return
         elif state['motor_control']['motor_ready']:
             require(not state['toolhead']['homed_axes'], 'Expected cold startup')
-            if case != 'cfs' or state['box']['data_ready']:
-                print('K2 STEP motors ready')
-                return
+            if case == 'solo':
+                if not state['box']['driver_ready']:
+                    continue
+                require(not any(unit['online'] for unit in state['box']['boxes']),
+                        'Unexpected CFS in external-spool topology')
+                print('K2 STEP no CFS cold discovery')
+            if case == 'cfs':
+                if not state['box']['data_ready']:
+                    continue
+                if units:
+                    online = sum(unit['online'] for unit in state['box']['boxes'])
+                    if online < units:
+                        continue
+                    require(online == units, 'Unexpected detected CFS topology')
+                    print('K2 TOPOLOGY ' + json.dumps(topology.discover(units, state['box'])))
+            print('K2 STEP motors ready')
+            return
     raise TimeoutError('MCU, motor or CFS startup incomplete')
 
 
@@ -151,9 +166,9 @@ def printing(state):
             and state['toolhead']['homed_axes'] == 'xyz')
 
 
-def start_command(cfs, state):
+def start_command(cfs, state, units=0):
     if cfs:
-        mapping = '0:0,1:1'
+        mapping = ','.join(f'{tool}:{slot}' for tool, slot in topology.mapping(units or 1).items())
     else:
         slots = [slot['index'] for slot in state['box']['slots'] if slot['external']]
         require(len(slots) == 1, 'Expected one external spool slot')
@@ -161,14 +176,14 @@ def start_command(cfs, state):
     return f'BOX_PRINT_START FILENAME="{FILE}" MAP={mapping}'
 
 
-def start(cfs):
+def start(cfs, units=0):
     command(f'BOX_PRINT_INFO FILENAME="{FILE}"')
     state = snapshot()
     info = state['box']['print_info']
     expected = {0, 1} if cfs else {0}
     require({tool['tool'] for tool in info['tools']} == expected,
             'Slicer metadata does not identify the fixture tools')
-    command(start_command(cfs, state))
+    command(start_command(cfs, state, units))
 
 
 def warmup():
@@ -206,17 +221,17 @@ def cancel(label, repeats=1):
     return state
 
 
-def cancel_during_warmup(cfs):
-    start(cfs)
+def cancel_during_warmup(cfs, units=0):
+    start(cfs, units)
     warmup()
     state = cancel('repeat production warmup cancel', repeats=2)
     require((state['print_stats']['info']['current_layer'] or 0) == 0,
             'Cancelled START_PRINT reached actual model layers')
 
 
-def guards(cfs, model, label, paused=False):
+def guards(cfs, model, label, paused=False, units=0):
     before = snapshot()
-    scripts = [(start_command(cfs, before), 'Finish or cancel the current print first'),
+    scripts = [(start_command(cfs, before, units), 'Finish or cancel the current print first'),
                ('CALIBRATE_CUT_POS', ('Motor service is unavailable during a print',
                                       'Motor service is unavailable during homing')),
                ('NOZZLE_PID TARGET=200', 'Nozzle PID calibration requires an idle printer'),
@@ -305,40 +320,41 @@ def finish_print():
     print('K2 STEP production complete')
 
 
-def exercise(model, case, scenario='standard'):
-    startup(case)
+def exercise(model, case, scenario='standard', units=0):
+    units = int(units)
+    startup(case, units)
     if case in ('zero', 'small'):
         return
     cfs = case == 'cfs'
     fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
     shutil.copyfile(fixture, Path('gcodes') / FILE)
     if scenario == 'standard':
-        start(cfs)
+        start(cfs, units)
         verify_print_ready(wait_active(), full=True)
         finish_print()
         return
-    cancel_during_warmup(cfs)
-    start(cfs)
+    cancel_during_warmup(cfs, units)
+    start(cfs, units)
     warmup()
-    guards(cfs, model, 'preparing guards')
+    guards(cfs, model, 'preparing guards', units=units)
     active = wait_active()
     verify_print_ready(active, full=True)
     print('K2 STEP same file restarted')
-    guards(cfs, model, 'active guards')
+    guards(cfs, model, 'active guards', units=units)
     if scenario == 'runout-active-cancel':
         paused = external_runout()
-        guards(cfs, model, 'paused guards', paused=True)
+        guards(cfs, model, 'paused guards', paused=True, units=units)
         external_refill()
         resume(paused)
         cancel('active cancel')
-        start(cfs)
+        start(cfs, units)
         verify_print_ready(wait_active())
         print('K2 STEP restarted after active cancel')
     elif scenario == 'paused-cancel':
         pause()
-        guards(cfs, model, 'paused guards', paused=True)
+        guards(cfs, model, 'paused guards', paused=True, units=units)
         cancel('paused cancel')
-        start(cfs)
+        start(cfs, units)
         verify_print_ready(wait_active())
         print('K2 STEP restarted after paused cancel')
         paused = pause()
@@ -348,9 +364,9 @@ def exercise(model, case, scenario='standard'):
             wait_for('production tool change', lambda s: same_file(s)
                      and (s['box']['operation'] or {}).get('kind') == 'change'
                      and (s['box']['operation'] or {}).get('state') == 'running')
-            guards(cfs, model, 'tool-change guards')
+            guards(cfs, model, 'tool-change guards', units=units)
         paused = pause()
-        guards(cfs, model, 'paused guards', paused=True)
+        guards(cfs, model, 'paused guards', paused=True, units=units)
         resume(paused)
     finish_print()
 

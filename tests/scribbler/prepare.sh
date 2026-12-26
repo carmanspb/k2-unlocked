@@ -16,7 +16,7 @@ fi
 mkdir -p root/{dev,sys,proc}
 mkdir -p root/tools/probe
 cp "$src/init" root/
-cp "$src/exercise.py" root/tools/probe/
+cp "$src/exercise.py" "$src/topology.py" root/tools/probe/
 cp -a "$src/fixtures" root/tools/probe/
 cp fork/tools/k2-klipper/run.py root/tools/probe/
 arm-linux-gnueabihf-as fork/tools/k2-kernel/entry.S -o entry.o
