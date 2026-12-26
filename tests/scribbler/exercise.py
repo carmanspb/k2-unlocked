@@ -14,7 +14,11 @@ def startup(case):
         time.sleep(.5)
         if not Path('api').exists():
             continue
-        info = rpc('info')
+        # The socket path can exist before the server starts listening.
+        try:
+            info = rpc('info')
+        except (ConnectionRefusedError, FileNotFoundError):
+            continue
         if info['state'] == 'startup':
             continue
         require(info['state'] == 'ready', info['state_message'])

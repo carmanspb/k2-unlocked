@@ -97,3 +97,18 @@ class RepeatCancel(unittest.TestCase):
         self.sample.side_effect = [state(), state(True), state(), moved]
         with self.assertRaisesRegex(AssertionError, 'Unexpected motion'):
             exercise.cancel_during_warmup()
+
+
+class Startup(unittest.TestCase):
+    def test_socket_not_yet_listening(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(chdir(directory))
+        Path('api').touch()
+        with patch.object(exercise.time, 'sleep'), \
+                patch.object(exercise, 'rpc', side_effect=[ConnectionRefusedError(),
+                    FileNotFoundError(), {'state': 'ready', 'state_message': ''}]) as rpc, \
+                patch.object(exercise, 'sample', return_value={
+                    'motor_control': {'motor_ready': True},
+                    'toolhead': {'homed_axes': ''}}):
+            exercise.startup('solo')
+        self.assertEqual(rpc.call_count, 3)
