@@ -37,7 +37,8 @@ def verify(row, output, version):
     if row['case'] == 'solo':
         required.append('K2 STEP homed')
     if row['case'] in ('solo', 'cfs'):
-        required.extend(['K2 STEP paused', 'K2 STEP resumed motion', 'K2 STEP cancelled'])
+        required.extend(['K2 STEP repeat warmup cancel', 'K2 STEP paused',
+                         'K2 STEP resumed motion', 'K2 STEP cancelled'])
     if row['case'] == 'cfs':
         required.extend(['K2 STEP loaded 0', 'K2 STEP loaded 1'])
     missing = [marker for marker in required if marker not in output]
