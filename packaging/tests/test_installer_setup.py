@@ -205,7 +205,7 @@ class StockFirmwareGate(unittest.TestCase):
                     self.assertRaises(SystemExit) as stopped:
                 SETUP['main']()
             self.assertEqual(stopped.exception.code, 1)
-            self.assertIn('Inventory only (installation blocked)', output.getvalue())
+            self.assertIn('Hardware report only (installation blocked)', output.getvalue())
             self.assertIn('printer_compatibility.yml', output.getvalue())
             self.assertNotIn('secret-path-fixture', output.getvalue())
             mkdir.assert_not_called()
@@ -224,5 +224,6 @@ class StockFirmwareGate(unittest.TestCase):
                 patch.dict(SETUP['main'].__globals__, prepare=self.fail, check_stock_target=self.fail):
             SETUP['main']()
         mkdir.assert_not_called()
+        self.assertIn('Result: Hardware report only', output.getvalue())
         self.assertIn('model: F012', output.getvalue())
         self.assertIn('Creality firmware: 1.1.7.1', output.getvalue())

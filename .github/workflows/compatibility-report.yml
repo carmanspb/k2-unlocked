@@ -29,7 +29,7 @@ jobs:
           answers = re.match(
               r'\A\s*### Printer model\s+(K2 Plus|K2 Pro|Base K2)\s+'
               r'### Compatibility result\s+'
-              r'(Passed|Failed|Inconclusive or interrupted|Blocked|Inventory only)\s+'
+              r'(Passed|Failed|Inconclusive or interrupted|Blocked|Hardware report only|Inventory only)\s+'
               r'### What did you run\?\s', body)
           if answers:
               model, result = answers.groups()
