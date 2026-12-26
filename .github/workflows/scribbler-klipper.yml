@@ -1,6 +1,35 @@
 name: Test Klipper with Creality MCU firmware in Scribbler
 run-name: Scribbler ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
 on:
+  workflow_call:
+    inputs:
+      package-only: {type: boolean, default: false}
+      candidate: {type: string, required: true}
+      model: {type: string, default: all}
+      engine: {type: string, default: guest}
+      suite: {type: string, default: all}
+    secrets:
+      K2_MCU_PLUS: {required: true}
+      K2_MCU_PRO32: {required: true}
+      K2_MCU_PRO50: {required: true}
+      K2_MCU_HEAD30: {required: true}
+      K2_MCU_HEAD50: {required: true}
+      K2_CFS_150_1: {required: true}
+      K2_CFS_150_2: {required: true}
+      K2_CFS_150_3: {required: true}
+      K2_CFS_150_4: {required: true}
+      K2_CFS_150_5: {required: true}
+      K2_CFS_150_6: {required: true}
+      K2_CFS_150_7: {required: true}
+      K2_CFS_150_8: {required: true}
+      K2_CFS_153_1: {required: true}
+      K2_CFS_153_2: {required: true}
+      K2_CFS_153_3: {required: true}
+      K2_CFS_153_4: {required: true}
+      K2_CFS_153_5: {required: true}
+      K2_CFS_153_6: {required: true}
+      K2_CFS_153_7: {required: true}
+      K2_CFS_153_8: {required: true}
   workflow_dispatch:
     inputs:
       candidate:
@@ -20,7 +49,7 @@ on:
         default: guest
         options: [guest, host]
       suite:
-        description: External spool, simulated two-slot CFS, or both plus K2 Plus motor controls
+        description: External spool, two-slot CFS, or both plus K2 Plus motor controls
         required: true
         type: choice
         default: solo
@@ -31,7 +60,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scribbler-klipper
+  group: scribbler-klipper-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +69,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       rows: ${{ steps.plan.outputs.rows }}
-      active: ${{ steps.plan.outputs.active }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -55,14 +83,13 @@ jobs:
         run: |
           [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" |
-            jq -e '.path == ".github/workflows/assemble-candidate.yml" and
-              .head_branch == "develop" and .conclusion == "success" and
-              .head_repository.id == .repository.id'
+            jq -e --arg current "$GITHUB_RUN_ID" '
+              .path == ".github/workflows/assemble-candidate.yml" and
+              .head_branch == "develop" and .head_repository.id == .repository.id and
+              ((.id | tostring) == $current or .conclusion == "success")'
           python3 -B -m unittest discover -s tests/scribbler
           rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
-          active=$(python3 tests/scribbler/profiles.py active "$MODEL" "$ENGINE" "$SUITE")
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
-          echo "active=$active" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -92,9 +119,9 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 10
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.active) }}
+        include: ${{ fromJSON(needs.plan.outputs.rows) }}
     env:
       ROW: ${{ toJSON(matrix) }}
     steps:
@@ -105,7 +132,17 @@ jobs:
         env:
           PLUS: ${{ matrix.main == 'PLUS' && secrets.K2_MCU_PLUS || '' }}
           PRO32: ${{ matrix.main == 'PRO32' && secrets.K2_MCU_PRO32 || '' }}
-          HEAD30: ${{ secrets.K2_MCU_HEAD30 }}
+          PRO50: ${{ matrix.main == 'PRO50' && secrets.K2_MCU_PRO50 || '' }}
+          HEAD30: ${{ matrix.nozzle == 'HEAD30' && secrets.K2_MCU_HEAD30 || '' }}
+          HEAD50: ${{ matrix.nozzle == 'HEAD50' && secrets.K2_MCU_HEAD50 || '' }}
+          CFS_1: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_1 || matrix.box == 'G32-153' && secrets.K2_CFS_153_1 || '' }}
+          CFS_2: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_2 || matrix.box == 'G32-153' && secrets.K2_CFS_153_2 || '' }}
+          CFS_3: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_3 || matrix.box == 'G32-153' && secrets.K2_CFS_153_3 || '' }}
+          CFS_4: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_4 || matrix.box == 'G32-153' && secrets.K2_CFS_153_4 || '' }}
+          CFS_5: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_5 || matrix.box == 'G32-153' && secrets.K2_CFS_153_5 || '' }}
+          CFS_6: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_6 || matrix.box == 'G32-153' && secrets.K2_CFS_153_6 || '' }}
+          CFS_7: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_7 || matrix.box == 'G32-153' && secrets.K2_CFS_153_7 || '' }}
+          CFS_8: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_8 || matrix.box == 'G32-153' && secrets.K2_CFS_153_8 || '' }}
         run: |
           mkdir work && cd work
           python3 ../tests/scribbler/profiles.py images
@@ -115,7 +152,7 @@ jobs:
           path: work
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: firmware-candidate
+          name: ${{ inputs.package-only && 'klipper-guest' || 'firmware-candidate' }}
           run-id: ${{ inputs.candidate }}
           github-token: ${{ github.token }}
           path: candidate
@@ -126,7 +163,7 @@ jobs:
           sudo apt-get install -y cpio device-tree-compiler binutils-arm-linux-gnueabihf e2fsprogs squashfs-tools python3-venv libfdt1 libpixman-1-0
           tar xzf emulator.tgz
           ./qemu --version
-          python3 ../tests/scribbler/profiles.py unpack ../candidate
+          python3 ../tests/scribbler/profiles.py ${{ inputs.package-only && 'package' || 'unpack' }} ../candidate
           bash ../tests/scribbler/prepare.sh
       - name: Install host-only Python dependencies
         if: inputs.engine == 'host'
@@ -162,6 +199,7 @@ jobs:
           if-no-files-found: error
           path: |
             work/*.log
+            work/toolhead.tsv
             work/last.json
             work/printer.json
             work/manifest.json
@@ -185,4 +223,15 @@ jobs:
         if: always()
         env:
           ROWS: ${{ needs.plan.outputs.rows }}
+          REPORT_TITLE: ${{ inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
         run: python3 tests/scribbler/report.py summarize
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: ${{ inputs.package-only && 'klipper-validation' || inputs.engine == 'host' && 'host-klipper-validation' || 'firmware-validation' }}
+          path: |
+            scribbler-summary.md
+            reports/*.json
+          if-no-files-found: error
+          retention-days: 7

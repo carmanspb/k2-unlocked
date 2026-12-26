@@ -28,6 +28,7 @@ jobs:
       pull-requests: read
     outputs:
       selected: ${{ steps.selection.outputs.selected }}
+      klipper: ${{ steps.selection.outputs.klipper }}
       full-firmware: ${{ steps.selection.outputs.full-firmware }}
       version: ${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
       channel: ${{ steps.selection.outputs.channel }}
@@ -58,6 +59,8 @@ jobs:
               print('This release request is already complete or cancelled.')
               raise SystemExit(0)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              changed = 'k2-unlocked-klipper' in data.get('release_projects', [])
+              output.write('klipper=' + str(changed).lower() + '\n')
               output.write('selected=true\n')
               output.write('full-firmware=' + str(data['full_firmware']).lower() + '\n')
               output.write('channel=' + data['channel'] + '\n')
@@ -159,6 +162,17 @@ jobs:
                            Path('work-release/package-check.tar'), Path('work-release').resolve())
           PY
           mkdir release-assets
+      - name: Prepare the selected Klipper package and kernel for a short guest test
+        if: needs.version.outputs.full-firmware != 'true' && needs.version.outputs.klipper == 'true'
+        run: PYTHONPATH=packaging python3 tests/scribbler/package_guest.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: needs.version.outputs.full-firmware != 'true' && needs.version.outputs.klipper == 'true'
+        with:
+          name: klipper-guest
+          path: klipper-guest.zip*
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
       - name: Assemble and validate firmware
         if: needs.version.outputs.full-firmware == 'true'
         uses: ./.github/actions/assemble-firmware
@@ -214,3 +228,35 @@ jobs:
           name: release-provenance-${{ github.run_attempt }}
           path: release-provenance.md
           if-no-files-found: error
+
+  integration:
+    name: Validate assembled firmware in Scribbler
+    needs: [version, assemble, provenance]
+    if: needs.version.outputs.full-firmware == 'true' || needs.version.outputs.klipper == 'true'
+    uses: ./.github/workflows/scribbler-klipper.yml
+    with:
+      package-only: ${{ needs.version.outputs.full-firmware != 'true' }}
+      suite: ${{ needs.version.outputs.full-firmware == 'true' && 'all' || 'solo' }}
+      candidate: ${{ format('{0}', github.run_id) }}
+    secrets:
+      K2_MCU_PLUS: ${{ secrets.K2_MCU_PLUS }}
+      K2_MCU_PRO32: ${{ secrets.K2_MCU_PRO32 }}
+      K2_MCU_PRO50: ${{ secrets.K2_MCU_PRO50 }}
+      K2_MCU_HEAD30: ${{ secrets.K2_MCU_HEAD30 }}
+      K2_MCU_HEAD50: ${{ secrets.K2_MCU_HEAD50 }}
+      K2_CFS_150_1: ${{ secrets.K2_CFS_150_1 }}
+      K2_CFS_150_2: ${{ secrets.K2_CFS_150_2 }}
+      K2_CFS_150_3: ${{ secrets.K2_CFS_150_3 }}
+      K2_CFS_150_4: ${{ secrets.K2_CFS_150_4 }}
+      K2_CFS_150_5: ${{ secrets.K2_CFS_150_5 }}
+      K2_CFS_150_6: ${{ secrets.K2_CFS_150_6 }}
+      K2_CFS_150_7: ${{ secrets.K2_CFS_150_7 }}
+      K2_CFS_150_8: ${{ secrets.K2_CFS_150_8 }}
+      K2_CFS_153_1: ${{ secrets.K2_CFS_153_1 }}
+      K2_CFS_153_2: ${{ secrets.K2_CFS_153_2 }}
+      K2_CFS_153_3: ${{ secrets.K2_CFS_153_3 }}
+      K2_CFS_153_4: ${{ secrets.K2_CFS_153_4 }}
+      K2_CFS_153_5: ${{ secrets.K2_CFS_153_5 }}
+      K2_CFS_153_6: ${{ secrets.K2_CFS_153_6 }}
+      K2_CFS_153_7: ${{ secrets.K2_CFS_153_7 }}
+      K2_CFS_153_8: ${{ secrets.K2_CFS_153_8 }}

@@ -1,9 +1,10 @@
-"""Pinned direct-MCU inputs and the manual integration matrix."""
+"""Pinned direct-MCU inputs and the release integration matrix."""
 import base64
 import hashlib
 import json
 import os
 import sys
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -16,17 +17,17 @@ IMAGES = {
     'HEAD50': ('noz0_130_G50-noz0_025_000.bin', 'c28dc047d80d8f5b1d343cd04581add823e98c09fbb622eed94e1e9bc4dd20ee'),
 }
 
+CFS = {
+    'G30-150': ('cfs0_050_G30-cfs0_000_150.bin', 'bde552ef5056037989457e294f88cfa7590b4c9251cda5e40adf0a4fae46c5a3'),
+    'G32-153': ('cfs0_050_G32-cfs0_000_153.bin', '5b076563f474da1e8741ee88a9b019c2dcb1b7de6c1c651f201f1be61c345dea'),
+}
+
 # The Pro pairings are test candidates. They do not establish shipped combinations.
 MODELS = {
     'K2Plus': [('PLUS', 'HEAD30')],
     'K2Pro': [('PRO32', 'HEAD30'), ('PRO32', 'HEAD50'), ('PRO50', 'HEAD30'), ('PRO50', 'HEAD50')],
 }
 PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_800'}
-
-
-def supported(row):
-    # Both G50 binaries declare gd32f502. The pinned emulator has no such family.
-    return row['main'] != 'PRO50' and row['nozzle'] != 'HEAD50'
 
 
 def matrix(model, engine, suite):
@@ -41,15 +42,18 @@ def matrix(model, engine, suite):
             if suite == 'all' and printer == 'K2Plus':
                 cases.extend(['small', 'zero'])
             for case in cases:
-                rows.append(dict(id=f'{engine}-{main}-{nozzle}-{case}', model=printer, main=main,
-                                 nozzle=nozzle, case=case, engine=engine))
+                boxes = CFS if case == 'cfs' and engine == 'guest' else ['']
+                for box in boxes:
+                    suffix = f'-{box}' if box else ''
+                    rows.append(dict(id=f'{engine}-{main}-{nozzle}-{case}{suffix}', model=printer,
+                                     main=main, nozzle=nozzle, case=case, engine=engine, box=box))
     if not rows:
         raise ValueError('No matching hardware')
-    return rows
+    return sorted(rows, key=lambda row: row["case"] != "cfs")
 
 
 def images(row):
-    if row not in matrix(row['model'], row['engine'], 'all') or not supported(row):
+    if row not in matrix(row['model'], row['engine'], 'all'):
         raise ValueError('Unsupported profile or MCU family')
     files = []
     for key in (row['main'], row['nozzle']):
@@ -61,31 +65,48 @@ def images(row):
         if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f'Missing or mismatched {name}, check K2_MCU_{key}')
         files.append(name)
+    if row['box']:
+        name, digest = CFS[row['box']]
+        path = Path('firmware') / name
+        if not path.exists():
+            encoded = ''.join(os.environ.get(f'CFS_{i}', '') for i in range(1, 9))
+            data = base64.b64decode(encoded, validate=True)
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f'Missing or mismatched {name}')
+            path.write_bytes(data)
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f'Mismatched {name}')
     return files
 
 
-def unpack(folder):
-    archive, = Path(folder).glob('k2-unlocked-v*.zip')
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+def unpack(folder, package_only=False):
+    pattern = 'klipper-guest.zip' if package_only else 'k2-unlocked-v*.zip'
+    archive, = Path(folder).glob(pattern)
+    with archive.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     if archive.with_suffix('.zip.sha256').read_text().split()[0] != digest:
         raise ValueError('Candidate ZIP checksum mismatch')
     with zipfile.ZipFile(archive) as package:
         manifest = json.loads(package.read('manifest.json'))
-        for name in ('boot.img', 'rootfs.ext4'):
-            data = package.read(name)
-            if hashlib.sha256(data).hexdigest() != manifest['files'][name]:
-                raise ValueError('Checksum mismatch for ' + name)
-            Path(name).write_bytes(data)
+        if package_only:
+            for name in ('boot.img', 'installed.tar'):
+                with package.open(name) as source, Path(name).open('xb') as dest:
+                    shutil.copyfileobj(source, dest)
+        else:
+            for name in ('boot.img', 'rootfs.ext4'):
+                with package.open(name) as source, Path(name).open('xb') as dest:
+                    shutil.copyfileobj(source, dest)
+                with Path(name).open('rb') as stream:
+                    if hashlib.file_digest(stream, 'sha256').hexdigest() != manifest['files'][name]:
+                        raise ValueError('Checksum mismatch for ' + name)
     Path('manifest.json').write_text(json.dumps(dict(manifest, zip_sha256=digest)))
 
 
 if __name__ == '__main__':
-    if sys.argv[1] in ('matrix', 'active'):
+    if sys.argv[1] == 'matrix':
         rows = matrix(*sys.argv[2:])
-        if sys.argv[1] == 'active':
-            rows = [row for row in rows if supported(row)]
         print(json.dumps(rows))
-    elif sys.argv[1] == 'unpack':
-        unpack(sys.argv[2])
+    elif sys.argv[1] in ('unpack', 'package'):
+        unpack(sys.argv[2], sys.argv[1] == 'package')
     elif sys.argv[1] == 'images':
         images(json.loads(os.environ['ROW']))

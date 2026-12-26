@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import profiles
+import box
 
 FORK = Path('fork').resolve()
 sys.path[:0] = [str(FORK / 'tools' / name) for name in ['k2-kernel', 'k2-plus', 'k2-klipper']]
@@ -41,9 +42,6 @@ def guest(model, panel, case):
                         hex(value)], check=True)
     machine = 'creality-t113,screen=480x800,wifi=none,backlight=5:PF0:low,rs485-uart=5,rs485-boards=boards'
     machine += ',panel=rgb' if model == 'K2Plus' else ',panel=dsi,panel-id=540501'
-    if case == 'cfs':
-        Path("cfs").write_text(run.BOX)
-        machine += ",cfs=cfs,cfs-link=world.cfs,cfs-store=cfs-store"
     command = ['./qemu', '-M', machine, '-nodefaults', '-display', 'none', '-nic', 'none',
                '-no-reboot', '-serial', 'stdio', '-serial', 'null',
                '-serial', 'unix:uart0', '-serial', 'unix:uart1']
@@ -67,6 +65,10 @@ def boards(model, case, firmware):
         drives = (inputs / 'rs485-k2.txt').read_text()
     for chip, name in zip(printer['mcus'], firmware, strict=True):
         chip['firmware'] = name
+        if '_G50-' in name:
+            chip['family'] = 'gd32f502'
+    if case == 'cfs':
+        printer['box'] = {'filament': 0, 'cut_switch': '1:PB9'}
     if case in ('zero', 'small'):
         drives = offset(drives, 0 if case == 'zero' else .15)
         head = printer['mcus'][1]
@@ -143,8 +145,14 @@ def host_control(stack, procs, model, case):
 
 def wait_for_job(procs, host, case):
     deadline = time.monotonic() + (3600 if case == 'cfs' else 900)
+    previous = None
     while time.monotonic() < deadline:
-        time.sleep(1)
+        if 'box' in procs:
+            for _ in range(10):
+                previous = box.observe(previous)
+                time.sleep(.1)
+        else:
+            time.sleep(1)
         serial = Path('serial.log').read_text(errors='replace')
         run.require('Kernel panic' not in serial, 'Guest kernel panic')
         if host and procs['serial'].poll() is not None:
@@ -184,6 +192,8 @@ def launch(row):
             cmd = host_control(stack, procs, model, case)
         else:
             cmd = guest(model, profiles.PANELS[model], case)
+            if row['box']:
+                procs['box'] = box.connect(stack, run.start, row['box'], cmd)
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
         procs['serial'] = run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL)
