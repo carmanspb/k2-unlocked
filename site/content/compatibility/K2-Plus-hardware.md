@@ -32,9 +32,8 @@ I use Scribbler for software compatibility checks. [Check it out on GitHub](http
 | Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | 🟢 Boot and print tests passed. | 🟢 Works |
 | Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
 | Mainboard | `CR0CN240319C14`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
-| Main MCU | `130_G32`, firmware `020` | Built-in UART | 🔵 Data sent on `ttyS2`. MCU firmware unverified. | 🟡 Awaiting user results |
-| Main MCU | `140_G32`, firmware `022` | Built-in UART | 🟢 Klipper connected on `ttyS2`. | 🟢 Works |
-| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟢 Klipper connected on `ttyS3`. | 🟢 Works |
+| Main MCU | `140_G32`, firmware `022` | Built-in UART | 🟢 Klipper connected on `ttyS2`. 🔵 With the `130_G30` nozzle MCU, Klipper homed with and without a simulated CFS. | 🟢 Works |
+| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟢 Klipper connected on `ttyS3`. 🔵 Nozzle contact probing completed. Mesh accuracy remains unverified. | 🟢 Works |
 | Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟢 Motion verified during prints. Exact motor revisions unconfirmed. | 🟢 Works |
 | Belt controller | `023_C03`, firmware `001` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
 | RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
@@ -44,11 +43,19 @@ I use Scribbler for software compatibility checks. [Check it out on GitHub](http
 | Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. | 🟢 Works |
 | Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟢 USB video driver loaded. Streaming disabled. | 🟢 Works |
 | CFS | `G30`, firmware 142, 150 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
-| CFS | `G32`, firmware 142, 152, 153 | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
+| CFS | `G32`, firmware 142, 152, 153 | Built-in UART | 🔵 Read simulated version IDs. The CFS model changed filament between two slots during a virtual print. Actual CFS firmware was not run. | 🟡 Awaiting user results |
 | CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | CFS | `G51`, firmware 237, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | Storage | eMMC with A/B firmware slots | Built-in MMC | 🟢 Boot and return to stock verified. | 🟢 Works |
 | USB probe | [Cartographer](../guides/08-cartographer.md) | Built-in CDC ACM | 🟢 Klipper connected to the probe. | 🟢 Works |
+
+## Main MCU awaiting confirmation from K2 Plus owners
+
+Creality includes firmware for the `130_G32` main MCU in its K2 Plus downloads. We haven’t confirmed whether Creality sold any K2 Plus printers with this controller.
+
+| Component | Hardware or firmware variant | Kernel support | Test results | User reports |
+| --- | --- | --- | --- | --- |
+| Main MCU | `130_G32`, firmware `020` | Built-in UART | 🔵 Data sent on `ttyS2`. 🔴 Klipper startup failed with and without a simulated CFS. Firmware `020` lacks the `safeDist` field for Z alignment. | 🟡 No confirmed owner reports |
 
 ## Check your printer
 
