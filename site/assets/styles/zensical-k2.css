@@ -354,6 +354,7 @@
 }
 
 .k2-status-supported { color: #b8f3c4; background: #1e4030; }
+.k2-status-yellow { color: #ffe3a1; background: #473b1f; }
 .k2-status-limited { color: #ffdaad; background: #51351c; }
 .k2-status-pending { color: #ffc3c8; background: #50262e; }
 

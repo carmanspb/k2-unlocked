@@ -209,18 +209,16 @@ def parse_args():
 def printer_support_rows(routes):
     source = COMPATIBILITY / "Printer-support.md"
     support_table = re.search(
-        r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
+        r"(?m)^\| Printer \| Status \| What has been tested \| Badge color \|\n(?:^\|[^\n]+\|\n)+",
         source.read_text(),
     )
     if not support_table:
         raise ValueError("Missing printer support table in Printer-support.md")
-    status_classes = {"Tested": "supported", "Limited testing": "limited",
-                      "Tested on limited HW variations": "supported",
-                      "Basic boot checks only": "limited", "In development": "pending"}
+    badge_colors = {"green": "supported", "yellow": "yellow", "orange": "limited", "red": "pending"}
     model_rows = []
     for row in support_table[0].splitlines():
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        if len(cells) == 3 and cells[0] not in {"Printer", "---"}:
+        if len(cells) == 4 and cells[0] not in {"Printer", "---"}:
             model, label = map(escape, cells[:2])
             description = cells[2]
             hardware_link = re.search(r"\s+\[([^\]]+)\]\(([^\s()]+)\)$", description)
@@ -230,7 +228,10 @@ def printer_support_rows(routes):
                 description = f'{escape(description[:hardware_link.start()])} <a href="{escape(href)}">{escape(text)}</a>'
             else:
                 description = escape(description)
-            state = status_classes[label]
+            color = cells[3].lower()
+            if color not in badge_colors:
+                raise ValueError(f"Unknown badge color {color!r} for {cells[0]} in {source.name}")
+            state = badge_colors[color]
             model_rows.append(
                 f'<li class="k2-model-row"><strong>{model}</strong>'
                 f'<span class="k2-status-tag k2-status-{state}">{label}</span>'

@@ -43,7 +43,7 @@ the backups.
 | Storage | The test checks whether it can read the printer’s shared storage. |
 | Recovery | The check verifies that your original system is still the default and the other slot was restored. |
 
-The development build also tests the chamber camera without saving images and collects available controller versions. These extra checks can show **Unverified** even when the overall result is **Passed**.
+The compatibility check also tests the chamber camera without saving images and collects available controller versions. These extra checks can show **Unverified** even when the overall result is **Passed**.
 
 If the check stops before the test starts, please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Choose **Blocked** and paste the hardware report if one appeared. Otherwise, describe where the check stopped and include the error with private details removed.
 
@@ -92,16 +92,7 @@ umask 077 &&
 Wait for `Installed kernel-test` message. If setup fails or says the bundle supplies
 setup tools only, stop here.
 
-### Base K2 only
-
-Run this command and stop after copying the report. Do not proceed to Step 2.
-
-```sh
-cd /mnt/UDISK/k2-unlocked/kernel-test && python3 kernel-test.py --preflight
-```
-
-## Step 2. Start the check on K2 Plus or K2 Pro
-
+## Step 2. Start the check
 ```sh
 cd /mnt/UDISK/k2-unlocked/kernel-test && python3 kernel-test.py --start
 ```

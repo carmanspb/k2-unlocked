@@ -23,7 +23,13 @@ Stock Creality stays your default while you try **K2 Unlocked**. Simple reboot o
 
 ## Before you begin
 
-The development installer checks your printer model and firmware version automatically. See [printer compatibility](../compatibility/Printer-compatibility.md#minimum-stock-creality-firmware) for the full support table.
+
+- Finish the [kernel compatibility check](01-kernel-compatibility.md) and confirm it passed and restored the test slot. Do not continue if it failed or was inconclusive.
+- Start from your default stock Creality firmware. Finish any print,unload filament,clean the bed, turn the heaters off, and let the printer cool.
+- SSH to the printer. The printer needs Internet access to reach GitHub.
+
+
+The installer checks your printer model and firmware version automatically. See [printer compatibility](../compatibility/Printer-compatibility.md#minimum-stock-creality-firmware) for the full support table.
 
 | Printer | Minimum stock version |
 | --- | --- |
@@ -36,10 +42,6 @@ If the installer stops, follow the message it shows. Please [submit a compatibil
 > [!WARNING]
 > Install at your own risk. Installation can cause printer damage or data loss, and recovery is not guaranteed. The firmware is provided “as is,” without warranty to the extent permitted by applicable law. Do not disconnect power while the installer is writing firmware.
 
-- Finish the [kernel compatibility check](01-kernel-compatibility.md) and confirm it passed and restored the test slot. Do not continue if it failed or was inconclusive.
-- Start from your default stock Creality firmware. Finish any print,unload filament,clean the bed, turn the heaters off, and let the printer cool.
-- SSH to the printer. The printer needs Internet access to reach GitHub.
-
 ## Step 1. Download the firmware
 
 Run this in the printer’s SSH session:
@@ -49,18 +51,6 @@ umask 077 && mkdir -p /mnt/UDISK/k2-unlocked/installation && cd /mnt/UDISK/k2-un
   python3 -c "from urllib.request import urlretrieve; urlretrieve('https://raw.githubusercontent.com/carmanspb/k2-unlocked/main/installer/setup.py', 'setup.py')" &&
   python3 setup.py
 ```
-
-### Share a report without installing (optional)
-
-Run `python3 setup.py --hardware-report` from the directory containing the development launcher. This works on any stock version, including base K2, without downloading a firmware package.
-
-If you already downloaded the package, you can also run the bundled installer in report mode.
-
-```sh
-cd /mnt/UDISK/k2-unlocked/installation/package && python3 k2-install.py --hardware-report
-```
-
-Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Select **Inventory only** and **Read-only hardware report**. Review the text from **Hardware report** through **End hardware report** and paste it into the form. Leave any `unknown` entries as they are. Keep full logs and backups private.
 
 ## Step 2. Start the one-time trial
 

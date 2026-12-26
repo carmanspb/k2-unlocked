@@ -38,7 +38,8 @@ The website build reads these copies. Repository documentation is edited separat
 Edit the header's Compatibility panel in `site/content/compatibility/Compatibility-dropdown.md`.
 Its first heading labels the control. The rest is the dropdown body. The
 `{{printer-support}}` marker inserts the shared rows from `Printer-support.md`,
-which also appear on the full compatibility page.
+which also appear on the full compatibility page. Edit the Status column to change
+the badge text. Set Badge color to `green`, `yellow`, `orange`, or `red`.
 
 Edit the homepage in `site/content/home/Home.md`. The Markdown image link controls
 the banner. Owner guides and FAQ sources are in `site/content/guides/` and

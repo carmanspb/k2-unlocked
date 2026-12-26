@@ -23,6 +23,6 @@ Stock 1.1.8.9 includes a second board profile, `F021_CR0CN200400C10_1`. Bundled 
 
 ## Share a read-only report
 
-On any stock version, use the [read-only report instructions](../faq/09-hardware-report.md). The development tool leaves both boot slots untouched.
+On any stock version, use the [read-only report instructions](../faq/09-hardware-report.md).
 
 Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). Choose **Inventory only** and **Read-only hardware report**. I update this table as I review reports from base K2 owners.
