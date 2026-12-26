@@ -15,7 +15,7 @@ Creality uses different parts in printers sold under the same model name. The K2
 
 **Built-in** drivers are part of the kernel. **Modules** load separately.
 
-I use Scribbler for software compatibility checks. [Check it out on GitHub](https://github.com/destinal/scribbler).
+I use Scribbler to emulate printer hardware and verify kernel and driver compatibility. [Check it out on GitHub](https://github.com/destinal/scribbler).
 
 **Test results** show what I verified. **User reports** include my reference K2 Plus. 🟢 Works applies to the function tested. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
 
