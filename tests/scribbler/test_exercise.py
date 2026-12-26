@@ -100,6 +100,24 @@ class RepeatCancel(unittest.TestCase):
             exercise.cancel('repeat production warmup cancel', repeats=2)
 
 
+class Checkpoints(unittest.TestCase):
+    def test_poll_observes_phase_and_finishes_at_checkpoint(self):
+        first = state(active=True)
+        first['display_status'] = {'activity': {'phase': 'homing'}}
+        second = state(active=True)
+        second['display_status'] = {'activity': {'phase': 'heating_bed'}}
+        with patch.object(exercise, 'snapshot', side_effect=[first, second]) as sample, \
+                patch.object(exercise.time, 'sleep'):
+            result = exercise.wait_for('bed wait', lambda s: exercise.phase(s) == 'heating_bed')
+        self.assertIs(result, second)
+        self.assertEqual(sample.call_count, 2)
+
+    def test_poll_rejects_premature_cancellation(self):
+        with patch.object(exercise, 'snapshot', return_value=state()):
+            with self.assertRaisesRegex(AssertionError, 'Print ended before'):
+                exercise.wait_for('required extrusion', lambda s: False)
+
+
 class Startup(unittest.TestCase):
     def test_socket_not_yet_listening(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))

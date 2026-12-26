@@ -128,9 +128,9 @@ def wait_for(label, predicate, timeout=1200):
             previous = current
         if predicate(state):
             return state
-        phase = state['print_stats']['state']
-        require(phase not in ('complete', 'cancelled'),
-                f'Print ended before {label}: {phase}')
+        print_state = state['print_stats']['state']
+        require(print_state not in ('complete', 'cancelled'),
+                f'Print ended before {label}: {print_state}')
         time.sleep(.15)
     raise TimeoutError('Missing ' + label)
 
