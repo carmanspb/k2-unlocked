@@ -28,7 +28,6 @@ I use Scribbler for software compatibility checks. [Check it out on GitHub](http
 | Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🔵 Serial port only · `ttyS3`. | 🟡 Awaiting user results |
 | Nozzle MCU | `130_G50`, firmware `025` | Built-in UART | 🔵 Serial port only · `ttyS3`. | 🟡 Awaiting user results |
 | Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🔵 Serial port only · `ttyS5`. | 🟡 Awaiting user results |
-| Belt controller | `023_C03`, firmware `001` | Built-in UART · Disabled in Pro profile | 🔴 Disabled. | 🟡 Awaiting user confirmation |
 | RFID reader | `010_G21`, firmware `010` | Built-in UART | Untested | 🟡 Awaiting user results |
 | Wi-Fi | AIC8800DC | SDIO built in, separate driver modules | 🔵 SDIO detection only. | 🟡 Awaiting user results |
 | Wi-Fi | AIC8800D80 | SDIO built in, separate driver modules | Untested | 🟡 Awaiting user results |
