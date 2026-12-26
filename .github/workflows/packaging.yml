@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - 'tests/scribbler/**'
+      - '.github/workflows/scribbler-klipper.yml'
       - 'installer/**'
       - '.github/workflows/sync-inventory.yml'
       - 'assets/licenses/**'
@@ -34,6 +36,8 @@ jobs:
           sha=$(python3 -B packaging/sync_inventory.py)
           curl -fsSL --retry 3 "https://raw.githubusercontent.com/carmanspb/k2-unlocked-platform/$sha/compatibility-check/installer/install.py" -o "$RUNNER_TEMP/platform.py"
           python3 -B packaging/sync_inventory.py --source "$RUNNER_TEMP/platform.py"
+      - name: Test matrix planning and evidence checks without emulation
+        run: python3 -B -m unittest discover -s tests/scribbler
       - name: Run packaging tests
         env:
           K2_TEST_APK_TRANSACTION: '1'

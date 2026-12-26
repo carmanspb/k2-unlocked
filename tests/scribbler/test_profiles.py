@@ -8,8 +8,10 @@ from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
+import box
 import profiles
 import report
+import topology
 
 
 class Profiles(unittest.TestCase):
@@ -23,15 +25,19 @@ class Profiles(unittest.TestCase):
     def test_matrix(self):
         rows = profiles.matrix('all', 'guest', 'all')
         self.assertEqual(len(rows), len({row['id'] for row in rows}))
-        self.assertEqual(len(rows), 12)
-        active = list(filter(profiles.supported, rows))
-        self.assertEqual(len(active), 6)
-        self.assertEqual({row['case'] for row in active}, {'small', 'zero', 'solo', 'cfs'})
-        self.assertFalse(any('50' in row['id'] for row in active))
-        for row in rows:
-            if not profiles.supported(row):
-                with self.assertRaisesRegex(ValueError, 'Unsupported'):
-                    profiles.images(row)
+        self.assertEqual(len(rows), 17)
+        self.assertEqual(len(profiles.matrix('all', 'host', 'all')), 12)
+        for key in profiles.CFS:
+            self.assertEqual(sum(r['box'] == key for r in rows), 5)
+        self.assertEqual(len(profiles.matrix('K2Pro', 'guest', 'solo')), 4)
+        scenarios = [profiles.scenario(row) for row in rows]
+        self.assertEqual(scenarios.count('runout-active-cancel'), 1)
+        self.assertEqual(scenarios.count('paused-cancel'), 1)
+        self.assertEqual(scenarios.count('cfs-lifecycle'), 1)
+        self.assertEqual(scenarios.count('standard'), 14)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(4), 1)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(2), 1)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(1), 8)
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
@@ -60,14 +66,20 @@ class Profiles(unittest.TestCase):
 
     def test_host_does_not_prove_kernel(self):
         control = profiles.matrix('K2Plus', 'host', 'solo')[0]
-        output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\nK2 STEP homed\n"
-                  "K2 STEP paused\nK2 STEP resumed motion\nK2 STEP cancelled\n")
+        output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\nK2 STEP no CFS cold discovery\n"
+                  "K2 STEP repeat production warmup cancel\nK2 STEP preparing guards\n"
+                  "K2 STEP production homed and meshed\nK2 STEP same file restarted\n"
+                  "K2 STEP active guards\nK2 STEP paused guards\nK2 STEP resumed motion\n"
+                  "K2 STEP production complete\nK2 STEP paused by webhooks\n"
+                  "K2 STEP external sensor runout paused\nK2 STEP external sensor replenished\n"
+                  "K2 STEP active cancel\nK2 STEP restarted after active cancel\n")
         self.assertFalse(report.verify(control, output, self.version))
         self.assertIn('K2 EXIT 0', report.verify(self.plus, output, self.version))
         output += ('Machine model: Creality K2 Plus\nK2 GUEST 6.18\nK2 EXIT 0\n'
                    'k2-panel-enabled=gc9503cv_ue_480_800\n')
         self.assertFalse(report.verify(self.plus, output, self.version))
-        for missing in ("Loaded MCU 'mcu'", 'K2 STEP cancelled', 'K2 GUEST 6.18'):
+        for missing in ("Loaded MCU 'mcu'", 'K2 STEP repeat production warmup cancel',
+                        'K2 STEP production complete', 'K2 GUEST 6.18'):
             self.assertIn(missing, report.verify(self.plus, output.replace(missing, ''), self.version))
         for case in ('zero', 'cfs'):
             self.assertTrue(report.verify(dict(self.plus, case=case), output, self.version))
@@ -76,15 +88,109 @@ class Profiles(unittest.TestCase):
         rows = profiles.matrix('all', 'guest', 'solo')
         text, passed = report.summarize(rows, self.directory)
         self.assertFalse(passed)
-        self.assertIn('GD32F502 unavailable', text)
+        self.assertIn('120_G50', text)
         self.assertIn('Missing', text)
-        for row in filter(profiles.supported, rows):
+        for row in rows:
             result = dict(row, versions=self.version, passed=True)
             Path(row['id'] + '.json').write_text(json.dumps(result))
         text, passed = report.summarize(rows, self.directory)
         self.assertTrue(passed)
-        self.assertIn('mcu0_120_G32-mcu0_003_000', text)
-        self.assertIn('noz0_130_G30-noz0_021_000', text)
+        self.assertIn('120_G32/003_000', text)
+        self.assertIn('130_G30/021_000', text)
         result['versions']['klipper'] = 'mixed'
         Path(row['id'] + '.json').write_text(json.dumps(result))
         self.assertFalse(report.summarize(rows, self.directory)[1])
+
+    def test_preload_is_not_a_change(self):
+        row = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
+        result = dict(row, versions=self.version, passed=True,
+                      topology=topology.evidence(1, {'1': topology.unit_uid(0)}))
+        path = Path(row['id'] + '.json')
+        for slots, expected in [([0, 1], False), (report.CFS_TRACE, True)]:
+            Path('toolhead.tsv').write_text(''.join(f'5 {slot} 7 0 0.0\n' for slot in slots))
+            result['trace'] = box.evidence()
+            path.write_text(json.dumps(result))
+            self.assertEqual(report.summarize([row], self.directory)[1], expected)
+
+    def test_binary_toolhead_trace(self):
+        import struct
+        previous = None
+        for slot in (0, 1, 1, 0, 2):
+            Path('world.cfs').write_bytes(struct.pack('<6Id', 22, slot, 5, 0, 0, 0, 12.0))
+            previous = box.observe(previous)
+        Path('boxconsole').write_bytes(b'feed extruder timeout!\n' * 2)
+        self.assertEqual(box.evidence(), dict(slots=[0, 1, 0, 2], strokes=0, feed_timeouts=2))
+
+    def test_package_guest_has_no_release_slot(self):
+        path = Path('klipper-guest.zip')
+        with zipfile.ZipFile(path, 'w') as archive:
+            archive.writestr('manifest.json', '{}')
+            archive.writestr('boot.img', 'kernel')
+            archive.writestr('installed.tar', 'packages')
+        Path(str(path) + '.sha256').write_text(hashlib.sha256(path.read_bytes()).hexdigest())
+        profiles.unpack('.', package_only=True)
+        self.assertEqual(Path('installed.tar').read_text(), 'packages')
+        self.assertFalse(Path('rootfs.ext4').exists())
+
+    def test_package_guest_stages_same_lifecycle_fixtures(self):
+        import io
+        import subprocess
+        import tarfile
+        source = Path(__file__).resolve().parent
+        with tarfile.open('installed.tar', 'w') as archive:
+            for name in ('./bin', './lib', './etc', './sbin', './usr/lib'):
+                entry = tarfile.TarInfo(name)
+                entry.type = tarfile.DIRTYPE
+                archive.addfile(entry)
+            entry = tarfile.TarInfo('./usr/bin/python3')
+            entry.size = 1
+            archive.addfile(entry, io.BytesIO(b'x'))
+        pinned = Path('fork/tools/k2-klipper')
+        pinned.mkdir(parents=True)
+        (pinned / 'run.py').write_text('# verified runner')
+        Path('commands').mkdir()
+        for name in ('arm-linux-gnueabihf-as', 'arm-linux-gnueabihf-objcopy', 'cc'):
+            tool = Path('commands') / name
+            tool.write_text('#!/bin/sh\nexit 0\n')
+            tool.chmod(0o755)
+        env = dict(os.environ, PATH=str(Path('commands').resolve()) + ':' + os.environ['PATH'])
+        subprocess.run(['bash', str(source / 'prepare.sh')], env=env, check=True)
+        staged = Path('root/tools/probe')
+        self.assertEqual((staged / 'exercise.py').read_bytes(), (source / 'exercise.py').read_bytes())
+        self.assertEqual((staged / 'topology.py').read_bytes(), (source / 'topology.py').read_bytes())
+        for fixture in (source / 'fixtures').glob('*.gcode'):
+            self.assertEqual((staged / 'fixtures' / fixture.name).read_bytes(), fixture.read_bytes())
+
+    def test_package_uses_verified_kernel(self):
+        import io
+        import sys
+        import tarfile
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[2] / 'packaging'), *sys.path]):
+            import package_guest
+            from verify_trial_inputs import APK_REPOSITORIES
+        artifacts = Path('artifacts')
+        artifacts.mkdir()
+        kernel = artifacts / 'kernel'
+        meta = dict(boot_image='test.img', model='shared', module_release='6.18',
+                    files={'test.img': hashlib.sha256(b'kernel').hexdigest()})
+        with tarfile.open(kernel, 'w') as archive:
+            for name, data in [('test.img', b'kernel'), ('manifest.json', json.dumps(meta).encode())]:
+                entry = tarfile.TarInfo(name)
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+        inputs = {}
+        for role, repo in APK_REPOSITORIES.items():
+            path = artifacts / role
+            if role != 'kernel':
+                path.write_bytes(b'payload')
+            inputs[role] = dict(repository='owner/' + repo, branch='develop', filename=role,
+                                revision='a' * 40, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        Path('inputs.json').write_text(json.dumps(dict(schema=2, artifacts=inputs)))
+        Path('package-check.tar').write_bytes(b'installed')
+        package_guest.package(Path('.'), Path('klipper-guest.zip'))
+        profiles.unpack('.', package_only=True)
+        self.assertEqual(Path('boot.img').read_bytes(), b'kernel')
+        self.assertEqual(Path('installed.tar').read_bytes(), b'installed')
+        kernel.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'digest differs'):
+            package_guest.package(Path('.'), Path('different.zip'))

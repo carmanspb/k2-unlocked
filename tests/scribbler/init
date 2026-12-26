@@ -16,7 +16,7 @@ cp "$data/config/$(cat /model).cfg" "$data/config/printer.cfg"
 cd "$data"
 "$python" /usr/lib/k2-unlocked/klipper/klippy/klippy.py config/printer.cfg -I input -a api -l klippy.log &
 status=0
-"$python" -u /tools/probe/exercise.py "$(cat /case)" || status=$?
+"$python" -u /tools/probe/exercise.py "$(cat /model)" "$(cat /case)" "$(cat /scenario)" "$(cat /units)" || status=$?
 echo "K2 LOG"
 cat klippy.log || status=1
 echo "K2 EXIT $status"
