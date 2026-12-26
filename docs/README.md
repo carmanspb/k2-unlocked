@@ -31,6 +31,7 @@ All documentation and supporting artifacts must follow the privacy and portabili
 
 - [Software updates](distribution%20and%20updates/updates.md) explains when K2 System offers packages or a firmware upgrade.
 - [On-printer firmware upgrades](development/firmware-upgrades.md) covers staging, slot selection, trial boot, confirmation and recovery.
+- [Full firmware update flow](development/firmware-update-flow.md) traces touchscreen confirmation, hardware checks in RAM, slot changes and diagnostics.
 
 - [Firmware assembly and installer package](../packaging/README.md): assemble the A/B firmware ZIP and verify its component inputs.
 - [OTA package preparation](development/ota-package-preparation.md): pinned component artifacts, protected storage, firmware assembly and recovery boundaries.
