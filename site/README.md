@@ -35,7 +35,7 @@ generated `zensical.toml` for inspection.
 All website Markdown and its local screenshots live under `site/content/`.
 The website build reads these copies. Repository documentation is edited separately.
 
-Edit the header's Compatibility panel in `site/content/home/Compatibility-dropdown.md`.
+Edit the header's Compatibility panel in `site/content/compatibility/Compatibility-dropdown.md`.
 Its first heading labels the control. The rest is the dropdown body. The
 `{{printer-support}}` marker inserts the shared rows from `Printer-support.md`,
 which also appear on the full compatibility page.

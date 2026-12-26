@@ -17,6 +17,7 @@ SOURCE = ROOT / "site"
 CONTENT = SOURCE / "content"
 GET_K2_UNLOCKED = CONTENT / "get-k2-unlocked"
 FEATURES = CONTENT / "features"
+COMPATIBILITY = CONTENT / "compatibility"
 GUIDE_ROUTES = {
     "first-print": "walkthrough-first-print",
     "multicolor": "walkthrough-multicolor",
@@ -206,7 +207,7 @@ def parse_args():
 
 
 def printer_support_rows(routes):
-    source = HOME.with_name("Printer-support.md")
+    source = COMPATIBILITY / "Printer-support.md"
     support_table = re.search(
         r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
         source.read_text(),
@@ -214,6 +215,7 @@ def printer_support_rows(routes):
     if not support_table:
         raise ValueError("Missing printer support table in Printer-support.md")
     status_classes = {"Tested": "supported", "Limited testing": "limited",
+                      "Tested on limited HW variations": "supported",
                       "Basic boot checks only": "limited", "In development": "pending"}
     model_rows = []
     for row in support_table[0].splitlines():
@@ -239,10 +241,11 @@ def printer_support_rows(routes):
 
 def page_sources(feature_files, sections, installation_pages):
     sources = {**feature_files, HOME: "home",
-               HOME.with_name("Printer-compatibility.md"): "printer-compatibility",
-               HOME.with_name("K2-Plus-hardware.md"): "k2-plus-hardware",
-               HOME.with_name("K2-Pro-hardware.md"): "k2-pro-hardware",
-               HOME.with_name("Compatibility-dropdown.md"): "compatibility-dropdown",
+               COMPATIBILITY / "Printer-compatibility.md": "printer-compatibility",
+               COMPATIBILITY / "K2-Plus-hardware.md": "k2-plus-hardware",
+               COMPATIBILITY / "K2-Pro-hardware.md": "k2-pro-hardware",
+               COMPATIBILITY / "K2-hardware.md": "k2-hardware",
+               COMPATIBILITY / "Compatibility-dropdown.md": "compatibility-dropdown",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
@@ -274,7 +277,10 @@ def page_layout(sources, components, sections):
 def site_navigation(keys, titles, components, sections, installation_pages):
     navigation = [
         {"Home": "index.md"},
-        {"Will it work on my printer?": keys["printer-compatibility"]},
+        {"Will it work on my printer?": [
+            {"Overview": keys["printer-compatibility"]}, keys["k2-plus-hardware"],
+            keys["k2-pro-hardware"], keys["k2-hardware"],
+        ]},
         {"Get K2 Unlocked": [keys[route] for route, _ in installation_pages]},
         {"How to update": keys["updates"].removesuffix(".md") + ".html#updating-k2-unlocked"},
         {"Features": ["features/index.md", *[

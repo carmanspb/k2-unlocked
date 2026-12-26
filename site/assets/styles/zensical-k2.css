@@ -249,11 +249,10 @@
 
 }
 
-@media screen and (max-width: 76.249em) {
-  .md-nav--primary .md-nav__link[href$="printer-compatibility.html"] > .md-ellipsis {
-    white-space: nowrap;
-    overflow: visible;
-  }
+.md-nav--primary > .md-nav__list > .md-nav__item:has(> nav a[href$="printer-compatibility.html"])
+  > label.md-nav__link > .md-ellipsis {
+  white-space: nowrap;
+  overflow: visible;
 }
 
 .md-main__inner:has(.md-content #home) > .md-sidebar--secondary {

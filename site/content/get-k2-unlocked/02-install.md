@@ -28,6 +28,7 @@ Check your printer model and stock firmware against the table before downloading
 | --- | --- |
 | K2 Plus | 1.1.5.5 |
 | K2 Pro | 1.1.8.3 |
+| Base K2 | 🔴 No support yet for installation |
 
 If the installer stops, follow the message it shows. Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) and choose **Installation**. If a prerequisite stopped you, select **Blocked**. Paste the reviewed hardware report or, if none appeared, the error with private details removed. Nothing is uploaded automatically.
 
@@ -50,7 +51,9 @@ umask 077 && mkdir -p /mnt/UDISK/k2-unlocked/installation && cd /mnt/UDISK/k2-un
 
 ### Share a report without installing (optional)
 
-To help us track which printers work, run this command after downloading the development installer. It collects the details automatically without installing anything or rebooting.
+Run `python3 setup.py --hardware-report` from the directory containing the development launcher. This works on any stock version, including base K2, without downloading a firmware package.
+
+If you already downloaded the package, you can also run the bundled installer in report mode.
 
 ```sh
 cd /mnt/UDISK/k2-unlocked/installation/package && python3 k2-install.py --hardware-report
