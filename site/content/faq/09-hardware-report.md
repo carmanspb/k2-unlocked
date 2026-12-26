@@ -67,7 +67,7 @@ umask 077 &&
   python3 kernel-test.py --hardware-report
 ```
 
-The launcher prints a block starting with `--- Hardware report ---` and ending with `--- End hardware report ---`. The result is **Inventory only**. This includes the printer model, stock firmware version, mainboard, display, detected devices and available controller firmware versions. Some details may show `unknown`. Leave those as they are.
+The launcher prints a block starting with `--- Hardware report ---` and ending with `--- End hardware report ---`. The result is **Hardware report only**. This includes the printer model, stock firmware version, mainboard, display, detected devices and available controller firmware versions. Some details may show `unknown`. Leave those as they are.
 
 No kernel or firmware package is downloaded. Nothing is uploaded automatically.
 
@@ -77,7 +77,7 @@ Open the [compatibility report form on GitHub](https://github.com/carmanspb/k2-u
 
 | What did you run? | Compatibility result |
 | --- | --- |
-| Read-only hardware report | Inventory only |
+| Read-only hardware report | Hardware report only |
 | Compatibility check | Passed, Failed or Inconclusive or interrupted, as reported by the trial; Blocked if a prerequisite stopped it before the trial |
 | Installation | Based on what happened: Passed, Failed, Inconclusive or interrupted, or Blocked if a prerequisite stopped it |
 
