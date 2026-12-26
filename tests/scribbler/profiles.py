@@ -54,13 +54,15 @@ def matrix(model, engine, suite):
 
 
 def scenario(row):
-    if row['engine'] == 'guest' and row['case'] == 'solo' and row['nozzle'] == 'HEAD30':
-        if row['main'] == 'PLUS':
+    if row['case'] == 'solo' and row['nozzle'] == 'HEAD30':
+        if row['engine'] == 'guest' and row['main'] == 'PLUS':
             return 'runout-active-cancel'
         if row['main'] == 'PRO32':
             return 'paused-cancel'
+    if (row['case'] == 'cfs' and row['main'] == 'PLUS'
+            and row['box'] in ('G32-153', '')):
+        return 'cfs-lifecycle'
     return 'standard'
-
 
 
 def images(row):

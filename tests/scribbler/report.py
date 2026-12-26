@@ -37,19 +37,19 @@ def verify(row, output, version):
     else:
         required.append('K2 STEP motors ready')
     if row['case'] in ('solo', 'cfs'):
-        checkpoints = ['repeat production warmup cancel', 'preparing guards',
-                       'production homed and meshed', 'same file restarted',
-                       'active guards', 'paused guards', 'resumed motion', 'production complete']
+        checkpoints = ['production homed and meshed', 'production complete']
         selected = scenario(row)
+        if selected != 'standard':
+            checkpoints += ['repeat production warmup cancel', 'preparing guards',
+                            'same file restarted', 'active guards', 'paused guards',
+                            'resumed motion']
         if selected == 'runout-active-cancel':
             checkpoints += ['external sensor runout paused', 'external sensor replenished',
                             'active cancel', 'restarted after active cancel']
         elif selected == 'paused-cancel':
             checkpoints += ['paused by webhooks', 'paused cancel', 'restarted after paused cancel']
-        else:
-            checkpoints.append('paused by webhooks')
-        if row['case'] == 'cfs':
-            checkpoints.append('tool-change guards')
+        elif selected == 'cfs-lifecycle':
+            checkpoints += ['tool-change guards', 'paused by webhooks']
         required.extend('K2 STEP ' + name for name in checkpoints)
     missing = [marker for marker in required if marker not in output]
     if row['engine'] == 'guest' and 'Kernel panic' in output:

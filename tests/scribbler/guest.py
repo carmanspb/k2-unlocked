@@ -198,7 +198,7 @@ def launch(row):
     with ExitStack() as stack:
         procs = chips(stack, firmware, host)
         if host:
-            cmd = host_control(stack, procs, model, case)
+            cmd = host_control(stack, procs, model, case) + [profiles.scenario(row)]
         else:
             cmd = guest(model, profiles.PANELS[model], case)
             if row['box']:

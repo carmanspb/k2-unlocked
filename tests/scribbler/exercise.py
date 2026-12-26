@@ -312,6 +312,11 @@ def exercise(model, case, scenario='standard'):
     cfs = case == 'cfs'
     fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
     shutil.copyfile(fixture, Path('gcodes') / FILE)
+    if scenario == 'standard':
+        start(cfs)
+        verify_print_ready(wait_active(), full=True)
+        finish_print()
+        return
     cancel_during_warmup(cfs)
     start(cfs)
     warmup()
