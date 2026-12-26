@@ -1,12 +1,17 @@
-"""Virtual SD lifecycle shared by the host control and the ARM guest."""
+"""Production Macro/Virtual SD lifecycle exercised through Klipper webhooks."""
 import json
 import math
+import shutil
 import socket
 import sys
 import time
 from pathlib import Path
 
 from run import command, require, rpc, sample
+
+FILE = 'real-print.gcode'
+BED_PHASES = {'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'}
+SENSOR = 'filament_switch_sensor filament_sensor'
 
 
 def startup(case):
@@ -46,150 +51,288 @@ def messages(client):
     pending = bytearray()
     while True:
         chunk = client.recv(65536)
-        require(chunk, 'Klipper disconnected during warmup cancellation')
+        require(chunk, 'Klipper disconnected during lifecycle test')
         pending.extend(chunk)
         while b'\x03' in pending:
             data, _, pending = pending.partition(b'\x03')
             yield json.loads(data)
 
 
-def collect(stream, predicate, outputs):
-    deadline = time.monotonic() + 180
-    for message in stream:
-        require(time.monotonic() < deadline, 'Warmup cancellation timed out')
-        if 'id' in message:
-            require('result' in message, str(message.get('error')))
-        response = message.get('params', {}).get('response')
-        if response is not None:
-            outputs.append(response)
-        if predicate(message):
-            return
+class Webhooks:
+    """Capture actual G-code output and asynchronous request outcomes."""
+    def __enter__(self):
+        self.client = socket.socket(socket.AF_UNIX)
+        self.client.settimeout(600)
+        try:
+            self.client.connect('api')
+            self.stream = messages(self.client)
+            self.outputs, self.replies = [], {}
+            self.next_id = 1
+            ids = self.send(('gcode/subscribe_output', {}))
+            self.expect(ids)
+            return self
+        except BaseException:
+            self.client.close()
+            raise
+
+    def __exit__(self, *_):
+        self.client.close()
+
+    def send(self, *requests):
+        first = self.next_id
+        self.next_id += len(requests)
+        ids = list(range(first, self.next_id))
+        self.client.sendall(b''.join(request(i, method, **params)
+                                     for i, (method, params) in zip(ids, requests)))
+        return ids
+
+    def wait(self, ids):
+        deadline = time.monotonic() + 600
+        while not all(i in self.replies for i in ids):
+            message = next(self.stream)
+            require(time.monotonic() < deadline, 'Webhooks response timed out')
+            if 'id' in message:
+                self.replies[message['id']] = message
+            response = message.get('params', {}).get('response')
+            if response is not None:
+                self.outputs.append(response)
+        return [self.replies.pop(i) for i in ids]
+
+    def expect(self, ids):
+        for reply in self.wait(ids):
+            require('result' in reply, str(reply.get('error')))
+
+    def barrier(self):
+        self.expect(self.send(('gcode/script', {'script': 'M400'})))
 
 
-def assert_cancelled(state):
-    require(state['print_stats']['state'] == 'cancelled' and not state['virtual_sdcard']['is_active']
-            and not state['virtual_sdcard']['file_path'] and not state['pause_resume']['is_paused']
-            and not state['extruder']['target'] and not state['heater_bed']['target'],
-            'Incomplete cancellation')
+def snapshot():
+    state = sample({})
+    extra = rpc('objects/query', objects={'display_status': ['activity'],
+                                         SENSOR: None,
+                                         'heater_generic chamber_heater': ['target']})['status']
+    state.update(extra)
+    Path('last.json').write_text(json.dumps(state, indent=2))
+    return state
 
 
-def cancel_during_warmup():
-    # Exercise the interruptible production bed-warmup wait before homing.
-    # M104 activates the nozzle without enabling extrusion or blocking on heat.
-    Path('gcodes/warmup.gcode').write_text(
-        'M104 S150\nPRINT_WARMUP BED_TEMP=50 CHAMBER_TEMP=0\n'
-        'RESPOND MSG="Scribbler warmup continued"\n')
-    before = sample({})
-    outputs, replies = [], set()
-    with socket.socket(socket.AF_UNIX) as client:
-        client.settimeout(180)
-        client.connect('api')
-        stream = messages(client)
-        client.sendall(request(1, 'gcode/subscribe_output'))
-        collect(stream, lambda msg: msg.get('id') == 1, outputs)
-        command('SDCARD_PRINT_FILE FILENAME=warmup.gcode')
-        collect(stream, lambda msg: '// Waiting for the bed to settle at 50 C.' in outputs,
-                outputs)
-        state = sample({})
-        display = rpc('objects/query', objects={'display_status': ['activity']})['status']
-        require(state['virtual_sdcard']['is_active'] and state['print_stats']['state'] == 'printing'
-                and state['heater_bed']['target'] == 50 and state['extruder']['target'] == 150
-                and (display['display_status']['activity'] or {}).get('phase') in (
-                    'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'),
-                'Did not reach interruptible print warmup')
-        # Both callbacks become runnable before the first can own the G-code
-        # mutex. Use the same webhooks transport as Moonraker, not CANCEL_PRINT.
-        client.sendall(request(2, 'pause_resume/cancel') + request(3, 'pause_resume/cancel'))
-        def both_replied(msg):
-            if msg.get('id') in (2, 3):
-                replies.add(msg['id'])
-            return replies == {2, 3}
-        collect(stream, both_replied, outputs)
-        # Drain queued motion and observe responses before checking the state.
-        client.sendall(request(4, 'gcode/script', script='M400'))
-        collect(stream, lambda msg: msg.get('id') == 4, outputs)
-    assert_cancelled(sample({}))
-    require(outputs.count('// Canceling the print.') == 1, 'Duplicate CANCEL_PRINT cleanup')
-    require(not any('Scribbler warmup continued' in line for line in outputs),
-            'Virtual SD dispatched after cancellation')
-    after = sample({})
-    require(after['toolhead']['position'] == before['toolhead']['position']
-            and not after['toolhead']['homed_axes'], 'Unexpected motion during cold cancellation')
-    print('K2 STEP repeat warmup cancel')
-
-
-def wait_pause(cfs):
-    loaded = []
-    heated = set()
-    printing = False
-    deadline = time.monotonic() + 1800
+def wait_for(label, predicate, timeout=1200):
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        state = sample({})
+        state = snapshot()
+        if predicate(state):
+            return state
         phase = state['print_stats']['state']
-        printing |= phase == 'printing'
-        if cfs:
-            slot = state['box']['loaded_slot']
-            if slot in (0, 1) and slot not in loaded:
-                loaded.append(slot)
-                print('K2 STEP loaded', slot)
-        for name, target in [('extruder', 210), ('heater_bed', 50)]:
-            heater = state[name]
-            if heater['target'] >= target and heater['temperature'] >= target - 3:
-                heated.add(name)
-        if phase == 'paused':
-            require(printing and state['pause_resume']['is_paused'], 'Missing print or pause')
-            require(state['toolhead']['homed_axes'] == 'xyz', 'Missing XYZ homing')
-            require('extruder' in heated, 'Missing nozzle heating')
-            if cfs:
-                require('heater_bed' in heated and loaded == [0, 1], 'Missing heat or change')
-                mesh = state['bed_mesh']['probed_matrix']
-                require(len(mesh) == 11 and all(len(row) == 11 and all(map(math.isfinite, row))
-                                                for row in mesh), 'Missing 11x11 mesh')
-            print('K2 STEP paused')
-            return
-        require(phase not in ('complete', 'cancelled'), 'Premature end of print')
-        time.sleep(.5)
-    raise TimeoutError('Print never paused')
+        require(phase not in ('complete', 'cancelled'),
+                f'Print ended before {label}: {phase}')
+        time.sleep(.15)
+    raise TimeoutError('Missing ' + label)
 
 
-def resume_cancel(target):
-    command('RESUME')
-    for _ in range(240):
-        state = sample({})
-        xyz = state['gcode_move']['gcode_position'][:3]
-        if (state['print_stats']['state'] == 'printing' and not state['pause_resume']['is_paused']
-                and len(xyz) == 3 and all(abs(x-y) < .01 for x, y in zip(xyz, target))):
-            break
-        time.sleep(.5)
+def same_file(state):
+    return Path(state['virtual_sdcard'].get('file_path') or '').name == FILE
+
+
+def phase(state):
+    return (state.get('display_status', {}).get('activity') or {}).get('phase')
+
+
+def printing(state):
+    return (same_file(state) and state['virtual_sdcard']['is_active']
+            and state['print_stats']['state'] == 'printing'
+            and (state['print_stats']['info']['current_layer'] or 0) >= 1
+            and state['print_stats']['filament_used'] > 0
+            and state['toolhead']['homed_axes'] == 'xyz')
+
+
+def start_command(cfs, state):
+    if cfs:
+        mapping = '0:0,1:1'
     else:
-        raise TimeoutError('No expected motion after RESUME')
+        slots = [slot['index'] for slot in state['box']['slots'] if slot['external']]
+        require(len(slots) == 1, 'Expected one external spool slot')
+        mapping = f'0:{slots[0]}'
+    return f'BOX_PRINT_START FILENAME="{FILE}" MAP={mapping}'
+
+
+def start(cfs):
+    command(f'BOX_PRINT_INFO FILENAME="{FILE}"')
+    state = snapshot()
+    info = state['box']['print_info']
+    expected = {0, 1} if cfs else {0}
+    require({tool['tool'] for tool in info['tools']} == expected,
+            'Slicer metadata does not identify the fixture tools')
+    command(start_command(cfs, state))
+
+
+def warmup():
+    return wait_for('production START_PRINT bed wait', lambda s: (
+        same_file(s) and s['virtual_sdcard']['is_active']
+        and s['print_stats']['state'] == 'printing' and s['heater_bed']['target'] == 50
+        and (s['print_stats']['info']['current_layer'] or 0) == 0
+        and phase(s) in BED_PHASES))
+
+
+def assert_finished(state, expected):
+    require(state['print_stats']['state'] == expected
+            and not state['virtual_sdcard']['is_active'] and not state['virtual_sdcard']['file_path']
+            and not state['pause_resume']['is_paused'] and not state['extruder']['target']
+            and not state['heater_bed']['target']
+            and not state.get('heater_generic chamber_heater', {}).get('target'),
+            'Incomplete ' + expected)
+
+
+def cancel(label, repeats=1):
+    with Webhooks() as api:
+        ids = api.send(*[('pause_resume/cancel', {})] * repeats)
+        api.expect(ids)
+        api.barrier()
+    state = snapshot()
+    assert_finished(state, 'cancelled')
+    require(api.outputs.count('// Canceling the print.') == 1, 'Duplicate/missing CANCEL_PRINT cleanup')
+    print('K2 STEP ' + label)
+    return state
+
+
+def cancel_during_warmup(cfs):
+    start(cfs)
+    warmup()
+    state = cancel('repeat production warmup cancel', repeats=2)
+    require((state['print_stats']['info']['current_layer'] or 0) == 0,
+            'Cancelled START_PRINT reached actual model layers')
+
+
+def guards(cfs, model, label, paused=False):
+    before = snapshot()
+    scripts = [(start_command(cfs, before), 'Finish or cancel the current print first'),
+               ('CALIBRATE_CUT_POS', 'Motor service is unavailable during a print'),
+               ('NOZZLE_PID TARGET=200', 'Nozzle PID calibration requires an idle printer'),
+               ('BEDPID TARGET=50', 'Bed PID calibration requires an idle printer'),
+               ('INPUT_SHAPING', 'Input shaping requires an idle printer')]
+    if model == 'K2Plus':
+        scripts.append(('BELT_TENSION CONFIRM=1', 'requires an idle printer'))
+    with Webhooks() as api:
+        replies = api.wait(api.send(*[('gcode/script', {'script': script})
+                                     for script, _ in scripts]))
+    for reply, (script, expected) in zip(replies, scripts):
+        require(expected in str(reply.get('error', '')), f'Unexpected guard response for {script}: {reply}')
+    after = snapshot()
+    require(same_file(after) and after['print_stats']['state'] == ('paused' if paused else 'printing'),
+            'Conflicting command changed the active print')
+    if paused:
+        require(after['toolhead']['position'] == before['toolhead']['position'],
+                'Conflicting calibration moved the paused printer')
+    print('K2 STEP ' + label)
+
+
+def pause():
+    rpc('pause_resume/pause')
     command('M400')
+    state = wait_for('webhooks pause', lambda s: same_file(s) and s['print_stats']['state'] == 'paused'
+                     and s['pause_resume']['is_paused'] and not s['virtual_sdcard']['is_active'])
+    print('K2 STEP paused by webhooks')
+    return state
+
+
+def resume(before):
+    rpc('pause_resume/resume')
+    wait_for('movement after webhooks resume', lambda s: printing(s)
+             and not s['pause_resume']['is_paused']
+             and s['virtual_sdcard']['file_position'] > before['virtual_sdcard']['file_position'])
     print('K2 STEP resumed motion')
-    command('CANCEL_PRINT')
+
+
+def action(name):
+    # The isolated host runner observes this fixed action and invokes QMP on
+    # the corresponding emulator. The guest verifies real device telemetry.
+    print('K2 ACTION ' + name, flush=True)
+
+
+def external_runout():
+    action('external-out')
+    state = wait_for('real sensor-driven pause', lambda s: same_file(s)
+                     and not s[SENSOR]['filament_detected'] and s[SENSOR]['enabled']
+                     and s['print_stats']['state'] == 'paused' and s['pause_resume']['is_paused'])
     command('M400')
-    assert_cancelled(sample({}))
-    print('K2 STEP cancelled')
+    print('K2 STEP external sensor runout paused')
+    return state
 
 
-def exercise(case):
+def external_refill():
+    action('external-in')
+    wait_for('external filament replenished', lambda s: s[SENSOR]['filament_detected'])
+    print('K2 STEP external sensor replenished')
+
+
+def verify_print_ready(state, full=False):
+    mesh = state['bed_mesh']['probed_matrix']
+    require(len(mesh) >= 2 and all(len(row) >= 2 and all(map(math.isfinite, row)) for row in mesh),
+            'Missing finite production bed mesh')
+    if full:
+        require(len(mesh) == 11 and all(len(row) == 11 for row in mesh),
+                'Fresh production print did not probe its full 11 x 11 mesh')
+    require(state['extruder']['target'] == 220 and state['heater_bed']['target'] == 50,
+            'Missing print temperatures')
+    print('K2 STEP production homed and meshed')
+
+
+def wait_active():
+    return wait_for('real first layer extrusion', printing)
+
+
+def finish_print():
+    state = wait_for('normal END_PRINT', lambda s: s['print_stats']['state'] == 'complete',
+                     timeout=2400)
+    assert_finished(state, 'complete')
+    require(state['print_stats']['info']['current_layer'] == 3
+            and state['print_stats']['filament_used'] > 0, 'Missing actual sliced layers or extrusion')
+    print('K2 STEP production complete')
+
+
+def exercise(model, case, scenario='standard'):
     startup(case)
     if case in ('zero', 'small'):
         return
-    cancel_during_warmup()
     cfs = case == 'cfs'
-    if cfs:
-        command('BOX_PRINT_MAP MAP=0:0,1:1')
+    fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
+    shutil.copyfile(fixture, Path('gcodes') / FILE)
+    cancel_during_warmup(cfs)
+    start(cfs)
+    warmup()
+    guards(cfs, model, 'preparing guards')
+    active = wait_active()
+    verify_print_ready(active, full=True)
+    print('K2 STEP same file restarted')
+    guards(cfs, model, 'active guards')
+    if scenario == 'runout-active-cancel':
+        paused = external_runout()
+        guards(cfs, model, 'paused guards', paused=True)
+        external_refill()
+        resume(paused)
+        cancel('active cancel')
+        start(cfs)
+        verify_print_ready(wait_active())
+        print('K2 STEP restarted after active cancel')
+    elif scenario == 'paused-cancel':
+        pause()
+        guards(cfs, model, 'paused guards', paused=True)
+        cancel('paused cancel')
+        start(cfs)
+        verify_print_ready(wait_active())
+        print('K2 STEP restarted after paused cancel')
+        paused = pause()
+        resume(paused)
     else:
-        command('G28')
-        command('M400')
-        require(sample({})['toolhead']['homed_axes'] == 'xyz', 'Missing XYZ homing')
-        print('K2 STEP homed')
-    fixture = Path(__file__).with_name('print.gcode' if cfs else 'solo.gcode')
-    Path('gcodes/print.gcode').write_text(fixture.read_text() + '\n' + 'G4 P200\n' * 400)
-    command('SDCARD_PRINT_FILE FILENAME=print.gcode')
-    wait_pause(cfs)
-    resume_cancel((185, 185, 12) if cfs else (175, 175, 10))
+        if cfs:
+            wait_for('production tool change', lambda s: same_file(s)
+                     and (s['box']['operation'] or {}).get('kind') == 'change'
+                     and (s['box']['operation'] or {}).get('state') == 'running')
+            guards(cfs, model, 'tool-change guards')
+        paused = pause()
+        guards(cfs, model, 'paused guards', paused=True)
+        resume(paused)
+    finish_print()
 
 
 if __name__ == '__main__':
-    exercise(sys.argv[1])
+    exercise(*sys.argv[1:])

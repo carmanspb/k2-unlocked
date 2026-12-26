@@ -14,6 +14,7 @@ from pathlib import Path
 
 import profiles
 import box
+import controls
 
 FORK = Path('fork').resolve()
 sys.path[:0] = [str(FORK / 'tools' / name) for name in ['k2-kernel', 'k2-plus', 'k2-klipper']]
@@ -22,9 +23,10 @@ import profile
 import run
 
 
-def initramfs(model, case):
+def initramfs(model, case, scenario):
     Path('root/model').write_text(model)
     Path('root/case').write_text(case)
+    Path('root/scenario').write_text(scenario)
     paths = [str(p.relative_to('root')) for p in Path('root').rglob('*')
              if not any(part in ('scipy', 'moonraker', 'gstreamer-1.0') for part in p.parts)]
     with open('init.cpio', 'wb') as dest:
@@ -140,12 +142,16 @@ def host_control(stack, procs, model, case):
     procs['klipper'] = run.start(stack, 'klipper', [sys.executable, 'host/klippy/klippy.py',
                                                    'config/printer.cfg', '-I', 'input', '-a', 'api',
                                                    '-l', 'klippy.log'])
-    return [sys.executable, '-u', 'root/tools/probe/exercise.py', case]
+    return [sys.executable, '-u', 'root/tools/probe/exercise.py', model, case]
 
 
-def wait_for_job(procs, host, case):
-    deadline = time.monotonic() + (3600 if case == 'cfs' else 900)
+def wait_for_job(procs, row):
+    host, case = row['engine'] == 'host', row['case']
+    scenario = profiles.scenario(row)
+    seconds = 900 if case in ('small', 'zero') else 3600 if case == 'cfs' or scenario != 'standard' else 2400
+    deadline = time.monotonic() + seconds
     previous = None
+    actions = controls.Actions(row)
     while time.monotonic() < deadline:
         if 'box' in procs:
             for _ in range(10):
@@ -154,17 +160,20 @@ def wait_for_job(procs, host, case):
         else:
             time.sleep(1)
         serial = Path('serial.log').read_text(errors='replace')
+        actions.observe(serial)
         run.require('Kernel panic' not in serial, 'Guest kernel panic')
         if host and procs['serial'].poll() is not None:
             run.require(procs['serial'].returncode == 0, 'Host exercise failed')
             if case == 'cfs':
                 signals = [s.split()[0] for s in Path('link.log').read_text().splitlines()]
-                run.require(signals == ['0', '1', '0', '2'], 'Unexpected CFS link transitions')
+                run.require(signals == ['0', '1', '0', '2', '0', '1', '0', '2'], 'Unexpected CFS link transitions')
+            actions.assert_complete()
             return
         for key, proc in procs.items():
             run.require(proc.poll() is None, f'Unexpected {key} exit')
         if not host and 'K2 EXIT ' in serial:
             run.require('K2 EXIT 0' in serial, 'Guest exercise failed')
+            actions.assert_complete()
             return
     raise TimeoutError('No completion marker before timeout')
 
@@ -183,7 +192,7 @@ def launch(row):
     if host:
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
-        initramfs(model, case)
+        initramfs(model, case, profiles.scenario(row))
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))
         os.environ['SCRIBBLER_CLOCK_FILE'] = str(Path('clock').resolve())
     with ExitStack() as stack:
@@ -197,7 +206,7 @@ def launch(row):
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
         procs['serial'] = run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL)
-        wait_for_job(procs, host, case)
+        wait_for_job(procs, row)
 
 
 if __name__ == '__main__':

@@ -6,8 +6,9 @@ import sys
 from pathlib import Path
 
 import box
-from profiles import IMAGES, PANELS
+from profiles import IMAGES, PANELS, scenario
 
+CFS_TRACE = [0, 1, 0, 2, 0, 1, 0, 2]
 VERSIONS = {'config', 'klipper', 'kernel_release', 'firmware_version', 'zip_sha256'}
 
 
@@ -35,13 +36,21 @@ def verify(row, output, version):
         required.append('K2 STEP rejected zero')
     else:
         required.append('K2 STEP motors ready')
-    if row['case'] == 'solo':
-        required.append('K2 STEP homed')
     if row['case'] in ('solo', 'cfs'):
-        required.extend(['K2 STEP repeat warmup cancel', 'K2 STEP paused',
-                         'K2 STEP resumed motion', 'K2 STEP cancelled'])
-    if row['case'] == 'cfs':
-        required.extend(['K2 STEP loaded 0', 'K2 STEP loaded 1'])
+        checkpoints = ['repeat production warmup cancel', 'preparing guards',
+                       'production homed and meshed', 'same file restarted',
+                       'active guards', 'paused guards', 'resumed motion', 'production complete']
+        selected = scenario(row)
+        if selected == 'runout-active-cancel':
+            checkpoints += ['external sensor runout paused', 'external sensor replenished',
+                            'active cancel', 'restarted after active cancel']
+        elif selected == 'paused-cancel':
+            checkpoints += ['paused by webhooks', 'paused cancel', 'restarted after paused cancel']
+        else:
+            checkpoints.append('paused by webhooks')
+        if row['case'] == 'cfs':
+            checkpoints.append('tool-change guards')
+        required.extend('K2 STEP ' + name for name in checkpoints)
     missing = [marker for marker in required if marker not in output]
     if row['engine'] == 'guest' and 'Kernel panic' in output:
         missing.append('kernel panic')
@@ -58,8 +67,8 @@ def record(row):
     missing = verify(row, output, version) if set(version) == VERSIONS else ['package metadata']
     steps = re.findall(r'^K2 STEP (.+)$', output, re.M)
     trace = box.evidence() if row['box'] else {}
-    if trace and trace['slots'] != [0, 1, 0, 2]:
-        missing.append('toolhead empty → A → empty → B')
+    if trace and trace['slots'] != CFS_TRACE:
+        missing.append('toolhead empty → A → empty → B → empty → A → empty → B')
     passed = not missing and os.environ.get('OUTCOME') == 'success'
     images = [IMAGES[row[key]] for key in ('main', 'nozzle')]
     if row['box']:
@@ -95,7 +104,7 @@ def summarize(rows, directory):
         trace = result.get('trace') or {}
         valid = (result.get('passed') is True and set(version) == VERSIONS
                  and all(result.get(k) == v for k, v in row.items())
-                 and (not row['box'] or trace.get('slots') == [0, 1, 0, 2]))
+                 and (not row['box'] or trace.get('slots') == CFS_TRACE))
         status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
         passed &= valid
         last = (result.get('steps') or ['No checkpoint'])[-1]

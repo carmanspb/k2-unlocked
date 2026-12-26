@@ -52,6 +52,17 @@ def matrix(model, engine, suite):
     return sorted(rows, key=lambda row: row["case"] != "cfs")
 
 
+
+def scenario(row):
+    if row['engine'] == 'guest' and row['case'] == 'solo' and row['nozzle'] == 'HEAD30':
+        if row['main'] == 'PLUS':
+            return 'runout-active-cancel'
+        if row['main'] == 'PRO32':
+            return 'paused-cancel'
+    return 'standard'
+
+
+
 def images(row):
     if row not in matrix(row['model'], row['engine'], 'all'):
         raise ValueError('Unsupported profile or MCU family')
