@@ -8,6 +8,7 @@ from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
+import box
 import profiles
 import report
 
@@ -23,15 +24,11 @@ class Profiles(unittest.TestCase):
     def test_matrix(self):
         rows = profiles.matrix('all', 'guest', 'all')
         self.assertEqual(len(rows), len({row['id'] for row in rows}))
-        self.assertEqual(len(rows), 12)
-        active = list(filter(profiles.supported, rows))
-        self.assertEqual(len(active), 6)
-        self.assertEqual({row['case'] for row in active}, {'small', 'zero', 'solo', 'cfs'})
-        self.assertFalse(any('50' in row['id'] for row in active))
-        for row in rows:
-            if not profiles.supported(row):
-                with self.assertRaisesRegex(ValueError, 'Unsupported'):
-                    profiles.images(row)
+        self.assertEqual(len(rows), 17)
+        self.assertEqual(len(profiles.matrix('all', 'host', 'all')), 12)
+        for key in profiles.CFS:
+            self.assertEqual(sum(r['box'] == key for r in rows), 5)
+        self.assertEqual(len(profiles.matrix('K2Pro', 'guest', 'solo')), 4)
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
@@ -77,15 +74,79 @@ class Profiles(unittest.TestCase):
         rows = profiles.matrix('all', 'guest', 'solo')
         text, passed = report.summarize(rows, self.directory)
         self.assertFalse(passed)
-        self.assertIn('GD32F502 unavailable', text)
+        self.assertIn('120_G50', text)
         self.assertIn('Missing', text)
-        for row in filter(profiles.supported, rows):
+        for row in rows:
             result = dict(row, versions=self.version, passed=True)
             Path(row['id'] + '.json').write_text(json.dumps(result))
         text, passed = report.summarize(rows, self.directory)
         self.assertTrue(passed)
-        self.assertIn('mcu0_120_G32-mcu0_003_000', text)
-        self.assertIn('noz0_130_G30-noz0_021_000', text)
+        self.assertIn('120_G32/003_000', text)
+        self.assertIn('130_G30/021_000', text)
         result['versions']['klipper'] = 'mixed'
         Path(row['id'] + '.json').write_text(json.dumps(result))
         self.assertFalse(report.summarize(rows, self.directory)[1])
+
+    def test_preload_is_not_a_change(self):
+        row = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
+        result = dict(row, versions=self.version, passed=True)
+        path = Path(row['id'] + '.json')
+        for slots, expected in [([0, 1], False), ([0, 1, 0, 2], True)]:
+            Path('toolhead.tsv').write_text(''.join(f'5 {slot} 7 0 0.0\n' for slot in slots))
+            result['trace'] = box.evidence()
+            path.write_text(json.dumps(result))
+            self.assertEqual(report.summarize([row], self.directory)[1], expected)
+
+    def test_binary_toolhead_trace(self):
+        import struct
+        previous = None
+        for slot in (0, 1, 1, 0, 2):
+            Path('world.cfs').write_bytes(struct.pack('<6Id', 22, slot, 5, 0, 0, 0, 12.0))
+            previous = box.observe(previous)
+        Path('boxconsole').write_bytes(b'feed extruder timeout!\n' * 2)
+        self.assertEqual(box.evidence(), dict(slots=[0, 1, 0, 2], strokes=0, feed_timeouts=2))
+
+    def test_package_guest_has_no_release_slot(self):
+        path = Path('klipper-guest.zip')
+        with zipfile.ZipFile(path, 'w') as archive:
+            archive.writestr('manifest.json', '{}')
+            archive.writestr('boot.img', 'kernel')
+            archive.writestr('installed.tar', 'packages')
+        Path(str(path) + '.sha256').write_text(hashlib.sha256(path.read_bytes()).hexdigest())
+        profiles.unpack('.', package_only=True)
+        self.assertEqual(Path('installed.tar').read_text(), 'packages')
+        self.assertFalse(Path('rootfs.ext4').exists())
+
+    def test_package_uses_verified_kernel(self):
+        import io
+        import sys
+        import tarfile
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[2] / 'packaging'), *sys.path]):
+            import package_guest
+            from verify_trial_inputs import APK_REPOSITORIES
+        artifacts = Path('artifacts')
+        artifacts.mkdir()
+        kernel = artifacts / 'kernel'
+        meta = dict(boot_image='test.img', model='shared', module_release='6.18',
+                    files={'test.img': hashlib.sha256(b'kernel').hexdigest()})
+        with tarfile.open(kernel, 'w') as archive:
+            for name, data in [('test.img', b'kernel'), ('manifest.json', json.dumps(meta).encode())]:
+                entry = tarfile.TarInfo(name)
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+        inputs = {}
+        for role, repo in APK_REPOSITORIES.items():
+            path = artifacts / role
+            if role != 'kernel':
+                path.write_bytes(b'payload')
+            inputs[role] = dict(repository='owner/' + repo, branch='develop', filename=role,
+                                revision='a' * 40, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        Path('inputs.json').write_text(json.dumps(dict(schema=2, artifacts=inputs)))
+        Path('package-check.tar').write_bytes(b'installed')
+        package_guest.package(Path('.'), Path('klipper-guest.zip'))
+        profiles.unpack('.', package_only=True)
+        self.assertEqual(Path('boot.img').read_bytes(), b'kernel')
+        self.assertEqual(Path('installed.tar').read_bytes(), b'installed')
+        kernel.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'digest differs'):
+            package_guest.package(Path('.'), Path('different.zip'))

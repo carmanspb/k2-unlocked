@@ -1,9 +1,29 @@
 # Test Klipper against Creality MCU firmware
 
 Use this guide to check a firmware candidate before testing a printer. The
-[manual workflow](../../.github/workflows/scribbler-klipper.yml) boots an ARM
+[integration workflow](../../.github/workflows/scribbler-klipper.yml) boots an ARM
 Linux guest in RAM. It doesn't install firmware, change slots, contact a
 printer, or start the touchscreen, Moonraker, or web interfaces.
+
+## Release gate
+
+After a selected full firmware candidate and its provenance are available on `develop`,
+assembly calls the ARM guest suite for every channel. No extra deployment or
+branch push is needed. A skipped selection creates no jobs. Manual runs use
+a previous successful assembly. The host engine remains a separate control.
+
+For package-only releases, a Klipper entry in `release_projects` triggers
+five external-spool jobs. They boot the kernel pinned by that release and
+the verified APK installation in a temporary test guest. The guest archive
+is separate from the release assets. Other package-only releases skip the
+suite. Full firmware builds run the matrix once even when Klipper changed.
+
+One build supplies the emulator to 17 independent jobs. Each of the five
+main/nozzle pairings runs an external spool and two direct CFS tests.
+Two additional Plus jobs check motor calibration. The ten longer CFS jobs
+are listed first. Only one integration suite runs at a time. Package-only and host runs use up to five runners. The emulator cache key includes the build script and its pinned fork revision. Full guest runs use up to ten runners, subject to runner
+availability. The final table includes failed and missing rows even when a
+job stops early. Assembly requires the entire matrix to succeed.
 
 ## Choose what to run
 
@@ -14,16 +34,17 @@ printer, or start the touchscreen, Moonraker, or web interfaces.
 
 Both engines start separate Scribbler processes with `-kernel` for the original
 main and nozzle **application binaries**. These tests don't run the Creality
-bootloader or flash an MCU. Motors, belt electronics, sensors, heaters, and
-filament boxes use behavioral models. The tests can't establish physical
+bootloader or flash an MCU. Motors, belt electronics, sensors, heaters and
+filament motion use behavioral models. The guest runs original CFS applications
+with Scribbler’s replacement loader. The host uses a simulated box. The tests can't establish physical
 clearances, stall protection, heater safety, or mesh accuracy.
 
 The independent Platform kernel workflow covers the broader panel and radio
 matrix. This workflow uses one panel per model and groups printers with the
 same MCU wiring. The K2 Plus reference is the F008 C13 profile. The K2 Pro
 uses the F012 template. Proposed Pro MCU pairings don't establish which
-combinations shipped. The G50 applications identify as GD32F502. The pinned
-emulator lacks that family, so the report labels those rows unsupported.
+combinations shipped. The G50 applications identify as GD32F502. The guest
+selects the Cortex-M33 model for each G50 chip independently.
 
 ## Prepare the inputs
 
@@ -41,6 +62,10 @@ emulator lacks that family, so the report labels those rows unsupported.
    | --- | --- | --- |
    | K2 Plus | `F008/mcu0_140_G32-mcu0_022_000.bin` | `K2_MCU_PLUS` |
    | K2 Pro | `F012/mcu0_120_G32-mcu0_003_000.bin` | `K2_MCU_PRO32` |
+   | K2 Pro | `F012/mcu0_120_G50-mcu0_005_000.bin` | `K2_MCU_PRO50` |
+   | K2 Pro | `F012/noz0_130_G50-noz0_025_000.bin` | `K2_MCU_HEAD50` |
+   | Both | `cfs/cfs0_050_G30-cfs0_000_150.bin` | `K2_CFS_150_1` through `K2_CFS_150_8` |
+   | Both | `cfs/cfs0_050_G32-cfs0_000_153.bin` | `K2_CFS_153_1` through `K2_CFS_153_8` |
    | Both | `noz0_130_G30-noz0_021_000.bin` in either model folder | `K2_MCU_HEAD30` |
 
 3. For Actions, store the unwrapped Base64 of each required application
@@ -50,6 +75,10 @@ emulator lacks that family, so the report labels those rows unsupported.
    ```sh
    base64 -w0 F008/mcu0_140_G32-mcu0_022_000.bin | gh secret set K2_MCU_PLUS -R carmanspb/k2-unlocked
    ```
+
+   For each larger CFS application split the unwrapped Base64 string into
+   30,000-character chunks. Store them in order starting at 1. The eighth
+   chunk contains the remainder. Never print the chunks or upload them as artifacts.
 
    A missing file or digest mismatch fails the affected jobs. The workflow
    never falls back to a protocol dictionary. Local runs read the files
@@ -64,12 +93,12 @@ emulator lacks that family, so the report labels those rows unsupported.
    all profiles. Choose `host` in a separate run for a control.
 4. Open **Summary** and check the row for each main and nozzle firmware pair.
    Each profile runs in a fresh job. The workflow builds QEMU once, runs at
-   most two tests concurrently, and lets other jobs finish after a failure.
+   most ten tests concurrently, and lets other jobs finish after a failure.
 
 | Suite | Required evidence |
 | --- | --- |
 | `solo` | Motor startup, repeat webhooks cancellation during bed warmup, XYZ homing, virtual SD printing with an external spool, nozzle heating, pause, motion after resume, cancellation, and both heater targets off |
-| `cfs` | Repeat webhooks cancellation during bed warmup, then a virtual SD print with the simulated G32 153 box, bed and nozzle heat, 11 × 11 probing, slots 0 then 1, pause, resumed motion, and cancellation |
+| `cfs` | Repeat webhooks cancellation during bed warmup, then a virtual SD print with each selected box, bed and nozzle heat, 11 × 11 probing, slots 0 then 1, pause, resumed motion, and cancellation |
 | `all` | Both jobs and two K2 Plus startup controls. The small-error case uses 0.15° for X, Y, Z, Z1 and 0.06° for the extruder. The zero-error control must observe calibration rejection before motion. |
 
 In both printing suites, the warmup job must cancel through two overlapping
@@ -79,8 +108,12 @@ that the next job still works. This covers the simulated repeat-cancel path,
 not all physical interruption timing.
 
 A missing result, incomplete evidence, or different candidate versions across
-jobs fails the summary. Unsupported rows are excluded from the verdict.
-Download `verdict-*` for versions, image hashes, and checkpoints. Inspect
+jobs fails the summary. Guest CFS jobs also require the toolhead trace
+empty → A → empty → B. Slot selection alone can mean preload. Feed timeouts
+and zero simulated cutter strokes appear as caveats. Neither indicates a
+verified physical cut.
+Download `firmware-validation`, `klipper-validation` or `host-klipper-validation`
+for the consolidated table and `verdict-*` for versions, image hashes, and checkpoints. Inspect
 `evidence-*` for serial output, Klipper and chip logs, and command lines.
 Review logs before sharing them. A host pass can't confirm kernel behavior.
 
@@ -110,7 +143,7 @@ Use only trusted candidate archives. Run these fixtures only in the emulator.
 
    ```sh
    export ROW
-   ROW=$(python3 "$probe/profiles.py" active K2Plus guest solo | jq -c '.[0]')
+   ROW=$(python3 "$probe/profiles.py" matrix K2Plus guest solo | jq -c '.[0]')
    python3 "$probe/guest.py" && OUTCOME=success python3 "$probe/report.py" record
    ```
 

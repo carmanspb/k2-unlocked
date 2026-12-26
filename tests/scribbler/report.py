@@ -5,7 +5,8 @@ import re
 import sys
 from pathlib import Path
 
-from profiles import IMAGES, PANELS, supported
+import box
+from profiles import IMAGES, PANELS
 
 VERSIONS = {'config', 'klipper', 'kernel_release', 'firmware_version', 'zip_sha256'}
 
@@ -56,46 +57,83 @@ def record(row):
     version = versions()
     missing = verify(row, output, version) if set(version) == VERSIONS else ['package metadata']
     steps = re.findall(r'^K2 STEP (.+)$', output, re.M)
+    trace = box.evidence() if row['box'] else {}
+    if trace and trace['slots'] != [0, 1, 0, 2]:
+        missing.append('toolhead empty → A → empty → B')
     passed = not missing and os.environ.get('OUTCOME') == 'success'
-    result = dict(row, versions=version, steps=steps, missing=missing, passed=passed,
+    images = [IMAGES[row[key]] for key in ('main', 'nozzle')]
+    if row['box']:
+        images.append(box.CFS[row['box']])
+    result = dict(row, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
-                  images=[IMAGES[row[key]] for key in ('main', 'nozzle')])
+                  images=images)
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
     if not passed:
         raise SystemExit(f"Failed after {steps}, missing evidence {missing}")
 
 
 def summarize(rows, directory):
-    lines = ['## Direct MCU execution', '',
-             'The main and nozzle MCUs run Creality applications. Motors, sensors and CFS are simulated.',
-             'Solo uses the external spool. CFS uses G32 153. Small and zero check motor startup only.',
-             'Orange rows have no MCU model and are excluded from the runner verdict.',
-             '', '| Model | Engine | Main | Nozzle | Test | Result | Last checkpoint |',
-             '|---|---|---|---|---|---|---|']
+    counts = {'Passed': 0, 'With warnings': 0, 'Failed': 0, 'Missing': 0}
+    labels = {'solo': 'External spool', 'small': 'Small offset accepted',
+              'zero': 'Zero offset rejected', 'cfs': 'Simulated CFS'}
+    lines = ['## Hardware combinations', '',
+             'Each row uses the candidate’s Klipper and original main and nozzle applications.',
+             'Guest CFS rows run the listed CFS application. Host CFS rows simulate the box.',
+             'Motion and sensors are simulated. A tool change does not verify physical cutting.',
+             '', '| Model | Engine | Main | Nozzle | Test | Result | Last checkpoint | Toolhead / feed timeouts / strokes |',
+             '|---|---|---|---|---|---|---|---|']
     passed = True
     versions_seen = set()
     for row in rows:
-        result = json.loads(read(directory / (row['id'] + '.json')) or '{}')
+        try:
+            result = json.loads(read(directory / (row['id'] + '.json')) or '{}')
+        except json.JSONDecodeError:
+            result = {'missing': ['Invalid job report']}
         version = result.get('versions', {})
         if version:
             versions_seen.add(tuple(sorted(version.items())))
-        if not supported(row):
-            status, last = '🟠 Unsupported', 'GD32F502 unavailable'
-        else:
-            valid = (result.get('passed') is True and set(version) == VERSIONS
-                     and all(result.get(k) == v for k, v in row.items()))
-            status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
-            passed &= valid
-            last = (result.get('steps') or ['No checkpoint'])[-1]
-        main, nozzle = (IMAGES[row[key]][0][:-4] for key in ('main', 'nozzle'))
-        lines.append(f"| {row['model']} | {row['engine']} | `{main}` | `{nozzle}` | "
-                     f"{row['case']} | {status} | {last} |")
+        trace = result.get('trace') or {}
+        valid = (result.get('passed') is True and set(version) == VERSIONS
+                 and all(result.get(k) == v for k, v in row.items())
+                 and (not row['box'] or trace.get('slots') == [0, 1, 0, 2]))
+        status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
+        passed &= valid
+        last = (result.get('steps') or ['No checkpoint'])[-1]
+        detail = '—'
+        if trace:
+            slots = ' → '.join({0: 'empty', 1: 'A', 2: 'B'}.get(n, '?') for n in trace['slots'])
+            detail = f"{slots} / {trace['feed_timeouts']} / {trace['strokes']}"
+            if valid and (trace['feed_timeouts'] != 0 or not trace['strokes']):
+                status = '🟡 Passed with caveats'
+        main, nozzle = (IMAGES[row[key]][0][:-4].split('_', 1)[1].replace('-mcu0_', '/').replace('-noz0_', '/')
+                        for key in ('main', 'nozzle'))
+        counts[{'🟢': 'Passed', '🟡': 'With warnings', '🔴': 'Failed', '⚪': 'Missing'}[status[0]]] += 1
+        if not valid and result.get('missing'):
+            last += ' · Missing ' + ', '.join(result['missing'][:3])
+        model = row['model'].replace('K2', 'K2 ')
+        test = 'CFS ' + row['box'] if row['box'] else labels[row['case']]
+        lines.append(f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
+                     f"{test} | {status} | {last} | {detail} |")
     if len(versions_seen) > 1:
         lines += ['', '**Inconsistent versions across jobs. Check the per-job verdicts.**']
     for version in sorted(versions_seen):
         lines.append('')
         lines.extend(f'- {key} `{value}`' for key, value in version)
-    return '\n'.join(lines), passed and len(versions_seen) == 1
+    success = passed and len(versions_seen) == 1
+    verdict = 'Needs attention' if not success else (
+        'Passed with warnings' if counts['With warnings'] else 'Passed')
+    title = os.environ.get('REPORT_TITLE', 'Klipper validation')
+    top = [f'# {title} — {verdict}', '',
+           ' · '.join(f'**{label}** {count}' for label, count in counts.items()), '']
+    if len(versions_seen) == 1:
+        v = dict(next(iter(versions_seen)))
+        if set(v) == VERSIONS:
+            top.extend([f"Firmware `{v['firmware_version']}` · Kernel `{v['kernel_release']}` · "
+                        f"Klipper `{v['klipper']}` · Configuration `{v['config']}`", ''])
+    if counts['With warnings']:
+        top.extend(['The print completed the requested checks. Review feed timeouts and '
+                    'unconfirmed cutter movement in the affected rows.', ''])
+    return '\n'.join(top + lines), success
 
 
 if __name__ == '__main__':
@@ -103,6 +141,7 @@ if __name__ == '__main__':
         record(json.loads(os.environ['ROW']))
     else:
         summary, success = summarize(json.loads(os.environ['ROWS']), Path('reports'))
+        Path('scribbler-summary.md').write_text(summary + '\n')
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
             print(summary, file=stream)
         sys.exit(0 if success else 1)
