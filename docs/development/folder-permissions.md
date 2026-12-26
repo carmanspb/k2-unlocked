@@ -40,8 +40,14 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/update`, `/mnt/UDISK/.k2-unlocked/update/pending` | `root:root` | `0700` | Root-owned updater state and staging |
 | `/mnt/UDISK/.k2-unlocked/system` | `root:root` | `0755` | Services traverse to authorized state directories |
 | `/mnt/UDISK/.k2-unlocked/system/platform` | `root:root` | `0755` | Root manages platform state and the web selection link |
+| `/mnt/UDISK/.k2-unlocked/system/platform/touchscreen` | `touchscreen:touchscreen` | `0700` | OpenRC prepares the directory so the backend can create and replace `setup.json` |
 | `/mnt/UDISK/.k2-unlocked/system/platform/network`, `/mnt/UDISK/.k2-unlocked/system/platform/wifi`, `/mnt/UDISK/.k2-unlocked/system/platform/private` | `root:root` | `0700` | Root owns network provisioning and SSH credentials |
 | `/mnt/UDISK/.k2-unlocked/system/creality-bridge-state` | `creality-bridge:creality-bridge` | `0700` | Creality Bridge owns its credentials and saved state |
+
+The touchscreen backend owns `system/platform/touchscreen/setup.json` under
+`/mnt/UDISK/.k2-unlocked/`. The file uses `touchscreen:touchscreen` and mode
+`0600`. The backend writes a temporary file in the same directory and
+atomically replaces the previous record.
 
 The assembled `k2-data-layout` manifest provisions the Bridge state and scratch
 directories when the Bridge application is selected. On each boot or explicit
