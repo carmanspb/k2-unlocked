@@ -147,6 +147,8 @@ Use `~/printer_data/` for files that must survive a firmware update.
         ├── platform/
         │   ├── hostname
         │   ├── network/             # Interface settings
+        │   ├── touchscreen/
+        │   │   └── setup.json       # Initial setup completion
         │   ├── wifi/                # Restricted Wi-Fi provisioning, when used
         │   ├── web-current -> /var/www/fluidd or /var/www/mainsail
         │   └── private/
@@ -314,6 +316,17 @@ from UDISK and ships the generic defaults under `/etc/k2-unlocked/defaults/`.
 Klipper and Moonraker can start independently. Preferences are stored alongside the selected
 config. Provision framebuffer and input access for the touchscreen account.
 
+The backend records initial setup in
+`/mnt/UDISK/.k2-unlocked/system/platform/touchscreen/setup.json`.
+OpenRC prepares the [private directory](folder-permissions.md) on UDISK and
+sets `K2_SETUP_STATE` to this path. The backend writes `setup_version` (currently
+`1`) and a boolean `completed`. Finishing setup sets it to true. Choosing
+**Restart setup** sets it to false.
+
+If the file is missing, the backend imports an explicit
+`first_run_complete = true` from `touchscreen-preferences.cfg` when available.
+Without a completion record, or if the record is invalid, the wizard opens.
+
 The K2 Unlocked touchscreen configuration sets
 `cache_dir = /mnt/UDISK/.k2-unlocked/cache/touchscreen` in the `[screen]`
 section of `touchscreen.cfg`. The assembled layout grants the
@@ -460,9 +473,12 @@ registration keys (`.tk`) and Moonraker secrets files.
 - **Full firmware updates** create and verify a `config-firmware-*.tar.gz`
   archive of printer and K2 service configurations before writing the
   K2 Unlocked slot. If the backup fails, the update stops. After verifying
-  the written slot, the updater clears the archived settings and leaves
-  `backups/` in place. The new firmware creates fresh defaults and runs the
-  usual setup wizard. Shared G-code and timelapse files stay in place.
+  the written slot, the updater merges saved calibration into the new printer
+  profile and carries matching hardware include selections into the new
+  `printer-overrides.cfg`. New options keep their shipped defaults. Other
+  custom override lines remain in the backup. The updater retains touchscreen
+  preferences and leaves `setup.json` outside the configuration reset, so
+  completed setup stays complete. Shared G-code and timelapse files stay in place.
 
 The archive contains settings only. To return to a previous K2 Unlocked
 release after replacing its slot, reinstall that release and restore
