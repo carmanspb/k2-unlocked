@@ -22,7 +22,7 @@ Stock Creality stays your default while you try **K2 Unlocked**. Simple reboot o
 
 ## Before you begin
 
-The development installer checks your printer model and stock firmware before downloading the package. Base K2 cannot install K2 Unlocked. On base K2 1.1.7.1 or later, you can [collect a read-only report](01-kernel-compatibility.md).
+Check your printer model and stock firmware against the table before downloading the installer. If your version is older, update through Creality first. Base K2 cannot install K2 Unlocked. On base K2 1.1.7.1 or later, you can [collect a read-only report](01-kernel-compatibility.md).
 
 | Printer | Minimum stock version |
 | --- | --- |
