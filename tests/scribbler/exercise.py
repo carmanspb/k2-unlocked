@@ -1,5 +1,7 @@
 """Virtual SD lifecycle shared by the host control and the ARM guest."""
+import json
 import math
+import socket
 import sys
 import time
 from pathlib import Path
@@ -30,6 +32,86 @@ def startup(case):
                 print('K2 STEP motors ready')
                 return
     raise TimeoutError('MCU, motor or CFS startup incomplete')
+
+
+def request(request_id, method, **params):
+    return json.dumps(dict(id=request_id, method=method, params=params)).encode() + b'\x03'
+
+
+def messages(client):
+    pending = bytearray()
+    while True:
+        chunk = client.recv(65536)
+        require(chunk, 'Klipper disconnected during warmup cancellation')
+        pending.extend(chunk)
+        while b'\x03' in pending:
+            data, _, pending = pending.partition(b'\x03')
+            yield json.loads(data)
+
+
+def collect(stream, predicate, outputs):
+    deadline = time.monotonic() + 180
+    for message in stream:
+        require(time.monotonic() < deadline, 'Warmup cancellation timed out')
+        if 'id' in message:
+            require('result' in message, str(message.get('error')))
+        response = message.get('params', {}).get('response')
+        if response is not None:
+            outputs.append(response)
+        if predicate(message):
+            return
+
+
+def assert_cancelled(state):
+    require(state['print_stats']['state'] == 'cancelled' and not state['virtual_sdcard']['is_active']
+            and not state['virtual_sdcard']['file_path'] and not state['pause_resume']['is_paused']
+            and not state['extruder']['target'] and not state['heater_bed']['target'],
+            'Incomplete cancellation')
+
+
+def cancel_during_warmup():
+    # Exercise the interruptible production bed-warmup wait before homing.
+    # M104 activates the nozzle without enabling extrusion or blocking on heat.
+    Path('gcodes/warmup.gcode').write_text(
+        'M104 S150\nPRINT_WARMUP BED_TEMP=50 CHAMBER_TEMP=0\n'
+        'RESPOND MSG="Scribbler warmup continued"\n')
+    before = sample({})
+    outputs, replies = [], set()
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(180)
+        client.connect('api')
+        stream = messages(client)
+        client.sendall(request(1, 'gcode/subscribe_output'))
+        collect(stream, lambda msg: msg.get('id') == 1, outputs)
+        command('SDCARD_PRINT_FILE FILENAME=warmup.gcode')
+        collect(stream, lambda msg: '// Waiting for the bed to settle at 50 C.' in outputs,
+                outputs)
+        state = sample({})
+        display = rpc('objects/query', objects={'display_status': ['activity']})['status']
+        require(state['virtual_sdcard']['is_active'] and state['print_stats']['state'] == 'printing'
+                and state['heater_bed']['target'] == 50 and state['extruder']['target'] == 150
+                and (display['display_status']['activity'] or {}).get('phase') in (
+                    'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'),
+                'Did not reach interruptible print warmup')
+        # Both callbacks become runnable before the first can own the G-code
+        # mutex. Use the same webhooks transport as Moonraker, not CANCEL_PRINT.
+        client.sendall(request(2, 'pause_resume/cancel') + request(3, 'pause_resume/cancel'))
+        def both_replied(msg):
+            if msg.get('id') in (2, 3):
+                replies.add(msg['id'])
+            return replies == {2, 3}
+        collect(stream, both_replied, outputs)
+        # Drain queued motion and observe responses before checking the state.
+        client.sendall(request(4, 'gcode/script', script='M400'))
+        collect(stream, lambda msg: msg.get('id') == 4, outputs)
+    assert_cancelled(sample({}))
+    require(outputs.count('// Canceling the print.') == 1, 'Duplicate CANCEL_PRINT cleanup')
+    require(not any('Scribbler warmup continued' in line for line in outputs),
+            'Virtual SD dispatched after cancellation')
+    after = sample({})
+    require(after['toolhead']['position'] == before['toolhead']['position']
+            and not after['toolhead']['homed_axes'], 'Unexpected motion during cold cancellation')
+    print('K2 STEP repeat warmup cancel')
 
 
 def wait_pause(cfs):
@@ -81,10 +163,7 @@ def resume_cancel(target):
     print('K2 STEP resumed motion')
     command('CANCEL_PRINT')
     command('M400')
-    state = sample({})
-    require(state['print_stats']['state'] == 'cancelled' and not state['virtual_sdcard']['is_active']
-            and not state['pause_resume']['is_paused'] and not state['extruder']['target']
-            and not state['heater_bed']['target'], 'Incomplete cancellation')
+    assert_cancelled(sample({}))
     print('K2 STEP cancelled')
 
 
@@ -92,6 +171,7 @@ def exercise(case):
     startup(case)
     if case in ('zero', 'small'):
         return
+    cancel_during_warmup()
     cfs = case == 'cfs'
     if cfs:
         command('BOX_PRINT_MAP MAP=0:0,1:1')

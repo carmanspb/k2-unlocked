@@ -68,9 +68,15 @@ emulator lacks that family, so the report labels those rows unsupported.
 
 | Suite | Required evidence |
 | --- | --- |
-| `solo` | Motor startup, XYZ homing, virtual SD printing with an external spool, nozzle heating, pause, motion after resume, cancellation, and both heater targets off |
-| `cfs` | Virtual SD print with the simulated G32 153 box, bed and nozzle heat, 11 × 11 probing, slots 0 then 1, pause, resumed motion, and cancellation |
+| `solo` | Motor startup, repeat webhooks cancellation during bed warmup, XYZ homing, virtual SD printing with an external spool, nozzle heating, pause, motion after resume, cancellation, and both heater targets off |
+| `cfs` | Repeat webhooks cancellation during bed warmup, then a virtual SD print with the simulated G32 153 box, bed and nozzle heat, 11 × 11 probing, slots 0 then 1, pause, resumed motion, and cancellation |
 | `all` | Both jobs and two K2 Plus startup controls. The small-error case uses 0.15° for X, Y, Z, Z1 and 0.06° for the extruder. The zero-error control must observe calibration rejection before motion. |
+
+In both printing suites, the warmup job must cancel through two overlapping
+webhooks requests with one cleanup, an inactive virtual SD card, no extra
+motion, and both heater targets off. The original print lifecycle then checks
+that the next job still works. This covers the simulated repeat-cancel path,
+not all physical interruption timing.
 
 A missing result, incomplete evidence, or different candidate versions across
 jobs fails the summary. Unsupported rows are excluded from the verdict.

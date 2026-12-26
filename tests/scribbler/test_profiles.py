@@ -61,13 +61,14 @@ class Profiles(unittest.TestCase):
     def test_host_does_not_prove_kernel(self):
         control = profiles.matrix('K2Plus', 'host', 'solo')[0]
         output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\nK2 STEP homed\n"
-                  "K2 STEP paused\nK2 STEP resumed motion\nK2 STEP cancelled\n")
+                  "K2 STEP repeat warmup cancel\nK2 STEP paused\nK2 STEP resumed motion\nK2 STEP cancelled\n")
         self.assertFalse(report.verify(control, output, self.version))
         self.assertIn('K2 EXIT 0', report.verify(self.plus, output, self.version))
         output += ('Machine model: Creality K2 Plus\nK2 GUEST 6.18\nK2 EXIT 0\n'
                    'k2-panel-enabled=gc9503cv_ue_480_800\n')
         self.assertFalse(report.verify(self.plus, output, self.version))
-        for missing in ("Loaded MCU 'mcu'", 'K2 STEP cancelled', 'K2 GUEST 6.18'):
+        for missing in ("Loaded MCU 'mcu'", 'K2 STEP repeat warmup cancel',
+                        'K2 STEP cancelled', 'K2 GUEST 6.18'):
             self.assertIn(missing, report.verify(self.plus, output.replace(missing, ''), self.version))
         for case in ('zero', 'cfs'):
             self.assertTrue(report.verify(dict(self.plus, case=case), output, self.version))
