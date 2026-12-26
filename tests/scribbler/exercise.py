@@ -195,6 +195,12 @@ def cancel(label, repeats=1):
         api.barrier()
     state = snapshot()
     assert_finished(state, 'cancelled')
+    # Cancellation can legitimately park the head. Check for movement only
+    # after the real cleanup and barrier have completed.
+    settled = snapshot()
+    assert_finished(settled, 'cancelled')
+    require(settled['toolhead']['position'] == state['toolhead']['position'],
+            'Unexpected post-cancel motion')
     require(api.outputs.count('// Canceling the print.') == 1, 'Duplicate/missing CANCEL_PRINT cleanup')
     print('K2 STEP ' + label)
     return state
@@ -211,7 +217,8 @@ def cancel_during_warmup(cfs):
 def guards(cfs, model, label, paused=False):
     before = snapshot()
     scripts = [(start_command(cfs, before), 'Finish or cancel the current print first'),
-               ('CALIBRATE_CUT_POS', 'Motor service is unavailable during a print'),
+               ('CALIBRATE_CUT_POS', ('Motor service is unavailable during a print',
+                                      'Motor service is unavailable during homing')),
                ('NOZZLE_PID TARGET=200', 'Nozzle PID calibration requires an idle printer'),
                ('BEDPID TARGET=50', 'Bed PID calibration requires an idle printer'),
                ('INPUT_SHAPING', 'Input shaping requires an idle printer')]
@@ -221,7 +228,9 @@ def guards(cfs, model, label, paused=False):
         replies = api.wait(api.send(*[('gcode/script', {'script': script})
                                      for script, _ in scripts]))
     for reply, (script, expected) in zip(replies, scripts):
-        require(expected in str(reply.get('error', '')), f'Unexpected guard response for {script}: {reply}')
+        reasons = (expected,) if isinstance(expected, str) else expected
+        require(any(reason in str(reply.get('error', '')) for reason in reasons),
+                f'Unexpected guard response for {script}: {reply}')
     after = snapshot()
     require(same_file(after) and after['print_stats']['state'] == ('paused' if paused else 'printing'),
             'Conflicting command changed the active print')
@@ -244,7 +253,8 @@ def resume(before):
     rpc('pause_resume/resume')
     wait_for('movement after webhooks resume', lambda s: printing(s)
              and not s['pause_resume']['is_paused']
-             and s['virtual_sdcard']['file_position'] > before['virtual_sdcard']['file_position'])
+             and s['virtual_sdcard']['file_position'] > before['virtual_sdcard']['file_position']
+             and s['print_stats']['filament_used'] > before['print_stats']['filament_used'])
     print('K2 STEP resumed motion')
 
 
