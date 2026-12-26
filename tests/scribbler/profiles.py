@@ -52,6 +52,27 @@ def matrix(model, engine, suite):
     return sorted(rows, key=lambda row: row["case"] != "cfs")
 
 
+
+def unit_count(row):
+    if row['engine'] != 'guest' or not row['box']:
+        return 0
+    if row['main'] == 'PRO32' and row['nozzle'] == 'HEAD30':
+        return {'G30-150': 2, 'G32-153': 4}[row['box']]
+    return 1
+
+
+def scenario(row):
+    if row['case'] == 'solo' and row['nozzle'] == 'HEAD30':
+        if row['engine'] == 'guest' and row['main'] == 'PLUS':
+            return 'runout-active-cancel'
+        if row['main'] == 'PRO32':
+            return 'paused-cancel'
+    if (row['case'] == 'cfs' and row['main'] == 'PLUS'
+            and row['box'] in ('G32-153', '')):
+        return 'cfs-lifecycle'
+    return 'standard'
+
+
 def images(row):
     if row not in matrix(row['model'], row['engine'], 'all'):
         raise ValueError('Unsupported profile or MCU family')

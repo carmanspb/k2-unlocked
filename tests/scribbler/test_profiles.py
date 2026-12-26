@@ -11,6 +11,7 @@ from unittest.mock import patch
 import box
 import profiles
 import report
+import topology
 
 
 class Profiles(unittest.TestCase):
@@ -29,6 +30,14 @@ class Profiles(unittest.TestCase):
         for key in profiles.CFS:
             self.assertEqual(sum(r['box'] == key for r in rows), 5)
         self.assertEqual(len(profiles.matrix('K2Pro', 'guest', 'solo')), 4)
+        scenarios = [profiles.scenario(row) for row in rows]
+        self.assertEqual(scenarios.count('runout-active-cancel'), 1)
+        self.assertEqual(scenarios.count('paused-cancel'), 1)
+        self.assertEqual(scenarios.count('cfs-lifecycle'), 1)
+        self.assertEqual(scenarios.count('standard'), 14)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(4), 1)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(2), 1)
+        self.assertEqual([profiles.unit_count(row) for row in rows].count(1), 8)
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
@@ -57,15 +66,20 @@ class Profiles(unittest.TestCase):
 
     def test_host_does_not_prove_kernel(self):
         control = profiles.matrix('K2Plus', 'host', 'solo')[0]
-        output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\nK2 STEP homed\n"
-                  "K2 STEP repeat warmup cancel\nK2 STEP paused\nK2 STEP resumed motion\nK2 STEP cancelled\n")
+        output = ("Loaded MCU 'mcu'\nLoaded MCU 'nozzle_mcu'\nK2 STEP motors ready\nK2 STEP no CFS cold discovery\n"
+                  "K2 STEP repeat production warmup cancel\nK2 STEP preparing guards\n"
+                  "K2 STEP production homed and meshed\nK2 STEP same file restarted\n"
+                  "K2 STEP active guards\nK2 STEP paused guards\nK2 STEP resumed motion\n"
+                  "K2 STEP production complete\nK2 STEP paused by webhooks\n"
+                  "K2 STEP external sensor runout paused\nK2 STEP external sensor replenished\n"
+                  "K2 STEP active cancel\nK2 STEP restarted after active cancel\n")
         self.assertFalse(report.verify(control, output, self.version))
         self.assertIn('K2 EXIT 0', report.verify(self.plus, output, self.version))
         output += ('Machine model: Creality K2 Plus\nK2 GUEST 6.18\nK2 EXIT 0\n'
                    'k2-panel-enabled=gc9503cv_ue_480_800\n')
         self.assertFalse(report.verify(self.plus, output, self.version))
-        for missing in ("Loaded MCU 'mcu'", 'K2 STEP repeat warmup cancel',
-                        'K2 STEP cancelled', 'K2 GUEST 6.18'):
+        for missing in ("Loaded MCU 'mcu'", 'K2 STEP repeat production warmup cancel',
+                        'K2 STEP production complete', 'K2 GUEST 6.18'):
             self.assertIn(missing, report.verify(self.plus, output.replace(missing, ''), self.version))
         for case in ('zero', 'cfs'):
             self.assertTrue(report.verify(dict(self.plus, case=case), output, self.version))
@@ -89,9 +103,10 @@ class Profiles(unittest.TestCase):
 
     def test_preload_is_not_a_change(self):
         row = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
-        result = dict(row, versions=self.version, passed=True)
+        result = dict(row, versions=self.version, passed=True,
+                      topology=topology.evidence(1, {'1': topology.unit_uid(0)}))
         path = Path(row['id'] + '.json')
-        for slots, expected in [([0, 1], False), ([0, 1, 0, 2], True)]:
+        for slots, expected in [([0, 1], False), (report.CFS_TRACE, True)]:
             Path('toolhead.tsv').write_text(''.join(f'5 {slot} 7 0 0.0\n' for slot in slots))
             result['trace'] = box.evidence()
             path.write_text(json.dumps(result))
@@ -116,6 +131,35 @@ class Profiles(unittest.TestCase):
         profiles.unpack('.', package_only=True)
         self.assertEqual(Path('installed.tar').read_text(), 'packages')
         self.assertFalse(Path('rootfs.ext4').exists())
+
+    def test_package_guest_stages_same_lifecycle_fixtures(self):
+        import io
+        import subprocess
+        import tarfile
+        source = Path(__file__).resolve().parent
+        with tarfile.open('installed.tar', 'w') as archive:
+            for name in ('./bin', './lib', './etc', './sbin', './usr/lib'):
+                entry = tarfile.TarInfo(name)
+                entry.type = tarfile.DIRTYPE
+                archive.addfile(entry)
+            entry = tarfile.TarInfo('./usr/bin/python3')
+            entry.size = 1
+            archive.addfile(entry, io.BytesIO(b'x'))
+        pinned = Path('fork/tools/k2-klipper')
+        pinned.mkdir(parents=True)
+        (pinned / 'run.py').write_text('# verified runner')
+        Path('commands').mkdir()
+        for name in ('arm-linux-gnueabihf-as', 'arm-linux-gnueabihf-objcopy', 'cc'):
+            tool = Path('commands') / name
+            tool.write_text('#!/bin/sh\nexit 0\n')
+            tool.chmod(0o755)
+        env = dict(os.environ, PATH=str(Path('commands').resolve()) + ':' + os.environ['PATH'])
+        subprocess.run(['bash', str(source / 'prepare.sh')], env=env, check=True)
+        staged = Path('root/tools/probe')
+        self.assertEqual((staged / 'exercise.py').read_bytes(), (source / 'exercise.py').read_bytes())
+        self.assertEqual((staged / 'topology.py').read_bytes(), (source / 'topology.py').read_bytes())
+        for fixture in (source / 'fixtures').glob('*.gcode'):
+            self.assertEqual((staged / 'fixtures' / fixture.name).read_bytes(), fixture.read_bytes())
 
     def test_package_uses_verified_kernel(self):
         import io

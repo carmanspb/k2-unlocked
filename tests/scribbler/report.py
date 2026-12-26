@@ -6,8 +6,10 @@ import sys
 from pathlib import Path
 
 import box
-from profiles import IMAGES, PANELS
+from profiles import IMAGES, PANELS, scenario, unit_count
+import topology
 
+CFS_TRACE = [0, 1, 0, 2, 0, 1, 0, 2]
 VERSIONS = {'config', 'klipper', 'kernel_release', 'firmware_version', 'zip_sha256'}
 
 
@@ -25,6 +27,30 @@ def versions():
     return versions
 
 
+def topology_record(row, output):
+    count = unit_count(row)
+    if not count:
+        return {}
+    records = re.findall(r'^K2 TOPOLOGY (.+)$', output, re.M)
+    if len(records) != 1:
+        return {}
+    try:
+        record = json.loads(records[0])
+        return record if record == topology.evidence(count, record['addresses']) else {}
+    except (ValueError, KeyError, TypeError):
+        return {}
+
+
+def valid_trace(row, record, trace):
+    if not unit_count(row):
+        return True
+    try:
+        expected = topology.evidence(unit_count(row), record['addresses'])
+        return record == expected and trace.get('slots') == expected['trace']
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def verify(row, output, version):
     required = ["Loaded MCU 'mcu'", "Loaded MCU 'nozzle_mcu'"]
     if row['engine'] == 'guest':
@@ -36,13 +62,25 @@ def verify(row, output, version):
     else:
         required.append('K2 STEP motors ready')
     if row['case'] == 'solo':
-        required.append('K2 STEP homed')
+        required.append('K2 STEP no CFS cold discovery')
     if row['case'] in ('solo', 'cfs'):
-        required.extend(['K2 STEP repeat warmup cancel', 'K2 STEP paused',
-                         'K2 STEP resumed motion', 'K2 STEP cancelled'])
-    if row['case'] == 'cfs':
-        required.extend(['K2 STEP loaded 0', 'K2 STEP loaded 1'])
+        checkpoints = ['production homed and meshed', 'production complete']
+        selected = scenario(row)
+        if selected != 'standard':
+            checkpoints += ['repeat production warmup cancel', 'preparing guards',
+                            'same file restarted', 'active guards', 'paused guards',
+                            'resumed motion']
+        if selected == 'runout-active-cancel':
+            checkpoints += ['external sensor runout paused', 'external sensor replenished',
+                            'active cancel', 'restarted after active cancel']
+        elif selected == 'paused-cancel':
+            checkpoints += ['paused by webhooks', 'paused cancel', 'restarted after paused cancel']
+        elif selected == 'cfs-lifecycle':
+            checkpoints += ['tool-change guards', 'paused by webhooks']
+        required.extend('K2 STEP ' + name for name in checkpoints)
     missing = [marker for marker in required if marker not in output]
+    if unit_count(row) and not topology_record(row, output):
+        missing.append('valid cold CFS topology evidence')
     if row['engine'] == 'guest' and 'Kernel panic' in output:
         missing.append('kernel panic')
     return missing
@@ -58,13 +96,14 @@ def record(row):
     missing = verify(row, output, version) if set(version) == VERSIONS else ['package metadata']
     steps = re.findall(r'^K2 STEP (.+)$', output, re.M)
     trace = box.evidence() if row['box'] else {}
-    if trace and trace['slots'] != [0, 1, 0, 2]:
-        missing.append('toolhead empty → A → empty → B')
+    discovered = topology_record(row, output)
+    if not valid_trace(row, discovered, trace):
+        missing.append('expected physical toolhead transitions for discovered CFS mapping')
     passed = not missing and os.environ.get('OUTCOME') == 'success'
     images = [IMAGES[row[key]] for key in ('main', 'nozzle')]
     if row['box']:
         images.append(box.CFS[row['box']])
-    result = dict(row, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
+    result = dict(row, topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
                   images=images)
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
@@ -95,13 +134,14 @@ def summarize(rows, directory):
         trace = result.get('trace') or {}
         valid = (result.get('passed') is True and set(version) == VERSIONS
                  and all(result.get(k) == v for k, v in row.items())
-                 and (not row['box'] or trace.get('slots') == [0, 1, 0, 2]))
+                 and valid_trace(row, result.get('topology') or {}, trace))
         status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
         passed &= valid
         last = (result.get('steps') or ['No checkpoint'])[-1]
         detail = '—'
         if trace:
-            slots = ' → '.join({0: 'empty', 1: 'A', 2: 'B'}.get(n, '?') for n in trace['slots'])
+            slots = ' → '.join('empty' if n == 0 else f'{(n-1)//4+1}{chr(65+(n-1)%4)}'
+                               for n in trace['slots'])
             detail = f"{slots} / {trace['feed_timeouts']} / {trace['strokes']}"
             if valid and (trace['feed_timeouts'] != 0 or not trace['strokes']):
                 status = '🟡 Passed with caveats'
@@ -111,7 +151,7 @@ def summarize(rows, directory):
         if not valid and result.get('missing'):
             last += ' · Missing ' + ', '.join(result['missing'][:3])
         model = row['model'].replace('K2', 'K2 ')
-        test = 'CFS ' + row['box'] if row['box'] else labels[row['case']]
+        test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
         lines.append(f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
                      f"{test} | {status} | {last} | {detail} |")
     if len(versions_seen) > 1:
