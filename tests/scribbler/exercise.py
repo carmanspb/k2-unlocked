@@ -75,9 +75,12 @@ def messages(client):
 
 class Webhooks:
     """Capture actual G-code output and asynchronous request outcomes."""
+    def __init__(self, timeout=600):
+        self.timeout = timeout
+
     def __enter__(self):
         self.client = socket.socket(socket.AF_UNIX)
-        self.client.settimeout(600)
+        self.client.settimeout(self.timeout)
         try:
             self.client.connect('api')
             self.stream = messages(self.client)
@@ -102,7 +105,7 @@ class Webhooks:
         return ids
 
     def wait(self, ids):
-        deadline = time.monotonic() + 600
+        deadline = time.monotonic() + self.timeout
         while not all(i in self.replies for i in ids):
             message = next(self.stream)
             require(time.monotonic() < deadline, 'Webhooks response timed out')
@@ -229,7 +232,7 @@ def cancel_during_warmup(cfs, units=0):
             'Cancelled START_PRINT reached actual model layers')
 
 
-def guards(cfs, model, label, paused=False, units=0):
+def guards(cfs, model, label, paused=False, units=0, timeout=600):
     before = snapshot()
     scripts = [(start_command(cfs, before, units), 'Finish or cancel the current print first'),
                ('CALIBRATE_CUT_POS', ('Motor service is unavailable during a print',
@@ -239,7 +242,7 @@ def guards(cfs, model, label, paused=False, units=0):
                ('INPUT_SHAPING', 'Input shaping requires an idle printer')]
     if model == 'K2Plus':
         scripts.append(('BELT_TENSION CONFIRM=1', 'requires an idle printer'))
-    with Webhooks() as api:
+    with Webhooks(timeout) as api:
         replies = api.wait(api.send(*[('gcode/script', {'script': script})
                                      for script, _ in scripts]))
     for reply, (script, expected) in zip(replies, scripts):
@@ -336,7 +339,10 @@ def exercise(model, case, scenario='standard', units=0):
     cancel_during_warmup(cfs, units)
     start(cfs, units)
     warmup()
-    guards(cfs, model, 'preparing guards', units=units)
+    # The requests can be serialized until the real 121-point contact mesh
+    # and production heat-up end. Only this preparation batch needs the
+    # longer guest-time budget; the outer host job limit remains unchanged.
+    guards(cfs, model, 'preparing guards', units=units, timeout=1200)
     active = wait_active()
     verify_print_ready(active, full=True)
     print('K2 STEP same file restarted')

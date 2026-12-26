@@ -100,6 +100,29 @@ class RepeatCancel(unittest.TestCase):
             exercise.cancel('repeat production warmup cancel', repeats=2)
 
 
+class WebhooksTimeout(unittest.TestCase):
+    def test_preparation_can_serialize_beyond_normal_command_timeout(self):
+        for timeout, accepted in ((600, False), (1200, True)):
+            with self.subTest(timeout=timeout):
+                api = exercise.Webhooks(timeout)
+                api.replies, api.outputs = {}, []
+                api.stream = iter([output('probe contact'), reply(1)])
+                with patch.object(exercise.time, 'monotonic', side_effect=[0, 720, 721]):
+                    if accepted:
+                        self.assertEqual(api.wait([1]), [reply(1)])
+                    else:
+                        with self.assertRaisesRegex(AssertionError, 'Webhooks response timed out'):
+                            api.wait([1])
+
+    def test_long_preparation_timeout_still_enforced(self):
+        api = exercise.Webhooks(1200)
+        api.replies, api.outputs = {}, []
+        api.stream = iter([output('probe contact')])
+        with patch.object(exercise.time, 'monotonic', side_effect=[0, 1201]):
+            with self.assertRaisesRegex(AssertionError, 'Webhooks response timed out'):
+                api.wait([1])
+
+
 class Checkpoints(unittest.TestCase):
     def test_poll_observes_phase_and_finishes_at_checkpoint(self):
         first = state(active=True)
