@@ -122,6 +122,34 @@ class Profiles(unittest.TestCase):
         self.assertEqual(Path('installed.tar').read_text(), 'packages')
         self.assertFalse(Path('rootfs.ext4').exists())
 
+    def test_package_guest_stages_same_lifecycle_fixtures(self):
+        import io
+        import subprocess
+        import tarfile
+        source = Path(__file__).resolve().parent
+        with tarfile.open('installed.tar', 'w') as archive:
+            for name in ('./bin', './lib', './etc', './sbin', './usr/lib'):
+                entry = tarfile.TarInfo(name)
+                entry.type = tarfile.DIRTYPE
+                archive.addfile(entry)
+            entry = tarfile.TarInfo('./usr/bin/python3')
+            entry.size = 1
+            archive.addfile(entry, io.BytesIO(b'x'))
+        pinned = Path('fork/tools/k2-klipper')
+        pinned.mkdir(parents=True)
+        (pinned / 'run.py').write_text('# verified runner')
+        Path('commands').mkdir()
+        for name in ('arm-linux-gnueabihf-as', 'arm-linux-gnueabihf-objcopy', 'cc'):
+            tool = Path('commands') / name
+            tool.write_text('#!/bin/sh\nexit 0\n')
+            tool.chmod(0o755)
+        env = dict(os.environ, PATH=str(Path('commands').resolve()) + ':' + os.environ['PATH'])
+        subprocess.run(['bash', str(source / 'prepare.sh')], env=env, check=True)
+        staged = Path('root/tools/probe')
+        self.assertEqual((staged / 'exercise.py').read_bytes(), (source / 'exercise.py').read_bytes())
+        for fixture in (source / 'fixtures').glob('*.gcode'):
+            self.assertEqual((staged / 'fixtures' / fixture.name).read_bytes(), fixture.read_bytes())
+
     def test_package_uses_verified_kernel(self):
         import io
         import sys
