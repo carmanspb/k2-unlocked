@@ -21,7 +21,7 @@ suite. Full firmware builds run the matrix once even when Klipper changed.
 One build supplies the emulator to 17 independent jobs. Each of the five
 main/nozzle pairings runs an external spool and two direct CFS tests.
 Two additional Plus jobs check motor calibration. The ten longer CFS jobs
-are listed first. GitHub schedules up to ten jobs at once, subject to runner
+are listed first. Only one integration suite runs at a time. Package-only and host runs use up to five runners. The emulator cache key includes the build script and its pinned fork revision. Full guest runs use up to ten runners, subject to runner
 availability. The final table includes failed and missing rows even when a
 job stops early. Assembly requires the entire matrix to succeed.
 

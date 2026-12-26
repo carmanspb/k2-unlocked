@@ -60,7 +60,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scribbler-klipper-${{ github.run_id }}
+  group: scribbler-integration
   cancel-in-progress: false
 
 jobs:
@@ -99,11 +99,17 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: emulator-cache
+        with:
+          path: work/emulator.tgz
+          key: scribbler-ubuntu24-${{ runner.arch }}-${{ hashFiles('tests/scribbler/build.sh') }}
       - name: Build the pinned ARM emulator once
+        if: steps.emulator-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build meson libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
-          mkdir work && cd work
+          mkdir -p work && cd work
           bash ../tests/scribbler/build.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -119,7 +125,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: ${{ (inputs.package-only || inputs.engine == 'host') && 5 || 10 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.rows) }}
     env:
@@ -144,7 +150,7 @@ jobs:
           CFS_7: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_7 || matrix.box == 'G32-153' && secrets.K2_CFS_153_7 || '' }}
           CFS_8: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_8 || matrix.box == 'G32-153' && secrets.K2_CFS_153_8 || '' }}
         run: |
-          mkdir work && cd work
+          mkdir -p work && cd work
           python3 ../tests/scribbler/profiles.py images
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
