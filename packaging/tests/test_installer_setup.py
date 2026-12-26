@@ -200,9 +200,14 @@ class StockFirmwareGate(unittest.TestCase):
                     patch('os.geteuid', return_value=0), patch('sys.stderr', io.StringIO()), \
                     patch('subprocess.check_output', side_effect=['model = ' + model, version]), \
                     patch.object(Path, 'mkdir') as mkdir, patch('urllib.request.urlopen') as download, \
+                    patch('sys.stdout', io.StringIO()) as output, \
+                    patch.object(SETUP['Stock'], 'command', side_effect=OSError('secret-path-fixture')), \
                     self.assertRaises(SystemExit) as stopped:
                 SETUP['main']()
             self.assertEqual(stopped.exception.code, 1)
+            self.assertIn('Inventory only (installation blocked)', output.getvalue())
+            self.assertIn('printer_compatibility.yml', output.getvalue())
+            self.assertNotIn('secret-path-fixture', output.getvalue())
             mkdir.assert_not_called()
             download.assert_not_called()
 
@@ -210,3 +215,14 @@ class StockFirmwareGate(unittest.TestCase):
         for model, version in [('F008', 'V1.1.5.5'), ('F012', '1.1.8.3'), ('F012', '1.1.9')]:
             with patch('subprocess.check_output', side_effect=['[sst] model = ' + model, version]):
                 SETUP['check_stock_target']()
+
+    def test_report_without_setup(self):
+        with patch('sys.argv', ['setup.py', '--hardware-report']), patch('os.geteuid', return_value=0), \
+                patch('sys.stdout', io.StringIO()) as output, patch.object(Path, 'mkdir') as mkdir, \
+                patch.object(SETUP['Stock'], 'command', side_effect=[
+                    'model = F012', 'board = CR0CN200400C10', 'struct_ver = 0', '1.1.7.1']), \
+                patch.dict(SETUP['main'].__globals__, prepare=self.fail, check_stock_target=self.fail):
+            SETUP['main']()
+        mkdir.assert_not_called()
+        self.assertIn('model: F012', output.getvalue())
+        self.assertIn('Creality firmware: 1.1.7.1', output.getvalue())

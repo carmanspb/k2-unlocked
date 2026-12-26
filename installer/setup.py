@@ -155,6 +155,205 @@ def prepare(destination, release_tag=None):
     print('Then: python3 k2-install.py --boot-once')
 
 
+# Standalone launchers run before any package is available. Keep the read-only
+# inventory in sync with k2-unlocked-platform/shared/baseline.py.
+class Stock:
+    def read(self, path, limit=4096, binary=False):
+        with open(path, 'rb') as stream:
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError('Inventory attribute exceeds its bound')
+        return data if binary else data.decode('utf-8', errors='strict').strip('\0\n ')
+
+    def command(self, args):
+        result = subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                timeout=10, env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'})
+        if len(result.stdout) > 4096:
+            raise ValueError('Inventory command exceeds its bound')
+        return result.stdout.decode().strip()
+
+    def paths(self, pattern):
+        return sorted(Path('/').glob(pattern.lstrip('/')))
+
+
+def support_value(read, pattern):
+    try:
+        matches = re.findall(pattern, read(), re.M)
+        return matches[0] if len(matches) == 1 else 'unknown'
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 'unknown'
+
+
+def optional_detail(read):
+    """Keep optional diagnostic failures outside the installation decision."""
+    try:
+        return read()
+    except Exception:
+        # A broken sysfs entry or helper must never stop the installer.
+        # Never publish exception text (it may contain private paths).
+        return 'unknown'
+
+
+def hardware_details(stock):
+    """Bounded read-only kernel attributes. Never scan buses or query controllers."""
+    fields = {}
+    for label, path, pattern in (
+            ('Running kernel', '/proc/sys/kernel/osrelease', r'[0-9][A-Za-z0-9_.+-]{1,79}'),
+            ('eMMC manufacturer', '/sys/block/mmcblk0/device/manfid', r'0x[0-9a-fA-F]{1,8}'),
+            ('eMMC revision', '/sys/block/mmcblk0/device/hwrev', r'0x[0-9a-fA-F]{1,8}'),
+            ('eMMC sectors', '/sys/block/mmcblk0/size', r'[0-9]{1,12}')):
+        fields[label] = optional_detail(lambda: support_value(
+            lambda: stock.read(path, 128), r'\A' + pattern + r'\Z'))
+
+    def compatible():
+        data = stock.read('/proc/device-tree/compatible', 512, binary=True)
+        names = data.rstrip(b'\0').decode('ascii').split('\0')
+        return ', '.join(name for name in names[:6] if re.fullmatch(
+            r'[a-zA-Z0-9_-]{1,16},[a-zA-Z0-9_.+-]{1,40}', name)) or 'unknown'
+
+    fields['Device tree compatible'] = optional_detail(compatible)
+    return fields
+
+
+def bus_location(node, bus, stock):
+    """Extract numeric topology only. Never print a sysfs path."""
+    if bus == 'i2c' and re.fullmatch(r'[0-9]{1,3}-[0-9a-f]{4}', node.name):
+        return ' at ' + node.name
+    if bus != 'usb':
+        return ''
+    path = node.resolve(strict=True)
+    controller = next((p.name for p in path.parents if re.fullmatch(
+        r'[0-9a-fA-F]{6,8}\.usb', p.name)), None)
+    port = path.parent if ':' in path.name else path
+    if not controller or not re.fullmatch(r'[0-9]+-[0-9]{1,2}(?:\.[0-9]{1,2}){0,6}', port.name):
+        return ''
+    speed = optional_detail(lambda: support_value(lambda: stock.read(str(port / 'speed'), 16),
+                                                  r'\A(?:1\.5|12|480|5000|10000)\Z'))
+    return ' at ' + controller + '/' + port.name.split('-', 1)[1] + (
+        ' ' + speed + ' Mbps' if speed != 'unknown' else '')
+
+
+def support_devices(stock, bus):
+    """Only expose product IDs and driver names. USB paths can contain serials."""
+    try:
+        nodes = stock.paths('/sys/bus/' + bus + '/devices/*')
+    except OSError:
+        return 'unknown'
+    devices = set()
+    for node in nodes[:64]:
+        try:
+            alias = stock.read(str(node / 'modalias'), 128)
+            match = re.fullmatch(r'(sdio:c[0-9a-fA-F]{2}v[0-9a-fA-F]{4}d[0-9a-fA-F]{4}|'
+                                 r'i2c:[A-Za-z0-9_.-]{1,48}|usb:v[0-9A-F]{4}p[0-9A-F]{4}d[0-9A-F]{4})'
+                                 r'(?:dc[0-9A-F]{2}dsc[0-9A-F]{2}dp[0-9A-F]{2}ic[0-9A-F]{2}'
+                                 r'isc[0-9A-F]{2}ip[0-9A-F]{2}in[0-9A-F]{2})?', alias)
+            if not match:
+                continue
+            driver = (node / 'driver').resolve(strict=True).name if (node / 'driver').is_symlink() else 'unbound'
+            if re.fullmatch(r'[a-zA-Z0-9_.-]{1,48}', driver):
+                location = optional_detail(lambda: bus_location(node, bus, stock))
+                devices.add(f'{match[1]} ({driver})' + (location if location != 'unknown' else ''))
+        except (OSError, RuntimeError, ValueError):
+            continue
+    if len(nodes) > 64:
+        devices.add('[partial]')
+    return ', '.join(sorted(devices)) or 'unknown'
+
+
+RS485_GROUPS = ('Motors', 'Belts', 'RFIDs', 'CFSs')
+
+
+def stock_rs485(stock):
+    """Read only firmware identifiers from the last stock mcu_util_485 scan."""
+    try:
+        data = json.loads(stock.read('/tmp/.485_mcu_version', 16384))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    versions = {}
+    for group in RS485_GROUPS:
+        records = data.get(group) if isinstance(data, dict) else None
+        if not isinstance(records, (list, dict)):
+            continue
+        if isinstance(records, dict):
+            records = records.values()
+        found = []
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            version = record.get('version') or record.get('cur_ver') or record.get('app_ver')
+            if isinstance(version, str) and re.fullmatch(
+                    r'(?:(?:mot|bet|rfd|cfs)[0-9]_[0-9]{3}_[A-Z][0-9]{2}-)?'
+                    r'(?:mot|bet|rfd|cfs)[0-9]_[0-9]{3}_[0-9]{3}', version):
+                found.append(version)
+        if found:
+            versions[group] = found[:16]
+    return versions
+
+
+def cfs_warning(snapshot):
+    versions = snapshot.get('CFSs (stock cache)', '').split(', ')
+    if any(v.endswith(('cfs0_000_113', 'cfs0_000_122')) for v in versions):
+        return ('The stock cache lists older CFS firmware with four-byte status replies. '
+                'K2 Unlocked expects six bytes. Check and update the connected CFS in stock '
+                'Creality before relying on CFS status.')
+
+
+def support_snapshot(stock):
+    snapshot = optional_detail(lambda: _support_snapshot(stock))
+    return snapshot if isinstance(snapshot, dict) else {'Hardware inventory': 'unavailable'}
+
+
+def _support_snapshot(stock):
+    """Read stock identifiers before staging without contacting any controllers."""
+    values = {}
+    for key, pattern in [('model', r'F[0-9]{3}'), ('board', r'CR[A-Z0-9]{6,24}'), ('struct_ver', r'[0-9]{1,3}')]:
+        values[key] = support_value(lambda: stock.command(['/usr/bin/keybox', '-r', key]),
+                                    rf'^(?:\[sst\] )?{key} = ({pattern})$')
+    values['Creality firmware'] = support_value(lambda: stock.command(['fw_printenv', '-n', 'version']),
+                                               r'^V?[0-9]{1,4}(?:\.[0-9]{1,4}){2,4}$')
+    values['LCD'] = support_value(lambda: stock.read('/proc/cmdline'),
+                                  r'(?:^|\s)lcm_id=([a-z0-9_]{1,64})(?=\s|$)')
+    values['Root slot'] = support_value(lambda: stock.read('/proc/cmdline'),
+                                        r'(?:^|\s)root=/dev/mmcblk0p([67])(?=\s|$)')
+    values['Root slot'] = {'6': 'A', '7': 'B'}.get(values['Root slot'], 'unknown')
+    peripherals = optional_detail(lambda: stock_rs485(stock))
+    if isinstance(peripherals, dict):
+        for group, versions in peripherals.items():
+            values[group + ' (stock cache)'] = ', '.join(versions)
+    values.update(hardware_details(stock))
+    for bus in ('sdio', 'usb', 'i2c'):
+        values[bus.upper()] = optional_detail(lambda: support_devices(stock, bus))
+    return values
+
+
+def support_report(snapshot, outcome, error=None):
+    # Error text may include command arguments or paths. Keep it outside the shareable block.
+    lines = ['--- Hardware report ---', 'Result: ' + outcome]
+    if error is not None:
+        text = str(error).lower()
+        fields = ('panel', 'firmware version', 'sdio', 'wi-fi', 'broadcom', 'aic', 'filament',
+                  'model', 'partition', 'root slot', 'boot', 'storage', 'checksum', 'package')
+        lines.append('Check: ' + next((field for field in fields if field in text), 'other'))
+    lines.extend(f'{key}: {value}' for key, value in snapshot.items())
+    warning = cfs_warning(snapshot)
+    if warning:
+        lines.append(warning)
+    lines.extend([
+        '--- End hardware report ---',
+        '',
+        'Help us track which hardware works and which needs support.',
+        'Please submit a compatibility report on GitHub, even if everything worked.',
+        'https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml',
+        'Review the block above and paste it into the Hardware report field.',
+        'GitHub issues are public. Keep full logs, ZIP files and backups private.',
+    ])
+    return '\n'.join(lines)
+
+
+def print_inventory(outcome):
+    print(support_report(support_snapshot(Stock()), outcome), flush=True)
+
+
 STOCK_TARGETS = {'F008': ('K2 Plus', (1, 1, 5, 5)), 'F012': ('K2 Pro', (1, 1, 8, 3)),
                  'F021': ('Base K2', None)}
 
@@ -170,7 +369,7 @@ def check_stock_target():
         model, minimum = STOCK_TARGETS[records[0]]
         if minimum is None:
             raise ValueError('Base K2 cannot install K2 Unlocked. Only the read-only compatibility '
-                             'report is available on stock firmware 1.1.7.1 or later.')
+                             'report is available.')
         version = subprocess.check_output(['fw_printenv', '-n', 'version'], timeout=10,
                                           stderr=subprocess.DEVNULL, text=True).strip()
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:
@@ -186,6 +385,7 @@ def check_stock_target():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hardware-report', action='store_true', help='Print inventory without downloading firmware')
     parser.add_argument('--directory', type=Path, default=None)
     parser.add_argument('--release', help='Exact published firmware release tag, including prereleases')
     args = parser.parse_args()
@@ -194,7 +394,14 @@ def main():
             require(re.fullmatch(r'v\d+\.\d+\.\d+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?', args.release),
                     'Use a full release tag such as v0.1.0-alpha.1.')
         require(os.geteuid() == 0, 'Run setup from a root SSH session on the printer.')
-        check_stock_target()
+        if args.hardware_report:
+            print_inventory('Inventory only')
+            return
+        try:
+            check_stock_target()
+        except ValueError:
+            print_inventory('Inventory only (installation blocked)')
+            raise
         os.umask(0o077)
         destination = args.directory
         if destination is None:
