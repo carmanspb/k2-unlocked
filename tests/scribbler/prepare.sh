@@ -19,8 +19,3 @@ cp "$src/init" root/
 cp "$src/exercise.py" "$src/topology.py" root/tools/probe/
 cp -a "$src/fixtures" root/tools/probe/
 cp fork/tools/k2-klipper/run.py root/tools/probe/
-arm-linux-gnueabihf-as fork/tools/k2-kernel/entry.S -o entry.o
-arm-linux-gnueabihf-objcopy -O binary entry.o stub
-arm=./fork/qemu/hw/arm
-cc -O2 -DT113_RS485_TEST -I "$arm" fork/tools/k2-klipper/bus.c "$arm/creality_cfs.c" "$arm/creality_nano.c" -lm -o bus
-cc -O2 -DT113_RS485_TEST -I "$arm" "$src/solo.c" "$arm/creality_cfs.c" "$arm/creality_nano.c" -lm -o solo

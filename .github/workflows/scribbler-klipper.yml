@@ -103,17 +103,18 @@ jobs:
         id: emulator-cache
         with:
           path: work/emulator.tgz
-          key: scribbler-ubuntu24-${{ runner.arch }}-${{ hashFiles('tests/scribbler/build.sh') }}
+          key: scribbler-ubuntu24-${{ runner.arch }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
       - name: Build the pinned ARM emulator once
         if: steps.emulator-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build meson libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
+          sudo apt-get install -y binutils-arm-linux-gnueabihf ninja-build meson libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
           mkdir -p work && cd work
           bash ../tests/scribbler/build.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: scribbler-arm
+          compression-level: 0
           path: work/emulator.tgz
           retention-days: 1
           if-no-files-found: error
@@ -166,8 +167,9 @@ jobs:
         working-directory: work
         run: |
           sudo apt-get update
-          sudo apt-get install -y cpio device-tree-compiler binutils-arm-linux-gnueabihf e2fsprogs squashfs-tools python3-venv libfdt1 libpixman-1-0
+          sudo apt-get install -y cpio device-tree-compiler e2fsprogs squashfs-tools python3-venv libfdt1 libpixman-1-0
           tar xzf emulator.tgz
+          test -s stub && test -x bus && test -x solo || exit 1
           ./qemu --version
           python3 ../tests/scribbler/profiles.py ${{ inputs.package-only && 'package' || 'unpack' }} ../candidate
           bash ../tests/scribbler/prepare.sh
