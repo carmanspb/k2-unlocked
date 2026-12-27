@@ -353,6 +353,8 @@ def emit_outputs(result, work, projects=None):
         values = {'selected': 'true', 'new-checkpoint': str(fresh).lower(),
                   'providers': ','.join(sorted(providers)), 'final': ','.join(sorted(final)),
                   'projects': json.dumps(selected['release_projects']),
+                  'checker-platform': ('v' + selected['platform']['version']
+                                       if selected['full_firmware'] and selected['channel'] == 'stable' else ''),
                   'platform': str(selected['release_platform']).lower()}
         for key, value in values.items():
             output.write(key + '=' + value + '\n')

@@ -14,9 +14,17 @@ it opens or reuses a promotion PR from `develop` to `main`. When the owner
 merges that PR, finalization publishes the selected releases in this order:
 
 1. Selected components and Services.
-2. Platform (including its Compatibility Check), when selected.
-3. Full distribution firmware, when requested.
-4. The new signed APK repository in Package Feed, when requested.
+2. Platform, when selected.
+3. Compatibility Check for every stable full firmware release, even with a retained Platform.
+4. Full distribution firmware, when requested.
+5. The new signed APK repository in Package Feed, when requested.
+
+Finalization dispatches **Release Compatibility Check** on Platform main and
+waits for that exact run. It requires the selected Platform version to match
+the latest published stable Platform. A mismatch or failed check stops firmware
+and Feed publication. Inspect the linked checker run before resuming. Unchanged
+checker inputs reuse the previous release. To update only the checker, run the
+same Platform workflow manually with publication enabled on main.
 
 Unchanged component and Platform preparations retain their previous releases.
 An unchanged signed APK repository is not released again. A component-only
@@ -93,8 +101,7 @@ checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 
 Combined notes use the prepared distribution notes and the reviewed GitHub
 release descriptions of components whose versions differ from the prior
-published full firmware. Platform and its Compatibility Check share a single
-release. Each component has its own section; empty category
+published full firmware. The Compatibility Check has its own release and version. Each component has its own section; empty category
 headings are omitted. Finish editing component draft release notes before reviewing and merging the
 K2 Unlocked integration PR into `develop`.
 Finalization does not rescan historical pull requests. Firmware ZIPs, APK bundles, signatures, and prepared component assets

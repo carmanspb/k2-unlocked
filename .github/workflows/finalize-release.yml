@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: 93795b29942f90de3969cd3e14e41b1c96a50c28
+          ref: b87a1553a277efeee05cd5e83e00992e7bdee287
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false
@@ -154,6 +154,31 @@ jobs:
           GH_TOKEN: ${{ steps.providers.outputs.token }}
           READ_TOKEN: ${{ steps.read.outputs.token }}
         run: python3 -B packaging/finalize_release.py platform
+      - name: Mint checker dispatch access for stable full firmware
+        if: steps.plan.outputs.checker-platform != ''
+        id: checker-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked-platform
+          permission-actions: write
+          permission-contents: read
+      - name: Verify or publish the checker for the selected stable kernel
+        if: steps.plan.outputs.checker-platform != ''
+        env:
+          GH_TOKEN: ${{ steps.checker-token.outputs.token }}
+          PLATFORM: ${{ steps.plan.outputs.checker-platform }}
+        run: |
+          set -euo pipefail
+          repo=carmanspb/k2-unlocked-platform
+          jq -n --arg platform "$PLATFORM" '{platform:$platform,publish:true}' > checker-inputs.json
+          python3 .dispatch-tools/scripts/workflow_dispatch.py --repository "$repo" \
+            --workflow release-checker.yml --ref main --inputs checker-inputs.json --receipt checker-run.json
+          jq -r .url checker-run.json | tee -a "$GITHUB_STEP_SUMMARY"
+          run_id=$(jq -er .run_id checker-run.json)
+          gh run watch "$run_id" --repo "$repo" --interval 15 --exit-status
       - name: Mint the final distribution and Feed publication writes
         if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.final != ''
         id: final
