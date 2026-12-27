@@ -26,13 +26,29 @@ Use **Flushing volumes** in the slicer to tune each color pair. K2 Unlocked read
 
 ## Step 2. Passing proper  values to print routines
 
+### Chamber temperature (K2 Plus and K2 Pro)
+
+In **Printer settings → Basic information → Accessory**, keep **Support controlling chamber temperature** (OrcaSlicer) or **Support control chamber temperature** (Creality Print) enabled.
+
+For each filament preset you use, open **Filament settings → Filament → Print chamber temperature**:
+
+- Set **Target** (OrcaSlicer) or **Chamber temperature** (Creality Print) to the desired temperature. Set it to **0** if you don't want chamber heating.
+- Turn off **Activate temperature control**.
+
+This lets K2 Unlocked handle chamber heating together with bed heating during print preparation. Otherwise, OrcaSlicer may insert a blocking `M191` command before the machine start G-code and wait for the chamber before heating the bed.
+
 ### Machine start G-code
 
 ```gcode
 SET_PRINT_STATS_INFO TOTAL_LAYER=[total_layer_count]
-START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_temperature_initial_layer_single]
+START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_temperature_initial_layer_single] CHAMBER_TEMP=[overall_chamber_temperature]
 T[initial_tool]
 ```
+
+`CHAMBER_TEMP` passes the highest chamber temperature of the filaments used in the print. Turning off **Activate temperature control** does not clear your saved chamber temperature. Use a chamber temperature of **0** for every filament if your printer has no chamber heater.
+
+After changing these settings, slice the file again.
+
 ### Layer change G-code
 
 ```gcode
