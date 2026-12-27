@@ -20,6 +20,11 @@ REPOSITORY = 'carmanspb/k2-unlocked'
 LATEST = 'https://api.github.com/repos/' + REPOSITORY + '/releases/latest'
 RELEASES = 'https://api.github.com/repos/' + REPOSITORY + '/releases/tags/'
 DEFAULT_DIRECTORY = Path('/mnt/UDISK/k2-unlocked/installation/package')
+INSTALLATION_RECEIPT = Path('/mnt/UDISK/.k2-unlocked/system/platform/installation/receipt.json')
+PREVIOUS_INSTALLATION = (
+    'Previous installation files or recovery state remain. Before downloading another release, '
+    'return to the original stock firmware and follow the Remove installation files instructions. '
+    'Keep the existing package and launcher until recovery is complete.')
 MAX_BYTES = 512 * 1024 * 1024
 REQUIRED = {'boot.img', 'rootfs.ext4', 'manifest.json', 'k2-install.py', 'k2-switch.py', 'k2-cleanup.py', 'README.md'}
 
@@ -111,6 +116,41 @@ def unpack(archive, destination):
         manifest = json.loads((destination / 'manifest.json').read_text())
         require(manifest.get('profile') == 'firmware' and manifest.get('schema') == 1,
                 'This is not a full K2 Unlocked firmware package.')
+
+
+def check_managed_installation(destination):
+    """Keep the previous package and its cleanup receipt intact."""
+    require(not os.path.lexists(destination), PREVIOUS_INSTALLATION)
+    if not os.path.lexists(INSTALLATION_RECEIPT):
+        return
+    with os.fdopen(os.open(INSTALLATION_RECEIPT, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and info.st_nlink == 1 and not info.st_mode & 0o022 and info.st_size <= 2 * 1024 * 1024,
+                'Invalid installation receipt. Keep recovery files for investigation.')
+        receipt = json.load(stream)
+    require(isinstance(receipt, dict) and receipt.get('schema') == 1 and receipt.get('phase') == 'cleaned',
+            PREVIOUS_INSTALLATION)
+
+
+def retain_launcher(destination):
+    """Save the temporary launcher without replacing any retained local copy."""
+    launcher = destination.parent / 'setup.py'
+    if os.path.lexists(launcher):
+        info = launcher.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and info.st_nlink == 1 and not info.st_mode & 0o022,
+                'Unsafe existing setup launcher. Keep it for investigation.')
+        return
+    with launcher.open('xb') as stream:
+        stream.write(Path(__file__).read_bytes())
+        stream.flush()
+        os.fsync(stream.fileno())
+    descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def prepare(destination, release_tag=None):
@@ -524,13 +564,17 @@ def main():
             print_inventory('Hardware report only (installation blocked)')
             raise
         os.umask(0o077)
-        destination = args.directory
-        if destination is None:
-            destination = DEFAULT_DIRECTORY
+        destination = args.directory or DEFAULT_DIRECTORY
+        managed = destination.absolute() == DEFAULT_DIRECTORY
+        if managed:
+            check_managed_installation(destination)
             destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if managed:
+                check_managed_installation(destination)
+                retain_launcher(destination)
             prepare(destination, args.release)
         finally:
             os.close(descriptor)
