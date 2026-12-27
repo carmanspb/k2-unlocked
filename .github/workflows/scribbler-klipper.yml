@@ -54,7 +54,7 @@ on:
         required: true
         type: choice
         default: solo
-        options: [solo, cfs, all]
+        options: [solo, cfs, all, smoke, smoke-solo]
 
 permissions:
   actions: read
@@ -91,7 +91,7 @@ jobs:
               ((.id | tostring) == $current or .conclusion == "success")'
           python3 -B -m unittest discover -s tests/scribbler
           if [[ -n "$NIGHTLY" ]]; then
-            [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == lifecycle && "$ENGINE" == guest ]]
+            [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == nightly && "$ENGINE" == guest ]]
           fi
           rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
           echo "rows=$rows" >> "$GITHUB_OUTPUT"

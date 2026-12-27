@@ -235,3 +235,33 @@ class Profiles(unittest.TestCase):
         kernel.write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'digest differs'):
             package_guest.package(Path('.'), Path('different.zip'))
+
+
+class ReleaseAndNightly(unittest.TestCase):
+    def test_release_keeps_every_pairing_and_both_motor_controls(self):
+        full = profiles.matrix('all', 'guest', 'all')
+        release = profiles.matrix('all', 'guest', 'smoke')
+        self.assertEqual([r['id'] for r in release], [r['id'] for r in full])
+        self.assertEqual([profiles.unit_count(r) for r in release],
+                         [profiles.unit_count(r) for r in full])
+        for row in release:
+            if row['case'] in ('small', 'zero'):
+                self.assertIn(row, full)
+            else:
+                self.assertEqual(profiles.scenario(row), 'smoke')
+                self.assertIn('K2 STEP saved mesh reused',
+                              report.verify(row, '', {'kernel_release': 'test'}))
+        self.assertEqual(profiles.matrix('all', 'guest', 'smoke-solo'),
+                         [r for r in release if r['case'] == 'solo'])
+
+    def test_nightly_runs_full_profiles_including_interruptions(self):
+        rows = profiles.matrix('all', 'guest', 'nightly')
+        self.assertEqual(len({r['id'] for r in rows}), 20)
+        self.assertNotIn('smoke', {profiles.scenario(r) for r in rows})
+        for suite in ('all', 'lifecycle'):
+            for row in profiles.matrix('all', 'guest', suite):
+                self.assertIn(row, rows)
+
+    def test_host_cannot_claim_saved_mesh_coverage(self):
+        with self.assertRaises(ValueError):
+            profiles.matrix('all', 'host', 'smoke')

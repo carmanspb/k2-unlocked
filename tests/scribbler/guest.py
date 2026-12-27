@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import profiles
+import smoke
 import box
 import controls
 
@@ -24,6 +25,8 @@ import run
 
 
 def initramfs(model, case, scenario, units):
+    if scenario == 'smoke':
+        Path('root/saved-mesh.cfg').write_text(smoke.profile(model))
     Path('root/model').write_text(model)
     Path('root/case').write_text(case)
     Path('root/scenario').write_text(scenario)
@@ -148,8 +151,9 @@ def host_control(stack, procs, model, case):
 
 def wait_for_job(procs, row):
     host, case = row['engine'] == 'host', row['case']
-    scenario = profiles.scenario(row)
-    seconds = 900 if case in ('small', 'zero') else 3600 if case == 'cfs' or scenario != 'standard' else 2400
+    seconds = 3600 if case == 'cfs' or row.get('lifecycle') else 2400
+    if case in ('small', 'zero'):
+        seconds = 900
     deadline = time.monotonic() + seconds
     previous = None
     actions = controls.Actions(row)

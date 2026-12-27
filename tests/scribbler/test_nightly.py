@@ -1,4 +1,5 @@
 """Run the nightly selector against synthetic Actions responses."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,7 +9,8 @@ import unittest
 
 
 class Nightly(unittest.TestCase):
-    def select(self, event, seen):
+    def select(self, event, seen, *, platform='2', config='3', klipper='4', ui='1',
+               revision='a' * 40, harness='b' * 64):
         workflows = Path(__file__).resolve().parents[2] / '.github/workflows'
         workflow = (workflows / 'nightly-klipper.yml').read_text()
         script = textwrap.dedent(workflow.split('        run: |\n', 1)[1].split('\n  validate:', 1)[0])
@@ -19,7 +21,9 @@ class Nightly(unittest.TestCase):
         fake = directory / 'gh'
         fake.write_text("""#!/bin/bash
 case "$*" in
-    *commits*) printf '%040d\\n' 1 ;;
+    *commits*) echo "$REVISION" ;;
+    *head_sha*) echo "$REVISION" ;;
+    *release-candidate.json*) echo "$BASELINE" ;;
     *klipper-nightly-passed*) echo "$SEEN" ;;
     *firmware-candidate*) printf '21\\n22\\n' ;;
     *runs/22/jobs*) ;;
@@ -30,7 +34,11 @@ case "$*" in
 esac
 """)
         fake.chmod(0o700)
-        env = dict(os.environ, EVENT=event, SEEN=str(seen), GITHUB_REPOSITORY='test/repo',
+        baseline = {'version_inputs': {'platform': platform, 'packages': {
+            'k2-unlocked-klipper': klipper, 'k2-unlocked-config': config,
+            'k2-unlocked-touchscreen': ui}}}
+        env = dict(os.environ, BASELINE=json.dumps(baseline), REVISION=revision,
+                   HARNESS=harness, EVENT=event, SEEN=str(seen), GITHUB_REPOSITORY='test/repo',
                    GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(directory / 'summary'),
                    PATH=str(directory) + ':' + os.environ['PATH'])
         subprocess.run(['bash', '-eo', 'pipefail', '-c', script], env=env, check=True)
@@ -42,3 +50,19 @@ esac
     def test_only_successful_scheduled_revisions_are_skipped(self):
         self.assertEqual(self.select('schedule', 1), '')
         self.assertIn('candidate=21', self.select('workflow_dispatch', 1))
+
+    def test_changed_inputs_and_unrelated_updates(self):
+        def key(**kwargs):
+            result = self.select('schedule', 0, **kwargs)
+            return dict(line.split('=') for line in result.splitlines())['fingerprint']
+
+        original = key()
+        self.assertEqual(key(ui='2'), original)
+        for change in (dict(platform='3'), dict(config='4'), dict(klipper='5'),
+                       dict(revision='f' * 40), dict(harness='e' * 64)):
+            with self.subTest(change=change):
+                self.assertNotEqual(key(**change), original)
+
+    def test_missing_baseline_version_never_marks_success(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.select('schedule', 1, platform=None)
