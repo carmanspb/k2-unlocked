@@ -22,9 +22,18 @@ One build supplies the emulator to 17 independent jobs. Each of the five
 main/nozzle pairings runs an external spool and two direct CFS tests.
 The Pro G32/G30 pairing uses two G30 CFS units in one row and four G32
 CFS units in the other; the remaining eight direct CFS rows use one unit.
-Two additional Plus jobs check motor calibration. The ten longer CFS jobs
-are listed first. Only one integration suite runs at a time. Package-only and host runs use up to five runners. The emulator cache key includes the build script and its pinned fork revision. Full guest runs use up to ten runners, subject to runner
-availability. The final table includes failed and missing rows even when a
+Two additional Plus jobs check motor calibration. Full guest validation queues the three repeat-print
+scenarios first, followed by the four-unit and two-unit CFS scenarios,
+remaining CFS tests, external spool tests and calibration controls.
+Each job gets its own runner. Only one integration suite runs at a time,
+with up to 17 concurrent guest jobs or five package-only or host jobs,
+subject to runner availability.
+
+The emulator archive includes QEMU, the ARM startup stub and both host
+bus helpers. The cache key covers the runner architecture, Ubuntu version,
+build script (including the pinned fork revision) and `solo.c`. Each job
+still verifies its own firmware inputs and prepares a fresh guest root.
+The final table includes failed and missing rows even when a
 job stops early. Assembly requires the entire matrix to succeed.
 
 ## Choose what to run

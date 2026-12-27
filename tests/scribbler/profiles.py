@@ -49,6 +49,10 @@ def matrix(model, engine, suite):
                                      main=main, nozzle=nozzle, case=case, engine=engine, box=box))
     if not rows:
         raise ValueError('No matching hardware')
+    if engine == 'guest' and suite == 'all':
+        # Start repeat-print and multi-unit tests together while runners are free.
+        return sorted(rows, key=lambda row: (
+            scenario(row) == 'standard', -unit_count(row), row['case'] != 'solo'))
     return sorted(rows, key=lambda row: row["case"] != "cfs")
 
 

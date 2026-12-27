@@ -41,6 +41,13 @@ class Profiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
+    def test_release_queue_prioritizes_repeated_prints_and_multiple_units(self):
+        rows = profiles.matrix('all', 'guest', 'all')
+        self.assertEqual({profiles.scenario(row) for row in rows[:3]},
+                         {'runout-active-cancel', 'paused-cancel', 'cfs-lifecycle'})
+        self.assertEqual([profiles.unit_count(row) for row in rows[3:5]], [4, 2])
+        self.assertEqual({row['case'] for row in rows[-2:]}, {'small', 'zero'})
+
     def test_wrong_or_missing_firmware(self):
         with patch.dict(os.environ, {'PLUS': ''}):
             with self.assertRaisesRegex(ValueError, 'mcu0_140'):
@@ -151,7 +158,7 @@ class Profiles(unittest.TestCase):
         Path('commands').mkdir()
         for name in ('arm-linux-gnueabihf-as', 'arm-linux-gnueabihf-objcopy', 'cc'):
             tool = Path('commands') / name
-            tool.write_text('#!/bin/sh\nexit 0\n')
+            tool.write_text('#!/bin/sh\nexit 1\n')
             tool.chmod(0o755)
         env = dict(os.environ, PATH=str(Path('commands').resolve()) + ':' + os.environ['PATH'])
         subprocess.run(['bash', str(source / 'prepare.sh')], env=env, check=True)
