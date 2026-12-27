@@ -26,8 +26,6 @@ Use **Flushing volumes** in the slicer to tune each color pair. K2 Unlocked read
 
 ## Step 2. Passing proper  values to print routines
 
-### Chamber temperature (K2 Plus and K2 Pro)
-
 In **Printer settings → Basic information → Accessory**, keep **Support controlling chamber temperature** (OrcaSlicer) or **Support control chamber temperature** (Creality Print) enabled.
 
 For each filament preset you use, open **Filament settings → Filament → Print chamber temperature**:
