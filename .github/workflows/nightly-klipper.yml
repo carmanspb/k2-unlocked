@@ -33,6 +33,11 @@ jobs:
           candidates=$(gh api "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | .workflow_run.id')
           for id in $(echo "$candidates" | sort -rnu); do
             if gh api "$api/runs/$id" --jq 'select(.conclusion == "success" and .path == ".github/workflows/assemble-candidate.yml") | .id' | grep -qx "$id"; then
+              # Package-only runs upload the same artifact name without a firmware ZIP.
+              # The assembly step may belong to an earlier successful job attempt.
+              gh api --paginate "$api/runs/$id/jobs?filter=all&per_page=100" \
+                --jq '.jobs[].steps[]? | select(.name == "Assemble and validate firmware" and .conclusion == "success") | .name' \
+                | grep -Fx 'Assemble and validate firmware' >/dev/null || continue
               echo "revision=$revision" >> "$GITHUB_OUTPUT"
               echo "candidate=$id" >> "$GITHUB_OUTPUT"
               echo "Testing Klipper $revision against assembly $id" >> "$GITHUB_STEP_SUMMARY"
