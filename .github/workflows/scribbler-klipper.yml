@@ -126,7 +126,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: ${{ (inputs.package-only || inputs.engine == 'host') && 5 || 10 }}
+      max-parallel: ${{ (inputs.package-only || inputs.engine == 'host') && 5 || 17 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.rows) }}
     env:

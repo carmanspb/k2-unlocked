@@ -26,7 +26,7 @@ Two additional Plus jobs check motor calibration. Full guest validation queues t
 scenarios first, followed by the four-unit and two-unit CFS scenarios,
 remaining CFS tests, external spool tests and calibration controls.
 Each job gets its own runner. Only one integration suite runs at a time,
-with up to ten concurrent guest jobs or five package-only or host jobs,
+with up to 17 concurrent guest jobs or five package-only or host jobs,
 subject to runner availability.
 
 The emulator archive includes QEMU, the ARM startup stub and both host
