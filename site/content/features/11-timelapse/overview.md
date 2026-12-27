@@ -26,7 +26,9 @@ Recording pauses with the print and resumes in the same clip. After a cancellati
 
 After printing, a low-priority worker processes one recording at a time. A new print can start while the previous clip finishes rendering.
 
-For 720p and 1080p recordings, FFmpeg combines a one-second K2 Unlocked opening with the captured frames and encodes a phone-compatible H.264 video at **15 frames per second** by default. Playback can start before the download finishes. The last captured frame becomes the cover image.
+For 720p and 1080p recordings, FFmpeg adds a one-second K2 Unlocked opening by default and encodes the video at **15 frames per second** unless configured otherwise. Playback can start before the download finishes. The last captured frame becomes the cover image.
+
+To skip the opening and copy the video without re-encoding, set `add_opening = false` under `[timelapse]` in `printer_data/config/k2-unlocked-services/timelapse.cfg`. Set `add_opening = true` or omit the setting to keep the opening. Restart `k2-timelapse` while idle or reboot the printer to apply changes.
 
 ## Recording export from all five interfaces {#recording-library}
 
