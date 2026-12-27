@@ -115,7 +115,9 @@ def summarize(rows, directory):
     counts = {'Passed': 0, 'With warnings': 0, 'Failed': 0, 'Missing': 0}
     labels = {'solo': 'External spool', 'small': 'Small offset accepted',
               'zero': 'Zero offset rejected', 'cfs': 'Simulated CFS'}
+    nightly = os.environ.get('NIGHTLY')
     lines = ['## Hardware combinations', '',
+             f'Klipper source `{nightly}` with the candidate native helper and dependencies. Package versions below describe the baseline.' if nightly else
              'Each row uses the candidate’s Klipper and original main and nozzle applications.',
              'Guest CFS rows run the listed CFS application. Host CFS rows simulate the box.',
              'Motion and sensors are simulated. A tool change does not verify physical cutting.',
@@ -152,6 +154,8 @@ def summarize(rows, directory):
             last += ' · Missing ' + ', '.join(result['missing'][:3])
         model = row['model'].replace('K2', 'K2 ')
         test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
+        if row.get('lifecycle'):
+            test += ' · ' + scenario(row)
         lines.append(f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
                      f"{test} | {status} | {last} | {detail} |")
     if len(versions_seen) > 1:
@@ -169,7 +173,7 @@ def summarize(rows, directory):
         v = dict(next(iter(versions_seen)))
         if set(v) == VERSIONS:
             top.extend([f"Firmware `{v['firmware_version']}` · Kernel `{v['kernel_release']}` · "
-                        f"Klipper `{v['klipper']}` · Configuration `{v['config']}`", ''])
+                        f"{'Baseline Klipper' if nightly else 'Klipper'} `{v['klipper']}` · Configuration `{v['config']}`", ''])
     if counts['With warnings']:
         top.extend(['The print completed the requested checks. Review feed timeouts and '
                     'unconfirmed cutter movement in the affected rows.', ''])

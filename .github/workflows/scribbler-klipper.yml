@@ -3,6 +3,7 @@ run-name: Scribbler ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{
 on:
   workflow_call:
     inputs:
+      nightly: {type: string, default: ''}
       package-only: {type: boolean, default: false}
       candidate: {type: string, required: true}
       model: {type: string, default: all}
@@ -80,6 +81,7 @@ jobs:
           MODEL: ${{ inputs.model }}
           ENGINE: ${{ inputs.engine }}
           SUITE: ${{ inputs.suite }}
+          NIGHTLY: ${{ inputs.nightly }}
         run: |
           [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" |
@@ -88,6 +90,9 @@ jobs:
               .head_branch == "develop" and .head_repository.id == .repository.id and
               ((.id | tostring) == $current or .conclusion == "success")'
           python3 -B -m unittest discover -s tests/scribbler
+          if [[ -n "$NIGHTLY" ]]; then
+            [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == lifecycle && "$ENGINE" == guest ]]
+          fi
           rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
 
@@ -173,6 +178,23 @@ jobs:
           ./qemu --version
           python3 ../tests/scribbler/profiles.py ${{ inputs.package-only && 'package' || 'unpack' }} ../candidate
           bash ../tests/scribbler/prepare.sh
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: inputs.nightly
+        with:
+          repository: carmanspb/k2-unlocked-klipper
+          ref: ${{ inputs.nightly }}
+          path: nightly
+          persist-credentials: false
+          sparse-checkout: klippy
+      - name: Load the nightly Klipper source into the temporary guest
+        if: inputs.nightly
+        run: |
+          target=work/root/usr/lib/k2-unlocked/klipper/klippy
+          test -f "$target/chelper/c_helper.so"
+          # A Python overlay must not silently mix incompatible native sources.
+          diff -qr --exclude=c_helper.so --exclude=__pycache__ --exclude='*.pyc' nightly/klippy/chelper "$target/chelper"
+          rsync -a --delete --exclude=c_helper.so --exclude=.version nightly/klippy/ "$target/"
+          touch "$target/chelper/c_helper.so"
       - name: Install host-only Python dependencies
         if: inputs.engine == 'host'
         working-directory: work
@@ -231,15 +253,16 @@ jobs:
         if: always()
         env:
           ROWS: ${{ needs.plan.outputs.rows }}
-          REPORT_TITLE: ${{ inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
+          NIGHTLY: ${{ inputs.nightly }}
+          REPORT_TITLE: ${{ inputs.nightly && 'Nightly Klipper source validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
         run: python3 tests/scribbler/report.py summarize
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: ${{ inputs.package-only && 'klipper-validation' || inputs.engine == 'host' && 'host-klipper-validation' || 'firmware-validation' }}
+          name: ${{ inputs.nightly && format('klipper-nightly-{0}', inputs.nightly) || inputs.package-only && 'klipper-validation' || inputs.engine == 'host' && 'host-klipper-validation' || 'firmware-validation' }}
           path: |
             scribbler-summary.md
             reports/*.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ inputs.nightly && 90 || 7 }}

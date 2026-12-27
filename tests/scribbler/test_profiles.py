@@ -22,6 +22,16 @@ class Profiles(unittest.TestCase):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(chdir(self.directory))
 
+    def test_nightly_identifies_source_and_keeps_missing_cases_red(self):
+        rows = profiles.matrix('all', 'guest', 'lifecycle')
+        self.assertEqual(len(rows), 3)
+        with patch.dict(os.environ, NIGHTLY='a' * 40):
+            summary, success = report.summarize(rows, self.directory)
+        self.assertFalse(success)
+        self.assertIn('a' * 40, summary)
+        self.assertIn('native helper', summary)
+        self.assertNotIn('candidate’s Klipper', summary)
+
     def test_matrix(self):
         rows = profiles.matrix('all', 'guest', 'all')
         self.assertEqual(len(rows), len({row['id'] for row in rows}))
@@ -30,23 +40,35 @@ class Profiles(unittest.TestCase):
         for key in profiles.CFS:
             self.assertEqual(sum(r['box'] == key for r in rows), 5)
         self.assertEqual(len(profiles.matrix('K2Pro', 'guest', 'solo')), 4)
-        scenarios = [profiles.scenario(row) for row in rows]
-        self.assertEqual(scenarios.count('runout-active-cancel'), 1)
-        self.assertEqual(scenarios.count('paused-cancel'), 1)
-        self.assertEqual(scenarios.count('cfs-lifecycle'), 1)
-        self.assertEqual(scenarios.count('standard'), 14)
+        self.assertEqual({profiles.scenario(row) for row in rows}, {'standard'})
+        for suite in ('solo', 'cfs'):
+            for row in profiles.matrix('all', 'guest', suite):
+                self.assertIn(row, rows)
         self.assertEqual([profiles.unit_count(row) for row in rows].count(4), 1)
         self.assertEqual([profiles.unit_count(row) for row in rows].count(2), 1)
         self.assertEqual([profiles.unit_count(row) for row in rows].count(1), 8)
         with self.assertRaises(ValueError):
             profiles.matrix('K2', 'guest', 'solo')
 
-    def test_release_queue_prioritizes_repeated_prints_and_multiple_units(self):
+    def test_release_queue_prioritizes_multiple_units(self):
         rows = profiles.matrix('all', 'guest', 'all')
-        self.assertEqual({profiles.scenario(row) for row in rows[:3]},
-                         {'runout-active-cancel', 'paused-cancel', 'cfs-lifecycle'})
-        self.assertEqual([profiles.unit_count(row) for row in rows[3:5]], [4, 2])
+        self.assertEqual([profiles.unit_count(row) for row in rows[:2]], [4, 2])
         self.assertEqual({row['case'] for row in rows[-2:]}, {'small', 'zero'})
+
+    def test_lifecycle_jobs_are_separate_and_use_real_firmware_profiles(self):
+        rows = profiles.matrix('all', 'guest', 'lifecycle')
+        self.assertEqual(sorted(map(profiles.scenario, rows)),
+                         ['cfs-lifecycle', 'paused-cancel', 'runout-active-cancel'])
+        for row in rows:
+            standard = dict(row, id=row['id'].removesuffix('-lifecycle'))
+            del standard['lifecycle']
+            self.assertIn(standard, profiles.matrix('all', 'guest', 'all'))
+            self.assertEqual(profiles.scenario(standard), 'standard')
+            with patch.dict(os.environ, {row['main']: ''}):
+                with self.assertRaisesRegex(ValueError, 'Missing or mismatched'):
+                    profiles.images(row)
+        with self.assertRaisesRegex(ValueError, 'ARM guest'):
+            profiles.matrix('all', 'host', 'lifecycle')
 
     def test_wrong_or_missing_firmware(self):
         with patch.dict(os.environ, {'PLUS': ''}):
@@ -85,11 +107,23 @@ class Profiles(unittest.TestCase):
         output += ('Machine model: Creality K2 Plus\nK2 GUEST 6.18\nK2 EXIT 0\n'
                    'k2-panel-enabled=gc9503cv_ue_480_800\n')
         self.assertFalse(report.verify(self.plus, output, self.version))
+        nightly = next(row for row in profiles.matrix('K2Plus', 'guest', 'lifecycle')
+                       if row['case'] == 'solo')
+        self.assertFalse(report.verify(nightly, output, self.version))
+        self.assertFalse(report.verify(self.plus, output.replace(
+            'K2 STEP repeat production warmup cancel', ''), self.version))
         for missing in ("Loaded MCU 'mcu'", 'K2 STEP repeat production warmup cancel',
                         'K2 STEP production complete', 'K2 GUEST 6.18'):
-            self.assertIn(missing, report.verify(self.plus, output.replace(missing, ''), self.version))
-        for case in ('zero', 'cfs'):
-            self.assertTrue(report.verify(dict(self.plus, case=case), output, self.version))
+            self.assertIn(missing, report.verify(nightly, output.replace(missing, ''), self.version))
+        self.assertTrue(report.verify(dict(self.plus, case='zero'), output, self.version))
+        cfs = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
+        self.assertIn('valid cold CFS topology evidence', report.verify(cfs, output, self.version))
+        for row in profiles.matrix('all', 'guest', 'lifecycle'):
+            missing = report.verify(row, '', self.version)
+            self.assertIn('K2 STEP repeat production warmup cancel', missing)
+            self.assertIn('K2 STEP resumed motion', missing)
+            if row['box']:
+                self.assertIn('K2 STEP tool-change guards', missing)
 
     def test_no_silent_green(self):
         rows = profiles.matrix('all', 'guest', 'solo')

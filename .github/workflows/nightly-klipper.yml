@@ -1,0 +1,65 @@
+name: Check changed Klipper code overnight
+on:
+  schedule:
+    - cron: '37 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.pick.outputs.revision }}
+      candidate: ${{ steps.pick.outputs.candidate }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          revision=$(gh api 'repos/carmanspb/k2-unlocked-klipper/commits?sha=develop&path=klippy&per_page=1' --jq '.[0].sha')
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions"
+          marker="klipper-nightly-passed-$revision"
+          seen=$(gh api "$api/artifacts?name=$marker" --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and .expired == false)] | length')
+          if [[ "$EVENT" == schedule && "$seen" != 0 ]]; then
+            echo "Already tested Klipper $revision. Skipping emulation." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          candidates=$(gh api "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | .workflow_run.id')
+          for id in $(echo "$candidates" | sort -rnu); do
+            if gh api "$api/runs/$id" --jq 'select(.conclusion == "success" and .path == ".github/workflows/assemble-candidate.yml") | .id' | grep -qx "$id"; then
+              echo "revision=$revision" >> "$GITHUB_OUTPUT"
+              echo "candidate=$id" >> "$GITHUB_OUTPUT"
+              echo "Testing Klipper $revision against assembly $id" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::No retained full firmware artifact from a successful develop assembly."
+          exit 1
+
+  validate:
+    needs: select
+    if: needs.select.outputs.revision != ''
+    uses: ./.github/workflows/scribbler-klipper.yml
+    with:
+      candidate: ${{ needs.select.outputs.candidate }}
+      nightly: ${{ needs.select.outputs.revision }}
+      suite: lifecycle
+    secrets: inherit
+
+  mark-success:
+    needs: [select, validate]
+    if: needs.validate.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "${{ needs.select.outputs.revision }}" > revision.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: klipper-nightly-passed-${{ needs.select.outputs.revision }}
+          path: revision.txt
+          retention-days: 90

@@ -31,6 +31,12 @@ PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_80
 
 
 def matrix(model, engine, suite):
+    if suite == 'lifecycle':
+        if engine != 'guest':
+            raise ValueError('Lifecycle tests require an ARM guest')
+        return [dict(row, lifecycle=True, id=row['id'] + '-lifecycle')
+                for row in matrix(model, engine, 'all')
+                if lifecycle_scenario(row) != 'standard']
     if engine not in ('host', 'guest') or suite not in ('solo', 'cfs', 'all'):
         raise ValueError('Unsupported engine or suite')
     rows = []
@@ -50,9 +56,9 @@ def matrix(model, engine, suite):
     if not rows:
         raise ValueError('No matching hardware')
     if engine == 'guest' and suite == 'all':
-        # Start repeat-print and multi-unit tests together while runners are free.
+        # Prioritize the multi-unit jobs when runners are scarce.
         return sorted(rows, key=lambda row: (
-            scenario(row) == 'standard', -unit_count(row), row['case'] != 'solo'))
+            -unit_count(row), row['case'] != 'solo'))
     return sorted(rows, key=lambda row: row["case"] != "cfs")
 
 
@@ -66,19 +72,24 @@ def unit_count(row):
 
 
 def scenario(row):
+    return lifecycle_scenario(row) if row.get('lifecycle') else 'standard'
+
+
+def lifecycle_scenario(row):
     if row['case'] == 'solo' and row['nozzle'] == 'HEAD30':
-        if row['engine'] == 'guest' and row['main'] == 'PLUS':
+        if row['main'] == 'PLUS':
             return 'runout-active-cancel'
         if row['main'] == 'PRO32':
             return 'paused-cancel'
     if (row['case'] == 'cfs' and row['main'] == 'PLUS'
-            and row['box'] in ('G32-153', '')):
+            and row['box'] == 'G32-153'):
         return 'cfs-lifecycle'
     return 'standard'
 
 
 def images(row):
-    if row not in matrix(row['model'], row['engine'], 'all'):
+    suite = 'lifecycle' if row.get('lifecycle') else 'all'
+    if row not in matrix(row['model'], row['engine'], suite):
         raise ValueError('Unsupported profile or MCU family')
     files = []
     for key in (row['main'], row['nozzle']):
