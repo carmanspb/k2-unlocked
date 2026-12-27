@@ -158,8 +158,13 @@ Use `~/printer_data/` for files that must survive a firmware update.
 ```
 
 Installation and provisioning preserve existing Creality and user directories,
-including the shared media directories and their contents. The existing developer layout links to those media directories.
-Verify that Moonraker exposes the shared files with the intended permissions.
+including the shared media directories and their contents. The K2 Unlocked
+layout links to those media directories. Data Layout repairs the shared G-code
+and timelapse root permissions on each boot, including existing G-code
+subdirectories and generated thumbnail access. Ordinary G-code and recording
+files remain unchanged. See [folder permissions](folder-permissions.md)
+for the exact ownership and access rules.
+Verify that Moonraker can upload, read and delete files in the shared library.
 Use a targeted bind mount if a consumer requires a mounted directory.
 Keep the Creality configuration, database, certificates and stock overlay
 separate from the K2 Unlocked runtime. Follow the

@@ -29,6 +29,8 @@ defines the paths and symlink targets.
 | `/mnt/UDISK/.k2-unlocked/printer_data/database` | `moonraker:moonraker` | `0700` | Moonraker owns its database |
 | `/mnt/UDISK/.k2-unlocked/printer_data/state` | `klipper:klipper` | `0700` | Klipper writes filament-box state |
 | `/mnt/UDISK/printer_data/gcodes` | `root:klipper` | `2775` | Moonraker writes uploads. Klipper reads print files |
+| Existing subdirectories under `gcodes/`, including `.thumbs/` | Existing owner, `klipper` group | Add group `rwx` and setgid | Moonraker writes files and creates or deletes entries |
+| Existing generated image files in `.thumbs/` | Existing owner, `klipper` group | Add group `rw` | Moonraker regenerates previews |
 | `/mnt/UDISK/printer_data/timelapse` | `root:moonraker` | `2775` | The recorder publishes MP4 files and Moonraker serves them |
 | `/mnt/UDISK/.k2-unlocked/cache` | `root:root` | `0755` | Parent directory for application caches |
 | `/mnt/UDISK/.k2-unlocked/cache/touchscreen` | `touchscreen:touchscreen` | `0750` | Touchscreen writes generated screen resources and material catalogue data |
@@ -84,6 +86,14 @@ the Klipper socket and shared G-code access.
 For a linked directory, apply its mode to the resolved target. Provision
 persistent directories after mounting UDISK and recreate runtime directories
 before starting their services. The setgid bit in `2770` and
-`2775` makes newly created entries inherit the directory group. Apply changes
-to shared stock media directories at the directory level, preserving existing
-files and subdirectories.
+`2775` makes newly created entries inherit the directory group.
+
+Data Layout repairs the shared G-code and timelapse roots at each boot.
+The assembled G-code tree rule also repairs access to existing subdirectories
+and generated image files in `.thumbs` directories. It preserves owners and
+other permission bits on those descendants, and never changes ordinary G-code
+files, follows symlinks, changes multiply-linked thumbnail files, or crosses
+to another filesystem. Timelapse repair remains directory-only.
+
+The `k2-data-layout` APK contains the binary and both layout manifests.
+Updating this package requires a reboot so the new permissions take effect.
