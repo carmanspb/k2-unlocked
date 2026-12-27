@@ -12,7 +12,8 @@ class ExternalSensorInterventions(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(chdir(directory))
-        row = profiles.matrix('K2Plus', 'guest', 'solo')[0]
+        row = next(r for r in profiles.matrix('K2Plus', 'guest', 'lifecycle')
+                   if r['case'] == 'solo')
         self.actions = controls.Actions(row)
 
     def test_observed_once_and_in_order(self):

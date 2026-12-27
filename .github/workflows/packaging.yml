@@ -6,6 +6,7 @@ on:
       - 'packaging/**'
       - 'tests/scribbler/**'
       - '.github/workflows/scribbler-klipper.yml'
+      - '.github/workflows/nightly-klipper.yml'
       - 'installer/**'
       - '.github/workflows/sync-inventory.yml'
       - 'assets/licenses/**'
