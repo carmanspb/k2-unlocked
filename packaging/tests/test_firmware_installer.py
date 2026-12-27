@@ -31,9 +31,10 @@ class InstallerTests(unittest.TestCase):
                         'usr/sbin/dropbear', 'usr/bin/dropbearkey', 'usr/sbin/iw', 'usr/sbin/k2-network',
                         'lib/modules/test/modules.dep', 'lib/firmware/regulatory.db', 'bin/busybox',
                         'usr/sbin/k2-application-settings', 'etc/k2-unlocked/defaults/klipper/K2Plus.cfg',
+                        'etc/k2-unlocked/defaults/klipper/printer-overrides.cfg',
                         'etc/k2-unlocked/defaults/klipper/K2Pro.cfg'}
             with tarfile.open(work / 'rootfs.tar', 'w') as archive:
-                for name in sorted(expected | {'etc/shadow', 'etc/k2-unlocked/defaults/klipper/printer-overrides.cfg', 'etc/wpa_supplicant.conf',
+                for name in sorted(expected | {'etc/shadow', 'etc/wpa_supplicant.conf',
                                                'etc/dropbear/dropbear_ed25519_host_key', 'usr/sbin/k2-system'}):
                     if name == 'sbin/modprobe':
                         link = tarfile.TarInfo(name)

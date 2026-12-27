@@ -1,0 +1,236 @@
+# Test Klipper against Creality MCU firmware
+
+Use this guide to check a firmware candidate before testing a printer. The
+[integration workflow](../../.github/workflows/scribbler-klipper.yml) boots an ARM
+Linux guest in RAM. It doesn't install firmware, change slots, contact a
+printer, or start the touchscreen, Moonraker, or web interfaces.
+
+## Release gate
+
+After a selected full firmware candidate and its provenance are available on `develop`,
+assembly calls the ARM guest suite for every channel. No extra deployment or
+branch push is needed. A skipped selection creates no jobs. Manual runs use
+a previous successful assembly. The host engine remains a separate control.
+
+For package-only releases, a Klipper entry in `release_projects` triggers
+five external-spool jobs. They boot the kernel pinned by that release and
+the verified APK installation in a temporary test guest. The guest archive
+is separate from the release assets. Other package-only releases skip the
+suite. Full firmware builds run the matrix once even when Klipper changed.
+
+The [release print](../../tests/scribbler/smoke.py) exercises the common build
+area in three short layers. It uses 36 commands for the external spool and
+47 with CFS, including three tool changes. Each printing guest starts with a
+synthetic non-flat 11 × 11 default mesh in its temporary configuration.
+Production START_PRINT homes and heats the printer, then selects the saved
+mesh through the normal macro. The test checks all 121 readings, extrusion,
+layer count and shutdown. A missing or replaced profile fails the check.
+The release does not measure a new mesh or run the full sliced geometry.
+
+One build supplies the emulator to 17 independent jobs. Each of the five
+main/nozzle pairings runs an external spool and two direct CFS tests.
+The Pro G32/G30 pairing uses two G30 CFS units in one row and four G32
+CFS units in the other; the remaining eight direct CFS rows use one unit.
+Two additional Plus jobs check motor calibration. Full guest validation queues
+the four-unit and two-unit CFS scenarios first, followed by the
+remaining CFS tests, external spool tests and calibration controls.
+Each job gets its own runner. Only one integration suite runs at a time,
+with up to 17 concurrent guest jobs or five package-only or host jobs,
+subject to runner availability.
+
+The emulator archive includes QEMU, the ARM startup stub and both host
+bus helpers. The cache key covers the runner architecture, Ubuntu version,
+build script (including the pinned fork revision) and `solo.c`. Each job
+still verifies its own firmware inputs and prepares a fresh guest root.
+The final table includes failed and missing rows even when a
+job stops early. Assembly requires the entire matrix to succeed.
+
+## Overnight full prints and interruptions
+
+[Test changed firmware and Klipper inputs overnight](../../.github/workflows/nightly-klipper.yml)
+checks for changes at 07:37 UTC on the default branch. **Run workflow** forces
+a manual repeat. Scheduled runs skip emulation while a successful match is
+retained (90 days). Failed runs remain eligible. The following inputs determine a match.
+
+- The latest change to `klippy/` on Klipper’s `develop` branch.
+- The Platform version (including the kernel), configuration and Klipper
+  package versions in the latest retained successful full assembly on
+  `develop`. Changes to the kernel or configuration enter this suite once
+  assembled. An unrelated package update or new run ID alone has no effect.
+- The integration workflows, emulator build inputs, MCU pins and print fixtures.
+
+The full matrix runs 15 three-layer OrcaSlicer prints with fresh mesh probing
+and both motor controls. Three more guests cover the interruptions below.
+The concurrency limit stays at 17. The workflow replaces the guest Python
+source only. It checks the native helper sources against the candidate
+before reusing its ARM library and dependencies. If there is no compatible
+baseline, inspect the run before preparing a new full assembly.
+The summary identifies the source revision and baseline package versions.
+
+| Printer and filament | Additional checks |
+| --- | --- |
+| K2 Plus external spool | Sensor runout, refill, resume, cancel while printing and restart |
+| K2 Pro G32/G30 external spool | Cancel while paused, restart, pause and resume |
+| K2 Plus CFS G32/153 | Conflicting commands during a tool change, pause and resume |
+
+All three cancel twice during warmup and check cleanup before restarting
+the same file. These interruption checks run separately from release
+validation.
+
+## Choose what to run
+
+| Engine | What runs | What it verifies |
+| --- | --- | --- |
+| `guest` | Candidate kernel, appended device tree, ARM Python environment, packaged Klipper, and model defaults | Linux startup, UART routing, MCU connection, and the selected Klipper test |
+| `host` | Candidate Klipper Python source on the runner with a native C helper and virtual serial paths | The same test without the ARM Linux guest, to help isolate regressions |
+
+Both engines start separate Scribbler processes with `-kernel` for the original
+main and nozzle **application binaries**. These tests don't run the Creality
+bootloader or flash an MCU. Motors, belt electronics, sensors, heaters and
+filament motion use behavioral models. The guest runs original CFS applications
+with Scribbler’s replacement loader. The host uses a simulated box. The tests can't establish physical
+clearances, stall protection, heater safety, or mesh accuracy.
+
+The independent Platform kernel workflow covers the broader panel and radio
+matrix. This workflow uses one panel per model and groups printers with the
+same MCU wiring. The K2 Plus reference is the F008 C13 profile. The K2 Pro
+uses the F012 template. Proposed Pro MCU pairings don't establish which
+combinations shipped. The G50 applications identify as GD32F502. The guest
+selects the Cortex-M33 model for each G50 chip independently.
+
+## Prepare the inputs
+
+1. Find a successful **02 Assemble selected firmware candidate** run on
+   `develop`. Use its numeric run ID while its `firmware-candidate` artifact
+   is available. The workflow checks the ZIP, `boot.img`, and `rootfs.ext4`
+   against their checksums. A single candidate fixes the kernel, Klipper,
+   and configuration versions for every row.
+2. Obtain the following files from an authorized Creality firmware extraction
+   under `usr/share/klipper/fw`. Check their SHA-256 values against
+   [the pinned applications](../../tests/scribbler/profiles.py). Keep the
+   binaries outside Git and log archives.
+
+   | Model | File | Actions secret |
+   | --- | --- | --- |
+   | K2 Plus | `F008/mcu0_140_G32-mcu0_022_000.bin` | `K2_MCU_PLUS` |
+   | K2 Pro | `F012/mcu0_120_G32-mcu0_003_000.bin` | `K2_MCU_PRO32` |
+   | K2 Pro | `F012/mcu0_120_G50-mcu0_005_000.bin` | `K2_MCU_PRO50` |
+   | K2 Pro | `F012/noz0_130_G50-noz0_025_000.bin` | `K2_MCU_HEAD50` |
+   | Both | `cfs/cfs0_050_G30-cfs0_000_150.bin` | `K2_CFS_150_1` through `K2_CFS_150_8` |
+   | Both | `cfs/cfs0_050_G32-cfs0_000_153.bin` | `K2_CFS_153_1` through `K2_CFS_153_8` |
+   | Both | `noz0_130_G30-noz0_021_000.bin` in either model folder | `K2_MCU_HEAD30` |
+
+3. For Actions, store the unwrapped Base64 of each required application
+   in its repository secret. For example, from the directory containing
+   the F008 and F012 folders, use the GitHub CLI with maintainer access.
+
+   ```sh
+   base64 -w0 F008/mcu0_140_G32-mcu0_022_000.bin | gh secret set K2_MCU_PLUS -R carmanspb/k2-unlocked
+   ```
+
+   For each larger CFS application split the unwrapped Base64 string into
+   30,000-character chunks. Store them in order starting at 1. The eighth
+   chunk contains the remainder. Never print the chunks or upload them as artifacts.
+
+   A missing file or digest mismatch fails the affected jobs. The workflow
+   never falls back to a protocol dictionary. Local runs read the files
+   from a directory instead.
+
+## Run the matrix
+
+1. Open **Actions → Test Klipper with Creality MCU firmware in Scribbler**.
+2. Select **Run workflow** on a trusted branch. Enter the candidate run ID.
+3. Choose the printer model, engine, and suite. Start with `K2Plus`,
+   `guest`, and `solo`. Select `all` for both model and suite to cover
+   all profiles. Choose `host` in a separate run for a control.
+4. Open **Summary** and check the row for each main and nozzle firmware pair.
+   Each profile runs in a fresh job. The workflow builds QEMU once, runs at
+   most 17 guest tests concurrently, and lets other jobs finish after a failure.
+
+| Suite | Required evidence |
+| --- | --- |
+| `smoke` | Full release matrix with short prints, saved mesh verification and both startup controls (guest only). |
+| `smoke-solo` | Short external-spool prints used for package-only Klipper checks (guest only). |
+| `solo` | Actual three-layer OrcaSlicer print with external spool, production START_PRINT and normal END_PRINT on all pairings. |
+| `cfs` | Actual two-color three-layer print through BOX_PRINT_INFO, BOX_PRINT_START, START_PRINT, three real tool changes, and normal END_PRINT. |
+| `all` | Both suites and two K2 Plus startup controls. The small-error case uses 0.15° for X, Y, Z, Z1 and 0.06° for the extruder. The zero-error control must observe calibration rejection before motion. |
+
+The [full print fixtures](../../tests/scribbler/fixtures/) come from OrcaSlicer. Every printing job runs production START_PRINT
+and normal END_PRINT. Only the overnight lifecycle jobs first cancel during the actual
+bed wait using two overlapping webhooks requests. The test requires one cleanup, a closed virtual SD file,
+no actual model layer, and all heater targets off. Representative jobs then restart the same
+file and check production homing and mesh, guarded calibration and print
+requests, pause/resume, filament use, and normal END_PRINT. The representative
+external-spool runout test uses Scribbler's actual filament-presence input
+through QMP. It does not claim to qualify CFS tail exhaustion/automatic
+refill, physical filament motion, or every possible interruption timing.
+Tests use K2 Unlocked's guarded calibration entry points, not unrestricted
+upstream calibration primitives.
+
+A missing result, incomplete evidence, or different candidate versions across
+jobs fails the summary. Guest CFS jobs require actual cold discovery of
+each distinct unit identity and matching physical toolhead transitions:
+empty → first unit A → empty → last unit B → empty → first unit A → empty → last unit B.
+The four-unit fixture uses logical slots 0 and 13, but resolves the physical
+unit by the identity that Klipper actually discovered rather than assuming
+an enumeration order. Slot selection alone can mean preload. Feed timeouts and zero simulated cutter strokes appear as caveats.
+Neither indicates a verified physical cut.
+Download `firmware-validation`, `klipper-validation` or `host-klipper-validation`
+for the consolidated table and `verdict-*` for versions, image hashes, and checkpoints. Inspect
+`evidence-*` for serial output, Klipper and chip logs, and command lines.
+Review logs before sharing them. A host pass can't confirm kernel behavior.
+
+## Reproduce a row locally
+
+Use Linux with Python 3.12, Git, Bash, GCC, and the packages listed in the
+workflow's build and preparation steps. Run from the distribution checkout.
+Set `CANDIDATE` to the absolute path of the extracted Actions artifact and
+`MCU_DIR` to a directory containing the verified bare application filenames.
+Use only trusted candidate archives. Run these fixtures only in the emulator.
+
+1. Set up an empty workspace and build the pinned emulator.
+
+   ```sh
+   probe="$PWD/tests/scribbler"
+   work=$(mktemp -d)
+   cd "$work"
+   bash "$probe/build.sh"
+   ln -s "$MCU_DIR" firmware
+   python3 "$probe/profiles.py" unpack "$CANDIDATE"
+   bash "$probe/prepare.sh"
+   ```
+
+2. Select one row. The example uses the K2 Plus external spool job.
+   For a host control, replace `guest` with `host` and install the Python
+   dependencies as in **Install host-only Python dependencies**.
+
+   ```sh
+   export ROW
+   ROW=$(python3 "$probe/profiles.py" matrix K2Plus guest solo | jq -c '.[0]')
+   python3 "$probe/guest.py" && OUTCOME=success python3 "$probe/report.py" record
+   ```
+
+3. Confirm the JSON verdict contains `"passed": true`. Check `serial.log`
+   for the kernel release and `K2 EXIT 0` on a guest run. Use a fresh workspace
+   for each repeat. You can unpack `emulator.tgz` from the build job in place
+   of rebuilding on a compatible runner.
+
+## Extend a profile
+
+1. Update [the pinned Scribbler inputs](../../tests/scribbler/build.sh) and
+   [profile definitions](../../tests/scribbler/profiles.py). Verify the MCU
+   family, application flash layout, and wiring independently. Keep unknown
+   families outside the executable matrix.
+2. Add the machine profile, board bus, and panel selection in
+   [the launcher](../../tests/scribbler/guest.py). Add any required secret
+   to the verification step. Keep the test short and explicit about what
+   the [exercise](../../tests/scribbler/exercise.py) must observe.
+3. Run `python3 -B -m unittest discover -s tests/scribbler` from the
+   repository root. Check a known working profile and a negative control.
+
+Both MCU processes use Scribbler's `-icount shift=3,sleep=on,align=on` and
+`line-rate=on`. The guest and MCUs share `SCRIBBLER_CLOCK_FILE` with the
+launcher default lag limit of 20. A native host process follows wall time,
+so its MCUs use a lag limit of 1. The base, probe, and busy factors are 1.
+Keep these settings fixed when comparing builds. A missed deadline is a
+failure to investigate, even if a later run succeeds.

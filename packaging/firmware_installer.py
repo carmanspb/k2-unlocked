@@ -40,6 +40,7 @@ def build(work, destination, version, *, updater_source):
                                     'usr/sbin/iw', 'usr/sbin/k2-network', 'usr/sbin/dropbear',
                                     'usr/bin/dropbearkey', 'usr/sbin/k2-application-settings',
                                     'etc/k2-unlocked/defaults/klipper/K2Plus.cfg',
+                                    'etc/k2-unlocked/defaults/klipper/printer-overrides.cfg',
                                     'etc/k2-unlocked/defaults/klipper/K2Pro.cfg')]
             image.extractall(root, members=selected, filter='data')
         subprocess.run([sys.executable, '-B', packer, '--rootfs', root,

@@ -17,6 +17,7 @@ SOURCE = ROOT / "site"
 CONTENT = SOURCE / "content"
 GET_K2_UNLOCKED = CONTENT / "get-k2-unlocked"
 FEATURES = CONTENT / "features"
+COMPATIBILITY = CONTENT / "compatibility"
 GUIDE_ROUTES = {
     "first-print": "walkthrough-first-print",
     "multicolor": "walkthrough-multicolor",
@@ -205,20 +206,32 @@ def parse_args():
     return args, output
 
 
+def printer_badge_attributes(value):
+    colors = {"green": "supported", "yellow": "yellow", "orange": "limited", "red": "pending"}
+    value = value.lower()
+    if value in colors:
+        return f'class="k2-status-tag k2-status-{colors[value]}"'
+
+    match = re.fullmatch(r"(100|[0-9]{1,2})\s+([a-z]+)\s+([a-z]+)", value)
+    if not match or match[2] not in colors or match[3] not in colors:
+        raise ValueError(f"Invalid badge color {value!r} in Printer-support.md. Use a color or a split such as '70 green yellow'.")
+    percent, bottom, top = match.groups()
+    return (f'class="k2-status-tag k2-status-split" style="--k2-badge-fill: {percent}%; '
+            f'--k2-badge-bottom: var(--k2-badge-{bottom}); --k2-badge-top: var(--k2-badge-{top})"')
+
+
 def printer_support_rows(routes):
-    source = HOME.with_name("Printer-support.md")
+    source = COMPATIBILITY / "Printer-support.md"
     support_table = re.search(
-        r"(?m)^\| Printer \| Status \| What has been tested \|\n(?:^\|[^\n]+\|\n)+",
+        r"(?m)^\| Printer \| Status \| What has been tested \| Badge color \|\n(?:^\|[^\n]+\|\n)+",
         source.read_text(),
     )
     if not support_table:
         raise ValueError("Missing printer support table in Printer-support.md")
-    status_classes = {"Tested": "supported", "Limited testing": "limited",
-                      "Basic boot checks only": "limited", "In development": "pending"}
     model_rows = []
     for row in support_table[0].splitlines():
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        if len(cells) == 3 and cells[0] not in {"Printer", "---"}:
+        if len(cells) == 4 and cells[0] not in {"Printer", "---"}:
             model, label = map(escape, cells[:2])
             description = cells[2]
             hardware_link = re.search(r"\s+\[([^\]]+)\]\(([^\s()]+)\)$", description)
@@ -228,10 +241,10 @@ def printer_support_rows(routes):
                 description = f'{escape(description[:hardware_link.start()])} <a href="{escape(href)}">{escape(text)}</a>'
             else:
                 description = escape(description)
-            state = status_classes[label]
+            badge = printer_badge_attributes(cells[3])
             model_rows.append(
                 f'<li class="k2-model-row"><strong>{model}</strong>'
-                f'<span class="k2-status-tag k2-status-{state}">{label}</span>'
+                f'<span {badge}>{label}</span>'
                 f'<p>{description}</p></li>'
             )
     return model_rows
@@ -239,10 +252,11 @@ def printer_support_rows(routes):
 
 def page_sources(feature_files, sections, installation_pages):
     sources = {**feature_files, HOME: "home",
-               HOME.with_name("Printer-compatibility.md"): "printer-compatibility",
-               HOME.with_name("K2-Plus-hardware.md"): "k2-plus-hardware",
-               HOME.with_name("K2-Pro-hardware.md"): "k2-pro-hardware",
-               HOME.with_name("Compatibility-dropdown.md"): "compatibility-dropdown",
+               COMPATIBILITY / "Printer-compatibility.md": "printer-compatibility",
+               COMPATIBILITY / "K2-Plus-hardware.md": "k2-plus-hardware",
+               COMPATIBILITY / "K2-Pro-hardware.md": "k2-pro-hardware",
+               COMPATIBILITY / "K2-hardware.md": "k2-hardware",
+               COMPATIBILITY / "Compatibility-dropdown.md": "compatibility-dropdown",
                HOME.with_name("Release-versions.md"): "release-versions",
                HOME.with_name("Development.md"): "development",
                HOME.with_name("Want-to-help.md"): "want-to-help",
@@ -274,7 +288,10 @@ def page_layout(sources, components, sections):
 def site_navigation(keys, titles, components, sections, installation_pages):
     navigation = [
         {"Home": "index.md"},
-        {"Will it work on my printer?": keys["printer-compatibility"]},
+        {"Will it work on my printer?": [
+            {"Overview": keys["printer-compatibility"]}, keys["k2-plus-hardware"],
+            keys["k2-pro-hardware"], keys["k2-hardware"],
+        ]},
         {"Get K2 Unlocked": [keys[route] for route, _ in installation_pages]},
         {"How to update": keys["updates"].removesuffix(".md") + ".html#updating-k2-unlocked"},
         {"Features": ["features/index.md", *[

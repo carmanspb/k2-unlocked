@@ -1,0 +1,27 @@
+name: Volunteer to test a K2 printer
+description: Offer to test printer features or help bring up support for the base K2.
+title: "[K2 testing volunteer] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can volunteer without running a check. The base K2 is not supported for installation.
+        To share a result, please [submit a compatibility report](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
+        This issue is public. Leave out serial numbers, addresses, credentials, private logs and backups.
+  - type: dropdown
+    id: printer_model
+    attributes:
+      label: Printer model
+      options:
+        - K2 Plus
+        - K2 Pro
+        - Base K2
+    validations:
+      required: true
+  - type: textarea
+    id: test_details
+    attributes:
+      label: What can you help test?
+      description: Tell us about your setup and which features you can try, such as homing, a complete print, touchscreen input or CFS.
+    validations:
+      required: true

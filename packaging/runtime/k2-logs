@@ -291,6 +291,15 @@ def write_file_logs(archive, root, groups, notes):
 
 
 def write_update_reports(archive, root, notes):
+    for suffix in ("txt", "json", "zip"):
+        relative = Path("mnt/UDISK") / f"K2-update-report.{suffix}"
+        path = root / relative
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            write_log(archive, root, relative, f"update/{relative.name}")
+        except OSError:
+            notes.append(f"update/{relative.name} unavailable or incomplete")
     pattern = f"{DATA}/update/reports/*/update-report.zip"
     for index, path in enumerate(sorted(root.glob(pattern)), 1):
         member = f"update/report-{index}.json"

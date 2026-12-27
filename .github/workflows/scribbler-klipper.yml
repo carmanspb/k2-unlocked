@@ -1,0 +1,268 @@
+name: Test Klipper with Creality MCU firmware in Scribbler
+run-name: Scribbler ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
+on:
+  workflow_call:
+    inputs:
+      nightly: {type: string, default: ''}
+      package-only: {type: boolean, default: false}
+      candidate: {type: string, required: true}
+      model: {type: string, default: all}
+      engine: {type: string, default: guest}
+      suite: {type: string, default: all}
+    secrets:
+      K2_MCU_PLUS: {required: true}
+      K2_MCU_PRO32: {required: true}
+      K2_MCU_PRO50: {required: true}
+      K2_MCU_HEAD30: {required: true}
+      K2_MCU_HEAD50: {required: true}
+      K2_CFS_150_1: {required: true}
+      K2_CFS_150_2: {required: true}
+      K2_CFS_150_3: {required: true}
+      K2_CFS_150_4: {required: true}
+      K2_CFS_150_5: {required: true}
+      K2_CFS_150_6: {required: true}
+      K2_CFS_150_7: {required: true}
+      K2_CFS_150_8: {required: true}
+      K2_CFS_153_1: {required: true}
+      K2_CFS_153_2: {required: true}
+      K2_CFS_153_3: {required: true}
+      K2_CFS_153_4: {required: true}
+      K2_CFS_153_5: {required: true}
+      K2_CFS_153_6: {required: true}
+      K2_CFS_153_7: {required: true}
+      K2_CFS_153_8: {required: true}
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Successful Assemble selected firmware candidate run ID
+        required: true
+        type: string
+      model:
+        description: Printer model
+        required: true
+        type: choice
+        default: K2Plus
+        options: [K2Plus, K2Pro, all]
+      engine:
+        description: ARM kernel and Klipper together, or host Klipper control
+        required: true
+        type: choice
+        default: guest
+        options: [guest, host]
+      suite:
+        description: External spool, two-slot CFS, or both plus K2 Plus motor controls
+        required: true
+        type: choice
+        default: solo
+        options: [solo, cfs, all, smoke, smoke-solo]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: scribbler-integration
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.plan.outputs.rows }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+          MODEL: ${{ inputs.model }}
+          ENGINE: ${{ inputs.engine }}
+          SUITE: ${{ inputs.suite }}
+          NIGHTLY: ${{ inputs.nightly }}
+        run: |
+          [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" |
+            jq -e --arg current "$GITHUB_RUN_ID" '
+              .path == ".github/workflows/assemble-candidate.yml" and
+              .head_branch == "develop" and .head_repository.id == .repository.id and
+              ((.id | tostring) == $current or .conclusion == "success")'
+          python3 -B -m unittest discover -s tests/scribbler
+          if [[ -n "$NIGHTLY" ]]; then
+            [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == nightly && "$ENGINE" == guest ]]
+          fi
+          rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: emulator-cache
+        with:
+          path: work/emulator.tgz
+          key: scribbler-ubuntu24-${{ runner.arch }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
+      - name: Build the pinned ARM emulator once
+        if: steps.emulator-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-arm-linux-gnueabihf ninja-build meson libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
+          mkdir -p work && cd work
+          bash ../tests/scribbler/build.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: scribbler-arm
+          compression-level: 0
+          path: work/emulator.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  test:
+    needs: [plan, build]
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ (inputs.package-only || inputs.engine == 'host') && 5 || 17 }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.rows) }}
+    env:
+      ROW: ${{ toJSON(matrix) }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify the selected Creality applications
+        env:
+          PLUS: ${{ matrix.main == 'PLUS' && secrets.K2_MCU_PLUS || '' }}
+          PRO32: ${{ matrix.main == 'PRO32' && secrets.K2_MCU_PRO32 || '' }}
+          PRO50: ${{ matrix.main == 'PRO50' && secrets.K2_MCU_PRO50 || '' }}
+          HEAD30: ${{ matrix.nozzle == 'HEAD30' && secrets.K2_MCU_HEAD30 || '' }}
+          HEAD50: ${{ matrix.nozzle == 'HEAD50' && secrets.K2_MCU_HEAD50 || '' }}
+          CFS_1: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_1 || matrix.box == 'G32-153' && secrets.K2_CFS_153_1 || '' }}
+          CFS_2: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_2 || matrix.box == 'G32-153' && secrets.K2_CFS_153_2 || '' }}
+          CFS_3: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_3 || matrix.box == 'G32-153' && secrets.K2_CFS_153_3 || '' }}
+          CFS_4: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_4 || matrix.box == 'G32-153' && secrets.K2_CFS_153_4 || '' }}
+          CFS_5: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_5 || matrix.box == 'G32-153' && secrets.K2_CFS_153_5 || '' }}
+          CFS_6: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_6 || matrix.box == 'G32-153' && secrets.K2_CFS_153_6 || '' }}
+          CFS_7: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_7 || matrix.box == 'G32-153' && secrets.K2_CFS_153_7 || '' }}
+          CFS_8: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_8 || matrix.box == 'G32-153' && secrets.K2_CFS_153_8 || '' }}
+        run: |
+          mkdir -p work && cd work
+          python3 ../tests/scribbler/profiles.py images
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: scribbler-arm
+          path: work
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ inputs.package-only && 'klipper-guest' || 'firmware-candidate' }}
+          run-id: ${{ inputs.candidate }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Prepare the ARM root and verify both slot files
+        working-directory: work
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cpio device-tree-compiler e2fsprogs squashfs-tools python3-venv libfdt1 libpixman-1-0
+          tar xzf emulator.tgz
+          test -s stub && test -x bus && test -x solo || exit 1
+          ./qemu --version
+          python3 ../tests/scribbler/profiles.py ${{ inputs.package-only && 'package' || 'unpack' }} ../candidate
+          bash ../tests/scribbler/prepare.sh
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: inputs.nightly
+        with:
+          repository: carmanspb/k2-unlocked-klipper
+          ref: ${{ inputs.nightly }}
+          path: nightly
+          persist-credentials: false
+          sparse-checkout: klippy
+      - name: Load the nightly Klipper source into the temporary guest
+        if: inputs.nightly
+        run: |
+          target=work/root/usr/lib/k2-unlocked/klipper/klippy
+          test -f "$target/chelper/c_helper.so"
+          # A Python overlay must not silently mix incompatible native sources.
+          diff -qr --exclude=c_helper.so --exclude=__pycache__ --exclude='*.pyc' nightly/klippy/chelper "$target/chelper"
+          rsync -a --delete --exclude=c_helper.so --exclude=.version nightly/klippy/ "$target/"
+          touch "$target/chelper/c_helper.so"
+      - name: Install host-only Python dependencies
+        if: inputs.engine == 'host'
+        working-directory: work
+        run: |
+          python3 -m venv env
+          env/bin/pip install -r root/usr/lib/k2-unlocked/klipper/scripts/klippy-requirements.txt
+          echo "$PWD/env/bin" >> "$GITHUB_PATH"
+      - name: Execute direct MCU tests
+        id: exercise
+        timeout-minutes: 63
+        working-directory: work
+        run: python3 ../tests/scribbler/guest.py
+      - name: Record the last checkpoint and validate the evidence
+        if: always()
+        env:
+          OUTCOME: ${{ steps.exercise.outcome }}
+        run: |
+          mkdir -p work && cd work
+          python3 ../tests/scribbler/report.py record
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: verdict-${{ matrix.id }}
+          retention-days: 7
+          if-no-files-found: error
+          path: work/${{ matrix.id }}.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: evidence-${{ matrix.id }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            work/*.log
+            work/toolhead.tsv
+            work/last.json
+            work/printer.json
+            work/manifest.json
+            work/boards
+
+  summary:
+    needs: [plan, build, test]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: verdict-*
+          merge-multiple: true
+          path: reports
+      - name: Summarize every combination
+        if: always()
+        env:
+          ROWS: ${{ needs.plan.outputs.rows }}
+          NIGHTLY: ${{ inputs.nightly }}
+          REPORT_TITLE: ${{ inputs.nightly && 'Nightly Klipper source validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
+        run: python3 tests/scribbler/report.py summarize
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: ${{ inputs.nightly && format('klipper-nightly-{0}', inputs.nightly) || inputs.package-only && 'klipper-validation' || inputs.engine == 'host' && 'host-klipper-validation' || 'firmware-validation' }}
+          path: |
+            scribbler-summary.md
+            reports/*.json
+          if-no-files-found: error
+          retention-days: ${{ inputs.nightly && 90 || 7 }}

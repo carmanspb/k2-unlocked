@@ -45,7 +45,7 @@ run it again to replace the partial ZIP.
 | `system` | Shared syslog and rotations, login records, and tagged logs from K2 System and supported OS services. |
 | `timelapse` | Timelapse service messages. Finished recordings live in the printer's media directory. |
 | `touchscreen` | Touchscreen UI and backend messages, plus retained standalone logs from older builds. |
-| `update` | `K2-upgrade.log` and summary records from saved updater failure reports. |
+| `update` | `K2-upgrade.log`, the available K2-update-report files (TXT, JSON and ZIP), and summaries of saved update failures. |
 | `web` | nginx access and error logs. For Fluidd and Mainsail browser errors, collect the console output from the PC where the browser runs. |
 
 Collect RAM-backed logs before rebooting. The printer reuses that storage on

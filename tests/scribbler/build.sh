@@ -1,0 +1,19 @@
+#!/bin/bash
+# Run in an empty work directory. Keep independent Scribbler changes pinned.
+set -euo pipefail
+git init -q fork
+git -C fork remote add origin https://github.com/carmanspb/scribbler.git
+git -C fork fetch --depth=1 origin 2e3c2e61ddc2e12e2aea19bf910c386aaf524fe6
+git -C fork checkout -q --detach FETCH_HEAD
+echo 'dc3c54c1d3ecbe3210592624802c8987e07cf69b1ba8a802877c39febebffe8d  fork/firmware/unit-boot/cfs.bin' | sha256sum -c -
+SCRIBBLER_WORK="$PWD/arm" JOBS=3 bash fork/build.sh k2-arm
+cp arm/build-arm/qemu-system-arm qemu
+./qemu --version
+# These helpers depend only on the pinned fork and solo.c.
+src=$(dirname "$(realpath "$0")")
+arm-linux-gnueabihf-as fork/tools/k2-kernel/entry.S -o entry.o
+arm-linux-gnueabihf-objcopy -O binary entry.o stub
+arm=./fork/qemu/hw/arm
+cc -O2 -DT113_RS485_TEST -I "$arm" fork/tools/k2-klipper/bus.c "$arm/creality_cfs.c" "$arm/creality_nano.c" -lm -o bus
+cc -O2 -DT113_RS485_TEST -I "$arm" "$src/solo.c" "$arm/creality_cfs.c" "$arm/creality_nano.c" -lm -o solo
+tar czf emulator.tgz qemu stub bus solo fork/{firmware/unit-boot/cfs.bin,build.sh,LICENSE,patches,qemu,tools/k2-*,host/core/src}
