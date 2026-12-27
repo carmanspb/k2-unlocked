@@ -47,8 +47,6 @@ T[initial_tool]
 
 `CHAMBER_TEMP` passes the highest chamber temperature of the filaments used in the print. Turning off **Activate temperature control** does not clear your saved chamber temperature. Use a chamber temperature of **0** for every filament if your printer has no chamber heater.
 
-After changing these settings, slice the file again.
-
 ### Layer change G-code
 
 ```gcode
