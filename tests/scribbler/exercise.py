@@ -9,6 +9,7 @@ from pathlib import Path
 
 from run import command, require, rpc, sample
 import topology
+import smoke
 
 FILE = 'real-print.gcode'
 BED_PHASES = {'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'}
@@ -330,7 +331,7 @@ def finish_print():
                      timeout=2400)
     assert_finished(state, 'complete')
     require(state['print_stats']['info']['current_layer'] == 3
-            and state['print_stats']['filament_used'] > 0, 'Missing actual sliced layers or extrusion')
+            and state['print_stats']['filament_used'] > 0, 'Missing print layers or extrusion')
     print('K2 STEP production complete')
 
 
@@ -341,10 +342,19 @@ def exercise(model, case, scenario='standard', units=0):
         return
     cfs = case == 'cfs'
     fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
-    shutil.copyfile(fixture, Path('gcodes') / FILE)
-    if scenario == 'standard':
+    destination = Path('gcodes') / FILE
+    if scenario == 'smoke':
+        destination.write_text(smoke.print_file(cfs))
+    else:
+        shutil.copyfile(fixture, destination)
+    if scenario in ('standard', 'smoke'):
         start(cfs, units)
-        verify_print_ready(wait_active(), full=True)
+        active = wait_active()
+        verify_print_ready(active, full=True)
+        if scenario == 'smoke':
+            require(active['bed_mesh']['probed_matrix'] == smoke.points(),
+                    'Expected the saved default mesh')
+            print('K2 STEP saved mesh reused')
         finish_print()
         return
     cancel_during_warmup(cfs, units)

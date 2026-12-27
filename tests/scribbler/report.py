@@ -66,7 +66,9 @@ def verify(row, output, version):
     if row['case'] in ('solo', 'cfs'):
         checkpoints = ['production homed and meshed', 'production complete']
         selected = scenario(row)
-        if selected != 'standard':
+        if selected == 'smoke':
+            checkpoints.append('saved mesh reused')
+        elif selected != 'standard':
             checkpoints += ['repeat production warmup cancel', 'preparing guards',
                             'same file restarted', 'active guards', 'paused guards',
                             'resumed motion']
@@ -154,7 +156,9 @@ def summarize(rows, directory):
             last += ' · Missing ' + ', '.join(result['missing'][:3])
         model = row['model'].replace('K2', 'K2 ')
         test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
-        if row.get('lifecycle'):
+        if row.get('smoke'):
+            test += ' · short print with saved mesh'
+        elif row.get('lifecycle'):
             test += ' · ' + scenario(row)
         lines.append(f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
                      f"{test} | {status} | {last} | {detail} |")

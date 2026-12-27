@@ -236,7 +236,7 @@ jobs:
     uses: ./.github/workflows/scribbler-klipper.yml
     with:
       package-only: ${{ needs.version.outputs.full-firmware != 'true' }}
-      suite: ${{ needs.version.outputs.full-firmware == 'true' && 'all' || 'solo' }}
+      suite: ${{ needs.version.outputs.full-firmware == 'true' && 'smoke' || 'smoke-solo' }}
       candidate: ${{ format('{0}', github.run_id) }}
     secrets:
       K2_MCU_PLUS: ${{ secrets.K2_MCU_PLUS }}

@@ -209,3 +209,41 @@ class RealFixtures(unittest.TestCase):
                     tools = [line for line in lines if line in ('T0', 'T1')]
                     changes = [tool for i, tool in enumerate(tools) if i == 0 or tools[i-1] != tool]
                     self.assertEqual(changes, ['T0','T1','T0','T1'] if case == 'cfs' else ['T0'])
+
+
+class ReleasePrint(unittest.TestCase):
+    def test_smoke_uses_production_commands_and_tool_sequence(self):
+        for cfs in (False, True):
+            lines = exercise.smoke.print_file(cfs).splitlines()
+            commands = [line for line in lines if not line.startswith(';')]
+            self.assertLessEqual(len(commands), 60)
+            self.assertIn('START_PRINT EXTRUDER_TEMP=220 BED_TEMP=50', commands)
+            self.assertEqual(commands[-1], 'END_PRINT')
+            self.assertEqual([s for s in commands if s.startswith('T')],
+                             ['T0', 'T1', 'T0', 'T1'] if cfs else ['T0'])
+            self.assertEqual([s for s in commands if s.startswith('SET_PRINT_STATS_INFO CURRENT')],
+                             [f'SET_PRINT_STATS_INFO CURRENT_LAYER={n}' for n in (1, 2, 3)])
+            for axis in 'XYZ':
+                self.assertTrue(any(s.startswith('G1 ' + axis) for s in commands))
+            self.assertTrue(any(' E-' in s for s in commands))
+            self.assertTrue(any(' E0.' in s for s in commands))
+
+    def test_model_bounds_and_saved_mesh_evidence(self):
+        for model, limit in [('K2Plus', 345), ('K2Pro', 295)]:
+            cfg = exercise.smoke.profile(model)
+            for axis in 'xy':
+                self.assertIn(f'max_{axis}: {limit}', cfg)
+            mesh = exercise.smoke.points()
+            self.assertEqual(mesh[5][5], 0)
+            active = {'bed_mesh': {'probed_matrix': mesh},
+                      'heater_bed': {'target': 50}, 'extruder': {'target': 220}}
+            directory = self.enterContext(tempfile.TemporaryDirectory())
+            with chdir(directory), patch.object(exercise, 'startup'), patch.object(exercise, 'start'), \
+                    patch.object(exercise, 'wait_active', return_value=active), \
+                    patch.object(exercise, 'finish_print') as finish:
+                Path('gcodes').mkdir()
+                exercise.exercise(model, 'solo', 'smoke')
+                mesh[0][1] += 0.001
+                with self.assertRaisesRegex(AssertionError, 'saved default mesh'):
+                    exercise.exercise(model, 'solo', 'smoke')
+                finish.assert_called_once()

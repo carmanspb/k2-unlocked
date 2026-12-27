@@ -31,6 +31,14 @@ PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_80
 
 
 def matrix(model, engine, suite):
+    if suite in ('smoke', 'smoke-solo', 'nightly'):
+        if engine != 'guest':
+            raise ValueError('Release and nightly tests require an ARM guest')
+        rows = matrix(model, engine, 'solo' if suite == 'smoke-solo' else 'all')
+        if suite == 'nightly':
+            return matrix(model, engine, 'lifecycle') + rows
+        return [dict(row, smoke=True) if row['case'] in ('solo', 'cfs') else row
+                for row in rows]
     if suite == 'lifecycle':
         if engine != 'guest':
             raise ValueError('Lifecycle tests require an ARM guest')
@@ -72,6 +80,8 @@ def unit_count(row):
 
 
 def scenario(row):
+    if row.get('smoke'):
+        return 'smoke'
     return lifecycle_scenario(row) if row.get('lifecycle') else 'standard'
 
 
@@ -88,7 +98,7 @@ def lifecycle_scenario(row):
 
 
 def images(row):
-    suite = 'lifecycle' if row.get('lifecycle') else 'all'
+    suite = 'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all'
     if row not in matrix(row['model'], row['engine'], suite):
         raise ValueError('Unsupported profile or MCU family')
     files = []

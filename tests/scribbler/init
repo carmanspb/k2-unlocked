@@ -14,6 +14,9 @@ mkdir -p "$data/config" "$data/gcodes" "$data/state"
 cp /etc/k2-unlocked/defaults/klipper/*.cfg "$data/config/"
 cp "$data/config/$(cat /model).cfg" "$data/config/printer.cfg"
 cd "$data"
+if [ "$(cat /scenario)" = smoke ]; then
+    cat /saved-mesh.cfg >> config/printer.cfg
+fi
 "$python" /usr/lib/k2-unlocked/klipper/klippy/klippy.py config/printer.cfg -I input -a api -l klippy.log &
 status=0
 "$python" -u /tools/probe/exercise.py "$(cat /model)" "$(cat /case)" "$(cat /scenario)" "$(cat /units)" || status=$?
