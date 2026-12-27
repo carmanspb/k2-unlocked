@@ -142,6 +142,40 @@ class Checkpoints(unittest.TestCase):
 
 
 class Startup(unittest.TestCase):
+    def test_wait_for_controller_readiness_before_using_topology(self):
+        for units in (0, 1, 2, 4):
+            with self.subTest(units=units):
+                def snapshot(phase):
+                    return {'motor_control': {'motor_ready': True},
+                            'toolhead': {'homed_axes': ''},
+                            'box': {'driver_ready': True, 'data_ready': True,
+                                    'boxes': [{'online': True}] * units,
+                                    'startup_phase': phase, 'cfs_ready': phase == 'ready'}}
+                ready = snapshot('ready')
+                with patch.object(Path, 'exists', return_value=True), \
+                        patch.object(exercise.time, 'sleep'), \
+                        patch.object(exercise, 'rpc', return_value={'state': 'ready', 'state_message': ''}), \
+                        patch.object(exercise, 'sample', side_effect=[
+                            snapshot('discovering'), snapshot('initializing'), ready]) as sample, \
+                        patch.object(exercise.topology, 'discover', return_value={}) as discover:
+                    exercise.startup('cfs' if units else 'solo', units)
+                self.assertEqual(sample.call_count, 3)
+                if units:
+                    discover.assert_called_once_with(units, ready['box'])
+                else:
+                    discover.assert_not_called()
+
+    def test_cfs_startup_failure_reports_reason(self):
+        with patch.object(Path, 'exists', return_value=True), \
+                patch.object(exercise.time, 'sleep'), \
+                patch.object(exercise, 'rpc', return_value={'state': 'ready', 'state_message': ''}), \
+                patch.object(exercise, 'sample', return_value={
+                    'motor_control': {'motor_ready': True}, 'toolhead': {'homed_axes': ''},
+                    'box': {'data_ready': True, 'cfs_ready': False, 'startup_phase': 'error',
+                            'startup_error': 'CFS 2 disconnected'}}):
+            with self.assertRaisesRegex(AssertionError, 'CFS 2 disconnected'):
+                exercise.startup('cfs')
+
     def test_socket_not_yet_listening(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(chdir(directory))

@@ -16,6 +16,7 @@ SENSOR = 'filament_switch_sensor filament_sensor'
 
 
 def startup(case, units=0):
+    last_phase = None
     for _ in range(240):
         time.sleep(.5)
         if not Path('api').exists():
@@ -38,6 +39,16 @@ def startup(case, units=0):
                 return
         elif state['motor_control']['motor_ready']:
             require(not state['toolhead']['homed_axes'], 'Expected cold startup')
+            # Older candidates expose only driver_ready and data_ready.
+            box = state['box']
+            if case in ('solo', 'cfs') and 'cfs_ready' in box:
+                phase = box.get('startup_phase')
+                if phase != last_phase:
+                    print('K2 CFS startup', phase, flush=True)
+                    last_phase = phase
+                require(phase != 'error', box.get('startup_error') or 'CFS initialization failed')
+                if box['cfs_ready'] is not True:
+                    continue
             if case == 'solo':
                 if not state['box']['driver_ready']:
                     continue
@@ -55,7 +66,7 @@ def startup(case, units=0):
                     print('K2 TOPOLOGY ' + json.dumps(topology.discover(units, state['box'])))
             print('K2 STEP motors ready')
             return
-    raise TimeoutError('MCU, motor or CFS startup incomplete')
+    raise TimeoutError(f'MCU, motor or CFS startup incomplete (last CFS phase: {last_phase})')
 
 
 def request(request_id, method, **params):
