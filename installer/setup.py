@@ -195,7 +195,7 @@ def prepare(destination, release_tag=None):
     print('Then: python3 k2-install.py --boot-once')
 
 
-# Platform inventory commit: 5f13781bdeade8684584b35fca793f3afae8d7e4
+# Platform inventory commit: bc961b19ed5a1e473ffeb96f6aba08e4bf735435
 # BEGIN GENERATED INVENTORY (shared/baseline.py)
 class Stock:
     def read(self, path, limit=4096, binary=False):
@@ -212,8 +212,10 @@ class Stock:
             raise ValueError('Inventory command exceeds its bound')
         return result.stdout.decode().strip()
 
+    moonraker_port = 7125
+
     def reported_versions(self):
-        return local_mcu_versions()
+        return local_mcu_versions(self.moonraker_port)
 
     def paths(self, pattern):
         return sorted(Path('/').glob(pattern.lstrip('/')))
@@ -277,6 +279,98 @@ def bus_location(node, bus, stock):
         ' ' + speed + ' Mbps' if speed != 'unknown' else '')
 
 
+def moonraker_open(connect, port=7125):
+    """Retry a refused stock connection only. Never retry a status or validation failure."""
+    import urllib.error
+    if type(port) is not int or port not in (7125, 7126):
+        raise ValueError('Unqualified local Moonraker status port')
+    try:
+        return connect(port)
+    except OSError as error:
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if port != 7125 or not isinstance(reason, ConnectionRefusedError):
+            raise
+    return connect(7126)
+
+
+def moonraker_connection(port):
+    import http.client
+    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=2)
+    connection.connect()
+    return connection
+
+
+def openklipper_status(port, query, limit):
+    """Request published Klipper fields only. Never wake motors or query the bus."""
+    conn = moonraker_open(moonraker_connection, port)
+    try:
+        if conn.port != 7126:
+            return {}
+        conn.request('GET', '/printer/objects/query?' + query)
+        response = conn.getresponse()
+        if response.status != 200:
+            return {}
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            return {}
+        status = json.loads(data)['result']['status']
+        return status if isinstance(status, dict) else {}
+    finally:
+        conn.close()
+
+
+def openklipper_details(status):
+    fields = {}
+    motors = status.get('k2_motor_bus')
+    if isinstance(motors, dict) and type(motors.get('motors_ready')) is bool:
+        ready = 'ready' if motors['motors_ready'] else 'not ready'
+        axes = motors.get('motors')
+        if isinstance(axes, dict):
+            started = [axis.upper() for axis in ('x', 'y', 'z', 'z1', 'e') if axes.get(axis) is True]
+            if started:
+                ready += ', initialized ' + ', '.join(started)
+        fields['Motor controller (Klipper)'] = 'K2 OpenKlipper, ' + ready
+    cfs = status.get('k2_cfs')
+    if isinstance(cfs, dict) and type(cfs.get('online')) is bool:
+        # OpenKlipper exposes one CFS at bus address 0x01. Cached firmware
+        # may survive a disconnect, so only publish it while online.
+        value = 'no connection reported'
+        if cfs['online']:
+            version = cfs.get('firmware')
+            valid = isinstance(version, str) and re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,3}){2,3}', version)
+            value = 'connected, firmware ' + (version if valid else 'not reported')
+        fields['CFS T1 (Klipper)'] = value
+    belts = status.get('k2_belt_tension')
+    if isinstance(belts, dict):
+        for axis in ('x', 'y'):
+            sample = belts.get(axis)
+            value = 'configured, no saved reading'
+            if isinstance(sample, dict) and all(isinstance(sample.get(k), str) and
+                    re.fullmatch('[0-9a-fA-F]{4}', sample[k]) for k in ('hw', 'sw')):
+                value = 'last reading, hardware ' + sample['hw'] + ', firmware ' + sample['sw']
+            fields['Belt ' + axis.upper() + ' (Klipper)'] = value
+    return fields
+
+
+def add_openklipper_details(stock, values):
+    query = 'k2_motor_bus=motors_ready,motors&k2_cfs=online,firmware&k2_belt_tension=x,y'
+    status = optional_detail(lambda: openklipper_status(stock.moonraker_port, query, 32768))
+    if not isinstance(status, dict):
+        return
+    fields = openklipper_details(status)
+    if not fields:
+        return
+    values.update(fields)
+    values.pop('Live peripherals', None)
+    if 'CFS T1 (Klipper)' in fields and values.get('CFSs (stock cache)') in ('no entries', 'unavailable', 'no valid scan data'):
+        values.pop('CFSs (stock cache)', None)
+    if 'Motor controller (Klipper)' in fields:
+        config = optional_detail(lambda: openklipper_status(
+            7126, 'configfile=config', 512 * 1024)['configfile']['config']['k2_motor_bus']['serial'])
+        if isinstance(config, str) and re.fullmatch('/dev/ttyS[0-9]{1,2}', config):
+            values['RS-485 interface'] = config
+
+
 def support_devices(stock, bus):
     """Only expose product IDs and driver names. USB paths can contain serials."""
     try:
@@ -298,6 +392,8 @@ def support_devices(stock, bus):
             driver = (node / 'driver').resolve(strict=True).name if (node / 'driver').is_symlink() else 'unbound'
             if re.fullmatch(r'[a-zA-Z0-9_.-]{1,48}', driver):
                 location = optional_detail(lambda: bus_location(node, bus, stock))
+                if bus == 'sdio' and alias == 'sdio:c00v02D0dA9A6':
+                    location = ' BCM43430 family (AP6212A candidate)'
                 devices.add(f'{match[1]} ({driver})' + (location if location != 'unknown' else ''))
         except (OSError, RuntimeError, ValueError):
             continue
@@ -331,7 +427,7 @@ def rs485_records(data, addresses):
                     r'(?:(?:mot|bet|rfd|cfs)[0-9]_[0-9]{3}_[A-Z][0-9]{2}-)?'
                     r'(?:mot|bet|rfd|cfs)[0-9]_[0-9]{3}_[0-9]{3}', version):
                 address = record.get('addr')
-                if addresses and group == 'Motors' and isinstance(address, (int, str)) and re.fullmatch(r'[0-9]{1,3}', str(address)):
+                if addresses and group in ('Motors', 'RFIDs', 'Belts') and isinstance(address, (int, str)) and re.fullmatch(r'[0-9]{1,3}', str(address)):
                     version = 'addr ' + str(address) + ' ' + version
                 found.append(version)
         if found:
@@ -340,6 +436,10 @@ def rs485_records(data, addresses):
 
 
 def cfs_warning(snapshot):
+    for slot in ('T1', 'T2', 'T3', 'T4'):
+        if snapshot.get('CFS ' + slot + ' (Klipper)') in ('connected, firmware 1.1.3', 'connected, firmware 1.2.2'):
+            return ('Klipper reports older CFS firmware on ' + slot + '. Check and update the unit '
+                    'in stock Creality before relying on six-byte CFS status.')
     versions = snapshot.get('CFSs (stock cache)', '').split(', ')
     if any(v.endswith(('cfs0_000_113', 'cfs0_000_122')) for v in versions):
         return ('The stock cache lists older CFS firmware with four-byte status replies. '
@@ -347,31 +447,230 @@ def cfs_warning(snapshot):
                 'Creality before relying on CFS status.')
 
 
-def local_mcu_versions(port=7125):
-    """Read Klipper's reported versions over loopback without opening serial ports."""
+def local_status(port, query, limit=8192):
+    """Read bounded Klipper status over loopback. Never open controller ports."""
     import http.client
     if type(port) is not int or port not in (7125, 7126):
         return {}
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=2)
     try:
-        conn.request('GET', '/printer/objects/query?mcu=mcu_version&mcu%20nozzle_mcu=mcu_version')
+        conn = moonraker_open(moonraker_connection, port)
+    except (OSError, http.client.HTTPException):
+        return {}
+    try:
+        conn.request('GET', '/printer/objects/query?' + query)
         response = conn.getresponse()
         if response.status != 200:
             return {}
-        data = response.read(8193)
-        if len(data) > 8192:
+        data = response.read(limit + 1)
+        if len(data) > limit:
             return {}
         status = json.loads(data)['result']['status']
-        versions = {}
-        for key in ('mcu', 'mcu nozzle_mcu'):
-            value = status.get(key, {}).get('mcu_version')
-            if isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9._+-]{1,96}', value):
-                versions[key] = value
-        return versions
+        return status if isinstance(status, dict) else {}
     except (http.client.HTTPException, OSError, TypeError, ValueError, KeyError, AttributeError, RecursionError):
         return {}
     finally:
         conn.close()
+
+
+def mapping(value):
+    return value if isinstance(value, dict) else {}
+
+
+def local_mcu_versions(port=7125):
+    status = local_status(port, 'mcu=mcu_version&mcu%20nozzle_mcu=mcu_version')
+    versions = {}
+    for key in ('mcu', 'mcu nozzle_mcu'):
+        value = mapping(status.get(key)).get('mcu_version')
+        if isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9._+-]{1,96}', value):
+            versions[key] = value
+    return versions
+
+
+def cfs_details(box):
+    fields = {}
+    for slot in ('T1', 'T2', 'T3', 'T4'):
+        unit = mapping(box.get(slot))
+        if not unit:
+            continue
+        label = 'CFS ' + slot + ' (Klipper)'
+        if unit.get('state') == 'connect':
+            version = unit.get('version')
+            valid = isinstance(version, str) and re.fullmatch(r'[0-9]{1,3}(?:\.[0-9]{1,3}){2,3}', version)
+            fields[label] = 'connected, firmware ' + (version if valid else 'not reported')
+        elif unit.get('state') == 'disconnect' or unit.get('version') in (-1, '-1'):
+            fields[label] = 'no connection reported'
+        else:
+            fields[label] = 'connection state unknown'
+    return fields
+
+
+def controller_details(status, config):
+    fields = cfs_details(mapping(status.get('box')))
+    motors = mapping(status.get('motor_control'))
+    identities = mapping(motors.get('dev_uuid'))
+    axes = [axis.upper() for axis in ('x', 'y', 'z', 'z1', 'e')
+            if isinstance(identities.get(axis), list) and identities[axis]]
+    if axes:
+        fields['Motor IDs reported (Klipper)'] = ', '.join(axes)
+    if type(motors.get('motor_ready')) is bool:
+        fields['Motor controller (Klipper)'] = 'ready' if motors['motor_ready'] else 'not ready'
+    if identities.get('e') == []:
+        fields['Extruder motor ID (Klipper)'] = 'not reported'
+    for axis in ('x', 'y'):
+        key = 'belt_mdl mdl' + axis
+        if key in config or key in status:
+            fields['Belt ' + axis.upper() + ' (Klipper)'] = 'configured, communication unconfirmed'
+    return fields
+
+
+def configured_routing(config):
+    fields = {}
+    for name, label in (('mcu', 'Main MCU interface'), ('mcu nozzle_mcu', 'Nozzle MCU interface'),
+                        ('serial_485 serial485', 'RS-485 interface')):
+        port = mapping(config.get(name)).get('serial')
+        if isinstance(port, str) and re.fullmatch(r'/dev/ttyS[0-9]{1,2}', port):
+            fields[label] = port
+    for name, keys in [('heater_bed', ('heater_pin', 'sensor_pin')),
+                       ('extruder', ('step_pin', 'dir_pin', 'enable_pin'))]:
+        pins = [mapping(config.get(name)).get(key) for key in keys]
+        if not all(isinstance(pin, str) and re.fullmatch(r'[!^~]*(?:(?:mcu|nozzle_mcu):)?P[A-Z][0-9]{1,2}', pin)
+                   for pin in pins):
+            continue
+        if name == 'heater_bed' and all('nozzle_mcu:' not in pin for pin in pins):
+            fields['Bed control (configuration)'] = 'main MCU, heater/sensor ' + ', '.join(pins)
+        if name == 'extruder':
+            fields['Extruder (configuration)'] = 'step/dir/enable ' + ', '.join(pins)
+    return fields
+
+
+def belt_history(entries):
+    """Accept only complete stock diagnostic replies, never export console text."""
+    fields = {}
+    axis = None
+    for item in entries:
+        kind, message = mapping(item).get('type'), mapping(item).get('message')
+        if kind == 'command':
+            match = re.fullmatch(r'BELT_MDL_INFO MDL_NAME=mdl([xy])', message or '')
+            axis = match[1] if match else None
+            versions = {}
+        elif axis and kind == 'response':
+            match = re.fullmatch(r"// (hal|soft)version:b'((?:\\x[0-9a-f]{2}){2})'", message or '')
+            if match:
+                versions[match[1]] = match[2].replace('\\x', ' ').strip().upper()
+            elif message.startswith('// MDL_NAME:'):
+                if message == '// MDL_NAME: mdl' + axis and len(versions) == 2:
+                    fields['Belt ' + axis.upper() + ' (last diagnostic)'] = (
+                        'hardware bytes ' + versions['hal'] + ', firmware bytes ' + versions['soft'])
+                axis = None
+    return fields
+
+
+def saved_belt_versions(port):
+    import http.client
+    if port != 7125:
+        return {}
+    conn = http.client.HTTPConnection('127.0.0.1', 7125, timeout=2)
+    try:
+        conn.request('GET', '/server/gcode_store?count=100')
+        response = conn.getresponse()
+        if response.status != 200:
+            return {}
+        data = response.read(65537)
+        return belt_history(json.loads(data)['result']['gcode_store']) if len(data) <= 65536 else {}
+    finally:
+        conn.close()
+
+
+def motor_addresses(identities, cache):
+    """Join the eight Klipper bytes to unique stock UUID prefixes in memory."""
+    addresses = {}
+    records = cache.get('Motors')
+    if not isinstance(records, list):
+        return {}
+    for axis in ('x', 'y', 'z', 'z1', 'e'):
+        token = identities.get(axis)
+        if not isinstance(token, list) or len(token) != 8 or not any(token):
+            continue
+        if not all(type(i) is int and 0 <= i <= 255 for i in token):
+            continue
+        prefix = bytes(token).hex()
+        matches = [r for r in records if isinstance(r, dict) and isinstance(r.get('uuid'), str)
+                   and re.fullmatch(prefix + r'(?:[0-9a-f]{8})?', r['uuid'].replace(' ', '').lower())]
+        if len(matches) == 1 and re.fullmatch('[0-9]{1,3}', str(matches[0].get('addr'))):
+            addresses[axis.upper()] = str(matches[0]['addr'])
+    return {a: v for a, v in addresses.items() if list(addresses.values()).count(v) == 1}
+
+
+def nozzle_camera_power(stock):
+    # Only interpret PF2 for the verified active-low Creality power script.
+    script = stock.read('/usr/bin/nozzle_cam_power.sh', 4096, binary=True)
+    if hashlib.sha256(script).hexdigest() != '35f8441be73a5c2741993832795bd0dee7dfba28277e8d2f795aa1d7abb274b9':
+        return {}
+    value = stock.read('/sys/class/gpio/gpio162/value', 8)
+    return {'Nozzle camera power (stock)': {'1': 'off', '0': 'on'}[value]}
+
+
+def live_details(port, cache=None):
+    # Never store raw config, motor UUIDs, spool data or serial numbers.
+    status = local_status(port, 'box=T1,T2,T3,T4&motor_control=motor_ready,dev_uuid'
+                          '&belt_mdl%20mdlx=tension&belt_mdl%20mdly=tension', 32768)
+    settings = local_status(port, 'configfile=config', 262144)
+    config = mapping(mapping(settings.get('configfile')).get('config'))
+    fields = controller_details(status, config)
+    fields.update(configured_routing(config))
+    axes = mapping(config.get('motor_control')).get('motor_closed_loop')
+    if isinstance(axes, str) and 'e' in axes.lower().replace(' ', '').split(','):
+        fields['Extruder drive (configuration)'] = 'closed loop'
+    identities = mapping(mapping(status.get('motor_control')).get('dev_uuid'))
+    addresses = motor_addresses(identities, mapping(cache))
+    if addresses:
+        fields['Motor addresses (matched)'] = ', '.join(a + ' ' + v for a, v in addresses.items())
+    if not status:
+        fields['Live peripherals'] = 'no Klipper status returned'
+    return fields
+
+
+def video_details(stock):
+    # A single UVC interface can register both capture and metadata nodes.
+    groups = {}
+    for node in stock.paths('/sys/class/video4linux/video*')[:32]:
+        if not re.fullmatch(r'video[0-9]{1,3}', node.name):
+            continue
+        location = optional_detail(lambda: bus_location(node / 'device', 'usb', stock))
+        if location.startswith(' at '):
+            groups.setdefault(location, []).append(node.name)
+    return {'USB video' + location: ', '.join(sorted(names)) for location, names in groups.items()}
+
+
+def scan_timeouts(stock):
+    log = stock.read('/tmp/mcu_update.log', 262144)
+    fields = {}
+    pending = None
+    for line in log.splitlines():
+        if 'send ADDR_' in line:
+            pending = next((name for name in ('BELT', 'CFS') if 'send ADDR_' + name in line), None)
+        elif pending and 'send msg timeout' in line:
+            fields[pending + ' discovery (startup)'] = 'timeout recorded'
+            pending = None
+        elif line.strip():
+            pending = None
+    return fields
+
+
+def sysfs_details(stock):
+    fields = {}
+    mode = optional_detail(lambda: stock.read('/sys/class/graphics/fb0/modes', 256))
+    if isinstance(mode, str) and re.fullmatch(r'[UDSV]:[0-9]{3,4}x[0-9]{3,4}[pi]-[0-9]{1,3}', mode):
+        fields['Framebuffer mode'] = mode
+    for device in ('wlan0', 'eth0'):
+        state = optional_detail(lambda: stock.read('/sys/class/net/' + device + '/operstate', 32))
+        if state in ('up', 'down', 'dormant', 'lowerlayerdown'):
+            fields[device + ' link'] = state
+    for path in stock.paths('/sys/class/input/input*/name')[:64]:
+        name = optional_detail(lambda: stock.read(str(path), 64))
+        if name in ('gt9xxnew_ts', 'gt9xx_ts', 'tlsc6x_ts', 'Goodix Capacitive TouchScreen'):
+            fields['Touch input registered'] = name
+    return fields
 
 
 def inventory_cache(stock, path):
@@ -437,10 +736,21 @@ def peripheral_details(stock):
         if isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9._+-]{1,96}', value):
             fields[label + ' (Klipper)'] = value
         elif label + ' (stock cache)' not in fields:
-            fields[label] = 'unavailable'
+            fields[label] = 'firmware not reported'
     for role, label in [('main_cam', 'Chamber camera'), ('sub_cam', 'Nozzle camera')]:
         fields[label + ' (stock cache)'] = optional_detail(lambda: camera_details(stock, cameras.get(role)))
     return fields
+
+
+def add_live_details(stock, values, cache):
+    for read in (lambda: live_details(stock.moonraker_port, cache), lambda: sysfs_details(stock),
+                 lambda: nozzle_camera_power(stock), lambda: saved_belt_versions(stock.moonraker_port),
+                 lambda: video_details(stock), lambda: scan_timeouts(stock)):
+        fields = optional_detail(read)
+        if isinstance(fields, dict):
+            values.update(fields)
+    if 'Bed control (configuration)' in values:
+        values.pop('Bed MCU', None)
 
 
 def support_snapshot(stock):
@@ -469,12 +779,16 @@ def _support_snapshot(stock):
     details = optional_detail(lambda: peripheral_details(stock))
     if isinstance(details, dict):
         values.update(details)
+    add_live_details(stock, values, cache)
     for group in RS485_GROUPS:
+        if group == 'CFSs' and any(key.startswith('CFS T') for key in values) and cache.get(group) in ([], {}):
+            continue
         if not isinstance(peripherals, dict) or group not in peripherals:
-            values[group + ' (stock cache)'] = 'no entries' if cache.get(group) in ([], {}) else 'unavailable'
+            values[group + ' (stock cache)'] = 'no entries' if cache.get(group) in ([], {}) else 'no valid scan data'
     values.update(hardware_details(stock))
     for bus in ('sdio', 'usb', 'i2c'):
         values[bus.upper()] = optional_detail(lambda: support_devices(stock, bus))
+    add_openklipper_details(stock, values)
     return values
 
 
@@ -490,12 +804,70 @@ def support_report(snapshot, outcome, error=None):
     return '\n'.join(lines + report_footer())
 
 
+ASSESSMENT_GROUPS = (
+    ('Printer', ('model', 'board', 'struct_ver', 'Creality firmware', 'Running kernel', 'Root slot',
+                 'Device tree compatible', 'Hardware information')),
+    ('Display and touchscreen', ('LCD', 'Framebuffer mode', 'Touch input registered', 'I2C')),
+    ('Microcontrollers', ('Main MCU', 'Main MCU (Klipper)', 'Main MCU (stock cache)', 'Nozzle MCU',
+                          'Nozzle MCU (Klipper)', 'Nozzle MCU (stock cache)', 'Bed MCU', 'Bed MCU (stock cache)',
+                          'Bed control (configuration)', 'Main MCU interface', 'Nozzle MCU interface', 'RS-485 interface')),
+    ('Motors', ('Motor controller (Klipper)', 'Motor IDs reported (Klipper)', 'Motor addresses (matched)',
+                'Motors (stock cache)', 'Extruder drive (configuration)',
+                'Extruder motor', 'Extruder motor (stock cache)', 'Extruder motor ID (Klipper)',
+                'Extruder (configuration)')),
+    ('Belt controllers', ('Belt X (Klipper)', 'Belt Y (Klipper)', 'Belt X (last diagnostic)',
+                          'Belt Y (last diagnostic)', 'Belts (stock cache)', 'BELT discovery (startup)')),
+    ('Filament management', ('RFIDs (stock cache)', 'CFS T1 (Klipper)', 'CFS T2 (Klipper)', 'CFS T3 (Klipper)',
+                             'CFS T4 (Klipper)', 'CFSs (stock cache)', 'CFS discovery (startup)')),
+    ('Cameras', ('Chamber camera (stock cache)', 'Nozzle camera (stock cache)', 'Nozzle camera power (stock)')),
+    ('Networking', ('SDIO', 'wlan0 link', 'eth0 link', 'K2 Unlocked Wi-Fi')),
+    ('Storage', ('eMMC product', 'eMMC manufacturer', 'eMMC revision', 'eMMC sectors')),
+    ('USB devices', ('USB',)),
+)
+
+
+def assessment_fields(snapshot):
+    """Use the same field order for fresh, persisted and replayed reports."""
+    fields = {}
+    for title, keys in ASSESSMENT_GROUPS:
+        if title == 'Cameras':
+            keys += tuple(sorted(k for k in snapshot if isinstance(k, str) and re.fullmatch(
+                r'USB video at [0-9a-fA-F]{6,8}\.(?:usb|(?:ehci|ohci)[0-9]-controller)/[0-9.]{1,20}(?: [0-9.]+ Mbps)?', k)))
+        group = {}
+        for key in keys:
+            value = snapshot.get(key)
+            if isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9:_,.()!+^~ /\[\]-]{1,8192}', value):
+                group[key] = value
+        if group:
+            fields[title] = group
+    return fields
+
+
 def inventory_lines(snapshot):
-    lines = [f'{key}: {value}' for key, value in snapshot.items()]
+    lines = ['', '================ HARDWARE ASSESSMENT ================']
+    names = {'F008': 'K2 Plus', 'F012': 'K2 Pro', 'F021': 'K2'}
+    labels = {'model': 'Printer model', 'board': 'Mainboard', 'struct_ver': 'Hardware structure', 'Root slot': 'Active boot slot',
+              'LCD': 'LCD panel', 'BELT discovery (startup)': 'Belt discovery (startup)'}
+    for heading, fields in assessment_fields(snapshot).items():
+        lines.extend(['', heading])
+        for key, value in fields.items():
+            if key == 'model' and value in names:
+                value += ' (' + names[value] + ')'
+            if key == 'Framebuffer mode' and re.fullmatch(r'[UDSV]:[0-9]+x[0-9]+p-[0-9]+', value):
+                value = value[2:].replace('p-', ' @ ') + ' Hz'
+            if key.endswith(' discovery (startup)') and value == 'timeout recorded':
+                value = 'earlier scan timed out'
+                if key.startswith('CFS') and any(k.startswith('CFS T') and v.startswith('connected') for k, v in fields.items()):
+                    value += ', connection confirmed since then'
+            if key == 'Extruder motor' and value == 'firmware not reported':
+                value = 'no firmware version in stock cache'
+            if value == 'no entries':
+                value = 'No firmware records in startup scan'
+            lines.append('  ' + labels.get(key, key) + ': ' + value)
     warning = cfs_warning(snapshot)
     if warning:
-        lines.append(warning)
-    return lines
+        lines.extend(['', warning])
+    return lines + ['', '============== END HARDWARE ASSESSMENT ==============']
 
 
 def report_footer():
