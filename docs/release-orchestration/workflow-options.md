@@ -302,8 +302,10 @@ prepares the complete Platform inventory, including Compatibility Check.
 The initial kernel and Compatibility Check versions are repository variables,
 not inputs to this workflow. See
 [Platform versioning](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/development/platform-versioning.md)
-for component build and layer reuse details. There is no standalone
-Compatibility Check release workflow.
+for component build and layer reuse details. Use **Release Compatibility Check** to verify the
+latest stable kernel against a new checker. Leave publication off to preview.
+Enable publication on main for a standalone release. The optional Platform
+tag checks the expected stable version during coordinated publication.
 
 ### Build Platform artifacts
 
@@ -340,8 +342,8 @@ selected Platform and successful firmware assembly before publication.
 | `assembly-run-attempt` | Not exposed | Empty | Saved successful assembly attempt. |
 | `assembly-artifact-id` | Not exposed | Empty | Saved exact firmware candidate artifact ID. |
 
-The normal distribution finalizer records internal stable kernel and
-Compatibility Check version tags and publishes the complete Platform release.
+The distribution finalizer records the kernel tag when publishing Platform.
+Stable full releases also run the independent Compatibility Check workflow.
 Do not dispatch a new standalone publication to replace an already finalized
 Platform version.
 

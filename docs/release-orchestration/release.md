@@ -122,9 +122,9 @@ the prior release and uses the conventional PR titles to calculate the version.
 It builds changed payloads and reuses unchanged ones. Documentation and
 administrative CI changes alone do not require an application release.
 
-Platform Services versions each service separately. Platform includes the
-kernel and Compatibility Check: checker changes require a Platform release,
-and unchanged layers or checker assets can be reused. If nothing relevant
+Platform Services versions each service separately. Platform supplies the
+released kernel for the independent Compatibility Check. For checker-only
+changes, run **Release Compatibility Check** in the Platform repository. If nothing relevant
 changed, the release request finishes without creating redundant releases.
 
 See [versioning and build reuse](package-releases.md#versioning-and-build-reuse)
