@@ -26,16 +26,29 @@ K2 System reads the installed version from `/etc/k2-unlocked/firmware-version`.
 On older images it looks up `/etc/k2-unlocked/assembly-inputs.sha256` in
 the signed assembly map. An unidentified build cannot accept an offer.
 
-K2 System offers newer firmware when the kernel release, Alpine Linux
-version or Platform major changes. It compares the signed fields with
-`/proc/sys/kernel/osrelease`, `/etc/alpine-release` and the major part of
-`K2_PLATFORM_VERSION` in `/usr/lib/os-release`. Older releases lack the
-signed `alpine` field, so only the kernel and Platform major can be compared.
+On stable, K2 System offers a strictly newer full firmware release if the exact
+production Platform version, kernel release, or Alpine Linux version changes.
+It compares the signed fields with `K2_PLATFORM_VERSION` in
+`/usr/lib/os-release`, `/proc/sys/kernel/osrelease`, and `/etc/alpine-release`.
+Older metadata omits Alpine. A refreshed installer with the same base and
+newer component packages leaves stable printers on their existing
+[major-scoped APK feed](../distribution%20and%20updates/updates.md).
 
-A Platform patch or minor bump alone leaves a stable printer on its
-[APK feed](../distribution%20and%20updates/updates.md). Testing images may
-use [version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories).
-Older K2 System versions compare the full Platform version until updated.
+On alpha and beta, K2 System offers any strictly newer full firmware release
+in the installed channel, even if the Platform, kernel, and Alpine are
+unchanged. Package-only releases do not create firmware offers. Testing
+images use [version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories);
+legacy major-scoped testing feeds remain valid.
+
+On alpha, **Check for beta firmware** explicitly searches for a newer beta
+release. Stable and beta do not offer this promotion. Confirm the selected
+beta release to install it; the current APK feed remains unchanged until the
+new firmware boots.
+
+Before offering a same-major Platform-only stable upgrade, qualify and
+publish the updated K2 System package through the current major's stable
+feed. Older installed K2 System builds that compare only the Platform major
+cannot offer that upgrade until updated.
 
 ## From confirmation to restart
 
@@ -49,6 +62,10 @@ The touchscreen sends one JSON request per line to the printer's
 - `firmware.check` returns an offer or null. Its ID is the SHA-256 of the
   signed JSON bytes. Even an edit to the release notes can change the ID.
   Refresh a stale offer and let the user confirm the current one.
+  `firmware.check_beta` is a separate opt-in check, available only on alpha.
+  Its offer carries `promote_to_beta: true`; include that flag with the
+  same signed release ID in `firmware.stage` and `firmware.install`.
+  K2 System verifies the channel and exact offer again before promotion.
 - `firmware.install` takes the offer's `id` as `release_id` and requires
   `confirmed: true`.
   K2 System excludes concurrent package work, checks for an idle printer,
