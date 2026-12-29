@@ -16,6 +16,20 @@ import finalize_release as finalize
 
 
 class FinalizerTests(unittest.TestCase):
+    def test_checker_follows_stable_firmware_even_with_retained_platform(self):
+        for full, channel, publish, expected in (
+                (True, 'stable', False, 'v2.0.6'), (True, 'stable', True, 'v2.0.6'),
+                (False, 'stable', False, ''), (True, 'beta', True, ''), (True, 'alpha', False, '')):
+            selection = dict(channel=channel, full_firmware=full, release_platform=publish,
+                             platform={'version': '2.0.6'}, release_feed=False, release_projects=[])
+            with self.subTest(selection=selection), tempfile.TemporaryDirectory() as folder:
+                output = Path(folder) / 'output'
+                with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
+                    finalize.emit_outputs(({'selection': selection}, None, True), Path(folder))
+                values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+                self.assertEqual(values['checker-platform'], expected)
+
+
     def test_replacement_notes_use_tagged_withdrawn_firmware(self):
         record = dict(tag_name='v5.3.0', draft=True, prerelease=False, created_at='2026-12-24',
                       target_commitish='a' * 40, published_at='2026-12-24T22:11:33Z',

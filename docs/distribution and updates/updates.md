@@ -6,8 +6,10 @@ results and asks K2 System to perform the selected operation.
 | Available change | Action |
 | --- | --- |
 | Compatible new or updated K2 packages | Install the package plan and its required dependencies together. |
-| Only the Platform minor or patch changed | Keep using the installed generation's package feed. |
-| Newer firmware changes Alpine Linux, the kernel or the Platform major | Offer a [full firmware upgrade](../development/firmware-upgrades.md), even if no packages are available. |
+| Stable full firmware changes the exact Platform version, Alpine Linux, or kernel | Offer a [full firmware upgrade](../development/firmware-upgrades.md). |
+| Stable full firmware refreshes packages without changing the Platform, Alpine, or kernel | Keep using the existing major-scoped package feed. |
+| An alpha printer checks for firmware | Offer the highest eligible newer signed full alpha or beta release, even if the base is unchanged. |
+| A beta printer checks for firmware | Offer a newer eligible signed full beta release, even if the base is unchanged. |
 
 Automatic updates apply only to packages. Firmware notifications remain
 available when automatic package updates are off. A firmware upgrade

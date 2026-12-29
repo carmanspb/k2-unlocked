@@ -75,7 +75,7 @@ Follow the [recovery steps](#recovery) if stock Creality does not return within 
 ## Step 1. Set up the check
 
 Paste this block into a root SSH session on stock Creality. It downloads the launcher and verifies and
-unpacks the Compatibility Check from the latest stable Platform release,
+unpacks the Compatibility Check from the latest stable Compatibility Check release,
 including the test images.
 
 ```sh
