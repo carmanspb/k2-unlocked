@@ -21,39 +21,41 @@ The table below tracks hardware support during development and compatibility rep
 
 I use Scribbler to emulate printer hardware and verify kernel and driver compatibility. [Check it out on GitHub](https://github.com/destinal/scribbler).
 
-**Test results** show what I verified. **User reports** include my reference K2 Plus. 🟢 Works applies to the function tested. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
+**Test results** show what I verified. **User reports** include my reference K2 Plus. A green confirmation applies to the specific hardware function tested, not the entire printer. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
+
+Kernel versions indicate the earliest confirmed test of the stated function, not the minimum supported version or a guarantee for other hardware combinations. These are K2 Unlocked kernel versions, not Creality firmware or distribution release numbers. The print reports for distribution 5.6.0 use [kernel 2.0.0](https://github.com/carmanspb/k2-unlocked-platform/actions/runs/52072431060/job/161010902079). The motor and MCU variants are listed in the [same printer’s hardware report](https://github.com/carmanspb/k2-unlocked/issues/281).
 
 🟢 **Physical printer** · 🔵 **Emulation** · 🟠 **Partial support** · 🔴 **Unavailable or disabled**
 
 | Component | Hardware or firmware variant | Kernel support | Test results | User reports |
 | --- | --- | --- | --- | --- |
-| LCD | `gc9503cv_ue_480_800` | Built-in, RGB with SPI | 🟢 Verified on the reference K2 Plus. | 🟢 Works |
+| LCD | `gc9503cv_ue_480_800` | Built-in, RGB with SPI | 🟢 Verified on the reference K2 Plus. | 🟢 [Confirmed by user (visible display) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/281) |
 | LCD | `st7701_9bit_spi_tjc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
 | LCD | `st7701_9bit_spi_tjc_lc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
 | LCD | `st7701_9bit_spi_tjc_lc6_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
-| LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | [5.3.2 blocked installation on two printers](https://github.com/carmanspb/k2-unlocked/issues/231). |
-| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🟢 GT911 detected and registered for input. | 🟢 Works |
-| Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | 🟢 Boot and print tests passed. | 🟢 Works |
+| LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟢 [Confirmed by user (visible display) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
+| Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🟢 GT911 detected and registered for input. | 🟢 [Confirmed by user (5/5 touch targets) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
+| Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | 🟢 Boot and print tests passed. | 🟢 [Confirmed by user (kernel boot) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/281) |
 | Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
 | Mainboard | `CR0CN240319C14`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
-| Main MCU | `140_G32`, firmware `022` | Built-in UART | 🟢 Klipper connected on `ttyS2`. 🔵 With the `130_G30` nozzle MCU, Klipper homed with and without a simulated CFS. The external-spool print passed pause, resume and cancellation checks. | 🟢 Works |
-| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟢 Klipper connected on `ttyS3`. 🔵 The original nozzle firmware ran during heating and contact probing. Mesh accuracy remains unverified. | 🟢 Works |
-| Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟢 Motion verified during prints. Exact motor revisions unconfirmed. | 🟢 Works |
+| Main MCU | `140_G32`, firmware `022` | Built-in UART | 🟢 Klipper connected on `ttyS2`. 🔵 With the `130_G30` nozzle MCU, Klipper homed with and without a simulated CFS. The external-spool print passed pause, resume and cancellation checks. | 🟢 [Confirmed by user (print) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/284) |
+| Nozzle MCU | `130_G30`, firmware `021` | Built-in UART | 🟢 Klipper connected on `ttyS3`. 🔵 The original nozzle firmware ran during heating and contact probing. Mesh accuracy remains unverified. | 🟢 [Confirmed by user (print) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/284) |
+| Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟢 Motion verified during prints. Exact motor revisions unconfirmed. | 🟢 [Confirmed by user (022/023, print) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/284) |
 | Belt controller | `023_C03`, firmware `001` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
 | RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
-| Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟢 Connected over Wi-Fi. | 🟢 Works |
+| Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟢 Connected over Wi-Fi. | 🟢 Confirmed by user · kernel version not reported |
 | Wi-Fi | AP6212A / BCM43438 | Module, `brcmfmac` | 🔵 SDIO ID matched the driver. Automatic selection awaits printer verification. | 🟡 Awaiting user results |
-| Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟢 100 Mbps link established. | 🟢 Works |
-| Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. | 🟢 Works |
-| Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟢 USB video driver loaded. Streaming disabled. | 🟢 Works |
+| Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟢 100 Mbps link established. | 🟢 Confirmed by user · kernel version not reported |
+| Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. | 🟢 [Confirmed by user (camera capture) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8132220042) |
+| Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟢 USB video driver loaded. Streaming disabled. | 🟢 [Confirmed by user (driver binding only) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
 | CFS | `G30`, firmware 142 | Built-in UART | 🔵 Read simulated firmware IDs over RS-485. | 🟡 Awaiting user results |
 | CFS | `G30`, firmware 150 | Built-in UART | 🔵 Original firmware switched from slot A to B during a virtual print. | 🟡 Awaiting user results |
 | CFS | `G32`, firmware 142 and 152 | Built-in UART | 🔵 Read simulated firmware IDs over RS-485. | 🟡 Awaiting user results |
-| CFS | `G32`, firmware 153 | Built-in UART | 🔵 Original firmware switched from slot A to B during a virtual print. | 🟡 Awaiting user results |
+| CFS | `G32`, firmware 153 | Built-in UART | 🔵 Original firmware switched from slot A to B during a virtual print. | 🟢 [Confirmed by user (printing) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/292) |
 | CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | CFS | `G51`, firmware 237, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
-| Storage | eMMC with A/B firmware slots | Built-in MMC | 🟢 Boot and return to stock verified. | 🟢 Works |
-| USB probe | [Cartographer](../guides/08-cartographer.md) | Built-in CDC ACM | 🟢 Klipper connected to the probe. | 🟢 Works |
+| Storage | eMMC with A/B firmware slots | Built-in MMC | 🟢 Boot and return to stock verified. | 🟢 [Confirmed by user (kernel trial and recovery) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
+| USB probe | [Cartographer](../guides/08-cartographer.md) | Built-in CDC ACM | 🟢 Klipper connected to the probe. | 🟢 Confirmed by user · kernel version not reported |
 
 
 ## MCU information awaiting confirmation from K2 Plus owners

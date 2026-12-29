@@ -27,9 +27,12 @@ You can [update individual apps and services](../features/14-package-feed/overvi
 
 ## Getting Started
 
-Start with [printer compatibility](../compatibility/Printer-compatibility.md), then follow the [installation guide](../get-k2-unlocked/02-install.md).
+1. Check [printer compatibility](../compatibility/Printer-compatibility.md) and [install K2 Unlocked](../get-k2-unlocked/02-install.md).
+2. [Set up and calibrate your printer](../guides/01-setup.md).
+3. **[Configure your slicer](../guides/02-slicer-setup.md) before your first print.** Reslice your model with the new profile.
+4. [Start your print](../features/03-touchscreen/04-touchscreen-start-a-print.md).
 
-Already installed? [Set up and calibrate](../guides/01-setup.md), [set up your slicer](../guides/02-slicer-setup.md), [start a print](../features/03-touchscreen/04-touchscreen-start-a-print.md), or [check for updates](../guides/05-updates.md).
+Already printing? [Check for updates](../guides/05-updates.md).
 
 [Explore the guides](../guides/overview.md).
 

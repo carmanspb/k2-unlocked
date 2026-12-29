@@ -6,6 +6,11 @@ Separate [touchscreen settings](../03-touchscreen/30-touchscreen-creality-bridge
 
 ## Creality Print integration {#creality-print}
 
+> [!IMPORTANT]
+> **Using Creality Print?** [Configure your slicer profile](../../guides/02-slicer-setup.md) before sending a job. The bridge can upload a file even if it contains stock `M8200` commands that K2 Unlocked rejects.
+
+[File uploaded but the print won’t start (error 1000)?](../../faq/10-creality-print-start-error.md)
+
 Creality Print discovers the printer on the local network without a Creality Cloud account. Its **Device** view shows live print progress, remaining time, temperatures and the current job preview. It also provides access to stored G-code files and print history.
 
 Creality Print can send a sliced file directly to the printer, start a saved job and pass the [Calibrate before printing](../05-klipper/06-klipper-calibrate-before-printing.md) selection to K2 Klipper.

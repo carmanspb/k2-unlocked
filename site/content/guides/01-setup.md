@@ -35,6 +35,9 @@ The wizard shows the current operation and marks the completed ones. Depending o
 Wait while the wizard saves the settings and Klipper reconnects. If setup does not advance, see [First-time setup is stuck waiting for Klipper](../faq/06-first-run-recovery.md).
 
 
-## 5. You are almost ready for your first print
- - [Set up your slicer](../guides/02-slicer-setup.md) and slice a test print.
- - Run a print as you usually do or [start it from touchscreen](../features/03-touchscreen/04-touchscreen-start-a-print.md)
+## 5. Prepare your first print {#5-you-are-almost-ready-for-your-first-print}
+
+> [!IMPORTANT]
+> **Before your first print**, [configure your slicer](../guides/02-slicer-setup.md) and reslice your model. Stock Creality G-code can fail on K2 Unlocked, even during a one-time trial.
+
+Send the new file from your slicer or [start it from the touchscreen](../features/03-touchscreen/04-touchscreen-start-a-print.md).

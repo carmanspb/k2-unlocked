@@ -12,7 +12,9 @@ The table below tracks hardware support during development and compatibility rep
 
 I use Scribbler to emulate printer hardware and verify kernel and driver compatibility. [Check it out on GitHub](https://github.com/destinal/scribbler).
 
-**Test results** show what I verified. **User reports** show what owners reported for that variant. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
+**Test results** show what I verified. **User reports** record confirmed physical hardware tests, including developer kernel checks. A green confirmation applies only to the function tested, not a complete installation or print. I update the table as I review [compatibility reports](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml).
+
+Kernel versions indicate the earliest confirmed test of the stated function, not the minimum supported version or a guarantee for other hardware combinations. These are K2 Unlocked kernel versions, not Creality firmware or distribution release numbers.
 
 🟢 **Physical printer** · 🔵 **Emulation** · 🟠 **Partial support** · 🔴 **Unavailable or disabled**
 
@@ -55,4 +57,4 @@ We haven’t received a report confirming TLSC6x on a base K2. We also have no e
 
 On any stock version, use the [read-only report instructions](../faq/09-hardware-report.md).
 
-Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). If you ran the kernel trial, include the result even if it failed. For a read-only report, choose **Inventory only** and **Read-only hardware report**. I update this table as I review reports from base K2 owners.
+Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml). If you ran the kernel trial, include the result even if it failed. For a read-only report, choose **Hardware report only** and **Read-only hardware report**. I update this table as I review reports from base K2 owners.
