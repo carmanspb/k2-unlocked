@@ -5,15 +5,23 @@ import argparse
 from contextlib import ExitStack, contextmanager
 from configparser import ConfigParser, Error as ConfigError
 from datetime import datetime, timezone
+import fcntl
 import gzip
+import http.client
+import io
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
+import time
+from urllib.parse import urlencode
+import uuid
 import zipfile
 import zlib
 
@@ -59,6 +67,22 @@ CAPTURE_MODES = (
 )
 CAPTURE_IMAGE = re.compile(r"frame-\d{4,}\.nv12")
 CAPTURE_FILE = re.compile(r"frame-\d{4,}\.nv12|frames\.jsonl|summary\.json")
+EVIDENCE_ROOT = Path(DATA) / "scratch/print-watch/evidence"
+EVIDENCE_NAME = re.compile(r"(?:sample|alert)-[0-9]{19}-[a-z2-7]{26}\.zip")
+EVIDENCE_FRAME = re.compile(r"frame-[0-9]{4,19}\.nv12")
+EVIDENCE_BUDGET = {"samples": 24 * 1024**2, "alerts": 8 * 1024**2}
+MAX_EVIDENCE_FILE = 2 * 1024**2
+MAX_EVIDENCE_SUMMARY = 16 * 1024
+NV12_BYTES = 640 * 360 * 3 // 2
+CAMERA_PORT = 1984
+MOONRAKER_PORT = 7125
+CAMERA_ROUTE = "/api/frame.jpeg?src=chamber"
+MAX_JPEG = 20 * 1024**2
+SYSTEM_SOCKET = "/run/k2-unlocked/system.sock"
+SWEEP_LOCK = "/run/k2-unlocked/bed-training.lock"
+SWEEP_PARK = (175., 340.)
+SWEEP_BOTTOM, SWEEP_TRANSITION, SWEEP_TOP = 350., 100., 25.
+SWEEP_SETTLE = .4
 SERVICE_GROUPS = {
     "camera": ("k2-camera",),
     "creality-bridge": ("k2-creality-bridge",),
@@ -260,6 +284,168 @@ def write_captures(archive, root, notes):
                 notes.append(f"{member} unavailable or incomplete")
 
 
+
+def valid_evidence_timestamp(value):
+    if not isinstance(value, str) or not 1 <= len(value) <= 40:
+        return False
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is not None
+    except ValueError:
+        return False
+
+
+def valid_probability(value):
+    return type(value) in (int, float) and 0 <= value <= 1 and math.isfinite(value)
+
+
+def validate_evidence_summary(summary, category, bed):
+    required = {"schema_version", "model_type", "model_sha256", "run_id",
+                "event", "threshold", "confirmed", "frames"}
+    if not isinstance(summary, dict) or not required <= summary.keys():
+        raise ValueError("Missing evidence fields")
+    if summary.keys() - required - {"notify_accepted"}:
+        raise ValueError("Unexpected evidence fields")
+    if type(summary["schema_version"]) is not int or summary["schema_version"] != 1:
+        raise ValueError("Unsupported evidence schema")
+    if not isinstance(summary["model_sha256"], str) or not re.fullmatch(
+            r"[0-9a-f]{64}", summary["model_sha256"]):
+        raise ValueError("Invalid model identity")
+    if not isinstance(summary["run_id"], str) or not re.fullmatch(
+            r"[a-z2-7]{26}", summary["run_id"]):
+        raise ValueError("Invalid evidence run identity")
+    if not valid_probability(summary["threshold"]):
+        raise ValueError("Invalid threshold")
+    expected_model = "bed-debris" if bed else "failed-print"
+    if summary["model_type"] != expected_model:
+        raise ValueError("Unexpected model type")
+    event = summary["event"]
+    if category == "samples":
+        if event not in ("periodic", "unconfirmed") or summary["confirmed"] is not False:
+            raise ValueError("Unexpected sample event")
+    elif event != "confirmed" or summary["confirmed"] is not True:
+        raise ValueError("Unexpected alert event")
+    if "notify_accepted" in summary and type(summary["notify_accepted"]) is not bool:
+        raise ValueError("Invalid notification result")
+    if category == "samples" and summary.get("notify_accepted", False):
+        raise ValueError("Unexpected sample notification")
+    frames = summary["frames"]
+    counts = (1,) if category == "samples" else (2,) if bed else (2, 3)
+    if not isinstance(frames, list) or len(frames) not in counts:
+        raise ValueError("Unexpected evidence frame count")
+    files = set()
+    for frame in frames:
+        fields = {"file", "number", "score", "requested_at", "received_at"}
+        if (not isinstance(frame, dict) or not fields <= frame.keys()
+                or frame.keys() - fields - {"layer", "active_elapsed_ms"}):
+            raise ValueError("Unexpected frame metadata")
+        name = frame["file"]
+        if not isinstance(name, str) or not EVIDENCE_FRAME.fullmatch(name) or name in files:
+            raise ValueError("Invalid frame name")
+        files.add(name)
+        if (type(frame["number"]) is not int or frame["number"] < 0
+                or not valid_probability(frame["score"])
+                or not valid_evidence_timestamp(frame["requested_at"])
+                or not valid_evidence_timestamp(frame["received_at"])):
+            raise ValueError("Invalid frame metadata")
+        for key in ("layer", "active_elapsed_ms"):
+            if key in frame and (type(frame[key]) is not int or frame[key] < 0):
+                raise ValueError("Invalid frame progress")
+    return files
+
+
+def validated_evidence(data, category, name):
+    # Rebuild only the documented flat members. ZIP comments, extra fields,
+    # duplicate names, paths, arbitrary metadata, and non-NV12 content cannot
+    # be copied into the outer export. Raw model inputs remain byte-identical.
+    with zipfile.ZipFile(io.BytesIO(data)) as source:
+        members = source.infolist()
+        names = {member.filename for member in members}
+        if len(names) != len(members) or not 2 <= len(members) <= 4:
+            raise ValueError("Unexpected archive members")
+        for member in members:
+            mode = stat.S_IFMT(member.external_attr >> 16)
+            if (mode not in (0, stat.S_IFREG) or member.flag_bits & 1
+                    or member.compress_type != zipfile.ZIP_STORED):
+                raise ValueError("Unexpected archive member type")
+            if member.filename == "summary.json":
+                if not 0 < member.file_size <= MAX_EVIDENCE_SUMMARY:
+                    raise ValueError("Invalid evidence summary size")
+            elif (not EVIDENCE_FRAME.fullmatch(member.filename)
+                    or member.file_size != NV12_BYTES):
+                raise ValueError("Invalid NV12 frame size")
+        summary = json.loads(source.read("summary.json"))
+        files = validate_evidence_summary(summary, category, name == "latest-bed-debris.zip")
+        if names != files | {"summary.json"}:
+            raise ValueError("Frame manifest does not match archive")
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_STORED) as clean:
+            clean.writestr("summary.json", json.dumps(summary, allow_nan=False,
+                                                    separators=(",", ":")))
+            for frame in sorted(files):
+                clean.writestr(frame, source.read(frame))
+        return output.getvalue()
+
+
+@contextmanager
+def open_directory(root, relative):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(root, flags)
+    try:
+        for part in relative.parts:
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def write_evidence(archive, root, notes, *, training=False):
+    categories = ("alerts", "samples") if training else ("alerts",)
+    for category in categories:
+        directory = EVIDENCE_ROOT / category
+        remaining = EVIDENCE_BUDGET[category]
+        prefix = "sample-" if category == "samples" else "alert-"
+        try:
+            names = []
+            with open_directory(root, directory) as fd, os.scandir(fd) as entries:
+                for index, entry in enumerate(entries):
+                    if index >= 1024:
+                        notes.append(f"Print Watch {category}: directory entry limit reached")
+                        break
+                    name = entry.name
+                    if ((name.startswith(prefix) and EVIDENCE_NAME.fullmatch(name))
+                            or (category == "alerts" and name == "latest-bed-debris.zip")):
+                        names.append(name)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            notes.append(f"Print Watch {category}: unavailable")
+            continue
+        # The static latest bed alert is independent of rolling filenames.
+        for name in sorted(names, reverse=True):
+            try:
+                with open_regular(root, directory / name) as source:
+                    size = os.fstat(source.fileno()).st_size
+                    if not 0 < size <= MAX_EVIDENCE_FILE:
+                        raise ValueError("Evidence archive exceeds size limit")
+                    if size > remaining:
+                        continue
+                    data = source.read(size + 1)
+                    if len(data) != size:
+                        raise ValueError("Evidence archive changed while reading")
+                clean = validated_evidence(data, category, name)
+                if len(clean) > remaining:
+                    continue
+                archive.writestr(f"print-watch/evidence/{category}/{name}",
+                                 clean, zipfile.ZIP_STORED)
+                remaining -= max(size, len(clean))
+            except (OSError, ValueError, TypeError, KeyError, RuntimeError,
+                    EOFError, zipfile.BadZipFile, zlib.error):
+                notes.append(f"Print Watch {category}/{name}: invalid or unavailable")
+
+
+
 def file_groups(section, name):
     group, _, detail = section.partition("/")
     if group == "legacy":
@@ -342,33 +528,389 @@ def collect(archive, root, groups=None):
     write_service_logs(archive, root, syslog_paths, ring, tags)
     if "print-watch" in groups:
         write_captures(archive, root, notes)
+        write_evidence(archive, root, notes)
     return notes
 
 
-def main():
+
+class CaptureStop(Exception):
+    """Abort capture without sending recovery or follow-up motion."""
+
+
+def bounded_read(response, maximum, seconds):
+    deadline = time.monotonic() + seconds
+    data = bytearray()
+    while True:
+        if time.monotonic() > deadline:
+            raise CaptureStop("Local response exceeded its time limit")
+        chunk = response.read1(min(65536, maximum + 1 - len(data)))
+        if not chunk:
+            break
+        data.extend(chunk)
+        if len(data) > maximum:
+            raise CaptureStop("Local response exceeded its size limit")
+    return bytes(data)
+
+
+def factory_model():
+    # Read just the model, never factory serial, hostname or other identity.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.settimeout(5)
+        connection.connect(SYSTEM_SOCKET)
+        connection.sendall(b'{"version":1,"method":"factory.model"}\n')
+        with connection.makefile("rb") as response:
+            data = response.readline(64 * 1024 + 1)
+    if len(data) > 64 * 1024 or not data.endswith(b"\n"):
+        raise CaptureStop("Printer model response unavailable")
+    reply = json.loads(data)
+    model = reply.get("result", {}).get("model")
+    if model not in ("K2Plus", "K2Pro"):
+        raise CaptureStop("Printer model could not be verified")
+    return model
+
+
+def snapshot():
+    # Direct full-resolution Camera route, no proxies, redirects or network
+    # credentials. The service supplies a fresh JPEG, not the AI NV12 resize.
+    connection = http.client.HTTPConnection("127.0.0.1", CAMERA_PORT, timeout=10)
+    try:
+        connection.request("GET", CAMERA_ROUTE, headers={"Accept": "image/jpeg",
+                                                        "Connection": "close"})
+        with connection.getresponse() as response:
+            if response.status != 200:
+                raise CaptureStop("Camera snapshot failed")
+            if response.getheader("Content-Type", "").split(";")[0].strip().lower() != "image/jpeg":
+                raise CaptureStop("Camera did not return a JPEG")
+            length = response.getheader("Content-Length")
+            if length is not None and not 0 < int(length) <= MAX_JPEG:
+                raise CaptureStop("Unexpected camera image size")
+            data = bounded_read(response, MAX_JPEG, 20)
+            if length is not None and len(data) != int(length):
+                raise CaptureStop("Incomplete camera image")
+            if not (data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9")):
+                raise CaptureStop("Camera did not return a complete JPEG")
+            return data
+    finally:
+        connection.close()
+
+
+CAPTURE_FIELDS = {
+    "toolhead": "axis_minimum,axis_maximum,homed_axes",
+    "motion_report": "live_position,live_velocity,live_extruder_velocity",
+    "print_stats": "state",
+    "virtual_sdcard": "is_active,retrying_bed_inspection",
+    "pause_resume": "is_paused",
+    "gcode_move": "gcode_position,homing_origin,speed_factor",
+    "print_watch": "active,blocked,print_active,no_extrusion_parking",
+    "bed_mesh": "mesh_matrix",
+    "extruder": "target,temperature",
+    "heater_bed": "target,temperature",
+    "output_pin chamber_led": "value",
+    "idle_timeout": "state",
+    "motor_control": "motor_ready,is_homing,cut",
+    "configfile": "save_config_pending",
+    "box": "operation,recovery,data_ready",
+    "box_api": "active_request_id,backend_ready",
+}
+
+
+def numbers(values):
+    if not isinstance(values, (list, tuple)) or len(values) < 3:
+        raise CaptureStop("Position data unavailable")
+    if any(type(v) not in (int, float) for v in values[:3]):
+        raise CaptureStop("Position data unavailable")
+    result = tuple(float(v) for v in values[:3])
+    if not all(math.isfinite(v) for v in result):
+        raise CaptureStop("Invalid position data")
+    return result
+
+
+def same_position(actual, expected):
+    return all(abs(a - b) <= .5 for a, b in zip(actual, expected))
+
+
+class CapturePrinter:
+    def __init__(self, model):
+        self.model = model
+        self.state_name = "K2_BED_CAPTURE_" + uuid.uuid4().hex
+
+    def request(self, path, script=None):
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", MOONRAKER_PORT, timeout=120 if script else 10)
+        try:
+            payload = None if script is None else json.dumps({"script": script})
+            connection.request("GET" if script is None else "POST", path, payload,
+                               {"Content-Type": "application/json", "Connection": "close"})
+            with connection.getresponse() as response:
+                if response.status != 200:
+                    raise CaptureStop("Local printer request failed")
+                reply = json.loads(bounded_read(response, 1024**2, 10))
+                if not isinstance(reply, dict) or "error" in reply or "result" not in reply:
+                    raise CaptureStop("Printer rejected the request")
+                return reply["result"]
+        finally:
+            connection.close()
+
+    def check(self, *, sweep=True, own_move=False):
+        if self.request("/printer/info").get("state") != "ready":
+            raise CaptureStop("Printer is not ready")
+        if self.request("/server/job_queue/status").get("queued_jobs") != []:
+            raise CaptureStop("Job queue is not empty or cannot be verified")
+        available = self.request("/printer/objects/list").get("objects")
+        if (not isinstance(available, list)
+                or not (set(CAPTURE_FIELDS) | {"heaters"}).issubset(available)):
+            raise CaptureStop("Required printer safety state is unavailable")
+        heaters = self.request("/printer/objects/query?heaters=available_heaters")[
+            "status"]["heaters"]["available_heaters"]
+        if (not isinstance(heaters, list) or not all(isinstance(name, str) for name in heaters)
+                or not {"extruder", "heater_bed"}.issubset(heaters)
+                or not set(heaters).issubset(available)):
+            raise CaptureStop("Installed heater state is unavailable")
+        fields = dict(CAPTURE_FIELDS)
+        fields.update({name: "target,temperature" for name in heaters})
+        st = self.request("/printer/objects/query?" + urlencode(fields))["status"]
+
+        if st["print_stats"]["state"] not in ("standby", "complete", "cancelled"):
+            raise CaptureStop("Printer is not idle")
+        if st["virtual_sdcard"]["is_active"] is not False or st["pause_resume"]["is_paused"] is not False:
+            raise CaptureStop("Print active or paused")
+        if st["virtual_sdcard"]["retrying_bed_inspection"] is not False or any(
+                st["print_watch"][key] is not False for key in
+                ("active", "blocked", "print_active", "no_extrusion_parking")):
+            raise CaptureStop("Print Watch or print preparation is active")
+        if (st["motor_control"]["motor_ready"] is not True
+                or st["motor_control"]["is_homing"] is not False
+                or st["motor_control"]["cut"]["active"] is not False
+                or st["configfile"]["save_config_pending"] is not False):
+            raise CaptureStop("Wait for homing, service or calibration to finish")
+        if (st["box"]["data_ready"] is not True
+                or st["box"]["operation"] is not None
+                or st["box"]["recovery"]["blocked"] is not False
+                or st["box_api"]["backend_ready"] is not True
+                or st["box_api"]["active_request_id"] is not None):
+            raise CaptureStop("Wait for filament operations to finish")
+        idle = st["idle_timeout"]["state"]
+        if idle not in ("Ready", "Idle") and not (own_move and idle == "Printing"):
+            raise CaptureStop("Wait for the printer to be idle")
+        if st["toolhead"]["homed_axes"] != "xyz":
+            raise CaptureStop("Home all axes using normal printer controls")
+        if st["bed_mesh"]["mesh_matrix"] != []:
+            raise CaptureStop("Clear the active bed mesh using normal printer controls")
+        if any(abs(value) > .001 for value in numbers(st["gcode_move"]["homing_origin"])):
+            raise CaptureStop("Clear the active XYZ G-code offset")
+        speed_factor = float(st["gcode_move"]["speed_factor"])
+        if sweep and not .999 <= speed_factor <= 1.001:
+            raise CaptureStop("Set the movement speed factor to 100%")
+        for heater in heaters:
+            target, temp = (float(st[heater][key]) for key in ("target", "temperature"))
+            if target != 0 or not math.isfinite(temp) or temp >= 50:
+                raise CaptureStop("Turn off all heaters and let the printer cool below 50 C")
+        if not .9 <= float(st["output_pin chamber_led"]["value"]) <= 1.:
+            raise CaptureStop("Turn the chamber light on")
+        for key in ("live_velocity", "live_extruder_velocity"):
+            velocity = float(st["motion_report"][key])
+            if not math.isfinite(velocity) or abs(velocity) > .01:
+                raise CaptureStop("Unexpected printer motion")
+        low, high = (numbers(st["toolhead"][key]) for key in ("axis_minimum", "axis_maximum"))
+        actual = numbers(st["motion_report"]["live_position"])
+        logical = numbers(st["gcode_move"]["gcode_position"])
+        if not same_position(actual, logical):
+            raise CaptureStop("Live and G-code positions do not agree")
+        if any(not lo <= value <= hi for lo, value, hi in zip(low, actual, high)):
+            raise CaptureStop("Current position is outside configured travel limits")
+        if sweep:
+            if self.model != "K2Plus" or not (
+                    350 <= high[0] <= 355 and 398 <= high[1] <= 402
+                    and 350 <= high[2] <= 355):
+                raise CaptureStop("Automatic sweep is qualified only for the K2 Plus profile")
+            if not all(lo <= value <= hi for lo, value, hi in
+                       zip(low, (*SWEEP_PARK, SWEEP_BOTTOM), high)):
+                raise CaptureStop("Sweep park or bottom outside active limits")
+            if not low[2] <= SWEEP_TOP < SWEEP_BOTTOM <= high[2]:
+                raise CaptureStop("Sweep Z range outside active limits")
+        return actual, idle
+
+    def move(self, command, previous, expected):
+        actual, _ = self.check()
+        if not same_position(actual, previous):
+            raise CaptureStop("Position changed before movement")
+        # Ordinary bounded G-code only; no homing, force moves, thermal
+        # changes or automatic recovery. Restore state without moving.
+        result = self.request(
+            "/printer/gcode/script",
+            f"SAVE_GCODE_STATE NAME={self.state_name}\nG90\n{command}\nM400\n"
+            f"RESTORE_GCODE_STATE NAME={self.state_name} MOVE=0")
+        if result != "ok":
+            raise CaptureStop("Movement result unavailable")
+        time.sleep(SWEEP_SETTLE)
+        # idle_timeout can briefly say Printing after an ordinary G1. Wait
+        # only for our completed M400 move, with all other guards still on.
+        deadline = time.monotonic() + 2.
+        while True:
+            actual, idle = self.check(own_move=True)
+            if not same_position(actual, expected):
+                raise CaptureStop("Printer did not reach the expected position")
+            if idle in ("Ready", "Idle"):
+                return actual
+            if time.monotonic() >= deadline:
+                raise CaptureStop("Printer did not return to idle")
+            time.sleep(.1)
+
+
+def sweep_targets():
+    z = SWEEP_BOTTOM
+    yield z, 300
+    for stop, step, feed in ((SWEEP_TRANSITION, 6, 900), (SWEEP_TOP, 2, 300)):
+        while z > stop:
+            z = max(stop, z - step)
+            yield z, feed
+
+
+@contextmanager
+def sweep_lock():
+    fd = os.open(SWEEP_LOCK, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise CaptureStop("Bed-training lock unavailable")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise CaptureStop("Another bed-training sweep is running") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def capture_bed(archive, *, sweep, printer=None, fetch=snapshot, model=None):
+    frames = []
+    stopped = None
+    model = model or "unknown"
+    targets = list(sweep_targets()) if sweep else [None]
+    try:
+        if printer is None:
+            model = factory_model()
+            printer = CapturePrinter(model)
+        if sweep and model != "K2Plus":
+            raise CaptureStop("Automatic sweep is qualified for K2 Plus only; use --bed-photo")
+        position, _ = printer.check(sweep=sweep)
+        if sweep:
+            fetch()  # Prove camera availability before any movement.
+            if abs(position[2] - SWEEP_BOTTOM) > .01:
+                position = printer.move(f"G1 Z{SWEEP_BOTTOM:g} F300",
+                                        position, (*position[:2], SWEEP_BOTTOM))
+            expected = (*SWEEP_PARK, SWEEP_BOTTOM)
+            if not all(abs(a - b) <= .01 for a, b in
+                       zip(position, expected)):
+                position = printer.move(f"G1 X{SWEEP_PARK[0]:g} Y{SWEEP_PARK[1]:g} F1800",
+                                        position, expected)
+        else:
+            expected = position
+        for index, target in enumerate(targets, 1):
+            if sweep and index > 1:
+                z, feed = target
+                expected = (*SWEEP_PARK, z)
+                position = printer.move(f"G1 Z{z:g} F{feed:g}", position, expected)
+            if index == 1:
+                time.sleep(SWEEP_SETTLE)
+            position, _ = printer.check(sweep=sweep)
+            if not same_position(position, expected):
+                raise CaptureStop("Position changed before snapshot")
+            image = fetch()
+            actual, _ = printer.check(sweep=sweep)
+            if not same_position(actual, expected):
+                raise CaptureStop("Position changed during snapshot")
+            name = f"frame-{index:04d}.jpg"
+            archive.writestr(name, image, zipfile.ZIP_STORED)
+            archive.fp.flush()
+            frames.append({"file": name, "z_mm": round(actual[2], 3),
+                           "received_utc": datetime.now(timezone.utc).isoformat(),
+                           "sweep": ("up-lower" if target[0] >= SWEEP_TRANSITION else "up-upper")
+                           if sweep else "manual",
+                           "lighting": "on"})
+            print(f"Photo {index}/{len(targets)} at Z {actual[2]:.1f} mm.",
+                  file=sys.stderr, flush=True)
+    except BrokenPipeError:
+        raise  # No further moves on a failed transport.
+    except KeyboardInterrupt:
+        stopped = "cancelled"
+    except CaptureStop as error:
+        stopped = str(error)
+    except (OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError, IndexError,
+            http.client.HTTPException):
+        stopped = "Required local printer or camera data unavailable"
+    archive.writestr("manifest.json", json.dumps({
+        "schema_version": 1, "source": "chamber",
+        "condition": "empty-bed" if sweep else "unlabelled",
+        "printer": {"K2Plus": "K2 Plus", "K2Pro": "K2 Pro"}.get(model, "unknown"),
+        "capture_direction": "bed_rising" if sweep else "manual",
+        "lighting": "on", "requested": len(targets), "saved": len(frames),
+        "stopped": stopped, "frames": frames,
+    }, allow_nan=False, indent=2) + "\n")
+    if stopped:
+        print(f"Capture stopped: {stopped}. No recovery movement sent. "
+              "Check the printer before continuing.", file=sys.stderr, flush=True)
+    return 1 if stopped else 0
+
+
+
+def main(root=Path("/")):
     parser = argparse.ArgumentParser(
-        description="Stream selected printer logs as a ZIP. Omit GROUP to collect every group.",
-        epilog=f"Groups: {', '.join(GROUPS)}. Example: ssh <printer-host> k2-logs camera boot > logs.zip",
+        description="Stream printer logs or training evidence as a ZIP. Omit GROUP to collect every log group.",
+        epilog=f"Groups: {', '.join(GROUPS)}. Example: ssh -T <printer-host> k2-logs camera boot > logs.zip",
     )
     parser.add_argument("groups", metavar="GROUP", nargs="*")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--print-watch-training", action="store_true",
+                       help="export only retained Print Watch training evidence")
+    modes.add_argument("--bed-sweep", action="store_true",
+                       help="guided empty-bed photo sweep (K2 Plus only)")
+    modes.add_argument("--bed-photo", action="store_true",
+                       help="one manual-position chamber photo, no movement")
+    parser.add_argument("--confirm-empty-bed", action="store_true",
+                        help="confirm empty bed, clear travel and no concurrent printer controls")
     args = parser.parse_args()
     unknown = sorted(set(args.groups).difference(GROUPS))
     if unknown:
         parser.error(f"unknown groups: {', '.join(unknown)}. See --help for available groups.")
+    mode = args.print_watch_training or args.bed_sweep or args.bed_photo
+    if mode and args.groups:
+        parser.error("training and photo modes cannot be combined with log groups")
+    if args.bed_sweep != args.confirm_empty_bed:
+        parser.error("--bed-sweep requires --confirm-empty-bed (and no other printer controls)")
     if sys.stdout.isatty():
         parser.error("redirect the ZIP output to a file on your PC")
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
     os.environ["LC_ALL"] = "C"
-    with zipfile.ZipFile(sys.stdout.buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
-        unavailable = collect(archive, Path("/"), args.groups or None)
-        collected = datetime.now(timezone.utc).isoformat()
-        archive.writestr("summary.txt", "\n".join([
-            f"Collected at {collected}",
-            f"Groups: {', '.join(dict.fromkeys(args.groups)) if args.groups else 'all'}",
-            "Available printer logs." if archive.namelist() else "No matching logs found.",
-            *unavailable,
-            "",
-        ]))
+    try:
+        with ExitStack() as stack:
+            if args.bed_sweep:
+                stack.enter_context(sweep_lock())
+            archive = stack.enter_context(zipfile.ZipFile(
+                sys.stdout.buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=1))
+            if args.bed_sweep or args.bed_photo:
+                return capture_bed(archive, sweep=args.bed_sweep)
+            if args.print_watch_training:
+                unavailable = []
+                write_evidence(archive, root, unavailable, training=True)
+                description = "Mode: Print Watch training (no ordinary logs)"
+                available = "Available Print Watch evidence." if archive.namelist() else "No matching evidence found."
+            else:
+                unavailable = collect(archive, root, args.groups or None)
+                description = f"Groups: {', '.join(dict.fromkeys(args.groups)) if args.groups else 'all'}"
+                available = "Available printer logs." if archive.namelist() else "No matching logs found."
+            archive.writestr("summary.txt", "\n".join([
+                f"Collected at {datetime.now(timezone.utc).isoformat()}",
+                description, available, *unavailable, "",
+            ]))
+    except BrokenPipeError:
+        # The SSH transfer was interrupted; never send another move.
+        return 1
+    except (CaptureStop, OSError) as error:
+        if not args.bed_sweep:
+            raise
+        message = str(error) if isinstance(error, CaptureStop) else "Bed capture could not complete"
+        print(message, file=sys.stderr)
+        return 1
     return 0
 
 
