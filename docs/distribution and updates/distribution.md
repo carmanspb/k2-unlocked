@@ -67,8 +67,11 @@ artifact digests. A component's own major version does not by itself trigger
 a major distribution upgrade.
 
 K2 System offers a [full firmware upgrade](../development/firmware-upgrades.md)
-when newer firmware changes the Alpine version, kernel release or Platform major.
-The distribution major alone does not determine eligibility. Bootloader
+on stable when newer full firmware changes the Alpine version, kernel release,
+or exact production Platform version. The same major-scoped APK feed remains
+valid. Alpha and beta offer newer full firmware releases in the installed
+channel even when the base is unchanged; alpha users can explicitly check for
+a newer beta. The distribution major alone does not determine eligibility. Bootloader
 and peripheral firmware are outside ordinary package updates.
 
 ## Package repository
