@@ -18,9 +18,10 @@ download for the user.
    selects the newest eligible release in each channel, verifies both asset
    digests and signs the metadata. See the [deployment checks](../release-orchestration/release.md#step-6-deploy-and-verify-updates).
 3. [K2 System](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/services/k2-system/firmware.go)
-   takes the channel from the printer's `/etc/apk/k2-unlocked.repositories`.
-   It verifies the exact bytes of `latest.json` against `latest.json.sig`
-   with `/etc/apk/keys/k2-unlocked.rsa.pub` before using the metadata.
+   takes the installed channel from the printer's `/etc/apk/k2-unlocked.repositories`.
+   It verifies the exact bytes of each eligible channel's `latest.json` against
+   `latest.json.sig` with `/etc/apk/keys/k2-unlocked.rsa.pub` before using the
+   metadata.
 
 K2 System reads the installed version from `/etc/k2-unlocked/firmware-version`.
 On older images it looks up `/etc/k2-unlocked/assembly-inputs.sha256` in
@@ -34,16 +35,20 @@ Older metadata omits Alpine. A refreshed installer with the same base and
 newer component packages leaves stable printers on their existing
 [major-scoped APK feed](../distribution%20and%20updates/updates.md).
 
-On alpha and beta, K2 System offers any strictly newer full firmware release
-in the installed channel, even if the Platform, kernel, and Alpine are
-unchanged. Package-only releases do not create firmware offers. Testing
-images use [version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories);
+On alpha, K2 System checks both alpha and beta and offers the highest
+eligible signed full firmware version that is strictly newer than the installed
+version, in semantic version order. Beta outranks alpha at the same numeric
+version; a newer numeric alpha version outranks an older beta. On beta, K2
+System checks only beta. An eligible testing release can
+change packages without changing the Platform, kernel, or Alpine. Package-only
+releases do not create firmware offers. Testing images use
+[version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories);
 legacy major-scoped testing feeds remain valid.
 
-On alpha, **Check for beta firmware** explicitly searches for a newer beta
-release. Stable and beta do not offer this promotion. Confirm the selected
-beta release to install it; the current APK feed remains unchanged until the
-new firmware boots.
+Use the normal firmware update check to find the release. Review and confirm
+an offer before installing it. An alpha printer changes to the beta feed only
+when the selected beta firmware boots; checking or staging an offer does not
+change its current APK feed.
 
 Before offering a same-major Platform-only stable upgrade, qualify and
 publish the updated K2 System package through the current major's stable
@@ -62,10 +67,15 @@ The touchscreen sends one JSON request per line to the printer's
 - `firmware.check` returns an offer or null. Its ID is the SHA-256 of the
   signed JSON bytes. Even an edit to the release notes can change the ID.
   Refresh a stale offer and let the user confirm the current one.
-  `firmware.check_beta` is a separate opt-in check, available only on alpha.
-  Its offer carries `promote_to_beta: true`; include that flag with the
-  same signed release ID in `firmware.stage` and `firmware.install`.
-  K2 System verifies the channel and exact offer again before promotion.
+  The ordinary request includes eligible beta releases on alpha. Stage and
+  install use the exact signed release ID without a separate promotion flag.
+  K2 System fetches the eligible signed metadata again before staging or
+  installing and rejects a release ID that no longer identifies the selected
+  offer. On alpha, either candidate's `latest.json` can be absent (HTTP 404),
+  provided K2 System can identify the installed build. Older alpha builds that
+  require the signed assembly map still need their own channel's metadata.
+  Stable and beta require their own channel's metadata. Signature, channel,
+  and transport errors stop the check.
 - `firmware.install` takes the offer's `id` as `release_id` and requires
   `confirmed: true`.
   K2 System excludes concurrent package work, checks for an idle printer,
