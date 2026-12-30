@@ -9,7 +9,9 @@ preparation. Platform creates its release during finalization.
 
 A successful **02 Assemble selected firmware candidate** run automatically
 starts **03 Finalize approved release** in K2 Unlocked GitHub Actions.
-For alpha or beta, the workflow completes the draft releases. For stable,
+For alpha or beta, the workflow keeps component and Feed releases as drafts
+and publishes approved full firmware as a public prerelease when selected.
+For stable,
 it opens or reuses a promotion PR from `develop` to `main`. When the owner
 merges that PR, finalization publishes the selected releases in this order:
 

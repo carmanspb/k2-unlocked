@@ -70,29 +70,43 @@ jobs:
     timeout-minutes: 5
     outputs:
       rows: ${{ steps.plan.outputs.rows }}
+      scribbler-ref: ${{ steps.plan.outputs.scribbler-ref }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - id: plan
+      - name: Verify candidate workflow
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" > candidate-run.json
+          jq -e --arg current "$GITHUB_RUN_ID" '
+            .path == ".github/workflows/assemble-candidate.yml" and
+            (.head_branch == "develop" or .head_branch == "main") and
+            .head_repository.id == .repository.id and
+            ((.id | tostring) == $current or .conclusion == "success")' candidate-run.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: ${{ !inputs.nightly }}
+        with:
+          name: candidate-release-identity
+          run-id: ${{ inputs.candidate }}
+          github-token: ${{ github.token }}
+          path: candidate-identity
+      - id: plan
+        env:
           MODEL: ${{ inputs.model }}
           ENGINE: ${{ inputs.engine }}
           SUITE: ${{ inputs.suite }}
           NIGHTLY: ${{ inputs.nightly }}
         run: |
-          [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" |
-            jq -e --arg current "$GITHUB_RUN_ID" '
-              .path == ".github/workflows/assemble-candidate.yml" and
-              .head_branch == "develop" and .head_repository.id == .repository.id and
-              ((.id | tostring) == $current or .conclusion == "success")'
           python3 -B -m unittest discover -s tests/scribbler
           if [[ -n "$NIGHTLY" ]]; then
             [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == nightly && "$ENGINE" == guest ]]
           fi
+          ref=$(python3 tests/scribbler/source.py candidate-run.json candidate-identity/release-identity.json "$NIGHTLY")
+          echo "scribbler-ref=$ref" >> "$GITHUB_OUTPUT"
           rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
 
@@ -100,22 +114,40 @@ jobs:
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      scribbler-sha: ${{ steps.scribbler.outputs.commit }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
+          persist-credentials: false
+      - name: Resolve reviewed Scribbler main
+        id: scribbler
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/scribbler
+          ref: ${{ needs.plan.outputs.scribbler-ref }}
+          path: work/fork
           persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: emulator-cache
         with:
           path: work/emulator.tgz
-          key: scribbler-ubuntu24-${{ runner.arch }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
-      - name: Build the pinned ARM emulator once
+          key: scribbler-ubuntu24-${{ runner.arch }}-${{ steps.scribbler.outputs.commit }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
+      - name: Build the resolved ARM emulator once
         if: steps.emulator-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils-arm-linux-gnueabihf ninja-build meson libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
           mkdir -p work && cd work
           bash ../tests/scribbler/build.sh
+      - name: Verify the emulator source receipt
+        env:
+          EXPECTED_SHA: ${{ steps.scribbler.outputs.commit }}
+          SCRIBBLER_REF: ${{ needs.plan.outputs.scribbler-ref }}
+        run: |
+          actual=$(tar -xOf work/emulator.tgz scribbler-revision.txt)
+          [[ "$actual" == "$EXPECTED_SHA" && "$actual" =~ ^[0-9a-f]{40}$ ]]
+          printf 'Scribbler %s @ %s\n' "$SCRIBBLER_REF" "$actual" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: scribbler-arm
@@ -170,10 +202,13 @@ jobs:
           path: candidate
       - name: Prepare the ARM root and verify both slot files
         working-directory: work
+        env:
+          SCRIBBLER_SHA: ${{ needs.build.outputs.scribbler-sha }}
         run: |
           sudo apt-get update
           sudo apt-get install -y cpio device-tree-compiler e2fsprogs squashfs-tools python3-venv libfdt1 libpixman-1-0
           tar xzf emulator.tgz
+          [[ "$(cat scribbler-revision.txt)" == "$SCRIBBLER_SHA" && "$SCRIBBLER_SHA" =~ ^[0-9a-f]{40}$ ]]
           test -s stub && test -x bus && test -x solo || exit 1
           ./qemu --version
           python3 ../tests/scribbler/profiles.py ${{ inputs.package-only && 'package' || 'unpack' }} ../candidate
@@ -233,6 +268,7 @@ jobs:
             work/last.json
             work/printer.json
             work/manifest.json
+            work/scribbler-revision.txt
             work/boards
 
   summary:
