@@ -40,7 +40,9 @@ subject to runner availability.
 
 The emulator archive includes QEMU, the ARM startup stub and both host
 bus helpers. The cache key covers the runner architecture, Ubuntu version,
-build script, the resolved Scribbler branch commit, and `solo.c`. Each job
+build script, the resolved Scribbler `main` commit, and `solo.c`. All firmware
+validation and overnight runs use the latest reviewed Scribbler `main`, regardless
+of the K2 Unlocked release channel. Each job
 still verifies its own firmware inputs and prepares a fresh guest root.
 The final table includes failed and missing rows even when a
 job stops early. Assembly requires the entire matrix to succeed.

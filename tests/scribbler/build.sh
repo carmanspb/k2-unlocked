@@ -2,8 +2,8 @@
 # Run in an empty work directory or with fork already checked out by CI.
 set -euo pipefail
 if [[ ! -d fork/.git ]]; then
-    ref=${1:-develop}
-    [[ "$ref" == main || "$ref" == develop ]]
+    ref=${1:-main}
+    [[ "$ref" == main ]]
     git clone --depth=1 --branch "$ref" https://github.com/carmanspb/scribbler.git fork
 fi
 git -C fork rev-parse HEAD | tee scribbler-revision.txt
