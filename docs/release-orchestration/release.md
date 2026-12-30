@@ -17,7 +17,7 @@ workflow option, see [Release workflow inputs](workflow-options.md).
 | Run the release orchestration workflow in K2 Unlocked from | `main` | `main` | `main` |
 | Update this APK repository | `dev.k2unlocked.org/alpha` | `dev.k2unlocked.org/beta` | `k2unlocked.org/apk` |
 | Example version | `1.2.0-alpha.1` | `1.2.0-beta.1` | `1.2.0` |
-| GitHub release after finalization | Draft (current CI) | Draft (current CI) | Published after you merge the promotion PR |
+| Full firmware GitHub release after approval | Public prerelease | Public prerelease | Published after you merge the promotion PR |
 
 An unchanged alpha, beta and stable promotion share one numeric version.
 The latest reachable release in the same component family supplies the
@@ -29,11 +29,11 @@ An application major update counts as a firmware minor update. A Platform
 major update, a package removal or an explicitly breaking distribution
 change still increments the firmware major. Existing release tags stay intact.
 
-**Current behavior:** alpha and beta GitHub Releases remain drafts. The
-release team can access them, but public users cannot download them from
-GitHub. Their APK repositories can be published for testing. Publishing alpha
-and beta as public GitHub prereleases is not implemented by the current
-finalization workflow.
+For alpha and beta, approved full K2 Unlocked firmware is published as a
+public GitHub prerelease. Component, Platform and Package Feed preparation
+releases remain drafts. Package-only releases do not create a firmware
+release. Deploy Pages separately to make the signed firmware offer and the
+testing APK repository available to printers.
 
 The three APK repositories are separate. Each retains the package versions from
 its own previous releases. The stable repository never includes alpha or beta
@@ -156,7 +156,7 @@ flowchart LR
     Q["Promotion PR opens automatically in K2 Unlocked"]
     K["Review and merge promotion PR into main<br/>K2 Unlocked"]
     L["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and publishes stable releases"]
-    M["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and finalizes alpha / beta drafts"]
+    M["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and finalizes alpha / beta and publishes approved full firmware as a prerelease"]
     N["Manually run “04 Deploy GitHub Pages” GH Action in K2 Unlocked"]
     O["Manually run “04 Deploy testing APK feeds” in Package Feed GH Actions"]
     X["No release needed<br/>Workflow finishes"]
@@ -302,8 +302,10 @@ GitHub Actions.
 
 After successful assembly, **03 Finalize approved release** starts
 automatically in K2 Unlocked GitHub Actions. You do not need to merge
-`develop` into `main`. The current workflow finalizes alpha and beta
-releases as drafts.
+`develop` into `main`. Review and merge the integration PR as the approval
+for the selected alpha or beta release. Finalization keeps component and
+Feed releases as drafts, and publishes approved full firmware as a public
+GitHub prerelease.
 
 ### Verify the completed releases
 
@@ -338,10 +340,9 @@ published firmware needs both workflows.
 
 ### Firmware metadata
 
-Alpha and beta finalization leaves drafts. To offer firmware to printers,
-publish the reviewed draft as a GitHub prerelease before deploying the
-main site. Keep stable releases marked as regular releases. Drafts never
-replace a published firmware offer.
+Verify that approved alpha and beta full firmware is a public GitHub
+prerelease before deploying the main site. Keep stable releases marked as
+regular releases. Drafts never replace a published firmware offer.
 
 The [main workflow](../../.github/workflows/pages.yml) stages stable APKs,
 then [selects firmware](../../packaging/firmware_pages.py) independently for
