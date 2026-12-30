@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Release channel (alpha and beta remain drafts)
+        description: Release channel (stable full firmware stays a draft; alpha and beta full firmware are prereleases)
         type: choice
         options: [alpha, beta, stable]
         default: alpha

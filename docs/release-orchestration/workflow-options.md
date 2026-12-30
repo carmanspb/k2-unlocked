@@ -32,6 +32,8 @@ on `main`. Choose the channel and the following inputs.
 | `mainsail` | Off | Check Mainsail. |
 | `moonraker` | Off | Check Moonraker. |
 | `platform-services` | Off | Check Platform Services and its individual services. |
+| `print-watch` | Off | Check the Print Watch bed-debris model. |
+| `print-watch-failed-print` | Off | Check the Print Watch failed-print model. |
 | `touchscreen` | Off | Check Touchscreen. |
 
 Select at least one component, Platform, or full firmware. All components
@@ -77,7 +79,9 @@ change candidate metadata to make a different assembly look like the original.
 
 [03 Finalize approved release](https://github.com/carmanspb/k2-unlocked/actions/workflows/finalize-release.yml)
 normally starts automatically after successful assembly or stable promotion.
-Manual dispatch on `main` is for recovery.
+Manual dispatch on `main` is for recovery. For stable full firmware the
+workflow leaves the verified release as a draft; publish it directly in GitHub.
+Alpha and beta firmware is published as a public prerelease.
 
 | Input | Required | Meaning |
 | --- | --- | --- |
@@ -148,7 +152,8 @@ notes refresh. It reads
 the distribution's reviewed `develop` registry with trusted `main` tooling,
 verifies the exact signed draft assets, signs testing firmware metadata,
 collects current component notes including drafts, and deploys populated
-alpha and beta channels to the testing domain. Stable content is excluded.
+alpha and beta channels together with the reviewed development website to the
+testing domain. Stable distribution metadata and APK repositories are excluded.
 
 ### Build test APK feed
 
