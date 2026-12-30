@@ -6,7 +6,7 @@ throughout the update.** The touchscreen and SSH can disconnect while the
 printer switches kernels.
 
 This flow covers full firmware releases built with the
-[pinned RAM updater](../../.github/actions/assemble-firmware/action.yml).
+[RAM updater from the selected Platform revision](../../.github/actions/assemble-firmware/action.yml).
 It describes the code reviewed on 26 December 2026. Physical boot and
 recovery still need verification on each hardware variant. For package
 updates, see [Software updates](../distribution%20and%20updates/updates.md).

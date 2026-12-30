@@ -77,7 +77,7 @@ def firmware_identity(rootfs):
         return {"platform_version": platform[0], "alpine_version": alpine, "firmware_version": version}
 
 
-def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
+def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None, updater_source_revision=None):
     paths = verify(manifest, artifact_dir)
     require(receipt.get("layout") == "squashfs-overlay"
             and receipt["rootfs_sha256"] == artifact_digest(slot), "Slot does not match its pack receipt")
@@ -102,6 +102,10 @@ def bundle(manifest, artifact_dir, slot, receipt, output, *, rootfs=None):
         boot_digest = hashlib.sha256(boot).hexdigest()
         require(boot_digest == kernel_record["files"][boot_name], "Boot image digest differs")
         identity = firmware_identity(rootfs)
+        if updater_source_revision is not None:
+            require(manifest['schema'] == 2 and re.fullmatch(r'[0-9a-f]{40}', updater_source_revision),
+                    'Expected exact updater source for assembled firmware')
+            identity['updater_source_revision'] = updater_source_revision
         data = json.dumps({
             **identity,
             "schema": 1,
@@ -129,10 +133,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("manifest", "artifacts", "slot", "receipt", "rootfs-tar", "output"):
         parser.add_argument("--" + argument, type=Path, required=True)
+    parser.add_argument("--updater-source-revision")
     args = parser.parse_args()
     try:
         digest = bundle(json.loads(args.manifest.read_text()), args.artifacts, args.slot,
-                        json.loads(args.receipt.read_text()), args.output, rootfs=args.rootfs_tar)
+                        json.loads(args.receipt.read_text()), args.output, rootfs=args.rootfs_tar, updater_source_revision=args.updater_source_revision)
     except (OSError, ValueError, KeyError, tarfile.TarError) as error:
         parser.exit(1, f"Assembled trial bundle failed: {error}\n")
     print(f"Manifest SHA-256: {digest}")

@@ -4,6 +4,9 @@ inputs:
   version:
     description: Distribution version matching the selected release channel
     required: true
+  updater-source:
+    description: Exact reviewed RAM updater revision from the version job
+    required: true
 runs:
   using: composite
   steps:
@@ -25,12 +28,18 @@ runs:
         echo '5b34157a4c9f53064002f12f57c42836cd551c591a4be6a99b3ee201add506aa  work-release/toolchain.tar.xz' | sha256sum --check
         mkdir work-release/toolchain
         tar -xf work-release/toolchain.tar.xz -C work-release/toolchain --strip-components=1
-    # The retained Platform archive can predate fixes to the RAM updater.
+    - name: Verify the selected Platform and updater source
+      shell: bash
+      env:
+        UPDATER_SOURCE: ${{ inputs.updater-source }}
+      run: |
+        python3 -B packaging/firmware_installer.py select-source work-release \
+          --candidate config/release-candidate.json --revision "$UPDATER_SOURCE"
     - name: Check out the reviewed RAM updater
       uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       with:
         repository: carmanspb/k2-unlocked-platform
-        ref: 813ca7f03d0ff336ab42e0f48e43707a55719c18
+        ref: ${{ inputs.updater-source }}
         path: .ram-updater
         persist-credentials: false
         sparse-checkout: |
@@ -41,6 +50,7 @@ runs:
     - name: Assemble and verify signed firmware package
       env:
         RELEASE_VERSION: ${{ inputs.version }}
+        UPDATER_SOURCE: ${{ inputs.updater-source }}
       shell: bash
       run: |
         args=(--manifest work-release/inputs.json --artifacts work-release/artifacts)
@@ -53,6 +63,7 @@ runs:
         mkdir release-assets
         python3 -B packaging/bundle_assembled_trial.py "${args[@]}" --slot work-release/rootfs.ext4 \
           --receipt work-release/slot.json --rootfs-tar work-release/rootfs.tar \
+          --updater-source-revision "$UPDATER_SOURCE" \
           --output "release-assets/k2-unlocked-v$RELEASE_VERSION.zip"
         python3 -B packaging/firmware_installer.py build work-release release-assets "$RELEASE_VERSION" --updater-source .ram-updater
         cp work-release/inputs.json release-assets/assembly-inputs.json

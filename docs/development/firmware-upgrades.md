@@ -11,9 +11,11 @@ download for the user.
 ## How an upgrade reaches the printer
 
 1. [Assembly](../../packaging/firmware_installer.py) builds the RAM updater
-   from a [pinned Platform commit](../../.github/actions/assemble-firmware/action.yml)
-   and the target image's runtime. Reusing a Platform release keeps the same
-   root filesystem and kernel. It can still pick up a reviewed updater fix.
+   from the [reviewed Platform updater source](../../.github/actions/assemble-firmware/action.yml)
+   and the target image's runtime. A new Platform build uses its exact selected
+   revision. Reusing a Platform release keeps the root filesystem and kernel;
+   the version job resolves the current reviewed updater branch (main for stable,
+   develop for testing) once and records its exact revision in the firmware ZIP.
 2. After publication, [04 Deploy GitHub Pages](../../.github/workflows/pages.yml)
    selects the newest eligible release in each channel, verifies both asset
    digests and signs the metadata. See the [deployment checks](../release-orchestration/release.md#step-6-deploy-and-verify-updates).
