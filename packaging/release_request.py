@@ -13,7 +13,7 @@ import tomllib
 import zipfile
 
 import apk_feed
-from firmware_version import stable_history
+from firmware_version import FIRMWARE_TAG, stable_history
 from prepare_candidate_inputs import validate_platform_manifest
 from prepare_ota import require
 from release_request_lock import delete_owned_ref
@@ -157,9 +157,11 @@ def package_changes(manifest, packages, version_to_apk):
     return False
 
 
-def prepared(repository, receipt, project, folder, transport):
-    require(receipt['repository'] == repository and receipt['workflow'] == 'prepare-release.yml',
-            'Preparation checkpoint differs from selected repository or workflow')
+def prepared(repository, receipt, project, folder, transport, channel):
+    expected_branch = 'main' if channel == 'stable' else 'develop'
+    require(receipt['repository'] == repository and receipt['workflow'] == 'prepare-release.yml'
+            and receipt['ref'] == expected_branch,
+            'Preparation checkpoint differs from selected repository, workflow or channel branch')
     run = transport.github_json(repository, f'actions/runs/{receipt["run_id"]}')
     require(run['head_sha'] == receipt['workflow_commit'] and run['event'] == 'workflow_dispatch'
             and run['head_branch'] == receipt['ref'] and run['path'] == WORKFLOW
@@ -170,11 +172,11 @@ def prepared(repository, receipt, project, folder, transport):
     digest = record['digest']
     require(isinstance(digest, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', digest), 'Preparation lacks an immutable artifact digest')
     workflow = receipt['workflow_commit']
-    commit = transport.stable_source(repository, workflow, historical_bootstrap=True) if receipt['ref'] == 'main' else workflow
-    source = {'repository': repository, 'source_commit': commit, 'workflow_commit': workflow,
+    source = {'repository': repository, 'source_commit': workflow, 'workflow_commit': workflow,
               'branch': receipt['ref'], 'workflow': WORKFLOW, 'run_id': receipt['run_id'],
               'artifact_id': record['id'], 'sha256': digest.removeprefix('sha256:'), 'run_attempt': run['run_attempt']}
-    archive = transport.download_candidate(source, project, folder / 'candidate.zip')
+    source, archive = transport.download_prepared_candidate(source, project, folder / 'candidate.zip', channel)
+    commit = source['source_commit']
     with zipfile.ZipFile(archive) as stream:
         members = transport.members(stream)
         if repository.endswith('/' + PLATFORM):
@@ -291,8 +293,14 @@ def previous_firmware(channel):
     def resolve_tag(tag):
         return api(REPOSITORY, 'git/ref/tags/' + tag, root=True)['object']['sha']
 
+    def matches_channel(item):
+        if channel == 'stable':
+            return stable_history(item, resolve_tag)
+        match = FIRMWARE_TAG.fullmatch(item['tag_name'])
+        return item['prerelease'] and match is not None and match[4] == channel
+
     choices = [item for item in releases
-               if (item['draft'] and item['prerelease'] if channel != 'stable' else stable_history(item, resolve_tag))
+               if matches_channel(item)
                and any(asset['name'] == 'release-identity.json' for asset in item['assets'])
                and any(asset['name'] == 'assembly-inputs.json' for asset in item['assets'])]
     for release in sorted(choices, key=lambda item: item['id'], reverse=True):
@@ -311,6 +319,11 @@ def previous_firmware(channel):
             if channel == 'stable' and release['draft']:
                 require(identity.get('tag') == release['tag_name'] and identity.get('source_commit') == release['target_commitish'],
                         'Formerly published firmware receipt differs from its tag')
+            if channel != 'stable' and not release['draft']:
+                require(identity.get('tag') == release['tag_name']
+                        and identity.get('version') == release['tag_name'][1:]
+                        and identity.get('source_commit') == resolve_tag(release['tag_name']),
+                        'Published testing firmware receipt differs from its tag')
             if identity['repository'] == REPOSITORY and identity['channel'] == channel and identity['version']:
                 return {'identity': identity, 'inputs': files['assembly-inputs.json']}
     return None
@@ -398,10 +411,10 @@ def collect(baseline, receipts, projects, checkout, tags):
             receipt = receipts[receipt_key(projects[name])]
             require(receipt.get('inputs', {}).get('model') == projects[name].get('model'),
                     'Preparation model differs from the selected component')
-            projects[name]['prepared'] = prepared(repository, receipt, projects[name], Path(directory) / name, candidate_sources)
+            projects[name]['prepared'] = prepared(repository, receipt, projects[name], Path(directory) / name, candidate_sources, plan['channel'])
         if plan['platform']:
             repository = f'carmanspb/{PLATFORM}'
-            platform = prepared(repository, receipts[repository], {'repository': repository}, Path(directory) / PLATFORM, candidate_sources)
+            platform = prepared(repository, receipts[repository], {'repository': repository}, Path(directory) / PLATFORM, candidate_sources, plan['channel'])
         if manifest is None:
             return bootstrap_selection(plan, projects, platform, tags, next_tag=next_feed_tag)
         result = select(plan, manifest, baseline['platform'], projects, platform,

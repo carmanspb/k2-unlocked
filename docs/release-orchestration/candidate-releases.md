@@ -114,8 +114,10 @@ own their respective layer and payload reuse.
 
 ## Publish
 
-After a successful candidate assembly, alpha and beta GitHub Releases remain
-drafts. Stable publication follows approved `develop` to `main` promotion.
+After a successful candidate assembly and reviewed integration PR, alpha
+and beta full K2 Unlocked firmware is published as a public prerelease.
+Component, Platform and Feed releases remain drafts. Stable publication
+follows approved `develop` to `main` promotion.
 Follow [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates)
 to publish testing APKs from drafts or advertise published firmware.
 

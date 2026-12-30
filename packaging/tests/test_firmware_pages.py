@@ -72,6 +72,8 @@ class PagesTests(unittest.TestCase):
         for version in ['2.0.0-beta.10', '2.0.0-beta.2', '10.0.0', '9.0.0', '3.0.0-alpha.1']:
             self.release(version)
         self.release('11.0.0', draft=True)
+        self.release('3.0.0-beta.1', draft=True)
+        self.release('4.0.0-alpha.1', draft=True)
         old = self.release('1.0.0')
         old['assets'][1]['name'] = 'assembly-inputs.json'
         public = self.root / 'key.pub'
