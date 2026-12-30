@@ -31,14 +31,14 @@ OrcaSlicer also has a [printer-profile Z offset](../guides/02-slicer-setup.md#z-
 
 The nozzle changes length as it heats. K2 Unlocked's updated precise Z homing establishes Klipper's thermal reference at the final nozzle contact, normally near 140°C. Klipper uses the actual measured extruder temperature, not the slicer target, to calculate the change in Z.
 
-The planned defaults for K2 Plus and K2 Pro use Klipper's `[z_thermal_adjust]`:
+The updated defaults for K2 Plus and K2 Pro use Klipper's `[z_thermal_adjust]`:
 
 | Hotend | `temp_coeff` (mm/°C) | Maximum correction |
 | --- | --- | --- |
-| Stock Creality | -0.0005 | ±0.10 mm |
-| Micro Swiss FlowTech (optional profile) | 0.0 | ±0.10 mm |
+| Stock Creality | -0.00083 | ±0.10 mm |
+| Micro Swiss FlowTech (optional profile) | -0.00025 | ±0.10 mm |
 
-The stock coefficient is a starting value, not a calibration for every printer. FlowTech uses zero because physical testing showed excessive correction with the previous test coefficient. With the stock value and a 140°C reference, heating to 220°C adds about 0.04 mm of nozzle clearance. A more negative coefficient adds more clearance as the temperature rises.
+These coefficients are starting values, not a calibration for every printer. With a 140°C reference, heating to 220°C adds about 0.066 mm of nozzle clearance with the stock nozzle and 0.020 mm with FlowTech. A more negative coefficient adds more clearance as the temperature rises.
 
 After updating, first test with the shipped defaults and no extra offsets. If the same correction is still needed at different print temperatures, tune the persistent machine offset separately. If the required correction changes with temperature, the thermal coefficient may need adjustment instead.
 

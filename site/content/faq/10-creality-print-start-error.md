@@ -7,7 +7,7 @@ Uploading the file and starting the print are separate steps. If the file appear
 A stock Creality Print profile can generate `M8200` filament changes that K2 Unlocked rejects. Follow the [Slicer Setup Guide](../guides/02-slicer-setup.md) from the beginning, even if Creality Print already connects to your printer.
 
 1. Keep your stock profile and save a separate copy for K2 Unlocked.
-2. In **Printer settings → Basic information → Advanced**, set **multicolor method** to **Off**, even if you use a CFS.
+2. In **Printer settings → Basic information → Advanced**, turn on **Calculation of flush amount slice** (Creality Print 7.3.x), even if you use a CFS.
 3. Apply the [Machine G-code settings](../guides/02-slicer-setup.md#step-2-passing-proper-values-to-print-routines). Leave **Change filament G-code** and the other fields listed there empty.
 4. Save the profile, **reslice your model** and send the new file. Changing the profile leaves previously uploaded files unchanged.
 

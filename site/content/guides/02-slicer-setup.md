@@ -8,7 +8,7 @@
 ## Step 1. Configure your slicer (required) {#step-1-basic-slicer-settings}
 
 - **OrcaSlicer** → **Printer settings → Machine G-code**. Use the fields below for both one-filament and multicolor CFS jobs.
-- **Creality Print** → **Printer settings → Basic information → Advanced**. Set **multicolor method** to **Off**, then open **Machine gcode**. Use the same field values as in OrcaSlicer.
+- **Creality Print** → **Printer settings → Basic information → Advanced**. For Creality Print 7.3.x, set **Calculation of flush amount slice** to **On**, then open **Machine gcode**. Use the same field values as in OrcaSlicer.
 
 ### Printer and process settings
 
@@ -88,7 +88,13 @@ END_PRINT
 | Timelapse G-code / Time lapse G-code | Empty |
 | Time flush G-code (Creality Print) | Empty |
 
-If a custom or older Creality Print filament preset contains `SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=chamber_fan TARGET=30` in its filament end G-code, remove that incompatible command from your K2 Unlocked preset. It targets a fan name that K2 Unlocked does not define.
+On v5.6.0, a custom or older Creality Print filament preset can contain `SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=chamber_fan TARGET=30` in its filament end G-code. Remove that line from your K2 Unlocked preset if you are using v5.6.0, which does not define that fan name. The chamber fan name is restored in releases after v5.6.0.
+
+### Z offset in OrcaSlicer
+
+Open **Printer settings → Basic information → Printable space**, enable **Advanced**, and check **Z offset**. Leave it at 0 unless you intentionally want a slicer-specific offset. A positive value increases the nozzle-to-bed distance and a negative value reduces it by changing Z coordinates in the generated G-code. Save the profile and reslice after changing it.
+
+See [First-layer issues](../faq/11-first-layer-issues.md) for live Z offset, printer-specific correction and thermal compensation. Don’t compensate for the same error in both the printer and slicer.
 
 
 ## Step 3. Connect your slicer for live CFS data (optional) {#step-3-optional-connect-slicer-to-get-live-cfs-data}

@@ -29,11 +29,11 @@ Kernel versions indicate the earliest confirmed test of the stated function, not
 
 | Component | Hardware or firmware variant | Kernel support | Test results | User reports |
 | --- | --- | --- | --- | --- |
-| LCD | `gc9503cv_ue_480_800` | Built-in, RGB with SPI | 🟢 Verified on the reference K2 Plus. | 🟢 [Confirmed by user (visible display) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/281) |
-| LCD | `st7701_9bit_spi_tjc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
-| LCD | `st7701_9bit_spi_tjc_lc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
-| LCD | `st7701_9bit_spi_tjc_lc6_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟡 Awaiting user results |
-| LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | 🔵 Driver and framebuffer loaded. | 🟢 [Confirmed by user (visible display) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
+| LCD | `gc9503cv_ue_480_800` | Built-in, RGB with SPI | 🟢 Verified on the reference K2 Plus. 🔵 [Modeled display and 5/5 touch targets passed](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/confirmed/f008-c13-gc9503-evidence.md). | 🟢 [Confirmed by user (visible display) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/281) |
+| LCD | `st7701_9bit_spi_tjc_480_800` | Built-in, RGB with SPI | 🔵 [Stock-derived display initialization and modeled targets passed on a development kernel](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/provisional/f008-st7701-evidence.md). | 🟡 Awaiting user results |
+| LCD | `st7701_9bit_spi_tjc_lc_480_800` | Built-in, RGB with SPI | 🔵 [Stock-derived display initialization and modeled targets passed on a development kernel](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/provisional/f008-st7701-evidence.md). | 🟡 Awaiting user results |
+| LCD | `st7701_9bit_spi_tjc_lc6_480_800` | Built-in, RGB with SPI | 🔵 [Stock-derived display initialization and modeled targets passed on a development kernel](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/provisional/f008-st7701-evidence.md). | 🟡 Awaiting user results |
+| LCD | `st7701_9bit_spi_dc_480_800` | Built-in, RGB with SPI | 🔵 [Stock-derived display initialization and modeled targets passed on a development kernel](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/provisional/f008-st7701-evidence.md). | 🟢 [Confirmed by user (visible display) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
 | Touchscreen | Goodix GT9xx at `0x14` | Built-in, Goodix GT911 | 🟢 GT911 detected and registered for input. | 🟢 [Confirmed by user (5/5 touch targets) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
 | Mainboard | `CR0CN240319C13`, structure 0 | K2 Plus device tree | 🟢 Boot and print tests passed. | 🟢 [Confirmed by user (kernel boot) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/281) |
 | Mainboard | `CR0CN240110C10`, structure 0 | K2 Plus device tree | 🔵 Shared Plus device tree booted. Board revision unconfirmed. | 🟡 Awaiting user results |
@@ -43,10 +43,10 @@ Kernel versions indicate the earliest confirmed test of the stated function, not
 | Closed-loop motors | `021_C30`, `022_C30`, `023_C30` with firmware `002.081` | Built-in UART | 🟢 Motion verified during prints. Exact motor revisions unconfirmed. | 🟢 [Confirmed by user (022/023, print) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/284) |
 | Belt controller | `023_C03`, firmware `001` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
 | RFID reader | `010_G21`, firmware `009` or `010` | Built-in UART | 🔵 Read simulated firmware versions over RS-485. | 🟡 Awaiting user results |
-| Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟢 Connected over Wi-Fi. | 🟢 Confirmed by user · kernel version not reported |
-| Wi-Fi | AP6212A / BCM43438 | Module, `brcmfmac` | 🔵 SDIO ID matched the driver. Automatic selection awaits printer verification. | 🟡 Awaiting user results |
+| Wi-Fi | AP6256 / BCM43456 | Module, `brcmfmac` | 🟢 Connected over Wi-Fi. 🔵 [Real kernel driver registered, joined an emulated network and exchanged data](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/confirmed/f008-ap6256-evidence.md). | 🟢 Confirmed by user · kernel version not reported |
+| Wi-Fi | AP6212A / BCM43438 | Module, `brcmfmac` | 🔵 [Real kernel driver registered, joined an emulated network and exchanged data](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/provisional/f008-ap6212a-evidence.md). Physical radio unverified. | 🟡 Awaiting user results |
 | Ethernet | RMII | Built-in, `dwmac-sun8i` | 🟢 100 Mbps link established. | 🟢 Confirmed by user · kernel version not reported |
-| Chamber camera | USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. | 🟢 [Confirmed by user (camera capture) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8132220042) |
+| Chamber camera | `STD-9613V2`, USB `1d6c:0103` | Built-in USB video | 🟢 Detected and streamed video. 🔵 [Modeled H.264 capture and CDC serial traffic passed together](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/confirmed/c13-chamber-usb-evidence.md). | 🟢 [Confirmed by user (camera capture) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8132220042) |
 | Nozzle camera | XWF-1080p6, USB `32e6:9221` on hub port `1.2` | Built-in USB video | 🟢 USB video driver loaded. Streaming disabled. | 🟢 [Confirmed by user (driver binding only) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
 | CFS | `G30`, firmware 142 | Built-in UART | 🔵 Read simulated firmware IDs over RS-485. | 🟡 Awaiting user results |
 | CFS | `G30`, firmware 150 | Built-in UART | 🔵 Original firmware switched from slot A to B during a virtual print. | 🟡 Awaiting user results |
@@ -54,9 +54,11 @@ Kernel versions indicate the earliest confirmed test of the stated function, not
 | CFS | `G32`, firmware 153 | Built-in UART | 🔵 Original firmware switched from slot A to B during a virtual print. | 🟢 [Confirmed by user (printing) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/292) |
 | CFS | `G31`, firmware 221, 222, 236, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
 | CFS | `G51`, firmware 237, 239 | Built-in UART · Partial support | 🟠 Read simulated firmware versions. Drying requires a printer. | 🟡 Awaiting user results |
-| Storage | eMMC with A/B firmware slots | Built-in MMC | 🟢 Boot and return to stock verified. | 🟢 [Confirmed by user (kernel trial and recovery) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
+| Storage | eMMC with A/B firmware slots, reference `DV4032` | Built-in MMC | 🟢 Boot and return to stock verified. 🔵 [Read-only eMMC/UDISK and exact reference partition layout checked](https://github.com/carmanspb/scribbler/blob/a85e07c2cd1d36f0c636b9c74d75f0695cb21763/qemu/hw/arm/fixtures/confirmed/f008-dv4032-storage-evidence.md). | 🟢 [Confirmed by user (kernel trial and recovery) · since kernel 2.0.0](https://github.com/carmanspb/k2-unlocked/issues/231#issuecomment-8119331833) |
 | USB probe | [Cartographer](../guides/08-cartographer.md) | Built-in CDC ACM | 🟢 Klipper connected to the probe. | 🟢 Confirmed by user · kernel version not reported |
 
+
+The SPI DC display has passed on several printers ([#231](https://github.com/carmanspb/k2-unlocked/issues/231)), but other C13 owners reported no visible targets or registered taps on kernel 2.0.0 ([#289](https://github.com/carmanspb/k2-unlocked/issues/289), [#313](https://github.com/carmanspb/k2-unlocked/issues/313)). Those trials confirmed boot, chamber capture and recovery only. Green entries record successful results; they do not mean every printer with the same panel selector works.
 
 ## MCU information awaiting confirmation from K2 Plus owners
 

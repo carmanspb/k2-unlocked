@@ -15,7 +15,7 @@ The compatibility test and installer can generate a [read-only hardware report](
 | Printer | Read-only hardware report | Full hardware check and kernel boot trial | Installation | Printing and other K2 Unlocked features |
 | --- | --- | --- | --- | --- |
 | K2 Plus | Any stock version | **1.1.5.5** or later | **1.1.5.5** or later | 🟢 Working on supported hardware |
-| K2 Pro | Any stock version | **1.1.8.3** or later | **1.1.8.3** or later | 🟡 Printing tested in emulation. Awaiting user reports. |
+| K2 Pro | Any stock version | **1.1.8.3** or later | **1.1.8.3** or later | 🟡 Printing tested in emulation. Awaiting physical print reports. |
 | Base K2 | Any stock version | **1.1.8.9** or later | 🔴 No support yet | 🔴 No support yet |
 
 On **base K2**, you can run the compatibility check and share your results. Installation is not supported.
