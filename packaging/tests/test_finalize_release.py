@@ -42,6 +42,7 @@ class FinalizerTests(unittest.TestCase):
                     values = dict(line.split('=', 1) for line in output.read_text().splitlines())
                     expected = channel != 'stable' and (full or feed)
                     self.assertEqual(values['testing-pages'], str(expected).lower())
+                    self.assertEqual(values['testing-pages-channel'], channel if expected else '')
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / 'output'
             with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
@@ -57,6 +58,8 @@ class FinalizerTests(unittest.TestCase):
         self.assertLess(publish, mint)
         self.assertLess(mint, deploy)
         self.assertLess(deploy, complete)
+        self.assertIn('TESTING_CHANNEL: ${{ steps.plan.outputs.testing-pages-channel }}', workflow)
+        self.assertIn('{"notification-channel":$channel}', workflow)
         condition = "if: steps.plan.outputs.testing-pages == 'true' && steps.root-feed.outcome == 'success'"
         self.assertIn(condition, workflow[mint:deploy])
         self.assertIn(condition, workflow[deploy:complete])
