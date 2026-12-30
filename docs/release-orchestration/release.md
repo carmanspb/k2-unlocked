@@ -169,8 +169,7 @@ flowchart LR
     H --> I --> J
     J -->|Stable| Q --> K --> L --> N
     J -->|Alpha / beta| M
-    M -->|Testing APKs changed| O
-    M -->|Firmware published as a prerelease| N
+    M -->|Testing APKs or firmware changed| O
 
     classDef manual stroke-width:3px,stroke:#2563eb
     class A,C,F,H,K,N,O manual
@@ -330,31 +329,33 @@ For the exact filenames attached to each release, see
 ## Step 6: Deploy and verify updates
 
 Finalization does not deploy Pages. Run each applicable workflow manually
-from `main` with no inputs. A testing release with both APK changes and
-published firmware needs both workflows.
+from `main` with no inputs. Each site publishes its own channel metadata
+and APK repository.
 
 | What changed | Workflow |
 | --- | --- |
-| Stable APKs, published firmware on any channel, or their release notes | K2 Unlocked · [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml) |
-| Alpha or beta APKs or their component notes | Package Feed · [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml) |
+| Stable APKs, published stable firmware, or their release notes | K2 Unlocked · [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml) |
+| Alpha or beta APKs, published testing firmware, or their release notes | Package Feed · [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml) |
 
 ### Firmware metadata
 
 Verify that approved alpha and beta full firmware is a public GitHub
-prerelease before deploying the main site. Keep stable releases marked as
+prerelease before deploying the testing site. Keep stable releases marked as
 regular releases. Drafts never replace a published firmware offer.
 
-The [main workflow](../../.github/workflows/pages.yml) stages stable APKs,
-then [selects firmware](../../packaging/firmware_pages.py) independently for
-each channel. It verifies the ZIP and updater against GitHub asset digests,
-includes the distribution release description up to 40,000 bytes, and signs the
-metadata automatically. No separate metadata upload is needed.
+The [main workflow](../../.github/workflows/pages.yml) stages stable APKs
+and stable firmware metadata. The testing workflow stages alpha and beta
+APKs and firmware metadata. Both use the same [firmware signer](../../packaging/firmware_pages.py)
+from reviewed distribution tooling on `main`. The signer verifies the ZIP
+and updater against GitHub asset digests, includes the distribution release
+description up to 40,000 bytes, and signs the metadata automatically. No
+separate metadata upload is needed.
 
-| Channel | Metadata on `https://k2unlocked.org` |
+| Channel | Firmware metadata URL |
 | --- | --- |
-| Stable | `/firmware/latest.json` |
-| Beta | `/firmware/beta/latest.json` |
-| Alpha | `/firmware/alpha/latest.json` |
+| Stable | `https://k2unlocked.org/firmware/latest.json` |
+| Beta | `https://dev.k2unlocked.org/firmware/beta/latest.json` |
+| Alpha | `https://dev.k2unlocked.org/firmware/alpha/latest.json` |
 
 For each populated channel, check the version and compare `firmware_sha256`
 with the ZIP digest and `installer_sha256` with the `updater.cpio.gz` digest.
@@ -362,7 +363,7 @@ To verify the beta signature, run these commands in a temporary directory
 containing a copy of the repository's public key from `config/k2-unlocked.rsa.pub`.
 
 ```sh
-url=https://k2unlocked.org/firmware/beta/latest.json
+url=https://dev.k2unlocked.org/firmware/beta/latest.json
 curl -fsS "$url" -o latest.json &&
 curl -fsS "$url.sig" -o latest.json.sig &&
 openssl dgst -sha256 -verify k2-unlocked.rsa.pub -signature latest.json.sig latest.json

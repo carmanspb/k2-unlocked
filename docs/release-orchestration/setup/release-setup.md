@@ -78,15 +78,16 @@ routine approval in the orchestration environment.
 ## 4. Configure the APK signing key
 
 Use the approved APK signing key for all three release channels. Store its
-private part as the secret `APK_SIGNING_PRIVATE_KEY` in both environments.
+private part as the secret `APK_SIGNING_PRIVATE_KEY` in the required
+repositories or environments.
 
 | Repository | Environment | Purpose |
 | --- | --- | --- |
-| Package Feed | `package-signing` | Sign the APK repository during preparation. |
-| K2 Unlocked | `github-pages` | Sign firmware metadata at deployment for all channels. |
+| Package Feed | `package-signing` and `release-orchestration` | Sign the APK repository during preparation and testing firmware metadata during Pages deployment. |
+| K2 Unlocked | `github-pages` | Sign stable firmware metadata during Pages deployment. |
 
-Once any firmware release qualifies, the main site deployment requires
-this secret even if only the stable APK feed changed.
+Once firmware qualifies for a channel on a site, that site’s deployment
+requires this secret even if only the APK feed changed.
 
 Verify that the public key in K2 Unlocked, `config/k2-unlocked.rsa.pub`, matches
 the approved fingerprint in `config/apk-feeds.json`. The channel registries
@@ -117,12 +118,13 @@ for each release.
 
 ## 6. Configure GitHub Pages
 
-The stable and testing APK repositories use separate GitHub Pages sites.
+Stable and testing distribution metadata and APK repositories use separate
+GitHub Pages sites.
 
 | Site | Repository | Custom domain |
 | --- | --- | --- |
-| Stable APKs and firmware metadata for all channels | K2 Unlocked | `k2unlocked.org` |
-| Alpha and beta APKs | Package Feed | `dev.k2unlocked.org` |
+| Stable APKs and firmware metadata | K2 Unlocked | `k2unlocked.org` |
+| Alpha and beta APKs and firmware metadata | Package Feed | `dev.k2unlocked.org` |
 
 Select **GitHub Actions** as the Pages build and deployment source in each
 repository. Configure and verify the custom domains independently. For the
