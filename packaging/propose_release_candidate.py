@@ -54,11 +54,16 @@ def proposed_registry(candidate, registry):
         archived[previous_path] = copy.deepcopy(previous)
     require(path not in proposed.get('prerelease_archives', {}).get(candidate['channel'], {}),
             'Cannot update a frozen testing Platform repository')
+    if (previous and candidate['channel'] != 'stable' and
+            path == apk_feed.repository_path(candidate['channel'], previous) and
+            previous.get('retain_for_migration') is True):
+        entry['retain_for_migration'] = True
     target[major] = entry
     if 'source' in feed:
         target[major]['source'] = copy.deepcopy(feed.get('origin_source', feed['source']))
     if 'source' in candidate['platform'] or 'release_tag' in candidate['platform']:
         target[major]['platform'] = copy.deepcopy(candidate['platform'])
+    apk_feed.trim_testing_archives(proposed, candidate['channel'])
     return proposed
 
 

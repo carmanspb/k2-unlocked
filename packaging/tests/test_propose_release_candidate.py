@@ -52,6 +52,58 @@ class ProposalTests(unittest.TestCase):
             proposal.proposed_registry(next_candidate, same_platform)
 
 
+    def test_five_path_retention_keeps_current_bridge_and_newest_distinct_archives(self):
+        for channel in ('alpha', 'beta'):
+            with self.subTest(channel=channel):
+                registry = copy.deepcopy(self.registry)
+                def entry(version, number, **extra):
+                    return {'release_tag': f'platform-{version}-feed-{number}',
+                            'sha256': 'b' * 64, 'repository_scope': 'platform', **extra}
+                initial = f'2.1.0-{channel}.10'
+                bridge = f'2.0.0-{channel}.1'
+                older = f'2.1.0-{channel}.2'
+                latest = f'2.10.0-{channel}.1'
+                registry['prerelease_channels'][channel] = {
+                    '1': entry(f'1.0.0-{channel}.1', 1),
+                    '2': entry(initial, 10),
+                }
+                registry['prerelease_archives'] = {channel: {
+                    'v' + older: entry(older, 9),
+                    'v' + bridge: entry(bridge, 2, retain_for_migration=True),
+                    'v' + f'2.0.1-{channel}.1': entry(f'2.0.1-{channel}.1', 3),
+                    'v' + f'2.1.0-{channel}.9': entry(f'2.1.0-{channel}.9', 8),
+                }}
+                candidate = {**self.candidate, 'channel': channel,
+                             'version': f'5.0.0-{channel}.1',
+                             'platform': {'version': latest},
+                             'feed': {'release_tag': f'platform-{latest}-feed-11',
+                                      'bundle_sha256': 'a' * 64, 'repository_scope': 'platform'}}
+                original = copy.deepcopy(registry)
+                result = proposal.proposed_registry(candidate, registry)
+                self.assertEqual(registry, original)
+                paths = proposal.apk_feed.publication_entries(result, channel)
+                self.assertEqual(set(paths), {'v' + f'1.0.0-{channel}.1', 'v' + latest,
+                                             'v' + bridge, 'v' + initial, 'v' + f'2.1.0-{channel}.9'})
+                self.assertEqual(paths['v' + bridge], registry['prerelease_archives'][channel]['v' + bridge])
+                self.assertEqual(result['channels'], registry['channels'])
+                other = 'beta' if channel == 'alpha' else 'alpha'
+                self.assertEqual(proposal.apk_feed.publication_entries(result, other),
+                                 proposal.apk_feed.publication_entries(registry, other))
+
+    def test_migration_marker_survives_refresh_and_displacement(self):
+        self.candidate['feed']['repository_scope'] = 'platform'
+        result = proposal.proposed_registry(self.candidate, self.registry)
+        current = result['prerelease_channels']['beta']['1']
+        current['retain_for_migration'] = True
+        self.candidate['feed']['release_tag'] = 'platform-1.1.0-beta.1-feed-4'
+        refreshed = proposal.proposed_registry(self.candidate, result)
+        self.assertTrue(refreshed['prerelease_channels']['beta']['1']['retain_for_migration'])
+        self.candidate['platform']['version'] = '1.2.0-beta.1'
+        self.candidate['feed']['release_tag'] = 'platform-1.2.0-beta.1-feed-5'
+        displaced = proposal.proposed_registry(self.candidate, refreshed)
+        self.assertTrue(displaced['prerelease_archives']['beta']['v1.1.0-beta.1']['retain_for_migration'])
+        self.assertNotIn('retain_for_migration', displaced['prerelease_channels']['beta']['1'])
+
     def test_candidate_only_pages_validation_does_not_stage_archived_drafts(self):
         self.candidate['feed']['repository_scope'] = 'platform'
         self.registry['signing_key_sha256'] = proposal.apk_feed.digest(proposal.apk_feed.PUBLIC_KEY)
