@@ -92,8 +92,8 @@ attempt and artifact ID remain unchanged.
 
 [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml)
 has no dispatch inputs. Run it on `main` with owner approval after publishing
-stable APKs or firmware for any channel. It stages approved stable APKs,
-signs firmware metadata for all eligible channels and collects current
+stable APKs or stable firmware. It stages approved stable APKs,
+signs stable firmware metadata and collects current
 published package notes. The pull-request event only validates the feed.
 See [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates).
 
@@ -142,12 +142,12 @@ describe the detailed JSON contract.
 ### 04 Deploy testing APK feeds
 
 [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml)
-has no inputs. Run it on Package Feed's `main` after finalized alpha and beta APK repository
-drafts are available. It reads the distribution's reviewed `develop`
-registry with trusted `main` tooling, verifies the exact signed draft assets,
+has no inputs. Run it on Package Feed's `main` after alpha or beta APK
+repository drafts are finalized or testing firmware is published. It reads
+the distribution's reviewed `develop` registry with trusted `main` tooling,
+verifies the exact signed draft assets, signs testing firmware metadata,
 collects current component notes including drafts, and deploys populated
-alpha and beta APK channels to the testing domain. Firmware metadata
-always comes from the K2 Unlocked Pages deployment.
+alpha and beta channels to the testing domain. Stable content is excluded.
 
 ### Build test APK feed
 

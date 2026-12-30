@@ -284,6 +284,15 @@ class AssembledTrial(unittest.TestCase):
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
             self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
+            for setting in (
+                b"apk_stable_base_url=https://k2unlocked.org/apk",
+                b"apk_alpha_base_url=https://dev.k2unlocked.org/alpha",
+                b"apk_beta_base_url=https://dev.k2unlocked.org/beta",
+                b"firmware_stable_url=https://k2unlocked.org/firmware/latest.json",
+                b"firmware_alpha_url=https://dev.k2unlocked.org/firmware/alpha/latest.json",
+                b"firmware_beta_url=https://dev.k2unlocked.org/firmware/beta/latest.json",
+            ):
+                self.assertEqual(system.splitlines().count(setting), 1)
             interfaces = staged.extractfile("etc/k2-unlocked/network/interfaces").read()
             self.assertEqual(interfaces, b"auto lo\niface lo inet loopback\n")
             for path in sources:
@@ -482,6 +491,15 @@ class AssembledTrial(unittest.TestCase):
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
             self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
+            for setting in (
+                b"apk_stable_base_url=https://k2unlocked.org/apk",
+                b"apk_alpha_base_url=https://dev.k2unlocked.org/alpha",
+                b"apk_beta_base_url=https://dev.k2unlocked.org/beta",
+                b"firmware_stable_url=https://k2unlocked.org/firmware/latest.json",
+                b"firmware_alpha_url=https://dev.k2unlocked.org/firmware/alpha/latest.json",
+                b"firmware_beta_url=https://dev.k2unlocked.org/firmware/beta/latest.json",
+            ):
+                self.assertEqual(system.splitlines().count(setting), 1)
             self.assertEqual(staged.extractfile("etc/nginx/http.d/k2-unlocked.conf").read(),
                              b"# package-owned nginx config")
 

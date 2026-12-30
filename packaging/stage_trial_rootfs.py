@@ -319,7 +319,13 @@ def configure_platform(overlay, platform, platform_services, *, apk_managed=Fals
         "k2-system": (f"socket_gid={groups['touchscreen']}\n"
                       f"service_socket_gid={groups['moonraker']}\n"
                       "approved_services=k2-klipper,k2-creality-bridge,dropbear\n"
-                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n"),
+                      "moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n"
+                      "apk_stable_base_url=https://k2unlocked.org/apk\n"
+                      "apk_alpha_base_url=https://dev.k2unlocked.org/alpha\n"
+                      "apk_beta_base_url=https://dev.k2unlocked.org/beta\n"
+                      "firmware_stable_url=https://k2unlocked.org/firmware/latest.json\n"
+                      "firmware_alpha_url=https://dev.k2unlocked.org/firmware/alpha/latest.json\n"
+                      "firmware_beta_url=https://dev.k2unlocked.org/firmware/beta/latest.json\n"),
         "networking": networking_configuration(members),
     }.items():
         overlay.contents(f"etc/conf.d/{service}", text.encode())

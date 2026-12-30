@@ -142,11 +142,11 @@ jobs:
         run: |
           python3 -B packaging/apk_feed.py \
             --registry config/apk-feeds.json --site "$RUNNER_TEMP/pages"
-      - name: Stage signed firmware metadata for stable, beta and alpha
+      - name: Stage signed stable firmware metadata
         env:
           GH_TOKEN: ${{ github.token }}
           APK_SIGNING_PRIVATE_KEY: ${{ secrets.APK_SIGNING_PRIVATE_KEY }}
-        run: python3 -B packaging/firmware_pages.py --site "$RUNNER_TEMP/pages"
+        run: python3 -B packaging/firmware_pages.py --site "$RUNNER_TEMP/pages" --channel stable
       - name: Check out the shared package notes collector
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

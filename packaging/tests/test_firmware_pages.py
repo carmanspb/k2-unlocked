@@ -58,7 +58,7 @@ class PagesTests(unittest.TestCase):
                 pages.stage(self.site)
         entry['assets'].pop(0)
         with self.assertRaisesRegex(ValueError, 'without its firmware ZIP'):
-            pages.select(self.releases)
+            pages.select(self.releases, ('stable',))
 
     def test_reject_bad_assets(self):
         asset = self.release('1.0.0')['assets'][1]
@@ -93,7 +93,7 @@ class PagesTests(unittest.TestCase):
                 patch.object(pages, 'read_release_json', return_value={'build': 1}), \
                 patch.dict(os.environ, APK_SIGNING_PRIVATE_KEY=private.decode()), \
                 patch.object(subprocess, 'run', side_effect=run):
-            pages.stage(self.site, public)
+            pages.stage(self.site, public, channels=('stable', 'alpha', 'beta'))
         for channel, version in [('', '10.0.0'), ('beta', '2.0.0-beta.10'), ('alpha', '3.0.0-alpha.1')]:
             raw = self.site / 'firmware' / channel / 'latest.json'
             subprocess.run(['openssl', 'dgst', '-sha256', '-verify', public,
@@ -103,3 +103,33 @@ class PagesTests(unittest.TestCase):
             self.assertEqual(result['notes'], 'Changes for ' + version)
             self.assertEqual(result['assemblies'], {pages.manifest_digest({'build': 1}): '1.0.0'})
         self.assertEqual(len([p for p in self.site.rglob('*') if p.is_file()]), 6)
+
+    def test_split_pages_publish_only_their_selected_channels(self):
+        for version in ('5.6.0', '5.7.0-alpha.1', '5.7.0-beta.2'):
+            self.release(version)
+        self.release('5.7.0-beta.3', draft=True)
+        self.release('5.8.0-alpha.1')['prerelease'] = False
+        public = self.root / 'key.pub'
+        private = subprocess.check_output(['openssl', 'genrsa', '2048'])
+        public.write_bytes(subprocess.check_output(['openssl', 'pkey', '-pubout'], input=private))
+        def download(asset, path, limit):
+            path.write_bytes(self.blobs[asset['id']])
+        for channels, expected in [
+            (('stable',), {'latest.json': '5.6.0'}),
+            (('alpha', 'beta'), {'alpha/latest.json': '5.7.0-alpha.1',
+                                'beta/latest.json': '5.7.0-beta.2'}),
+        ]:
+            with self.subTest(channels=channels):
+                site = self.root / channels[0]
+                with patch.object(pages, 'published', return_value=self.releases), \
+                        patch.object(pages, 'download', side_effect=download), \
+                        patch.dict(os.environ, APK_SIGNING_PRIVATE_KEY=private.decode()):
+                    pages.stage(site, public, channels=channels)
+                firmware = site / 'firmware'
+                actual = {str(path.relative_to(firmware)): json.loads(path.read_bytes())['version']
+                          for path in firmware.rglob('latest.json')}
+                self.assertEqual(actual, expected)
+                self.assertEqual(len(list(firmware.rglob('*.sig'))), len(expected))
+                for raw in firmware.rglob('latest.json'):
+                    subprocess.run(['openssl', 'dgst', '-sha256', '-verify', public,
+                                    '-signature', raw.with_suffix('.json.sig'), raw], check=True)
