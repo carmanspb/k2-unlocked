@@ -55,6 +55,39 @@ class ReleaseRequestTests(unittest.TestCase):
                 self.assertEqual(coordinator.previous_firmware('stable')['identity'], identity)
                 self.assertIsNone(coordinator.previous_firmware('beta'))
 
+    def test_published_testing_firmware_is_a_verified_baseline(self):
+        for channel in ('alpha', 'beta'):
+            with self.subTest(channel=channel), tempfile.TemporaryDirectory() as directory:
+                commit = 'a' * 40
+                version = f'5.7.0-{channel}.1'
+                identity = dict(repository=coordinator.REPOSITORY, tag='v' + version, version=version,
+                                source_commit=commit, channel=channel)
+                release = dict(id=1, tag_name=identity['tag'], prerelease=True, draft=False,
+                               target_commitish=commit, assets=[])
+                for name, value in [('release-identity.json', identity), ('assembly-inputs.json', {})]:
+                    path = Path(directory) / name
+                    path.write_text(json.dumps(value))
+                    release['assets'].append(dict(name=name, url=str(path),
+                                                  digest='sha256:' + coordinator.apk_feed.digest(path)))
+
+                def download(args, stdout, **kwargs):
+                    stdout.write(Path(args[-1]).read_bytes())
+
+                with patch.dict(coordinator.os.environ, ROOT_TOKEN='test'), patch.object(
+                        coordinator.subprocess, 'check_output', return_value=json.dumps(release)), patch.object(
+                        coordinator.subprocess, 'run', side_effect=download), patch.object(
+                        coordinator, 'api', return_value={'object': {'sha': commit}}) as api:
+                    self.assertEqual(coordinator.previous_firmware(channel)['identity'], identity)
+                    api.assert_called_once_with(coordinator.REPOSITORY, 'git/ref/tags/' + identity['tag'], root=True)
+                    self.assertIsNone(coordinator.previous_firmware('stable'))
+                    self.assertIsNone(coordinator.previous_firmware('alpha' if channel == 'beta' else 'beta'))
+                    api.return_value = {'object': {'sha': 'b' * 40}}
+                    with self.assertRaisesRegex(ValueError, 'Published testing firmware receipt differs from its tag'):
+                        coordinator.previous_firmware(channel)
+                    release['draft'] = True
+                    with patch.object(coordinator.subprocess, 'check_output', return_value=json.dumps(release)):
+                        self.assertEqual(coordinator.previous_firmware(channel)['identity'], identity)
+
     def test_prior_requirements_follow_the_model_package(self):
         repo = 'k2-unlocked-print-watch'
         package = coordinator.apk_feed.FAILED_PRINT_MODEL
