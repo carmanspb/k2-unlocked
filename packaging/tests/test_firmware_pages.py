@@ -60,6 +60,19 @@ class PagesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'without its firmware ZIP'):
             pages.select(self.releases, ('stable',))
 
+    def test_stable_pages_notification_is_post_success_and_channel_scoped(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/pages.yml').read_text()
+        before, post = workflow.split('      - name: Notify Discord about deployed stable releases', 1)
+        self.assertNotIn('DISCORD_RELEASE_WEBHOOK', before)
+        self.assertIn("steps.deploy.outcome == 'success'", post)
+        self.assertIn('continue-on-error: true', post)
+        self.assertIn('--channel stable', post)
+        self.assertNotIn('--channel alpha', post)
+        self.assertNotIn('--channel beta', post)
+        self.assertIn('discord_release.py capture', before)
+        self.assertIn('discord_release.py plan', before)
+        self.assertLess(before.index('discord_release.py plan'), before.index('uses: actions/deploy-pages@'))
+
     def test_reject_bad_assets(self):
         asset = self.release('1.0.0')['assets'][1]
         with self.assertRaisesRegex(ValueError, 'Invalid release asset'):
