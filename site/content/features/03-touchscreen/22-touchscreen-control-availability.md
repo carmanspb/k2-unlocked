@@ -28,6 +28,8 @@ The controls you can use depend on why the print paused.
 
 </div>
 
+If a Print Watch check keeps triggering false alerts and Settings is unavailable, see [how to turn it off from Fluidd or Mainsail](../../faq/12-print-watch-false-alerts.md).
+
 ## Connection loss
 
 If the touchscreen loses contact with the printer, affected controls stay unavailable until the connection returns. If the touchscreen service disconnects, the screen tries to reconnect automatically.

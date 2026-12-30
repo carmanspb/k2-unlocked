@@ -27,3 +27,5 @@ To reduce vibration during contact measurements, K2 Klipper limits the heatbreak
 Precise Z homing sets the reference at one point. [Calibrate before printing](06-klipper-calibrate-before-printing.md) controls whether K2 Klipper measures the bed surface again for the rest of the print area.
 
 [Move controls](../03-touchscreen/07-touchscreen-head-and-bed-movement.md) · [Bed debris alerts](../../guides/03-print-watch.md#bed-debris-detected)
+
+If bed debris detection stops homing on a clear plate, see [Print Watch false alerts](../../faq/12-print-watch-false-alerts.md).

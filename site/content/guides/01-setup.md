@@ -16,7 +16,7 @@ On **Choose your features**, select [**Fluidd**](../features/07-fluidd/overview.
 
 ![Choose your features with WebUI, SSH, Creality Bridge and Time-lapse options](../images/features/first-run-features.png)
 
-On the next screen, review the experimental checks that your build offers. Tap **?** next to a check to see what it does. For the camera checks, see [Print Watch](../features/10-print-watch/overview.md).
+On the next screen, review the experimental checks that your build offers. Tap **?** next to a check to see what it does. For the camera checks, see [Print Watch](../features/10-print-watch/overview.md). If a Print Watch check produces false alerts later, see [Print Watch false alerts](../faq/12-print-watch-false-alerts.md).
 
 ![Experimental features screen in the setup wizard](../images/features/first-run-experimental.png)
 

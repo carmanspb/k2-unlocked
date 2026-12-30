@@ -8,3 +8,5 @@ The K2 printer profiles use the temperatures from your sliced file and the [fila
 4. **Heat the nozzle.** The head parks over the waste chute so any filament that oozes out as the nozzle heats lands there. Once the nozzle reaches print temperature, the printer starts the enabled [Print Watch](../10-print-watch/overview.md) checks and begins printing.
 
 [Map file filaments to CFS slots before starting](../04-multicolor/04-multicolor-print.md) · [Pause, resume, cancel and finish](07-klipper-finish-cancel.md)
+
+If a false bed debris or failed-print alert interrupts the job, see [Print Watch false alerts](../../faq/12-print-watch-false-alerts.md).
