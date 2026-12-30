@@ -134,21 +134,21 @@ You can run `--report` again to view the saved result.
 
 ### Download the results ZIP
 
-Copy the exact ZIP path shown after `Results saved to`. Open a new terminal on your computer (not in the printer's SSH session). Run the command for your operating system to save the ZIP in the current folder.
+On your computer, open a terminal in the folder where you want to save the report. Replace `PRINTER_IP` with your printer's IP address and run:
 
 **Linux and macOS:**
 
 ```sh
-scp "root@PRINTER_IP:REPORT_PATH" .
+scp -O "root@PRINTER_IP:/mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*.zip" .
 ```
 
-**Windows (PowerShell with the OpenSSH Client installed):**
+**Windows (PowerShell):**
 
 ```powershell
-scp.exe "root@PRINTER_IP:REPORT_PATH" .
+scp.exe -O "root@PRINTER_IP:/mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*.zip" .
 ```
 
-Replace `PRINTER_IP` with your printer's IP address and `REPORT_PATH` with the full ZIP path printed by `--report`, starting with `/mnt/UDISK/`. Enter your printer's SSH password when prompted. If the server rejects the SFTP subsystem, try the same command with `-O` after `scp` or `scp.exe` to use the legacy SCP protocol.
+Enter your printer's SSH password when prompted. If you ran the check more than once, this copies all saved results.
 
 > [!NOTE]
 > Open the downloaded ZIP to review `summary.txt` and the diagnostic files. Attach relevant, redacted excerpts or screenshots to your compatibility issue. Keep the full ZIP private (its filename contains a partial serial number), and share it privately with a maintainer only if requested. Keep recovery backups private as well.
