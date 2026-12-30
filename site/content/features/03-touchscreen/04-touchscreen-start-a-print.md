@@ -1,5 +1,7 @@
 # Start a print
 
+**Using a file sliced for stock firmware?** [Set up your slicer](../../guides/02-slicer-setup.md) and reslice the model before selecting it.
+
 After you [choose the file](01-touchscreen-print-files-and-previews.md), the preview shows **Calibrate before printing**. Check this box to have the printer measure the height of the build plate at several points before this print. Klipper uses those measurements to adjust the nozzle height as it moves across the first layer.
 
 Leave it unchecked to reuse the saved bed mesh. If there’s no suitable mesh, the printer still probes the full bed.
