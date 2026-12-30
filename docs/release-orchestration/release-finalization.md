@@ -31,7 +31,7 @@ same Platform workflow manually with publication enabled on main.
 Unchanged component and Platform preparations retain their previous releases.
 An unchanged signed APK repository is not released again. A component-only
 release does not change the K2 Unlocked firmware version. Existing releases
-and older Platform major APK repositories remain available. This workflow does not deploy Pages.
+and older Platform major APK repositories remain available. After alpha or beta distribution publication, finalization runs and waits for testing Pages. Stable Pages remain manual.
 
 Validation receipts and the reviewed candidate selection remain in the verified
 assembly artifact.
