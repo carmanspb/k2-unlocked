@@ -10,12 +10,12 @@ Find task-specific guidance in the [root AGENTS.md](../AGENTS.md).
 
 ## SSH access during firmware testing
 
-- On the maintainer's test printer, K2 Unlocked generates a new SSH server
+- When using a test printer, K2 Unlocked generates a new SSH server
   host key on a fresh installation. Switching back to stock Creality exposes
   Creality's separate, normally unchanged host key at the same address.
   A host-key mismatch after an authorized install or boot switch is therefore
   expected, but does not itself prove which system is running.
-- Use the maintainer-approved username and password for this printer rather
+- For test printers, use the authorized username and password rather
   than assuming that an SSH client key will be authorized in both systems.
   Do not install persistent client keys unless requested. Obtain credentials
   through the approved private mechanism; never commit or log them.
