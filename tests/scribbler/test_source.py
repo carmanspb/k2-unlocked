@@ -12,13 +12,13 @@ class Source(unittest.TestCase):
 
     def test_release_channel_independent_of_workflow_branch(self):
         for workflow in ('main', 'develop'):
-            for channel, expected in (('stable', 'main'), ('alpha', 'develop'), ('beta', 'develop')):
+            for channel in ('stable', 'alpha', 'beta'):
                 with self.subTest(workflow=workflow, channel=channel):
                     run = dict(self.run, head_branch=workflow)
-                    self.assertEqual(branch(run, dict(self.identity, channel=channel), ''), expected)
+                    self.assertEqual(branch(run, dict(self.identity, channel=channel), ''), 'main')
 
-    def test_nightly_uses_develop(self):
-        self.assertEqual(branch(self.run, {}, 'b' * 40), 'develop')
+    def test_nightly_uses_main(self):
+        self.assertEqual(branch(self.run, {}, 'b' * 40), 'main')
 
     def test_reject_unknown_channel_and_mismatched_identity(self):
         for changes in ({'channel': 'unknown'}, {'workflow_commit': 'c' * 40},
