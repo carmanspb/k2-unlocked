@@ -132,6 +132,27 @@ GitHub issues are public. Remove identifying details and keep the full ZIP and b
 
 You can run `--report` again to view the saved result.
 
+### Download the results ZIP
+
+Copy the exact ZIP path shown after `Results saved to`. Open a new terminal on your computer (not in the printer's SSH session). Run the command for your operating system to save the ZIP in the current folder.
+
+**Linux and macOS:**
+
+```sh
+scp "root@PRINTER_IP:REPORT_PATH" .
+```
+
+**Windows (PowerShell with the OpenSSH Client installed):**
+
+```powershell
+scp.exe "root@PRINTER_IP:REPORT_PATH" .
+```
+
+Replace `PRINTER_IP` with your printer's IP address and `REPORT_PATH` with the full ZIP path printed by `--report`, starting with `/mnt/UDISK/`. Enter your printer's SSH password when prompted. If the server rejects the SFTP subsystem, try the same command with `-O` after `scp` or `scp.exe` to use the legacy SCP protocol.
+
+> [!NOTE]
+> Open the downloaded ZIP to review `summary.txt` and the diagnostic files. Attach relevant, redacted excerpts or screenshots to your compatibility issue. Keep the full ZIP private (its filename contains a partial serial number), and share it privately with a maintainer only if requested. Keep recovery backups private as well.
+
 ## Optional. Remove the test folder
 
 When the check passed and `--report` confirmed restoration and finished cleanup, you can delete the remaining test folder. Copy the results ZIP to your computer first if you want to keep it.
