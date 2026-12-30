@@ -92,8 +92,8 @@ attempt and artifact ID remain unchanged.
 
 [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml)
 has no dispatch inputs. Run it on `main` with owner approval after publishing
-stable APKs or firmware for any channel. It stages approved stable APKs,
-signs firmware metadata for all eligible channels and collects current
+stable APKs or stable firmware. It stages approved stable APKs,
+signs stable firmware metadata and collects current
 published package notes. The pull-request event only validates the feed.
 See [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates).
 
@@ -142,12 +142,13 @@ describe the detailed JSON contract.
 ### 04 Deploy testing APK feeds
 
 [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml)
-has no inputs. Run it on Package Feed's `main` after finalized alpha and beta APK repository
-drafts are available. It reads the distribution's reviewed `develop`
-registry with trusted `main` tooling, verifies the exact signed draft assets,
+has no inputs. Finalization runs it on Package Feed's `main` after alpha
+or beta distribution publication. Run it manually for recovery or a release
+notes refresh. It reads
+the distribution's reviewed `develop` registry with trusted `main` tooling,
+verifies the exact signed draft assets, signs testing firmware metadata,
 collects current component notes including drafts, and deploys populated
-alpha and beta APK channels to the testing domain. Firmware metadata
-always comes from the K2 Unlocked Pages deployment.
+alpha and beta channels to the testing domain. Stable content is excluded.
 
 ### Build test APK feed
 
@@ -302,8 +303,10 @@ prepares the complete Platform inventory, including Compatibility Check.
 The initial kernel and Compatibility Check versions are repository variables,
 not inputs to this workflow. See
 [Platform versioning](https://github.com/carmanspb/k2-unlocked-platform/blob/main/docs/development/platform-versioning.md)
-for component build and layer reuse details. There is no standalone
-Compatibility Check release workflow.
+for component build and layer reuse details. Use **Release Compatibility Check** to verify the
+latest stable kernel against a new checker. Leave publication off to preview.
+Enable publication on main for a standalone release. The optional Platform
+tag checks the expected stable version during coordinated publication.
 
 ### Build Platform artifacts
 
@@ -340,8 +343,8 @@ selected Platform and successful firmware assembly before publication.
 | `assembly-run-attempt` | Not exposed | Empty | Saved successful assembly attempt. |
 | `assembly-artifact-id` | Not exposed | Empty | Saved exact firmware candidate artifact ID. |
 
-The normal distribution finalizer records internal stable kernel and
-Compatibility Check version tags and publishes the complete Platform release.
+The distribution finalizer records the kernel tag when publishing Platform.
+Stable full releases also run the independent Compatibility Check workflow.
 Do not dispatch a new standalone publication to replace an already finalized
 Platform version.
 
