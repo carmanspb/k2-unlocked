@@ -145,10 +145,21 @@ The signed feed must name exactly the selected Platform rootfs as compatible.
 
 When a testing release moves to a different Platform version, proposal tooling
 copies the previous entry into `prerelease_archives.CHANNEL`, keyed by its
-repository folder. Package Feed's Pages deployment stages these frozen entries
-alongside both current testing channels. This preserves legacy `vMAJOR` URLs and
-older exact-version paths. Component-only updates can still advance the active
-feed for the same Platform. Frozen paths cannot receive a different feed.
+repository folder. Each testing channel retains at most five distinct
+repository paths: current feeds first, migration feeds next, then the newest
+frozen Platform versions and feed sequences. Package Feed's Pages deployment
+stages only the retained paths. Component-only updates can still advance the
+active feed for the same Platform. Frozen paths cannot receive a different
+feed while retained.
+
+To keep a feed needed by deployed clients during a migration, set the optional
+`retain_for_migration: true` flag on its registry entry in a reviewed PR.
+The flag follows that repository path when it is refreshed or archived.
+If current and protected paths alone exceed five, the next proposal stops
+without removing any of them. Review the migration before clearing its flag.
+
+Retiring an archived path removes it from subsequent testing Pages staging.
+It does not delete its GitHub release, release assets, or Actions artifacts.
 Stable repositories keep their existing paths and compatibility policy.
 
 Deploy the Assembler support through `main` before enabling schema-2 feed
