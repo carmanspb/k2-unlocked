@@ -5,13 +5,18 @@ on:
     types: [opened, reopened, synchronize, edited, ready_for_review]
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   validate:
     name: Develop promotion
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Verify reviewed promotion path
+        id: branch-policy
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-branch-policy@main
       - name: Verify the proposed merge without executing pull request code
+        if: steps.branch-policy.outputs.ci-only != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ github.event.pull_request.head.sha }}

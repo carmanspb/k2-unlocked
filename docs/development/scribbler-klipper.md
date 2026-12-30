@@ -40,7 +40,9 @@ subject to runner availability.
 
 The emulator archive includes QEMU, the ARM startup stub and both host
 bus helpers. The cache key covers the runner architecture, Ubuntu version,
-build script (including the pinned fork revision) and `solo.c`. Each job
+build script, the resolved Scribbler `main` commit, and `solo.c`. All firmware
+validation and overnight runs use the latest reviewed Scribbler `main`, regardless
+of the K2 Unlocked release channel. Each job
 still verifies its own firmware inputs and prepares a fresh guest root.
 The final table includes failed and missing rows even when a
 job stops early. Assembly requires the entire matrix to succeed.
@@ -188,7 +190,8 @@ Set `CANDIDATE` to the absolute path of the extracted Actions artifact and
 `MCU_DIR` to a directory containing the verified bare application filenames.
 Use only trusted candidate archives. Run these fixtures only in the emulator.
 
-1. Set up an empty workspace and build the pinned emulator.
+1. Set up an empty workspace and build the emulator from the current
+   `develop` branch. Pass `main` to build the stable branch instead.
 
    ```sh
    probe="$PWD/tests/scribbler"
@@ -217,7 +220,7 @@ Use only trusted candidate archives. Run these fixtures only in the emulator.
 
 ## Extend a profile
 
-1. Update [the pinned Scribbler inputs](../../tests/scribbler/build.sh) and
+1. Review [the Scribbler build inputs](../../tests/scribbler/build.sh) and
    [profile definitions](../../tests/scribbler/profiles.py). Verify the MCU
    family, application flash layout, and wiring independently. Keep unknown
    families outside the executable matrix.
