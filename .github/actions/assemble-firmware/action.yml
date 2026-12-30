@@ -4,6 +4,9 @@ inputs:
   version:
     description: Distribution version matching the selected release channel
     required: true
+  updater-source:
+    description: Exact Platform updater source recorded by the version job
+    required: true
 runs:
   using: composite
   steps:
@@ -25,12 +28,12 @@ runs:
         echo '5b34157a4c9f53064002f12f57c42836cd551c591a4be6a99b3ee201add506aa  work-release/toolchain.tar.xz' | sha256sum --check
         mkdir work-release/toolchain
         tar -xf work-release/toolchain.tar.xz -C work-release/toolchain --strip-components=1
-    # The retained Platform archive can predate fixes to the RAM updater.
+    # For a retained published Platform, the version job records a reviewed main updater.
     - name: Check out the reviewed RAM updater
       uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       with:
         repository: carmanspb/k2-unlocked-platform
-        ref: 813ca7f03d0ff336ab42e0f48e43707a55719c18
+        ref: ${{ inputs.updater-source }}
         path: .ram-updater
         persist-credentials: false
         sparse-checkout: |
@@ -41,8 +44,13 @@ runs:
     - name: Assemble and verify signed firmware package
       env:
         RELEASE_VERSION: ${{ inputs.version }}
+        UPDATER_SOURCE: ${{ inputs.updater-source }}
       shell: bash
       run: |
+        [[ "$UPDATER_SOURCE" =~ ^[0-9a-f]{40}$ && "$(git -C .ram-updater rev-parse HEAD)" == "$UPDATER_SOURCE" ]]
+        if jq -e '.platform.source != null' config/release-candidate.json >/dev/null; then
+          [[ "$(jq -er '.platform.source.source_commit' config/release-candidate.json)" == "$UPDATER_SOURCE" ]]
+        fi
         args=(--manifest work-release/inputs.json --artifacts work-release/artifacts)
         python3 -B packaging/stage_trial_rootfs.py "${args[@]}" --output work-release/rootfs.tar --firmware-version "$RELEASE_VERSION"
         python3 -B packaging/validate_trial_rootfs.py --rootfs-tar work-release/rootfs.tar --output work-release/validated.json

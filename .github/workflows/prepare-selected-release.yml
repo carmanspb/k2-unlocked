@@ -82,7 +82,7 @@ concurrency:
 jobs:
   initialize:
     name: Select the release and verify its existing feed
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'carmanspb/k2-unlocked' && github.ref == 'refs/heads/main'
     environment: release-orchestration
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -188,7 +188,7 @@ jobs:
           path: baseline/
           if-no-files-found: error
   # Keep secret-consuming jobs in the repository that owns the protected
-  # release-orchestration environment. Shared Feed scripts remain pinned.
+  # release-orchestration environment. Shared Feed scripts are reviewed on main.
   start:
     name: Prepare selected source repositories
     needs: initialize
@@ -565,7 +565,7 @@ jobs:
           permission-actions: write
       - name: Start or resume the exact selected preparation
         id: dispatch
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@449dcd1a097a2f21607aabb239e47e1b2b5105c5
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/dispatch-workflow@main
         with:
           repository: ${{ steps.target.outputs.repository }}
           workflow: ${{ steps.target.outputs.workflow }}

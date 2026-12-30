@@ -68,10 +68,19 @@ original recorded dispatch receipt for recovery.
 ### 02 Assemble selected firmware candidate
 
 [02 Assemble selected firmware candidate](https://github.com/carmanspb/k2-unlocked/actions/workflows/assemble-candidate.yml)
-has no dispatch inputs. It runs automatically on relevant `develop` changes.
-For a manually retried assembly, select `develop`; the workflow reads the
-committed selection and active release request. Do not switch branches or
-change candidate metadata to make a different assembly look like the original.
+runs on `main`. Relevant `develop` pushes automatically dispatch it with the
+channel and exact reviewed integration commit. To retry manually, select
+`main`, select the candidate's channel, and enter its exact integrated `develop`
+commit as **candidate-source**. The workflow verifies the committed selection
+and active release request. Do not change candidate metadata to make a
+different assembly look like the original.
+
+For nonpublishing validation, select **verify-only**. It runs the same
+assembly and Scribbler checks, requires an active reviewed candidate, and
+marks the immutable identity as validation-only. It cannot finalize a release,
+create a publication checkpoint, or satisfy stable promotion readiness, even
+when retried. Run a separate normal assembly after reviewing the validation
+results when publication is intended.
 
 ### 03 Finalize approved release
 
@@ -224,7 +233,7 @@ or recovery of its source assets.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `channel` | `alpha` | Select alpha or beta on `develop`; `main` prepares stable. Select the branch appropriate to the requested release. |
+| `channel` | `alpha` | Run on `main`; alpha or beta select `develop` source, stable selects `main` source. |
 | `force-rebuild` | False | Rebuild eligible payloads. Preserve matching stable drafts and require unchanged version checksums to match. |
 | `initial-version` | Empty | One-time owner-selected initial semantic version, without the tag prefix. Leave empty after the baseline is configured. |
 | `request_id` | Empty | Optional orchestration trace identifier. The release orchestration workflow supplies it when applicable; leave empty for a standalone diagnostic. |
@@ -242,7 +251,7 @@ has additional service version inputs.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `channel` | `alpha` | Alpha or beta on `develop`; stable on `main`. |
+| `channel` | `alpha` | Run the workflow on `main`; alpha or beta select `develop` source, stable selects `main` source. |
 | `initial-version` | Empty | One-time initial aggregate Platform Services version, without `v`. |
 | `initial-versions` | `{}` | Initial semantic version map for services that have no release baseline. Repository variable `K2_INITIAL_SERVICE_VERSIONS` supplies the configured defaults. |
 | `highlights` | Empty | Optional user-facing highlights for the aggregate draft notes. |
@@ -292,7 +301,7 @@ prepares the complete Platform inventory, including Compatibility Check.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `channel` | Required | Alpha or beta on `develop`, stable on `main`. |
+| `channel` | Required | Run on `main`; alpha or beta select `develop` source, stable selects `main` source. |
 | `force-rebuild` | False | Rebuild all Platform layers without restoring cached or released artifacts. |
 | `initial-version` | Empty | Initial Platform semantic version before any release baseline exists. |
 | `approved-major-version` | Empty | Exact owner-approved new major, such as `2.0.0`; select only deliberately. |

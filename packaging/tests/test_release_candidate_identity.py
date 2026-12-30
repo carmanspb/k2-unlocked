@@ -31,6 +31,37 @@ class ReleaseIdentityTests(unittest.TestCase):
         self.assertEqual(result['version'], '1.2.0-alpha.3')
         self.assertEqual(result['source_commit'], 'a' * 40)
 
+    def test_main_workflow_identity_keeps_exact_integration_and_updater_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'candidate.json'
+            path.write_text(json.dumps(self.candidate(platform={'source': {'source_commit': 'c' * 40}})))
+            record = identity(path, 'a' * 40, '1.2.0-alpha.3', 'b' * 40, 'c' * 40)
+            self.assertEqual((record['source_commit'], record['source_branch']), ('a' * 40, 'develop'))
+            self.assertEqual((record['workflow_commit'], record['workflow_ref']), ('b' * 40, 'main'))
+            self.assertEqual(record['updater_source'], 'c' * 40)
+            for bad in (None, 'main', 'd' * 40):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    identity(path, 'a' * 40, '1.2.0-alpha.3', 'b' * 40, bad)
+            path.write_text(json.dumps(self.candidate(full_firmware=False)))
+            self.assertNotIn('updater_source', identity(path, 'a' * 40, '', 'b' * 40))
+            with self.assertRaises(ValueError):
+                identity(path, 'a' * 40, '', 'b' * 40, 'c' * 40)
+
+    def test_verification_only_is_immutable_main_identity_not_normal_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'candidate.json'
+            path.write_text(json.dumps(self.candidate()))
+            args = (path, 'a' * 40, '1.2.0-alpha.3', 'b' * 40, 'c' * 40)
+            normal = identity(*args)
+            verify = identity(*args, verification_only=True)
+            self.assertEqual(verify, {**normal, 'verification_only': True})
+            self.assertNotIn('verification_only', normal)
+            for bad in ('true', None):
+                with self.assertRaisesRegex(ValueError, 'trusted main'):
+                    identity(*args, verification_only=bad)
+            with self.assertRaisesRegex(ValueError, 'trusted main'):
+                identity(*args[:3], verification_only=True)
+
     def test_explicit_legacy_version_is_an_assertion(self):
         candidate = self.candidate(version='1.2.0-alpha.2')
         self.assertEqual(self.identity(candidate, '1.2.0-alpha.2')['version'], '1.2.0-alpha.2')

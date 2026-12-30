@@ -10,7 +10,7 @@ from prepare_candidate_inputs import candidate_version
 from prepare_ota import require
 
 
-def identity(candidate_path, source, version):
+def identity(candidate_path, source, version, workflow=None, updater_source=None, *, verification_only=False):
     candidate_path = Path(candidate_path)
     candidate = json.loads(candidate_path.read_text())
     expected = candidate_version(candidate, required=False)
@@ -21,11 +21,28 @@ def identity(candidate_path, source, version):
         require(expected is None or expected == version, 'Calculated version differs from the expected version')
     else:
         require(not version, 'Component-only integration does not allocate a distribution release')
-    return {'schema_version': 1, 'repository': 'carmanspb/k2-unlocked',
+    require(workflow is None or re.fullmatch(r'[0-9a-f]{40}', workflow), 'Use the exact main workflow commit')
+    require(type(verification_only) is bool and (not verification_only or workflow is not None),
+            'Validation-only evidence requires the trusted main workflow')
+    record = {'schema_version': 1, 'repository': 'carmanspb/k2-unlocked',
             'channel': candidate['channel'], 'version': version or None,
-            'source_commit': source, 'workflow_commit': source,
+            'source_commit': source, 'workflow_commit': workflow or source,
             'tag': 'v' + version if version else None, 'candidate_sha256': hashlib.sha256(candidate_path.read_bytes()).hexdigest(),
             'request_id': candidate.get('orchestration', {}).get('request_id')}
+    if workflow is not None:
+        record.update(source_branch='develop', workflow_ref='main')
+        if candidate['full_firmware']:
+            require(isinstance(updater_source, str) and re.fullmatch(r'[0-9a-f]{40}', updater_source),
+                    'Record the exact reviewed Platform updater source')
+            selected = candidate.get('platform', {}).get('source')
+            require(selected is None or selected['source_commit'] == updater_source,
+                    'Prepared Platform updater must match its selected source')
+            record['updater_source'] = updater_source
+        else:
+            require(updater_source is None, 'Component-only selection has no RAM updater')
+    if verification_only:
+        record['verification_only'] = True
+    return record
 
 
 def request_active(candidate, lookup):

@@ -5,6 +5,7 @@ on:
     types: [completed]
   push:
     branches: [main]
+    paths: [config/release-candidate.json]
   workflow_dispatch:
     inputs:
       request-id:
@@ -53,7 +54,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: carmanspb/k2-unlocked-platform
-          ref: b87a1553a277efeee05cd5e83e00992e7bdee287
+          ref: main
           path: .platform-publisher
           fetch-depth: 0
           persist-credentials: false

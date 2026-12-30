@@ -1,15 +1,21 @@
 name: 02 Assemble selected firmware candidate
+run-name: ${{ inputs.verify-only && 'Verify' || 'Assemble' }} ${{ inputs.channel }} candidate ${{ inputs.candidate-source }}
 on:
-  push:
-    branches: [develop]
-    paths:
-      - config/release-candidate.json
-      - config/apk-feeds.json
-      - packaging/**
-      - assets/licenses/**
-      - .github/actions/assemble-firmware/**
-      - .github/workflows/assemble-candidate.yml
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel of the reviewed integration candidate
+        type: choice
+        options: [alpha, beta, stable]
+        required: true
+      candidate-source:
+        description: Exact reviewed develop integration commit
+        type: string
+        required: true
+      verify-only:
+        description: Validate the exact candidate without authorizing publication
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -19,7 +25,7 @@ concurrency:
 jobs:
   version:
     name: Select the version of the integrated firmware
-    if: github.ref == 'refs/heads/develop'
+    if: github.repository == 'carmanspb/k2-unlocked' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -27,6 +33,8 @@ jobs:
       actions: read
       pull-requests: read
     outputs:
+      source: ${{ steps.selection.outputs.source }}
+      updater-source: ${{ steps.updater.outputs.source }}
       selected: ${{ steps.selection.outputs.selected }}
       klipper: ${{ steps.selection.outputs.klipper }}
       full-firmware: ${{ steps.selection.outputs.full-firmware }}
@@ -34,43 +42,68 @@ jobs:
       channel: ${{ steps.selection.outputs.channel }}
       identity-artifact-id: ${{ steps.identity.outputs.artifact-id }}
     steps:
+      - name: Require an exact reviewed integration source
+        env:
+          SOURCE: ${{ inputs.candidate-source }}
+        run: test "${#SOURCE}" = 40 && [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ inputs.candidate-source }}
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .control
           persist-credentials: false
       - name: Read the reviewed release selection
         id: selection
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.candidate-source }}
+          CHANNEL: ${{ inputs.channel }}
+          VERIFY_ONLY: ${{ inputs.verify-only }}
         run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          git merge-base --is-ancestor "$SOURCE" origin/develop
           python3 - <<'PY'
           import json, os, sys
-          sys.path.insert(0, 'packaging')
+          sys.path.insert(0, '.control/packaging')
           from prepare_candidate_inputs import candidate_version
           from release_candidate_identity import request_active, request_reference
           from pathlib import Path
           path = Path('config/release-candidate.json')
           if not path.exists():
+              if os.environ['VERIFY_ONLY'] == 'true':
+                  raise ValueError('Validation-only run requires an active reviewed candidate')
               print('No release candidate is selected.')
               raise SystemExit(0)
           data = json.loads(path.read_text())
           candidate_version(data, required=False)
+          if data['channel'] != os.environ['CHANNEL']:
+              raise ValueError('Channel differs from the exact reviewed integration candidate')
+          if os.environ['VERIFY_ONLY'] == 'true' and 'orchestration' not in data:
+              raise ValueError('Validation-only run requires an active reviewed candidate')
           if not request_active(data, lambda run_id: request_reference(os.environ['GITHUB_REPOSITORY'], run_id)):
+              if os.environ['VERIFY_ONLY'] == 'true':
+                  raise ValueError('Validation-only run requires an active reviewed candidate')
               print('This release request is already complete or cancelled.')
               raise SystemExit(0)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               changed = 'k2-unlocked-klipper' in data.get('release_projects', [])
               output.write('klipper=' + str(changed).lower() + '\n')
               output.write('selected=true\n')
+              output.write('source=' + os.environ['SOURCE'] + '\n')
               output.write('full-firmware=' + str(data['full_firmware']).lower() + '\n')
               output.write('channel=' + data['channel'] + '\n')
           PY
       - name: Calculate semantic version from the actual integration commit
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         id: semantic
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@99094647254d491fa64efd138f9701a7a06958cb
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-version@main
         with:
           include-drafts: 'true'
+          source-sha: ${{ steps.selection.outputs.source }}
           change-path: '. :(exclude)docs/** :(exclude).agents/** :(exclude).github/workflows/** :(exclude).github/rulesets/** :(exclude).github/ISSUE_TEMPLATE/** :(exclude)tests/** :(top,exclude)README.md :(top,exclude)AGENTS.md :(top,exclude)CONTRIBUTING.md :(top,exclude)CHANGELOG.md :(top,exclude)CODE_OF_CONDUCT.md :(top,exclude).github/CODEOWNERS :(top,exclude).github/pull_request_template.md :(top,exclude).github/release.yml :(top,exclude)release-metadata.json :(top,exclude)config/release-candidate.json :(top,exclude)config/apk-feeds.json :(top,exclude)packaging/firmware_version.py :(top,exclude)packaging/propose_release_candidate.py'
       - name: Include component semantic changes
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
@@ -79,39 +112,58 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS_VERSION: ${{ steps.semantic.outputs.previous-version }}
           CALCULATED_VERSION: ${{ steps.semantic.outputs.version }}
-        run: python3 -B packaging/firmware_version.py
+          ASSEMBLY_SOURCE_SHA: ${{ steps.selection.outputs.source }}
+        run: python3 -B .control/packaging/firmware_version.py
       - name: Select the distribution channel and sequence
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true' && steps.firmware-version.outputs.existing-version == ''
         id: channel
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@449dcd1a097a2f21607aabb239e47e1b2b5105c5
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-channel@main
         with:
           channel: ${{ steps.selection.outputs.channel }}
           base-version: ${{ steps.firmware-version.outputs.version }}
           previous-version: ${{ steps.firmware-version.outputs.previous-version }}
           initial-version: ${{ steps.firmware-version.outputs.previous-version == '' && vars.K2_INITIAL_VERSION || '' }}
+      - name: Resolve the selected Platform updater source once
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        id: updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=$(jq -r '.platform.source.source_commit // empty' config/release-candidate.json)
+          if [[ -z "$source" ]]; then
+            source=$(gh api repos/carmanspb/k2-unlocked-platform/branches/main --jq .commit.sha)
+          fi
+          [[ "$source" =~ ^[0-9a-f]{40}$ ]]
+          echo "source=$source" >> "$GITHUB_OUTPUT"
       - name: Record the actual release identity
         if: steps.selection.outputs.selected == 'true'
         env:
           VERSION: ${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
+          SOURCE: ${{ steps.selection.outputs.source }}
+          WORKFLOW: ${{ github.workflow_sha }}
+          UPDATER: ${{ steps.updater.outputs.source }}
+          VERIFY_ONLY: ${{ inputs.verify-only }}
         run: |
           mkdir candidate-identity
           python3 - <<'PY'
           import json, os, sys
           from pathlib import Path
-          sys.path.insert(0, 'packaging')
+          sys.path.insert(0, '.control/packaging')
           from release_candidate_identity import identity
           candidate = Path('config/release-candidate.json')
-          record = identity(candidate, os.environ['GITHUB_SHA'], os.environ['VERSION'])
+          record = identity(candidate, os.environ['SOURCE'], os.environ['VERSION'], os.environ['WORKFLOW'],
+                            os.environ['UPDATER'] or None,
+                            verification_only=os.environ['VERIFY_ONLY'] == 'true')
           Path('candidate-identity/release-identity.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n')
           PY
       - name: Generate categorized distribution notes
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
-        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@b69a0b436cdc63c136f2ac71de565a579a0c5b24
+        uses: carmanspb/k2-unlocked-package-feed/.github/actions/release-notes@main
         env:
           GH_TOKEN: ${{ github.token }}
         with:
           version: v${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
-          source-sha: ${{ github.sha }}
+          source-sha: ${{ steps.selection.outputs.source }}
       - name: Retain distribution notes with the selected version
         if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
         run: cp release-notes.md candidate-identity/distribution-notes.md
@@ -131,6 +183,12 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.version.outputs.source }}
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .control
           persist-credentials: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: needs.version.outputs.selected == 'true'
@@ -175,9 +233,10 @@ jobs:
           if-no-files-found: error
       - name: Assemble and validate firmware
         if: needs.version.outputs.full-firmware == 'true'
-        uses: ./.github/actions/assemble-firmware
+        uses: ./.control/.github/actions/assemble-firmware
         with:
           version: ${{ needs.version.outputs.version }}
+          updater-source: ${{ needs.version.outputs.updater-source }}
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           artifact-ids: ${{ needs.version.outputs.identity-artifact-id }}
@@ -210,6 +269,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
+          ref: ${{ needs.version.outputs.source }}
           persist-credentials: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:

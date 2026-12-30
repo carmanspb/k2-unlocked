@@ -95,9 +95,18 @@ class Finalizer:
         if name == 'push':
             if event.get('ref') != 'refs/heads/main' or event.get('deleted'):
                 return None
-            promotion = event['after']
+            promotion, before = event['after'], event.get('before', '')
+            if not all(re.fullmatch('[0-9a-f]{40}', value) and value != '0' * 40
+                       for value in (promotion, before)):
+                raise ValueError('Main finalization requires exact pre- and post-promotion commits')
+            _, previous = self.candidate_at(before)
+            _, current = self.candidate_at(promotion)
+            if current is None or current == previous:
+                return None  # CI-only or other unrelated main change is not a promotion of a new selection.
             source = self.transport.stable_source(state.REPOSITORY, promotion)
             candidate, checksum = self.candidate_at(source)
+            if checksum != current:
+                raise ValueError('Main candidate differs from its approved promotion source')
             if not candidate or 'orchestration' not in candidate or candidate.get('channel') != 'stable':
                 return None
             return candidate, checksum, state.find(self.flags(candidate)['request_id']), promotion
@@ -106,7 +115,25 @@ class Finalizer:
             if (run.get('conclusion') != 'success' or run.get('head_repository', {}).get('full_name') != state.REPOSITORY
                     or not readiness.trusted(run)):
                 return None
-            candidate, checksum = self.candidate_at(run['head_sha'])
+            if run['head_branch'] == 'main':
+                # A retired or empty selection completes the version job successfully but skips assembly.
+                # It has no identity artifact and must not trigger finalization.
+                jobs = self.transport.github_json(state.REPOSITORY,
+                    f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")['jobs']
+                assembly = [job for job in jobs if job['name'] == 'Validate the selected feed and assemble requested firmware']
+                if len(assembly) == 1 and assembly[0]['conclusion'] == 'skipped':
+                    return None
+                if len(assembly) != 1 or assembly[0]['conclusion'] != 'success':
+                    raise ValueError('Successful main workflow lacks its exact assembly job')
+                identity = readiness.read_identity(run)
+                if identity is None:
+                    raise ValueError('Trusted main assembly has no candidate identity')
+                if 'verification_only' in identity:
+                    return None  # Validation-only runs never create a publication checkpoint or promotion.
+                source = identity['source_commit']
+            else:
+                source = readiness.source_for_run(run)
+            candidate, checksum = self.candidate_at(source)
             if not candidate or 'orchestration' not in candidate or candidate.get('channel') not in {'alpha', 'beta', 'stable'}:
                 return None
             return candidate, checksum, state.find(self.flags(candidate)['request_id']), None
@@ -115,10 +142,10 @@ class Finalizer:
     def approved(self, source, checksum):
         main = self.transport.github_json(state.REPOSITORY, 'branches/main')['commit']['sha']
         try:
-            promoted = self.transport.stable_source(state.REPOSITORY, main)
+            promotion, promoted = self.transport.verified_main_promotion(state.REPOSITORY, main)
             _, selected = self.candidate_at(promoted)
             if selected == checksum and readiness.same_inputs(source, promoted):
-                return main
+                return promotion
         except ValueError:
             pass
         return None
@@ -142,6 +169,15 @@ class Finalizer:
         with zipfile.ZipFile(self.work / 'assembly/firmware.zip') as archive:
             files = self.transport.members(archive)
             identity = self.transport.read_json(archive, files, 'release-identity.json')
+        if 'verification_only' in identity:
+            raise ValueError('Validation-only assembly cannot authorize finalization')
+        if descriptor.get('branch') == 'main':
+            if (identity.get('workflow_commit') != descriptor['workflow_commit']
+                    or identity.get('source_branch') != 'develop' or identity.get('workflow_ref') != 'main'
+                    or not re.fullmatch('[0-9a-f]{40}', identity.get('source_commit', ''))):
+                raise ValueError('Main assembly identity differs from its verified workflow descriptor')
+            # The gate verified the exact receipt; retain its integration source, not the control commit.
+            descriptor.update(source_commit=identity['source_commit'], source_branch='develop')
         self.flags(selected)
         return descriptor, selected, inputs, feed, identity
 
@@ -161,8 +197,8 @@ class Finalizer:
         run = self.transport.github_json(state.REPOSITORY, 'actions/runs/' + str(assembly))
         if (run['id'] != int(assembly) or run['status'] != 'completed'
                 or run['conclusion'] != 'success' or not readiness.trusted(run)):
-            raise ValueError('Recovery requires a successful trusted develop assembly')
-        candidate, _ = self.candidate_at(run['head_sha'])
+            raise ValueError('Recovery requires a successful trusted assembly')
+        candidate, _ = self.candidate_at(readiness.source_for_run(run))
         if not candidate or self.flags(candidate)['request_id'] != int(request):
             raise ValueError('Recovery assembly belongs to another release request')
         return 'workflow_run', {'workflow_run': run}
@@ -185,7 +221,7 @@ class Finalizer:
         if state.lease(candidate) is None:
             return None
         if name == 'workflow_run' and candidate['channel'] == 'stable':
-            promotion = self.approved(event['workflow_run']['head_sha'], checksum)
+            promotion = self.approved(readiness.source_for_run(event['workflow_run']), checksum)
             if promotion is None:
                 self.pending_promotion(candidate, checksum)
                 return None
@@ -231,6 +267,8 @@ class Finalizer:
     def plan(self):
         folder = self.work / 'plan'
         plan = json.loads((folder / 'plan.json').read_text())
+        if 'verification_only' in plan['identity']:
+            raise ValueError('Validation-only assembly cannot authorize publication')
         notes = (folder / 'combined-notes.md').read_bytes()
         with read_access():
             checkpoint = state.find(state.request(plan['selection'])['request_id'])
@@ -274,7 +312,8 @@ class Finalizer:
             original = os.environ.get('GH_TOKEN')
             os.environ['GH_TOKEN'] = token
             try:
-                dispatcher.dispatch(state.REPOSITORY, 'assemble-candidate.yml', 'develop', {}, {state.REPOSITORY})
+                dispatcher.dispatch(state.REPOSITORY, 'assemble-candidate.yml', 'main',
+                                    {'channel': candidate['channel'], 'candidate-source': head}, {state.REPOSITORY})
             finally:
                 if original is None:
                     os.environ.pop('GH_TOKEN', None)

@@ -14,6 +14,7 @@ on:
       - '.github/workflows/packaging.yml'
       - '.github/workflows/release.yml'
       - '.github/workflows/assemble-candidate.yml'
+      - '.github/workflows/dispatch-candidate.yml'
       - '.github/workflows/propose-release-candidate.yml'
       - '.github/workflows/prepare-selected-release.yml'
       - '.github/workflows/finalize-release.yml'

@@ -91,8 +91,8 @@ adds no source commits and needs no separate review or merge.
 4. Inspect the `firmware-candidate` artifact and integration results before
    approving promotion or final release publication.
 
-Alpha and beta Platform preparations use `develop`. Stable preparations use
-`main`. Alpha and beta component updates can reuse an existing stable Platform
+Platform preparation runs on `main`. Alpha and beta select `develop` source;
+stable selects `main` source. Alpha and beta component updates can reuse an existing stable Platform
 without rebuilding it. Only the newest Platform major receives feed updates;
 older major entries remain unchanged.
 The workflow checks that the signed feed is selected in the reviewed registry.
@@ -114,8 +114,10 @@ own their respective layer and payload reuse.
 
 ## Publish
 
-After a successful candidate assembly, alpha and beta GitHub Releases remain
-drafts. Stable publication follows approved `develop` to `main` promotion.
+After a successful candidate assembly and reviewed integration PR, alpha
+and beta full K2 Unlocked firmware is published as a public prerelease.
+Component, Platform and Feed releases remain drafts. Stable publication
+follows approved `develop` to `main` promotion.
 Follow [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates)
 to publish testing APKs from drafts or advertise published firmware.
 

@@ -20,6 +20,12 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: carmanspb/k2-unlocked-package-feed
+          ref: main
+          path: .release-tools
+          persist-credentials: false
       - id: pick
         env:
           HARNESS: ${{ hashFiles('tests/scribbler/**', '!tests/scribbler/**/*.md', '!tests/scribbler/test_*.py', '.github/workflows/scribbler-klipper.yml', '.github/workflows/nightly-klipper.yml') }}
@@ -29,7 +35,7 @@ jobs:
           revision=$(gh api 'repos/carmanspb/k2-unlocked-klipper/commits?sha=develop&path=klippy&per_page=1' --jq '.[0].sha')
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           api="repos/$GITHUB_REPOSITORY/actions"
-          candidates=$(gh api "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | .workflow_run.id')
+          candidates=$(gh api "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and (.workflow_run.head_branch == "main" or .workflow_run.head_branch == "develop")) | .workflow_run.id')
           for id in $(echo "$candidates" | sort -rnu); do
             if gh api "$api/runs/$id" --jq 'select(.conclusion == "success" and .path == ".github/workflows/assemble-candidate.yml") | .id' | grep -qx "$id"; then
               # Package-only runs upload the same artifact name without a firmware ZIP.
@@ -39,7 +45,11 @@ jobs:
                 | grep -Fx 'Assemble and validate firmware' >/dev/null || continue
               # Use the actual selected kernel/platform and packages. A new
               # assembly ID or unrelated package alone should not trigger a run.
-              sha=$(gh api "$api/runs/$id" --jq .head_sha)
+              sha=$(PYTHONPATH=packaging:.release-tools/scripts python3 -B -c '
+          import sys
+          from release_candidate_ready import source_for_run, state
+          print(source_for_run(state.api("actions/runs/" + sys.argv[1]), allow_verification_only=True))
+          ' "$id")
               [[ "$sha" =~ ^[a-f0-9]{40}$ && "$HARNESS" =~ ^[a-f0-9]{64}$ ]]
               baseline=$(gh api "repos/$GITHUB_REPOSITORY/contents/config/release-candidate.json?ref=$sha" \
                 -H 'Accept: application/vnd.github.raw+json' | jq -er '
@@ -60,7 +70,7 @@ jobs:
               exit 0
             fi
           done
-          echo "::error::No retained full firmware artifact from a successful develop assembly."
+          echo "::error::No retained full firmware artifact from a successful trusted assembly."
           exit 1
 
   validate:

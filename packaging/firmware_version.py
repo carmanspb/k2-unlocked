@@ -139,7 +139,7 @@ def select_version(calculated, previous, baseline, candidate, source, checksum):
 
 def main():
     payload = Path('config/release-candidate.json').read_bytes()
-    source = os.environ['GITHUB_SHA']
+    source = os.environ.get('ASSEMBLY_SOURCE_SHA', os.environ['GITHUB_SHA'])
     baseline = firmware_baseline(os.environ['GITHUB_REPOSITORY'], source)
     selected = select_version(os.environ['CALCULATED_VERSION'], os.environ['PREVIOUS_VERSION'], baseline,
                               json.loads(payload), source, hashlib.sha256(payload).hexdigest())

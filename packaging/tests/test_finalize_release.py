@@ -207,7 +207,9 @@ class FinalizerTests(unittest.TestCase):
 
     def test_successful_stable_assembly_waits_for_promotion_without_freezing_checkpoint(self):
         selected = dict(self.selection, channel='stable')
-        event = {'workflow_run': {'id': 7, 'head_sha': 'b' * 40}}
+        event = {'workflow_run': {'id': 7, 'head_sha': 'b' * 40, 'head_branch': 'develop',
+                                  'head_repository': {'full_name': finalize.state.REPOSITORY},
+                                  'event': 'push', 'path': finalize.readiness.WORKFLOW}}
         with (patch.object(self.finalizer, 'event', return_value=(selected, 'f' * 64, None, None)),
               patch.object(finalize.state, 'lease', return_value='owned'),
               patch.object(self.finalizer, 'approved', return_value=None),
@@ -222,7 +224,9 @@ class FinalizerTests(unittest.TestCase):
         selected = dict(self.selection, channel='stable')
         source = self.plan['assembly']
         identity = {'tag': None, 'candidate_sha256': 'f' * 64}
-        event = {'workflow_run': {'id': 7, 'head_sha': 'b' * 40}}
+        event = {'workflow_run': {'id': 7, 'head_sha': 'b' * 40, 'head_branch': 'develop',
+                                  'head_repository': {'full_name': finalize.state.REPOSITORY},
+                                  'event': 'push', 'path': finalize.readiness.WORKFLOW}}
         with (patch.object(self.finalizer, 'event', return_value=(selected, 'f' * 64, None, None)),
               patch.object(finalize.state, 'lease', return_value='owned'),
               patch.object(self.finalizer, 'approved', return_value='d' * 40),
@@ -278,6 +282,75 @@ class FinalizerTests(unittest.TestCase):
             self.assertEqual(created.kwargs['token'], 'selected-promotion')
             self.publisher.publish.assert_not_called()
 
+    def test_successful_main_noop_selection_skips_finalization(self):
+        run = {'head_branch': 'main', 'head_repository': {'full_name': finalize.state.REPOSITORY},
+               'path': finalize.readiness.WORKFLOW, 'event': 'workflow_dispatch',
+               'conclusion': 'success', 'id': 9, 'run_attempt': 2}
+        self.transport.github_json.return_value = {'jobs': [
+            {'name': 'Validate the selected feed and assemble requested firmware', 'conclusion': 'skipped'}]}
+        with patch.object(finalize.readiness, 'source_for_run') as source:
+            self.assertIsNone(self.finalizer.event('workflow_run', {'workflow_run': run}))
+            source.assert_not_called()
+        self.publisher.publish.assert_not_called()
+
+    def test_validation_only_main_rerun_never_creates_checkpoint_or_publication(self):
+        run = {'head_branch': 'main', 'head_repository': {'full_name': finalize.state.REPOSITORY},
+               'path': finalize.readiness.WORKFLOW, 'event': 'workflow_dispatch',
+               'status': 'completed', 'conclusion': 'success', 'id': 9, 'run_attempt': 2}
+        self.transport.github_json.return_value = {'jobs': [
+            {'name': 'Validate the selected feed and assemble requested firmware', 'conclusion': 'success'}]}
+        with (patch.object(finalize.readiness, 'read_identity', return_value={'verification_only': True}),
+              patch.object(self.finalizer, 'candidate_at') as candidate,
+              patch.object(finalize.state, 'find') as find):
+            self.assertIsNone(self.finalizer.prepare('workflow_run', {'workflow_run': run}))
+            candidate.assert_not_called()
+            find.assert_not_called()
+            self.assertFalse((self.root / 'promotion.json').exists())
+            self.assertFalse((self.root / 'plan').exists())
+        self.transport.github_json.return_value = run
+        with (patch.object(finalize.readiness, 'read_identity', return_value={'verification_only': True}),
+              patch.object(finalize.state, 'find', return_value=None),
+              self.assertRaisesRegex(ValueError, 'cannot authorize finalization')):
+            self.finalizer.recover_assembly_event({'inputs': {'request-id': '123', 'assembly-run-id': '9'}})
+        self.publisher.publish.assert_not_called()
+
+    def test_validation_only_receipt_cannot_resume_a_persisted_write_plan(self):
+        self.plan['identity']['verification_only'] = True
+        self.finalizer.write(self.plan, self.notes)
+        with (patch.object(finalize.state, 'find') as find,
+              self.assertRaisesRegex(ValueError, 'cannot authorize publication')):
+            self.finalizer.components()
+        find.assert_not_called()
+        self.publisher.publish.assert_not_called()
+
+    def test_approved_workflow_retry_uses_prior_verified_promotion_not_ci_only_head(self):
+        self.transport.github_json.return_value = {'commit': {'sha': 'd' * 40}}
+        self.transport.verified_main_promotion = Mock(return_value=('c' * 40, 'b' * 40))
+        with patch.object(self.finalizer, 'candidate_at', return_value=(self.selection, 'f' * 64)):
+            self.assertEqual(self.finalizer.approved('b' * 40, 'f' * 64), 'c' * 40)
+        self.transport.verified_main_promotion.assert_called_once_with(finalize.state.REPOSITORY, 'd' * 40)
+
+    def test_ci_only_main_push_does_not_resume_prior_release(self):
+        event = {'ref': 'refs/heads/main', 'before': 'a' * 40, 'after': 'd' * 40}
+        self.transport.stable_source = Mock(side_effect=AssertionError('not a candidate promotion'))
+        with (patch.object(self.finalizer, 'candidate_at', return_value=(self.selection, 'f' * 64)),
+              patch.object(finalize.state, 'find') as find):
+            self.assertIsNone(self.finalizer.event('push', event))
+            find.assert_not_called()
+        self.transport.stable_source.assert_not_called()
+        self.publisher.publish.assert_not_called()
+
+    def test_changed_candidate_main_push_verifies_actual_stable_promotion(self):
+        event = {'ref': 'refs/heads/main', 'before': 'a' * 40, 'after': 'd' * 40}
+        selection = dict(self.selection, channel='stable')
+        self.transport.stable_source = Mock(return_value='b' * 40)
+        def candidate(source):
+            return (None, None) if source == 'a' * 40 else (selection, 'f' * 64)
+        with (patch.object(self.finalizer, 'candidate_at', side_effect=candidate),
+              patch.object(finalize.state, 'find', return_value=None)):
+            self.assertEqual(self.finalizer.event('push', event), (selection, 'f' * 64, None, 'd' * 40))
+        self.transport.stable_source.assert_called_once_with(finalize.state.REPOSITORY, 'd' * 40)
+
     def test_completed_request_skips_expired_saved_artifacts_on_later_promotions(self):
         with (patch.object(self.finalizer, 'event', return_value=(self.selection, 'f' * 64, self.checkpoint, 'd' * 40)),
               patch.object(finalize.state, 'checkpoint_active', return_value=False),
@@ -298,6 +371,28 @@ class FinalizerTests(unittest.TestCase):
         self.finalizer.read_assembly(7, None, 8)
         self.gate.artifact_source.assert_called_once_with(finalize.state.REPOSITORY, 7, self.gate.ASSEMBLE,
                                                          'firmware-candidate', 8, None)
+
+    def test_main_assembly_keeps_verified_integration_sha_in_finalization_descriptor(self):
+        self.gate.ASSEMBLE = '.github/workflows/assemble-candidate.yml'
+        descriptor = dict(self.plan['assembly'], branch='main', source_commit='e' * 40,
+                          workflow_commit='e' * 40)
+        self.gate.artifact_source = Mock(return_value=descriptor)
+        self.gate.verify_assembly = Mock(return_value=(self.selection, {}, {}))
+        self.transport.members = lambda archive: {info.filename: info for info in archive.infolist()}
+        self.transport.read_json = lambda archive, files, name: json.loads(archive.read(files[name]))
+        (self.root / 'assembly').mkdir()
+        record = dict(self.plan['identity'], source_commit='b' * 40, source_branch='develop',
+                      workflow_commit='e' * 40, workflow_ref='main')
+        with zipfile.ZipFile(self.root / 'assembly/firmware.zip', 'w') as archive:
+            archive.writestr('release-identity.json', json.dumps(record))
+        actual, *_ = self.finalizer.read_assembly(7, None, 8)
+        self.assertEqual((actual['source_commit'], actual['workflow_commit']), ('b' * 40, 'e' * 40))
+        self.assertEqual(actual['source_branch'], 'develop')
+        record['verification_only'] = True
+        with zipfile.ZipFile(self.root / 'assembly/firmware.zip', 'w') as archive:
+            archive.writestr('release-identity.json', json.dumps(record))
+        with self.assertRaisesRegex(ValueError, 'cannot authorize finalization'):
+            self.finalizer.read_assembly(7, None, 8)
 
     def test_restore_and_publish_preserve_saved_successful_attempt(self):
         self.plan['assembly']['run_attempt'] = 1

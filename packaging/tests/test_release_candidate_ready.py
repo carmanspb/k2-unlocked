@@ -64,6 +64,86 @@ class CandidateReadinessTests(unittest.TestCase):
                   patch.object(ready, 'verified_identity', return_value=True)):
                 self.assertEqual(ready.find(self.source, self.selected, self.raw)['ready'], accepted)
 
+    def test_main_assembly_uses_identity_integration_sha_not_workflow_sha(self):
+        workflow = 'b' * 40
+        run = dict(self.run, head_sha=workflow, head_branch='main', event='workflow_dispatch',
+                   display_title=f'Assemble stable candidate {self.source}')
+        value = {'schema_version': 1, 'repository': ready.state.REPOSITORY,
+                 'channel': 'stable', 'version': None, 'tag': None,
+                 'source_commit': self.source, 'source_branch': 'develop',
+                 'workflow_commit': workflow, 'workflow_ref': 'main',
+                 'candidate_sha256': hashlib.sha256(self.raw).hexdigest(), 'request_id': 123}
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            archive.writestr('release-identity.json', json.dumps(value))
+        data = stream.getvalue()
+        small = {'id': 9, 'name': 'candidate-release-identity', 'expired': False,
+                 'digest': 'sha256:' + hashlib.sha256(data).hexdigest(),
+                 'workflow_run': {'id': 7, 'head_sha': workflow}}
+        def api(endpoint):
+            if 'workflows/' in endpoint:
+                return {'workflow_runs': [run]}
+            if 'artifacts' in endpoint:
+                return {'artifacts': [small, dict(small, id=8, name='firmware-candidate')]}
+            if endpoint.startswith('compare/'):
+                return {'status': 'ahead'}
+            return run
+        with (patch.object(ready.state, 'api', side_effect=api),
+              patch.object(ready.subprocess, 'check_output', return_value=data),
+              patch.object(ready, 'candidate', return_value=(self.selected, self.raw)) as selected):
+            self.assertTrue(ready.find(self.source, self.selected, self.raw)['ready'])
+            selected.assert_called_once_with(self.source)
+            self.assertEqual(ready.source_for_run(run), self.source)
+        with patch.object(ready.state, 'api', side_effect=lambda endpoint: {'status': 'diverged'} if endpoint.startswith('compare/') else api(endpoint)), \
+                patch.object(ready.subprocess, 'check_output', return_value=data):
+            with self.assertRaisesRegex(ValueError, 'not integrated'):
+                ready.source_for_run(run)
+
+    def test_validation_only_main_receipt_cannot_satisfy_release_readiness_or_recovery(self):
+        workflow = 'b' * 40
+        run = dict(self.run, head_sha=workflow, head_branch='main', event='workflow_dispatch',
+                   display_title=f'Verify stable candidate {self.source}', run_attempt=2)
+        value = {'schema_version': 1, 'repository': ready.state.REPOSITORY,
+                 'channel': 'stable', 'version': None, 'tag': None,
+                 'source_commit': self.source, 'source_branch': 'develop',
+                 'workflow_commit': workflow, 'workflow_ref': 'main',
+                 'candidate_sha256': hashlib.sha256(self.raw).hexdigest(),
+                 'request_id': 123, 'verification_only': True}
+        artifact = {'id': 9, 'workflow_run': {'id': 7, 'head_sha': workflow}}
+
+        def archive_data(record):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, 'w') as archive:
+                archive.writestr('release-identity.json', json.dumps(record))
+            data = stream.getvalue()
+            artifact['digest'] = 'sha256:' + hashlib.sha256(data).hexdigest()
+            return data
+
+        def api(endpoint):
+            if 'workflows/' in endpoint:
+                return {'workflow_runs': [run]}
+            if endpoint.startswith('compare/'):
+                return {'status': 'ahead'}
+            return run
+
+        with (patch.object(ready.state, 'api', side_effect=api),
+              patch.object(ready, 'assembly_artifacts', return_value=({}, artifact)),
+              patch.object(ready.subprocess, 'check_output', side_effect=lambda *args: archive_data(value)),
+              patch.object(ready, 'candidate') as candidate):
+            self.assertEqual(ready.read_identity(run), value)
+            self.assertFalse(ready.verified_identity(run, self.selected, self.raw))
+            self.assertFalse(ready.find(self.source, self.selected, self.raw)['ready'])
+            candidate.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'cannot authorize finalization'):
+                ready.source_for_run(run)
+            self.assertEqual(ready.source_for_run(run, allow_verification_only=True), self.source)
+            value.pop('verification_only')
+            with self.assertRaisesRegex(ValueError, 'lacks its immutable'):
+                ready.read_identity(run)
+            value['verification_only'] = False
+            with self.assertRaisesRegex(ValueError, 'Invalid validation-only'):
+                ready.read_identity(run)
+
     def test_small_identity_must_bind_exact_source_selection_and_transport_digest(self):
         value = {
             'schema_version': 1, 'repository': ready.state.REPOSITORY, 'channel': 'stable',
