@@ -8,6 +8,26 @@ Find task-specific guidance in the [root AGENTS.md](../AGENTS.md).
 - Identify affected callers before changing an API, config field, macro, or artifact format. Verify compatibility with existing installations. Document migration and rollback for intentional breaks.
 - Make routine implementation decisions. Ask the maintainer when a material choice about product behavior, compatibility, or migration remains unresolved. Get task-specific authorization for live printer operations. Preserve printer identity, calibration, user data, and recovery.
 
+## SSH access during firmware testing
+
+- When using a test printer, K2 Unlocked generates a new SSH server
+  host key on a fresh installation. Switching back to stock Creality exposes
+  Creality's separate, normally unchanged host key at the same address.
+  A host-key mismatch after an authorized install or boot switch is therefore
+  expected, but does not itself prove which system is running.
+- For test printers, use the authorized username and password rather
+  than assuming that an SSH client key will be authorized in both systems.
+  Do not install persistent client keys unless requested. Obtain credentials
+  through the approved private mechanism; never commit or log them.
+- Distinguish client authentication from server identity verification. Keep
+  separate known-host records for the two boot environments when possible.
+  Confirm a newly generated host fingerprint against a trusted record or
+  console before accepting it; do not disable host-key checks globally or
+  silently accept an unexplained change.
+- After connecting, verify the running kernel and boot identity with
+  read-only commands before taking any authorized action. Do not initiate
+  a firmware trial solely to resolve an SSH warning.
+
 ## Choose a checkout and branch
 
 - Start in the primary checkout. Before switching branches or asking for a
