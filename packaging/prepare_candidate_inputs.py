@@ -42,9 +42,10 @@ def platform_inputs(selection, destination, transport, channel):
         fetch = lambda name, checksum: fetch_asset(PLATFORM, selection['release_tag'], record, name, destination, checksum)
     else:
         source = selection['source']
-        branch = source.get('source_branch', source['branch'])
+        branch = source['branch']
+        selected_branch = source.get('source_branch', branch)
         allowed = {'main'} if channel == 'stable' else {'develop', *({'main'} if '-' not in version else set())}
-        require(branch in allowed and source['workflow'] == PREPARE_WORKFLOW,
+        require(selected_branch in allowed and source['workflow'] == PREPARE_WORKFLOW,
                 'Platform candidate must use the preparation workflow on the selected channel branch')
         revision = source['source_commit']
         with tempfile.TemporaryDirectory() as work:
@@ -158,7 +159,7 @@ def reusable_platform_inputs(candidate, destination, transport, channel, registr
         validate_platform_manifest(manifest, selected['version'], selected['source']['source_commit'])
         for name in PLATFORM_ASSETS.values():
             shutil.copyfile(work / 'verified-platform' / name, destination / name)
-    return {role: {'repository': PLATFORM, 'branch': selected['source'].get('source_branch', selected['source']['branch']),
+    return {role: {'repository': PLATFORM, 'branch': selected['source']['branch'],
                    'revision': selected['source']['source_commit'], 'filename': name,
                    'sha256': manifest['files'][name]} for role, name in PLATFORM_ASSETS.items()}
 

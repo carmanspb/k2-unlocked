@@ -1,5 +1,6 @@
 """Verify source discovery uses trusted handles and historical bootstrap validation."""
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -11,6 +12,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release_request as request
+import prepare_candidate_inputs as inputs
 
 
 class PreparedSelectionTests(unittest.TestCase):
@@ -68,6 +70,59 @@ class PreparedSelectionTests(unittest.TestCase):
                 self.assertEqual((descriptor['workflow_commit'], descriptor['source_commit']), ('a' * 40, 'd' * 40))
                 self.assertEqual(descriptor['channel'], channel)
                 stable_source.assert_not_called()
+
+    def test_platform_assembly_preserves_workflow_branch_and_verified_payload_source(self):
+        # The selected native payload comes from develop, but its approved
+        # preparation artifact and publication descriptor belong to main.
+        class Unavailable(ValueError):
+            pass
+
+        files = {name: name.encode() for name in inputs.PLATFORM_ASSETS.values()}
+        checksums = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
+        source = {'branch': 'main', 'source_branch': 'develop', 'source_commit': 'd' * 40,
+                  'workflow_commit': 'a' * 40, 'workflow': inputs.PREPARE_WORKFLOW}
+        for channel in ('alpha', 'beta'):
+            with self.subTest(channel=channel), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                selection = {'version': '2.0.7-' + channel + '.1', 'source': source}
+                manifest = {'schema': 1, 'platform_version': selection['version'],
+                            'source_revision': source['source_commit'], 'files': checksums}
+
+                def download(descriptor, project, path):
+                    self.assertEqual(descriptor, source)
+                    with zipfile.ZipFile(path, 'w') as archive:
+                        for name, data in files.items():
+                            archive.writestr(name, data)
+                        archive.writestr('distribution-assets.json', json.dumps(manifest))
+                    return path
+
+                transport = SimpleNamespace(download_candidate=download, CandidateUnavailable=Unavailable,
+                    members=lambda archive: {item.filename: item for item in archive.infolist()},
+                    read_json=lambda archive, members, name: json.loads(archive.read(name)))
+                expected = {role: {'repository': inputs.PLATFORM, 'branch': source['branch'],
+                                   'revision': source['source_commit'], 'filename': name,
+                                   'sha256': checksums[name]} for role, name in inputs.PLATFORM_ASSETS.items()}
+                self.assertEqual(inputs.platform_inputs(selection, root, transport, channel), expected)
+                with self.assertRaisesRegex(ValueError, 'selected channel branch'):
+                    inputs.platform_inputs({'version': '2.0.7', 'source': source}, root, transport, 'stable')
+
+                recovered = root / 'recovered'
+                recovered.mkdir()
+                (recovered / 'apk-feed.tar.gz').write_bytes(b'feed')
+                def staged(selection, durable, destination, **kwargs):
+                    destination.mkdir()
+                    for name, data in files.items():
+                        (destination / name).write_bytes(data)
+                    return manifest
+                module = SimpleNamespace(materialize_platform=Mock(), load_staged_platform=staged)
+                with (patch.dict(sys.modules, {'materialize_platform_baseline': module}),
+                      patch.object(inputs, 'platform_inputs', side_effect=Unavailable('expired')),
+                      patch.object(inputs.apk_feed, 'unpack', return_value={}),
+                      patch.object(inputs.apk_feed, 'verify_signatures')):
+                    result = inputs.reusable_platform_inputs({'platform': selection,
+                        'feed': {'bundle_sha256': 'b' * 64}}, recovered, transport, channel,
+                        {'signing_key_sha256': 'c' * 64})
+                self.assertEqual(result, expected)
 
     def test_wrong_event_branch_or_workflow_cannot_reach_bootstrap_or_artifact_reads(self):
         for changes in [{'event': 'pull_request'}, {'head_branch': 'develop'}, {'path': '.github/workflows/other.yml'}]:

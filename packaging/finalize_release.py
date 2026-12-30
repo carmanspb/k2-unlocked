@@ -123,8 +123,9 @@ class Finalizer:
                 assembly = [job for job in jobs if job['name'] == 'Validate the selected feed and assemble requested firmware']
                 if len(assembly) == 1 and assembly[0]['conclusion'] == 'skipped':
                     return None
-                if len(assembly) != 1 or assembly[0]['conclusion'] != 'success':
-                    raise ValueError('Successful main workflow lacks its exact assembly job')
+                # Do not independently require the job on this page: the
+                # shared attempt-aware selector validates the exact successful
+                # emitter and artifact interval, including inherited jobs.
                 identity = readiness.read_identity(run)
                 if identity is None:
                     raise ValueError('Trusted main assembly has no candidate identity')

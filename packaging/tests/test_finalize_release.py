@@ -288,9 +288,27 @@ class FinalizerTests(unittest.TestCase):
                'conclusion': 'success', 'id': 9, 'run_attempt': 2}
         self.transport.github_json.return_value = {'jobs': [
             {'name': 'Validate the selected feed and assemble requested firmware', 'conclusion': 'skipped'}]}
-        with patch.object(finalize.readiness, 'source_for_run') as source:
+        with patch.object(finalize.readiness, 'read_identity') as identity:
             self.assertIsNone(self.finalizer.event('workflow_run', {'workflow_run': run}))
-            source.assert_not_called()
+            identity.assert_not_called()
+        self.publisher.publish.assert_not_called()
+
+    def test_main_partial_rerun_defers_inherited_assembly_proof_to_exact_artifact_selector(self):
+        run = {'head_branch': 'main', 'head_repository': {'full_name': finalize.state.REPOSITORY},
+               'path': finalize.readiness.WORKFLOW, 'event': 'workflow_dispatch',
+               'status': 'completed', 'conclusion': 'success', 'id': 9, 'run_attempt': 2}
+        # Finalization's first jobs page need not contain the earlier successful
+        # emitter; the shared selector alone must verify its exact artifact.
+        self.transport.github_json.return_value = {'jobs': [{'name': 'Scribbler', 'conclusion': 'success'}]}
+        with (patch.object(finalize.readiness, 'read_identity', return_value={'source_commit': 'b' * 40}) as identity,
+              patch.object(self.finalizer, 'candidate_at', return_value=(self.selection, 'f' * 64)),
+              patch.object(finalize.state, 'find', return_value=None)):
+            self.assertEqual(self.finalizer.event('workflow_run', {'workflow_run': run}),
+                             (self.selection, 'f' * 64, None, None))
+            identity.assert_called_once_with(run)
+        with (patch.object(finalize.readiness, 'read_identity', side_effect=ValueError('Expected one exact artifact')),
+              self.assertRaisesRegex(ValueError, 'Expected one exact artifact')):
+            self.finalizer.event('workflow_run', {'workflow_run': run})
         self.publisher.publish.assert_not_called()
 
     def test_validation_only_main_rerun_never_creates_checkpoint_or_publication(self):
