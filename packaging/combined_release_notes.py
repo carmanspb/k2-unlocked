@@ -116,6 +116,41 @@ def section(title, body):
     return f'## {title}\n\n{cleaned}'.rstrip() if cleaned else ''
 
 
+def summary_item(section):
+    """Select one complete reviewed user-facing item from a component section."""
+    # Prefer the owner's existing Highlights/Summary over detailed categories.
+    highlights = re.search(r'(?im)^### (?:Highlights|Summary)\s*\n(.*?)(?=^#{1,3} |\Z)',
+                           section, flags=re.S)
+    candidates = (highlights[1], section) if highlights else (section,)
+    for candidate in candidates:
+        text = re.sub(r'<!--.*?-->', '', candidate, flags=re.S)
+        items = re.split(r'(?m)\n\s*\n|(?=^[-*+]\s+)', text)
+        for item in items:
+            lines = [line.strip() for line in item.splitlines()
+                     if line.strip() and not line.lstrip().startswith(('#', '>', '---', '**Full Changelog**'))]
+            if lines:
+                value = re.sub(r'^[-*+]\s+', '', ' '.join(lines))
+                if value:
+                    return value
+    return ''
+
+
+def release_summary(sections):
+    """Build initial highlights automatically from the reviewed breakdown."""
+    items = []
+    for section in sections:
+        item = summary_item(section)
+        if not item or item in items:
+            continue
+        candidate = '\n'.join('- ' + value for value in [*items, item])
+        if len(candidate.encode('utf-16-le')) // 2 > 1200:
+            continue
+        items.append(item)
+        if len(items) == 6:
+            break
+    return '## Summary\n\n' + '\n'.join('- ' + item for item in items) if items else ''
+
+
 def generate(feed, previous, distribution_notes, projects, api):
     tags = release_tags(feed, projects)
     sources = source_map(feed, projects, api)
@@ -137,4 +172,5 @@ def generate(feed, previous, distribution_notes, projects, api):
         if tag.startswith('bed-debris-v'):
             display = 'Print Watch Bed Debris'
         sections.append(section(f'{display} — {tag}', release.get('body')))
-    return '\n\n'.join(part for part in sections if part) + '\n'
+    summary = release_summary(sections)
+    return '\n\n'.join(part for part in [summary, *sections] if part) + '\n'
