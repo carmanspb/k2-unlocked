@@ -213,12 +213,37 @@ jobs:
           # GitHub requires push-authorized contents visibility for drafts.
           permission-contents: write
       - name: Publish full firmware when requested, then publish the Feed last
+        id: root-feed
         if: steps.plan.outputs.selected == 'true' && steps.plan.outputs.final != ''
         env:
           GH_TOKEN: ${{ steps.final.outputs.token }}
           READ_TOKEN: ${{ steps.read.outputs.token }}
           DRAFT_NOTES_TOKEN: ${{ steps.notes.outputs.token }}
         run: python3 -B packaging/finalize_release.py root-feed
+      - name: Mint testing Pages dispatch access after publication
+        if: steps.plan.outputs.testing-pages == 'true' && steps.root-feed.outcome == 'success'
+        id: testing-pages-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked-package-feed
+          permission-actions: write
+          permission-contents: read
+      - name: Deploy approved testing distribution and verify completion
+        if: steps.plan.outputs.testing-pages == 'true' && steps.root-feed.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.testing-pages-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          repo=carmanspb/k2-unlocked-package-feed
+          printf '{}\n' > testing-pages-inputs.json
+          python3 .dispatch-tools/scripts/workflow_dispatch.py --repository "$repo" \
+            --workflow development-pages.yml --ref main --inputs testing-pages-inputs.json --receipt testing-pages-run.json
+          jq -r .url testing-pages-run.json | tee -a "$GITHUB_STEP_SUMMARY"
+          run_id=$(jq -er .run_id testing-pages-run.json)
+          gh run watch "$run_id" --repo "$repo" --interval 15 --exit-status
       - name: Complete the request and remove its owned internal branches
         if: steps.plan.outputs.selected == 'true'
         env:

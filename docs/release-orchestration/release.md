@@ -328,9 +328,11 @@ For the exact filenames attached to each release, see
 
 ## Step 6: Deploy and verify updates
 
-Finalization does not deploy Pages. Run each applicable workflow manually
-from `main` with no inputs. Each site publishes its own channel metadata
-and APK repository.
+After successful alpha or beta distribution publication, finalization runs
+and waits for the Package Feed testing Pages workflow. Stable Pages remain
+manual. Each site publishes its own channel metadata and APK repository.
+Run the testing workflow manually from Package Feed's `main` if repairing
+a failed deployment or refreshing release notes.
 
 | What changed | Workflow |
 | --- | --- |

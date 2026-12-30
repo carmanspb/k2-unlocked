@@ -142,8 +142,9 @@ describe the detailed JSON contract.
 ### 04 Deploy testing APK feeds
 
 [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml)
-has no inputs. Run it on Package Feed's `main` after alpha or beta APK
-repository drafts are finalized or testing firmware is published. It reads
+has no inputs. Finalization runs it on Package Feed's `main` after alpha
+or beta distribution publication. Run it manually for recovery or a release
+notes refresh. It reads
 the distribution's reviewed `develop` registry with trusted `main` tooling,
 verifies the exact signed draft assets, signs testing firmware metadata,
 collects current component notes including drafts, and deploys populated

@@ -132,8 +132,9 @@ testing subdomain, the DNS CNAME record `dev` points to
 `carmanspb.github.io`. Enable HTTPS once GitHub has verified the domain and
 provisioned its certificate.
 
-Both deployments are manually dispatched after a successful release. Do not
-configure testing Pages to replace the stable site.
+Finalization automatically dispatches testing Pages after a successful
+alpha or beta distribution publication. Stable Pages must be dispatched
+manually. Do not configure testing Pages to replace the stable site.
 
 ## 7. Verify the setup
 
