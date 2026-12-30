@@ -33,6 +33,7 @@ jobs:
       version: ${{ steps.firmware-version.outputs.existing-version || steps.channel.outputs.version }}
       channel: ${{ steps.selection.outputs.channel }}
       identity-artifact-id: ${{ steps.identity.outputs.artifact-id }}
+      updater-source: ${{ steps.source.outputs.updater-source }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -89,6 +90,23 @@ jobs:
           base-version: ${{ steps.firmware-version.outputs.version }}
           previous-version: ${{ steps.firmware-version.outputs.previous-version }}
           initial-version: ${{ steps.firmware-version.outputs.previous-version == '' && vars.K2_INITIAL_VERSION || '' }}
+      - name: Resolve the reviewed RAM updater source
+        id: source
+        if: steps.selection.outputs.selected == 'true' && steps.selection.outputs.full-firmware == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'packaging')
+          from firmware_installer import resolve_source
+          candidate = json.loads(Path('config/release-candidate.json').read_text())
+          revision = resolve_source(candidate)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('updater-source=' + revision + '\n')
+          print('Resolved RAM updater source: ' + revision)
+          PY
       - name: Record the actual release identity
         if: steps.selection.outputs.selected == 'true'
         env:
@@ -178,6 +196,7 @@ jobs:
         uses: ./.github/actions/assemble-firmware
         with:
           version: ${{ needs.version.outputs.version }}
+          updater-source: ${{ needs.version.outputs.updater-source }}
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           artifact-ids: ${{ needs.version.outputs.identity-artifact-id }}
