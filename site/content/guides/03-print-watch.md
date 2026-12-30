@@ -1,5 +1,7 @@
 # Respond to a Print Watch alert
 
+If an alert appears even though the bed is clear or the print is healthy, see [Print Watch false alerts](../faq/12-print-watch-false-alerts.md) to turn off the affected check without restarting.
+
 ## Bed debris detected
 
 Left the last print on the plate? Wait for the printer to stop moving, then clear the bed. Check for a loose skirt or a bit of support material, too.

@@ -22,6 +22,8 @@
 
 </div>
 
+**Before you connect**, [configure your slicer](../../guides/02-slicer-setup.md). Syncing spools leaves your Machine G-code unchanged.
+
 In [OrcaSlicer](../../guides/02-slicer-setup.md#orcaslicer), use the **CrealityPrint** connection. In [Creality Print](../../guides/02-slicer-setup.md#creality-print), add the printer under **Device**.
 
 Syncing updates the filament list in your slicer. [Filament mapping](04-multicolor-print.md) tells the printer which slot to use for each colour in a specific job.

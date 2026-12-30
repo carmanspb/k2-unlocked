@@ -76,11 +76,14 @@ If something doesn't work as expected, please [send a compatibility report](http
 
 Do not cut power while the installer is writing. After it has restarted the printer, give it several minutes to start. If K2 Unlocked never comes up, turn the printer off, wait 10–15 seconds, and turn it back on. You will boot in stock Creality.
 
-## Step 4. Use it!!
- - Finish first time [setup wizard](../guides/01-setup.md),
- - [Set up your slicer](../guides/02-slicer-setup.md) and slice a test print.
- - Run a print as you usually do or [start it from touchscreen](../features/03-touchscreen/04-touchscreen-start-a-print.md)
+## Step 4. Prepare a test print {#step-4-use-it}
 
+Finish the [setup wizard and calibration](../guides/01-setup.md).
+
+> [!IMPORTANT]
+> **Before your first print**, [configure your slicer](../guides/02-slicer-setup.md) and reslice your model. Stock Creality G-code can fail on K2 Unlocked, even during a one-time trial.
+
+Send the new file from your slicer or [start it from the touchscreen](../features/03-touchscreen/04-touchscreen-start-a-print.md).
 
 ## Remove installation files
 

@@ -132,6 +132,14 @@ testing subdomain, the DNS CNAME record `dev` points to
 `carmanspb.github.io`. Enable HTTPS once GitHub has verified the domain and
 provisioned its certificate.
 
+Optional Discord announcements use a separate webhook for each Pages site.
+In each repository's `github-pages` environment, create the secret
+`DISCORD_RELEASE_WEBHOOK`: use the stable Discord channel in K2 Unlocked
+and the testing channel in Package Feed. The workflows send a notice only
+after a successful Pages deployment changes the current firmware or package
+distribution. An absent secret skips the notice; notification failure does not
+undo the website deployment or trigger an automatic retry.
+
 Finalization automatically dispatches testing Pages after a successful
 alpha or beta distribution publication, including the reviewed development
 website. For stable full firmware, publish the verified GitHub draft directly

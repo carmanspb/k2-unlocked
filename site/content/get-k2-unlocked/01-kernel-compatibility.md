@@ -132,6 +132,31 @@ GitHub issues are public. Remove identifying details and keep the full ZIP and b
 
 You can run `--report` again to view the saved result.
 
+### Download the results ZIP
+
+On your computer, open a terminal in the folder where you want to save the report. Replace `PRINTER_IP` with your printer's IP address. Run the block for your operating system to download only the latest completed report.
+
+**Linux and macOS:**
+
+```sh
+printer=PRINTER_IP
+report=$(ssh "root@$printer" 'ls -t /mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*Z.zip | head -n 1')
+[ -n "$report" ] && scp -O "root@${printer}:$report" .
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$printer = "PRINTER_IP"
+$report = ssh.exe "root@$printer" 'ls -t /mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*Z.zip | head -n 1'
+if ($report) { scp.exe -O "root@${printer}:$report" . }
+```
+
+Enter your printer's SSH password when prompted. The first connection finds the latest report, and the second downloads it.
+
+> [!NOTE]
+> Open the downloaded ZIP to review `summary.txt` and the diagnostic files. Attach relevant, redacted excerpts or screenshots to your compatibility issue. Keep the full ZIP private (its filename contains a partial serial number), and share it privately with a maintainer only if requested. Keep recovery backups private as well.
+
 ## Optional. Remove the test folder
 
 When the check passed and `--report` confirmed restoration and finished cleanup, you can delete the remaining test folder. Copy the results ZIP to your computer first if you want to keep it.
@@ -143,13 +168,30 @@ This deletes the compatibility-check launcher and all saved results in that fold
 
 ## What is in the results ZIP?
 
+The report saves the ZIP in `/mnt/UDISK/k2-unlocked/kernel-test/results/`. Its filename includes the tested kernel, the last four characters of the printer serial and a UTC timestamp.
+
 | File | Contents |
 | -- | --- |
-| `summary.txt` | The tested kernel version, verdict, and checklist shown by the report command. |
-| `result.json` | The kernel version, verdict, reason, and individual check results. |
-| `startup.log`, `early-startup.log`, `device-tree-checkpoint.log` | Startup evidence recovered from the trial. A log is included when it was available. |
-| `boot-state-before-restore.json` | The default and trial slots and the status of the one-time boot request before recovery. |
+| `summary.txt` | The tested kernel version, verdict, checklist and hardware report shown by the report command. |
+| `result.json` | The kernel version, verdict, reasons, individual check results and restoration status. |
+| `initial-hardware.json` | The hardware inventory collected on stock Creality before the trial: model, board, component and firmware information, and detected devices. |
+| `stock-pin-evidence.txt` | Device tree GPIO assignments, interrupt definitions and pinctrl groups on stock Creality. Includes live pin ownership and pin functions where available. |
+| `startup.log` | The final or stopped trial log, when saved, including the hardware checks listed below and available touch results. |
+| `early-startup.log`, `device-tree-checkpoint.log` | The two most recent intermediate snapshots available from the trial. The checkpoint sequence identifies which is newer, so completed checks can be recovered even if the trial stops early. |
+| `boot-state-before-restore.json` | The default and trial slots, one-time boot request and boot environment checks before recovery. |
 | `staging-diagnostics.json`, `recovery-timing.json` | Available staging checks and recovery timing. |
+
+The trial logs include:
+
+- **Kernel and device tree:** startup checkpoints, configured GPIOs, interrupts and pin functions, and available live GPIO and pinmux information.
+- **Display and touch:** panel driver state, framebuffer mode and readback, display connector and backlight status, and touchscreen controller and input capabilities. Framebuffer readback alone cannot confirm that the picture is visible.
+- **Wi-Fi:** detected SDIO radio, firmware availability, driver loading and binding, and whether the network interface registers while remaining down. No network credentials or SSIDs are collected; the check does not connect to Wi-Fi.
+- **USB and cameras:** detected devices, drivers, ports, camera capabilities and the result of the real chamber camera capture (30 H.264 frames, errors and timing). No images are saved. Nozzle camera streaming is not tested.
+- **Storage:** whether the shared printer storage (UDISK) can be mounted read-only, without replaying its journal.
+
+The automatic results are saved before the five touch targets appear. Touch targets are skipped if the display or suitable touch input cannot be confirmed. The log records how many taps registered; it cannot tell whether a missed target was tapped or skipped. Unavailable or interrupted checks remain unverified rather than being counted as passes.
+
+Keep the full ZIP and backups private. For a public GitHub issue, share only the reviewed hardware report and describe what you saw.
 
 ## Recovery
 

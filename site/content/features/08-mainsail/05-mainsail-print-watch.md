@@ -7,3 +7,5 @@ The power menu in K2 Mainsail has three independent switches for [Print Watch](.
 - **[Extrusion failure detection](../../guides/03-print-watch.md#filament-may-not-be-extruding)** uses the CFS encoder to check whether filament is feeding as expected.
 
 The [touchscreen](../03-touchscreen/29-touchscreen-print-watch-settings.md) shows the same settings.
+
+If an alert interrupts your print or homing, see [Print Watch false alerts](../../faq/12-print-watch-false-alerts.md).
