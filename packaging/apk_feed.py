@@ -17,6 +17,7 @@ PUBLIC_KEY = REGISTRY.with_name("k2-unlocked.rsa.pub")
 FEED_URL = "https://k2unlocked.org/apk"
 DEVELOPMENT_FEED_URL = "https://dev.k2unlocked.org"
 RELEASE_CHANNELS = ("stable", "beta", "alpha")
+TESTING_FEED_RETENTION = 5
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|pre|rc)\.?\d*)?")
 HASH = re.compile(r"[0-9a-f]{64}")
 TAG = re.compile(rf"platform-({VERSION.pattern})-feed-([1-9][0-9]*)")
@@ -89,6 +90,41 @@ def publication_entries(publication, channel):
     return entries
 
 
+def feed_recency(item):
+    """Order distinct testing repository paths by Platform and feed version."""
+    path, entry = item
+    _, version, number = parse_tag(entry['release_tag'])
+    base, separator, suffix = version.partition('-')
+    rank, ordinal = 4, 0
+    if separator:
+        qualifier = re.fullmatch(r'(alpha|beta|pre|rc)\.?(\d*)', suffix)
+        rank = ('alpha', 'beta', 'pre', 'rc').index(qualifier[1])
+        ordinal = int(qualifier[2] or 0)
+    return (*map(int, base.split('.')), rank, ordinal, number, path)
+
+
+def trim_testing_archives(publication, channel):
+    """Keep current and explicitly protected paths before retaining newer archives."""
+    if channel not in ('alpha', 'beta'):
+        return
+    entries = publication_entries(publication, channel)
+    current = {repository_path(channel, entry)
+               for entry in channel_entries(publication, channel).values()}
+    protected = current | {path for path, entry in entries.items()
+                           if entry.get('retain_for_migration') is True}
+    if len(protected) > TESTING_FEED_RETENTION:
+        raise ValueError(f'{channel} has more than {TESTING_FEED_RETENTION} current or migration feeds; '
+                         'Review retention before retiring any protected feed')
+    archives = publication.get('prerelease_archives', {}).get(channel, {})
+    room = TESTING_FEED_RETENTION - len(protected)
+    candidates = sorted(((path, entry) for path, entry in archives.items()
+                         if path not in protected), key=feed_recency, reverse=True)
+    retained = protected | {path for path, _ in candidates[:room]}
+    for path in list(archives):
+        if path in current or path not in retained:
+            del archives[path]
+
+
 def validate_repository_scope(manifest, entry, channel):
     if manifest.get('repository_scope', 'major') != entry.get('repository_scope', 'major'):
         raise ValueError('Signed feed repository scope differs from the approved registry')
@@ -117,6 +153,9 @@ def load_registry(path=None, key=None):
         for entry in publication_entries(publication, channel).values():
             if not HASH.fullmatch(entry.get('sha256', '')):
                 raise ValueError('Invalid archived feed checksum')
+            if (channel != 'stable' and 'retain_for_migration' in entry and
+                    type(entry['retain_for_migration']) is not bool):
+                raise ValueError('Invalid testing feed migration retention flag')
     return publication
 
 

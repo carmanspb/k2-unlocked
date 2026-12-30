@@ -1,4 +1,4 @@
-"""Stage signed on-printer firmware metadata during the main Pages deployment."""
+"""Stage signed on-printer firmware metadata for selected Pages channels."""
 import argparse
 import json
 import os
@@ -12,6 +12,7 @@ from verify_trial_inputs import manifest_digest
 
 REPO = 'carmanspb/k2-unlocked'
 UPDATER = 'updater.cpio.gz'
+CHANNELS = ('stable', 'alpha', 'beta')
 
 
 def published():
@@ -21,7 +22,7 @@ def published():
     return [json.loads(line) for line in lines.splitlines()]
 
 
-def select(releases):
+def select(releases, channels):
     latest, legacy = {}, {}
     for release in releases:
         tag = release['tag_name']
@@ -37,6 +38,8 @@ def select(releases):
             # Manual-only images can identify older installations by assembly digest.
             if archive in assets and 'assembly-inputs.json' in assets:
                 legacy[tag[1:]] = assets['assembly-inputs.json']
+            continue
+        if channel not in channels:
             continue
         if archive not in assets:
             raise ValueError(f'{tag} has an updater without its firmware ZIP')
@@ -56,9 +59,11 @@ def download(asset, path, limit):
         raise ValueError(f'Release asset checksum mismatch: {path.name}')
 
 
-def stage(site, public=PUBLIC):
+def stage(site, public=PUBLIC, *, channels=('stable',)):
     secret = os.environ.pop('APK_SIGNING_PRIVATE_KEY', '')
-    latest, legacy = select(published())
+    if not channels or not set(channels) <= set(CHANNELS):
+        raise ValueError('Select valid firmware metadata channels')
+    latest, legacy = select(published(), channels)
     if not latest:
         print('No published firmware with an updater. Skipping firmware metadata.')
         return
@@ -94,4 +99,6 @@ def stage(site, public=PUBLIC):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site', type=Path, required=True)
-    stage(parser.parse_args().site)
+    parser.add_argument('--channel', action='append', choices=CHANNELS, required=True)
+    args = parser.parse_args()
+    stage(args.site, channels=args.channel)

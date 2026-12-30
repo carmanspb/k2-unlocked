@@ -185,6 +185,59 @@ class PublicationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Archived feed path'):
                     PUBLISHER.publication_entries(publication, channel)
 
+    def test_retention_counts_distinct_paths_and_blocks_excess_protected_feeds(self):
+        def entry(number):
+            return {'release_tag': f'platform-2.0.0-beta.{number}-feed-{number}',
+                    'sha256': 'a' * 64, 'repository_scope': 'platform'}
+        active = entry(6)
+        registry = {'channels': {'2': {'release_tag': 'platform-2.0.0-feed-1', 'sha256': 'b' * 64}},
+                    'prerelease_channels': {'beta': {'2': active}},
+                    'prerelease_archives': {'beta': {
+                        **{f'v2.0.0-beta.{n}': entry(n) for n in range(1, 6)},
+                        'v2.0.0-beta.6': dict(active),
+                    }}}
+        stable = dict(registry['channels'])
+        PUBLISHER.trim_testing_archives(registry, 'beta')
+        self.assertEqual(set(PUBLISHER.publication_entries(registry, 'beta')),
+                         {f'v2.0.0-beta.{n}' for n in range(2, 7)})
+        self.assertNotIn('v2.0.0-beta.6', registry['prerelease_archives']['beta'])
+        self.assertEqual(registry['channels'], stable)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            config = root / 'registry.json'
+            config.write_text(json.dumps({**registry, 'schema_version': 1,
+                                          'signing_key_sha256': PUBLISHER.digest(PUBLISHER.PUBLIC_KEY)}))
+            with patch.object(PUBLISHER, 'stage_repository') as stage:
+                PUBLISHER.stage(config, root, channel='beta')
+            self.assertEqual({call.args[1].relative_to(root).as_posix() for call in stage.call_args_list},
+                             {f'beta/v2.0.0-beta.{n}' for n in range(2, 7)})
+            self.assertFalse((root / 'apk').exists())
+        for archive in registry['prerelease_archives']['beta'].values():
+            archive['retain_for_migration'] = True
+        registry['prerelease_archives']['beta']['v2.0.0-beta.1'] = {
+            **entry(1), 'retain_for_migration': True}
+        with self.assertRaisesRegex(ValueError, 'more than 5 current or migration feeds'):
+            PUBLISHER.trim_testing_archives(registry, 'beta')
+        self.assertEqual(len(registry['prerelease_archives']['beta']), 5)
+        PUBLISHER.trim_testing_archives(registry, 'stable')
+        self.assertEqual(registry['channels'], stable)
+
+    def test_migration_retention_marker_must_be_boolean(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            registry = root / 'registry.json'
+            entry = {'release_tag': 'platform-2.0.0-alpha.1-feed-1',
+                     'sha256': 'a' * 64, 'retain_for_migration': 'true'}
+            publication = {'schema_version': 1, 'channels': {},
+                           'signing_key_sha256': PUBLISHER.digest(PUBLISHER.PUBLIC_KEY),
+                           'prerelease_channels': {'alpha': {'2': entry}}}
+            registry.write_text(json.dumps(publication))
+            with self.assertRaisesRegex(ValueError, 'migration retention flag'):
+                PUBLISHER.load_registry(registry)
+            entry['retain_for_migration'] = True
+            registry.write_text(json.dumps(publication))
+            self.assertEqual(PUBLISHER.load_registry(registry), publication)
+
     def test_scoped_feed_cannot_be_served_at_a_shared_url_or_claim_extra_platforms(self):
         entry = {'release_tag': 'platform-2.0.1-beta.1-feed-4', 'repository_scope': 'platform'}
         manifest = {'repository_scope': 'platform', 'platform_version': '2.0.1-beta.1',

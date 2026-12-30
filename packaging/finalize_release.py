@@ -336,7 +336,7 @@ class Finalizer:
 def emit_outputs(result, work, projects=None):
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
         if result is None:
-            output.write('selected=false\n')
+            output.write('selected=false\ntesting-pages=false\n')
             output.write('needs-promotion=' + str((work / 'promotion.json').exists()).lower() + '\n')
             return
         plan, _, fresh = result
@@ -353,6 +353,9 @@ def emit_outputs(result, work, projects=None):
         values = {'selected': 'true', 'new-checkpoint': str(fresh).lower(),
                   'providers': ','.join(sorted(providers)), 'final': ','.join(sorted(final)),
                   'projects': json.dumps(selected['release_projects']),
+                  'testing-pages': str(selected['channel'] in {'alpha', 'beta'} and bool(final)).lower(),
+                  'checker-platform': ('v' + selected['platform']['version']
+                                       if selected['full_firmware'] and selected['channel'] == 'stable' else ''),
                   'platform': str(selected['release_platform']).lower()}
         for key, value in values.items():
             output.write(key + '=' + value + '\n')

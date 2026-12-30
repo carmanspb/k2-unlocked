@@ -16,6 +16,57 @@ import finalize_release as finalize
 
 
 class FinalizerTests(unittest.TestCase):
+    def test_checker_follows_stable_firmware_even_with_retained_platform(self):
+        for full, channel, publish, expected in (
+                (True, 'stable', False, 'v2.0.6'), (True, 'stable', True, 'v2.0.6'),
+                (False, 'stable', False, ''), (True, 'beta', True, ''), (True, 'alpha', False, '')):
+            selection = dict(channel=channel, full_firmware=full, release_platform=publish,
+                             platform={'version': '2.0.6'}, release_feed=False, release_projects=[])
+            with self.subTest(selection=selection), tempfile.TemporaryDirectory() as folder:
+                output = Path(folder) / 'output'
+                with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
+                    finalize.emit_outputs(({'selection': selection}, None, True), Path(folder))
+                values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+                self.assertEqual(values['checker-platform'], expected)
+
+
+    def test_testing_pages_follows_only_approved_testing_distribution(self):
+        for channel in ('stable', 'alpha', 'beta'):
+            for full, feed in ((False, False), (False, True), (True, False), (True, True)):
+                selection = dict(channel=channel, full_firmware=full, release_platform=False,
+                                 platform={'version': '2.0.6'}, release_feed=feed, release_projects=[])
+                with self.subTest(selection=selection), tempfile.TemporaryDirectory() as folder:
+                    output = Path(folder) / 'output'
+                    with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
+                        finalize.emit_outputs(({'selection': selection}, None, True), Path(folder))
+                    values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+                    expected = channel != 'stable' and (full or feed)
+                    self.assertEqual(values['testing-pages'], str(expected).lower())
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'output'
+            with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
+                finalize.emit_outputs(None, Path(folder))
+            self.assertIn('testing-pages=false', output.read_text())
+
+    def test_testing_pages_requires_successful_publication_and_precedes_completion(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/finalize-release.yml').read_text()
+        publish = workflow.index('id: root-feed')
+        mint = workflow.index('name: Mint testing Pages dispatch access after publication')
+        deploy = workflow.index('name: Deploy approved testing distribution and verify completion')
+        complete = workflow.index('name: Complete the request and remove its owned internal branches')
+        self.assertLess(publish, mint)
+        self.assertLess(mint, deploy)
+        self.assertLess(deploy, complete)
+        condition = "if: steps.plan.outputs.testing-pages == 'true' && steps.root-feed.outcome == 'success'"
+        self.assertIn(condition, workflow[mint:deploy])
+        self.assertIn(condition, workflow[deploy:complete])
+        self.assertIn('repositories: k2-unlocked-package-feed', workflow[mint:deploy])
+        self.assertIn('permission-actions: write', workflow[mint:deploy])
+        self.assertIn('repo=carmanspb/k2-unlocked-package-feed', workflow[deploy:complete])
+        self.assertIn('--workflow development-pages.yml --ref main', workflow[deploy:complete])
+        self.assertIn('--exit-status', workflow[deploy:complete])
+        self.assertNotIn('--workflow pages.yml', workflow)
+
     def test_replacement_notes_use_tagged_withdrawn_firmware(self):
         record = dict(tag_name='v5.3.0', draft=True, prerelease=False, created_at='2026-12-24',
                       target_commitish='a' * 40, published_at='2026-12-24T22:11:33Z',
