@@ -134,21 +134,25 @@ You can run `--report` again to view the saved result.
 
 ### Download the results ZIP
 
-On your computer, open a terminal in the folder where you want to save the report. Replace `PRINTER_IP` with your printer's IP address and run:
+On your computer, open a terminal in the folder where you want to save the report. Replace `PRINTER_IP` with your printer's IP address. Run the block for your operating system to download only the latest completed report.
 
 **Linux and macOS:**
 
 ```sh
-scp -O "root@PRINTER_IP:/mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*.zip" .
+printer=PRINTER_IP
+report=$(ssh "root@$printer" 'ls -t /mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*Z.zip | head -n 1')
+[ -n "$report" ] && scp -O "root@${printer}:$report" .
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-scp.exe -O "root@PRINTER_IP:/mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*.zip" .
+$printer = "PRINTER_IP"
+$report = ssh.exe "root@$printer" 'ls -t /mnt/UDISK/k2-unlocked/kernel-test/results/compatibility-check-*Z.zip | head -n 1'
+if ($report) { scp.exe -O "root@${printer}:$report" . }
 ```
 
-Enter your printer's SSH password when prompted. If you ran the check more than once, this copies all saved results.
+Enter your printer's SSH password when prompted. The first connection finds the latest report, and the second downloads it.
 
 > [!NOTE]
 > Open the downloaded ZIP to review `summary.txt` and the diagnostic files. Attach relevant, redacted excerpts or screenshots to your compatibility issue. Keep the full ZIP private (its filename contains a partial serial number), and share it privately with a maintainer only if requested. Keep recovery backups private as well.
