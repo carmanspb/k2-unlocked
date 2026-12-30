@@ -343,6 +343,11 @@ Each site publishes its own channel metadata and APK repository.
 Run the testing workflow manually from Package Feed's `main` if repairing
 a failed deployment or refreshing release notes.
 
+If a Discord webhook is configured for the site's `github-pages` environment,
+a successful deployment announces newly changed firmware or package releases.
+Refreshing only the website or release notes does not send a release
+announcement. See [Configure GitHub Pages](setup/release-setup.md#6-configure-github-pages).
+
 | What changed | Workflow |
 | --- | --- |
 | Stable APKs, published stable firmware, or their release notes | K2 Unlocked · [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml) |

@@ -98,7 +98,8 @@ attempt and artifact ID remain unchanged.
 has no dispatch inputs. Run it on `main` with owner approval after publishing
 stable APKs or stable firmware. It stages approved stable APKs,
 signs stable firmware metadata and collects current
-published package notes. The pull-request event only validates the feed.
+published package notes. After deployment, the optional stable Discord webhook
+announces changed releases. The pull-request event only validates the feed.
 See [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates).
 
 ### Other distribution workflows
@@ -153,7 +154,9 @@ the distribution's reviewed `develop` registry with trusted `main` tooling,
 verifies the exact signed draft assets, signs testing firmware metadata,
 collects current component notes including drafts, and deploys populated
 alpha and beta channels together with the reviewed development website to the
-testing domain. Stable distribution metadata and APK repositories are excluded.
+testing domain. After deployment, the optional testing Discord webhook
+announces changed alpha or beta releases. Stable distribution metadata and APK
+repositories are excluded.
 
 ### Build test APK feed
 
