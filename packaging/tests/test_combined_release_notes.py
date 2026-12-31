@@ -37,11 +37,22 @@ class CombinedNotesTests(unittest.TestCase):
     def test_reviewed_body_and_prepared_distribution_notes_are_reused(self):
         output = notes.generate(self.feed, self.previous, '## Highlights\n\n- Distribution change',
                                 self.projects, self.api)
+        self.assertTrue(output.startswith('## Summary\n\n- Distribution change\n- Owner-edited notes\n\n'))
         self.assertIn('## K2 Unlocked\n\n### Highlights\n\n- Distribution change', output)
         self.assertIn('## Camera — v1.1.0-alpha.1\n\n### ✨ New Features\n\n- Owner-edited notes', output)
         self.assertNotIn('Bug Fixes', output)
         self.assertNotIn('Full Changelog', output)
         self.assertEqual(len(self.calls), 1)
+
+    def test_generated_summary_uses_complete_reviewed_items_before_breakdown(self):
+        output = notes.generate(self.feed, self.previous, '', self.projects, self.api)
+        self.assertTrue(output.startswith('## Summary\n\n- Owner-edited notes\n\n'))
+        self.assertIn('## Camera — v1.1.0-alpha.1', output)
+        sections = [notes.section('Platform', '## Highlights\n\n- ' + '😀' * 1000),
+                    notes.section('Klipper', '## Bug Fixes\n\n- Reliable preparation.'),
+                    notes.section('Camera', '## Highlights\n\n- Better video.')]
+        self.assertEqual(notes.release_summary(sections),
+                         '## Summary\n\n- Reliable preparation.\n- Better video.')
 
     def test_independent_model_tags_share_one_repository(self):
         repository = 'carmanspb/k2-unlocked-print-watch'

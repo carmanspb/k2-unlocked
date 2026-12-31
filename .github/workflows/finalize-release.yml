@@ -235,10 +235,12 @@ jobs:
         if: steps.plan.outputs.testing-pages == 'true' && steps.root-feed.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.testing-pages-token.outputs.token }}
+          TESTING_CHANNEL: ${{ steps.plan.outputs.testing-pages-channel }}
         run: |
           set -euo pipefail
           repo=carmanspb/k2-unlocked-package-feed
-          printf '{}\n' > testing-pages-inputs.json
+          case "$TESTING_CHANNEL" in alpha|beta) ;; *) exit 1 ;; esac
+          jq -n --arg channel "$TESTING_CHANNEL" '{"notification-channel":$channel}' > testing-pages-inputs.json
           python3 .dispatch-tools/scripts/workflow_dispatch.py --repository "$repo" \
             --workflow development-pages.yml --ref main --inputs testing-pages-inputs.json --receipt testing-pages-run.json
           jq -r .url testing-pages-run.json | tee -a "$GITHUB_STEP_SUMMARY"
