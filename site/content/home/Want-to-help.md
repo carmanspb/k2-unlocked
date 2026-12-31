@@ -13,7 +13,7 @@ K2 Pro print tests passed in emulation. I’m looking for owners to confirm the 
 
 If you own a K2 Pro, I'd like your help testing what happens in actual use: homing, starting and finishing a print, using the touchscreen, or printing with CFS if you have one. [Tell me what you can help test](https://github.com/carmanspb/k2-unlocked/issues/new?template=volunteer.yml). If the form isn't available, use [GitHub Discussions](https://github.com/carmanspb/k2-unlocked/discussions).
 
-If you own a **base K2** running Creality firmware **1.1.8.9 or later**, please [run the compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and tell me whether the kernel booted and the touchscreen responded. Installation is still unsupported. You can [collect a read-only hardware report](../faq/09-hardware-report.md) on any stock version.
+If you own a **base K2** running Creality firmware **1.1.8.3 or later**, please [run the compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) and tell me whether the kernel booted and the touchscreen responded. Installation is still unsupported. You can [collect a read-only hardware report](../faq/09-hardware-report.md) on any stock version.
 
 Ran a compatibility check or tried installing? Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml), even if everything worked. Choose your model and result, then paste the hardware report after reviewing it. The tool collects the details for you. If no report appeared, tell us what happened. This helps us track which hardware works and which needs support.
 

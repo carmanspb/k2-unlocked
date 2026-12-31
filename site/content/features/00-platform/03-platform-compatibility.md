@@ -46,7 +46,7 @@ Keep the ZIP for your records. It includes your printer's serial number, MAC add
 
 **K2 Pro** passed print tests in emulation. We’re waiting for owners to [confirm how printing works on their printers](../../home/Want-to-help.md#help-test-k2-printers).
 
-**Base K2** now supports a [one-time kernel boot trial](../../get-k2-unlocked/01-kernel-compatibility.md) on Creality firmware **1.1.8.9 or later**. We’re waiting for owners to confirm the results. You can [share a read-only hardware report](../../faq/09-hardware-report.md) on any stock version.
+**Base K2** now supports a [one-time kernel boot trial](../../get-k2-unlocked/01-kernel-compatibility.md) on Creality firmware **1.1.8.3 or later**. We’re waiting for owners to confirm the results. You can [share a read-only hardware report](../../faq/09-hardware-report.md) on any stock version.
 
 Please [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) for passed, failed and inconclusive checks. Review the hardware block and paste it into **Hardware report**. To volunteer, use the [separate testing form](https://github.com/carmanspb/k2-unlocked/issues/new?template=volunteer.yml). You don't need a test run or logs to volunteer.
 
