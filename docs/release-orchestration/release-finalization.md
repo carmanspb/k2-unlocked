@@ -10,7 +10,7 @@ preparation. Platform creates its release during finalization.
 A successful **02 Assemble selected firmware candidate** run automatically
 starts **03 Finalize approved release** in K2 Unlocked GitHub Actions.
 For alpha or beta, the workflow keeps component and Feed releases as drafts
-and publishes approved full firmware as a public prerelease when selected.
+and prepares approved full firmware as a prerelease draft when selected.
 For stable,
 it opens or reuses a promotion PR from `develop` to `main`. When the owner
 merges that PR, finalization processes the selected releases in this order:
@@ -32,8 +32,9 @@ Unchanged component and Platform preparations retain their previous releases.
 An unchanged signed APK repository is not released again. A component-only
 release does not change the K2 Unlocked firmware version. Existing releases
 and older Platform major APK repositories remain available. After alpha or beta
-distribution publication, finalization runs and waits for testing Pages, including
-the reviewed development website. For stable full firmware, review the draft,
+distribution publication, review, edit and publish the prerelease draft in GitHub. Then manually deploy
+testing Pages, including the reviewed development website. For
+stable full firmware, review the draft,
 edit its notes and publish it directly in [GitHub Releases](https://github.com/carmanspb/k2-unlocked/releases).
 Then run production Pages manually.
 

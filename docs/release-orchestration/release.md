@@ -29,12 +29,12 @@ An application major update counts as a firmware minor update. A Platform
 major update, a package removal or an explicitly breaking distribution
 change still increments the firmware major. Existing release tags stay intact.
 
-For alpha and beta, approved full K2 Unlocked firmware is published as a
-public GitHub prerelease. Component, Platform and Package Feed preparation
+For alpha and beta, approved full K2 Unlocked firmware is prepared as a
+GitHub prerelease draft. Component, Platform and Package Feed preparation
 releases remain drafts. Package-only releases do not create a firmware
-release. Finalization automatically deploys testing Pages, including the
-reviewed development website. For stable full firmware, review and publish
-the draft in GitHub before deploying production Pages manually.
+release. Edit and publish the prerelease draft, then deploy testing Pages
+manually. For stable full firmware, review and publish the draft in
+GitHub before deploying production Pages manually.
 
 The three APK repositories are separate. Each retains the package versions from
 its own previous releases. The stable repository never includes alpha or beta
@@ -158,9 +158,9 @@ flowchart LR
     K["Review and merge promotion PR into main<br/>K2 Unlocked"]
     L["“03 Finalize approved release” publishes stable providers and Feed; creates full firmware draft if selected"]
     R["Review and publish stable firmware draft in GitHub (if selected)"]
-    M["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and finalizes alpha / beta and publishes approved full firmware as a prerelease"]
+    M["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and finalizes alpha / beta and prepares approved full firmware as a prerelease draft"]
     N["Manually run “04 Deploy GitHub Pages” GH Action in K2 Unlocked"]
-    O["“04 Deploy testing APK feeds” automatically deploys the testing site"]
+    O["Review, edit and publish prerelease draft, then manually run “04 Deploy testing APK feeds” in Package Feed"]
     X["No release needed<br/>Workflow finishes"]
 
     A --> B --> V --> D
@@ -306,8 +306,8 @@ After successful assembly, **03 Finalize approved release** starts
 automatically in K2 Unlocked GitHub Actions. You do not need to merge
 `develop` into `main`. Review and merge the integration PR as the approval
 for the selected alpha or beta release. Finalization keeps component and
-Feed releases as drafts, and publishes approved full firmware as a public
-GitHub prerelease.
+Feed releases as drafts and prepares approved full firmware as a verified
+GitHub prerelease draft.
 
 ### Verify the completed releases
 
@@ -329,22 +329,22 @@ Keep component headings at level two and any introductory prose before them.
 Subsequent edits to an individual component's release notes do not
 automatically update the K2 Unlocked description.
 
-For stable full firmware, open the [K2 Unlocked releases](https://github.com/carmanspb/k2-unlocked/releases),
+For full firmware on any channel, open the [K2 Unlocked releases](https://github.com/carmanspb/k2-unlocked/releases),
 review and edit the draft notes, and select **Publish release** in GitHub.
-Keep it a regular release, not a prerelease. No additional workflow is
-required to publish the draft.
+Keep stable as a regular release; mark alpha and beta as prereleases. No
+additional workflow is required to publish the draft.
 
 For the exact filenames attached to each release, see
 [Release assets](release-finalization.md#release-assets).
 
 ## Step 6: Deploy and verify updates
 
-After successful alpha or beta distribution publication, finalization runs
-and waits for the Package Feed testing Pages workflow. Stable Pages remain
-manual. Publish the stable firmware draft first if full firmware was selected.
-Each site publishes its own channel metadata and APK repository.
-Run the testing workflow manually from Package Feed's `main` if repairing
-a failed deployment or refreshing release notes.
+After successful alpha or beta distribution preparation, review, edit and
+publish the prerelease draft in GitHub. Then manually run **04 Deploy testing APK feeds**
+from Package Feed's `main` branch. Publish the stable firmware draft first if
+full stable firmware was selected, then run production Pages manually. Each
+site publishes its own channel metadata and APK repository using the current
+GitHub release notes.
 
 If a Discord webhook is configured for the site's `github-pages` environment,
 a successful deployment announces newly changed firmware or package releases.
