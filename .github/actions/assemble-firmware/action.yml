@@ -45,6 +45,7 @@ runs:
         sparse-checkout: |
           platform/update
           shared
+          compatibility-check/assets
           compatibility-check/support
           compatibility-check/runtime
     - name: Assemble and verify signed firmware package
