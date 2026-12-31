@@ -76,5 +76,3 @@ Before cleanup, repartitioning or installation:
 ## Evidence
 
 The [baseline's E1–E3](README.md#evidence-and-provenance) remain applicable. Additional evidence is read-only live metadata, a same-device comparison against a pre-install preservation set, and offline inspection of official 1.1.8.0 files. No flashing, resets, service restarts, identity writes, account rebinds or EEPROM/RPMB operations were performed for this map.
-
-For reproducibility, the inspected official `keybox` SHA-256 is `587924ba1b08052de96706480fec3ea4b5c4bd06faeeb757fbd8f56bcf9a0942`. ARM disassembly at `0x11924–0x11940` computes the primary offset; `0x11b5c–0x11b80` computes the mirror offset. Stock source paths `klippy/extras/{z_align,z_tilt,homing,bl24c16f,virtual_sdcard}.py` establish the cited calibration/EEPROM uses. Binary filename references establish candidates, not proof of every credential's contents or lifetime.
