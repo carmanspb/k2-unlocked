@@ -10,15 +10,15 @@ preparation. Platform creates its release during finalization.
 A successful **02 Assemble selected firmware candidate** run automatically
 starts **03 Finalize approved release** in K2 Unlocked GitHub Actions.
 For alpha or beta, the workflow keeps component and Feed releases as drafts
-and publishes approved full firmware as a public prerelease when selected.
+and prepares approved full firmware as a prerelease draft when selected.
 For stable,
 it opens or reuses a promotion PR from `develop` to `main`. When the owner
-merges that PR, finalization publishes the selected releases in this order:
+merges that PR, finalization processes the selected releases in this order:
 
 1. Selected components and Services.
 2. Platform, when selected.
 3. Compatibility Check for every stable full firmware release, even with a retained Platform.
-4. Full distribution firmware, when requested.
+4. Full distribution firmware as a GitHub draft, when requested.
 5. The new signed APK repository in Package Feed, when requested.
 
 Finalization dispatches **Release Compatibility Check** on Platform main and
@@ -31,7 +31,12 @@ same Platform workflow manually with publication enabled on main.
 Unchanged component and Platform preparations retain their previous releases.
 An unchanged signed APK repository is not released again. A component-only
 release does not change the K2 Unlocked firmware version. Existing releases
-and older Platform major APK repositories remain available. After alpha or beta distribution publication, finalization runs and waits for testing Pages. Stable Pages remain manual.
+and older Platform major APK repositories remain available. After alpha or beta
+distribution publication, review, edit and publish the prerelease draft in GitHub. Then manually deploy
+testing Pages, including the reviewed development website. For
+stable full firmware, review the draft,
+edit its notes and publish it directly in [GitHub Releases](https://github.com/carmanspb/k2-unlocked/releases).
+Then run production Pages manually.
 
 Validation receipts and the reviewed candidate selection remain in the verified
 assembly artifact.
@@ -92,7 +97,8 @@ jobs on failed-job reruns. Saved IDs are downloaded directly without name-based
 selection or asset overwrites. The approved promotion must remain an ancestor of protected
 `main`. Existing tags and assets must match exactly. A retry preserves edited release
 descriptions and can complete missing draft uploads, but cannot retag or overwrite
-different asset bytes.
+different asset bytes. Retrying stable full firmware finalization does not publish
+a draft or modify a release that the owner has already published.
 A checksum mismatch, expired artifact, or missing checkpoint stops publication.
 Plan artifacts are retained for 90 days; recover failed requests before their
 prepared artifacts expire.
@@ -103,8 +109,9 @@ checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 
 Combined notes use the prepared distribution notes and the reviewed GitHub
 release descriptions of components whose versions differ from the prior
-published full firmware. The Compatibility Check has its own release and version. Each component has its own section; empty category
-headings are omitted. Finish editing component draft release notes before reviewing and merging the
+published full firmware. Finalization generates an initial summary from the
+reviewed notes, followed by the component sections. The Compatibility Check
+has its own release and version. Empty category headings are omitted. Finish editing component draft release notes before reviewing and merging the
 K2 Unlocked integration PR into `develop`.
 Finalization does not rescan historical pull requests. Firmware ZIPs, APK bundles, signatures, and prepared component assets
 are published without rebuilding them.

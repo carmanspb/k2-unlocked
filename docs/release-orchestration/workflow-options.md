@@ -32,6 +32,8 @@ on `main`. Choose the channel and the following inputs.
 | `mainsail` | Off | Check Mainsail. |
 | `moonraker` | Off | Check Moonraker. |
 | `platform-services` | Off | Check Platform Services and its individual services. |
+| `print-watch` | Off | Check the Print Watch bed-debris model. |
+| `print-watch-failed-print` | Off | Check the Print Watch failed-print model. |
 | `touchscreen` | Off | Check Touchscreen. |
 
 Select at least one component, Platform, or full firmware. All components
@@ -77,7 +79,9 @@ change candidate metadata to make a different assembly look like the original.
 
 [03 Finalize approved release](https://github.com/carmanspb/k2-unlocked/actions/workflows/finalize-release.yml)
 normally starts automatically after successful assembly or stable promotion.
-Manual dispatch on `main` is for recovery.
+Manual dispatch on `main` is for recovery. For stable full firmware the
+workflow leaves the verified release as a draft; publish it directly in GitHub.
+Alpha and beta firmware remains a prerelease draft until you edit and publish it in GitHub.
 
 | Input | Required | Meaning |
 | --- | --- | --- |
@@ -91,10 +95,14 @@ attempt and artifact ID remain unchanged.
 ### 04 Deploy GitHub Pages
 
 [04 Deploy GitHub Pages](https://github.com/carmanspb/k2-unlocked/actions/workflows/pages.yml)
-has no dispatch inputs. Run it on `main` with owner approval after publishing
+Run it on `main` with owner approval after publishing
 stable APKs or stable firmware. It stages approved stable APKs,
 signs stable firmware metadata and collects current
-published package notes. The pull-request event only validates the feed.
+published package notes. After deployment, the optional stable Discord webhook
+announces changed releases. The pull-request event only validates the feed.
+Supply the optional exact stable `release-tag` to verify the current firmware;
+leave it empty for package-only or website updates. A pending newer firmware
+draft blocks deployment.
 See [Deploy and verify updates](release.md#step-6-deploy-and-verify-updates).
 
 ### Other distribution workflows
@@ -142,13 +150,18 @@ describe the detailed JSON contract.
 ### 04 Deploy testing APK feeds
 
 [04 Deploy testing APK feeds](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml)
-has no inputs. Finalization runs it on Package Feed's `main` after alpha
-or beta distribution publication. Run it manually for recovery or a release
-notes refresh. It reads
+Run it manually on Package Feed's `main` after finalization and owner
+publication of any full testing firmware. Select the optional
+`notification-channel` and exact `release-tag` when announcing firmware;
+leave the tag empty for package-only or website updates. Both testing
+channels are staged and a pending newer draft in either blocks deployment. It reads
 the distribution's reviewed `develop` registry with trusted `main` tooling,
 verifies the exact signed draft assets, signs testing firmware metadata,
 collects current component notes including drafts, and deploys populated
-alpha and beta channels to the testing domain. Stable content is excluded.
+alpha and beta channels together with the reviewed development website to the
+testing domain. After deployment, the optional testing Discord webhook
+announces changed alpha or beta releases. Stable distribution metadata and APK
+repositories are excluded.
 
 ### Build test APK feed
 

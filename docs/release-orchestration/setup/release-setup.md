@@ -140,9 +140,11 @@ after a successful Pages deployment changes the current firmware or package
 distribution. An absent secret skips the notice; notification failure does not
 undo the website deployment or trigger an automatic retry.
 
-Finalization automatically dispatches testing Pages after a successful
-alpha or beta distribution publication. Stable Pages must be dispatched
-manually. Do not configure testing Pages to replace the stable site.
+After successful alpha or beta distribution preparation, edit and publish the
+prerelease draft in GitHub, then manually dispatch testing Pages, including
+the reviewed development website. For stable full firmware, publish the verified
+GitHub draft directly before dispatching stable Pages manually. Do not configure testing Pages to
+replace the stable site.
 
 ## 7. Verify the setup
 
