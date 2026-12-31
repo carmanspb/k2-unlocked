@@ -32,7 +32,7 @@ Left the last print on the plate? Wait for the printer to stop moving, then clea
 
 ## Print needs attention
 
-Check whether the parts are still stuck to the plate and the nozzle is laying down filament where it should. If everything looks good, tap **Continue print**.
+Check whether the parts are still stuck to the plate and the nozzle is laying down filament where it should. Once the head is parked and the printer confirms clearance, you can move it in X and Y to inspect the print. If everything looks good, tap **Continue print**.
 
 ![Paused print with Cancel print, Exclude object and Continue print](../images/features/failed-print-latest.png)
 

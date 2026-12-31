@@ -17,7 +17,7 @@ workflow option, see [Release workflow inputs](workflow-options.md).
 | Run the release orchestration workflow in K2 Unlocked from | `main` | `main` | `main` |
 | Update this APK repository | `dev.k2unlocked.org/alpha` | `dev.k2unlocked.org/beta` | `k2unlocked.org/apk` |
 | Example version | `1.2.0-alpha.1` | `1.2.0-beta.1` | `1.2.0` |
-| Full firmware GitHub release after approval | Public prerelease | Public prerelease | Published after you merge the promotion PR |
+| Full firmware GitHub release after approval | Public prerelease | Public prerelease | Draft after promotion; you publish in GitHub |
 
 An unchanged alpha, beta and stable promotion share one numeric version.
 The latest reachable release in the same component family supplies the
@@ -32,8 +32,9 @@ change still increments the firmware major. Existing release tags stay intact.
 For alpha and beta, approved full K2 Unlocked firmware is published as a
 public GitHub prerelease. Component, Platform and Package Feed preparation
 releases remain drafts. Package-only releases do not create a firmware
-release. Deploy Pages separately to make the signed firmware offer and the
-testing APK repository available to printers.
+release. Finalization automatically deploys testing Pages, including the
+reviewed development website. For stable full firmware, review and publish
+the draft in GitHub before deploying production Pages manually.
 
 The three APK repositories are separate. Each retains the package versions from
 its own previous releases. The stable repository never includes alpha or beta
@@ -155,10 +156,11 @@ flowchart LR
     J{"Channel?"}
     Q["Promotion PR opens automatically in K2 Unlocked"]
     K["Review and merge promotion PR into main<br/>K2 Unlocked"]
-    L["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and publishes stable releases"]
+    L["“03 Finalize approved release” publishes stable providers and Feed; creates full firmware draft if selected"]
+    R["Review and publish stable firmware draft in GitHub (if selected)"]
     M["“03 Finalize approved release” starts automatically in K2 Unlocked GH Actions and finalizes alpha / beta and publishes approved full firmware as a prerelease"]
     N["Manually run “04 Deploy GitHub Pages” GH Action in K2 Unlocked"]
-    O["Manually run “04 Deploy testing APK feeds” in Package Feed GH Actions"]
+    O["“04 Deploy testing APK feeds” automatically deploys the testing site"]
     X["No release needed<br/>Workflow finishes"]
 
     A --> B --> V --> D
@@ -167,12 +169,12 @@ flowchart LR
     D -->|Firmware only| P
     D -->|Nothing changed| X
     H --> I --> J
-    J -->|Stable| Q --> K --> L --> N
+    J -->|Stable| Q --> K --> L --> R --> N
     J -->|Alpha / beta| M
     M -->|Testing APKs or firmware changed| O
 
     classDef manual stroke-width:3px,stroke:#2563eb
-    class A,C,F,H,K,N,O manual
+    class A,C,F,H,K,R,N manual
 ```
 
 ## Step 1: Review and edit component draft release notes
@@ -294,8 +296,9 @@ unless a suitable promotion PR is already open.
 
 The merge is your manual approval of the stable release.
 [03 Finalize approved release](https://github.com/carmanspb/k2-unlocked/actions/workflows/finalize-release.yml)
-then publishes the approved stable releases automatically in K2 Unlocked
-GitHub Actions.
+then publishes approved stable component, Platform, checker and Feed
+releases as selected. For full firmware, it creates a GitHub draft with
+verified assets and combined release notes. It does not publish that draft.
 
 ### Alpha or beta
 
@@ -320,8 +323,16 @@ Wait for **03 Finalize approved release** to finish successfully. Open
 
 K2 Unlocked's release description includes the reviewed release notes
 organized by component. Review the final description and edit it if needed.
+The touchscreen displays introductory Markdown (including level-one `#`
+headings) in order and opens each level-two `##` heading as a separate section.
+Keep component headings at level two and any introductory prose before them.
 Subsequent edits to an individual component's release notes do not
 automatically update the K2 Unlocked description.
+
+For stable full firmware, open the [K2 Unlocked releases](https://github.com/carmanspb/k2-unlocked/releases),
+review and edit the draft notes, and select **Publish release** in GitHub.
+Keep it a regular release, not a prerelease. No additional workflow is
+required to publish the draft.
 
 For the exact filenames attached to each release, see
 [Release assets](release-finalization.md#release-assets).
@@ -330,9 +341,15 @@ For the exact filenames attached to each release, see
 
 After successful alpha or beta distribution publication, finalization runs
 and waits for the Package Feed testing Pages workflow. Stable Pages remain
-manual. Each site publishes its own channel metadata and APK repository.
+manual. Publish the stable firmware draft first if full firmware was selected.
+Each site publishes its own channel metadata and APK repository.
 Run the testing workflow manually from Package Feed's `main` if repairing
 a failed deployment or refreshing release notes.
+
+If a Discord webhook is configured for the site's `github-pages` environment,
+a successful deployment announces newly changed firmware or package releases.
+Refreshing only the website or release notes does not send a release
+announcement. See [Configure GitHub Pages](setup/release-setup.md#6-configure-github-pages).
 
 | What changed | Workflow |
 | --- | --- |
@@ -347,7 +364,8 @@ regular releases. Drafts never replace a published firmware offer.
 
 The [main workflow](../../.github/workflows/pages.yml) stages stable APKs
 and stable firmware metadata. The testing workflow stages alpha and beta
-APKs and firmware metadata. Both use the same [firmware signer](../../packaging/firmware_pages.py)
+APKs and firmware metadata together with the reviewed development website.
+Both use the same [firmware signer](../../packaging/firmware_pages.py)
 from reviewed distribution tooling on `main`. The signer verifies the ZIP
 and updater against GitHub asset digests, includes the distribution release
 description up to 40,000 bytes, and signs the metadata automatically. No

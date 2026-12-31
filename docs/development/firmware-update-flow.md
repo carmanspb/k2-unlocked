@@ -1,29 +1,30 @@
-# Full firmware updates from the touchscreen
+# Full firmware upgrades from the touchscreen
 
-Use this guide to trace a K2 Plus or K2 Pro update and find out which
+Use this guide to trace a K2 Plus or K2 Pro upgrade and find out which
 operating system should boot if it stops. **Keep the printer powered on
-throughout the update.** The touchscreen and SSH can disconnect while the
+throughout the upgrade.** The touchscreen and SSH can disconnect while the
 printer switches kernels.
 
 This flow covers full firmware releases built with the
 [RAM updater from the selected Platform revision](../../.github/actions/assemble-firmware/action.yml).
-It describes the code reviewed on 26 December 2026. Physical boot and
+Physical boot and
 recovery still need verification on each hardware variant. For package
 updates, see [Software updates](../distribution%20and%20updates/updates.md).
 
 ## From the touchscreen to the first confirmed boot
 
-Open **Settings → System → Software updates** or tap **View update** on the
-Home screen. Review the release notes and tap **Update firmware**. If the
-screen says **Check filament**, tap **Go to Filament** and unload before
-retrying. Tap **Update** to confirm. The update replaces extra software
-and local system changes.
+Open **Settings → System → Software updates** or open the release notes from the
+Home screen notification. Review the release notes and open individual component
+notes as needed. Tap **Upgrade firmware** to close the notes and open the separate
+confirmation. If the screen says **Check filament**, tap **Go to Filament** and
+unload before retrying. Tap **Upgrade** to confirm. The upgrade replaces extra software
+and local system changes. Older firmware versions use the label **Update**.
 
 ```mermaid
 flowchart TD
     A["Touchscreen · Software updates"] --> B{"Eligible signed release?"}
     B -->|No| C["Check the channel or stay on this version"]
-    B -->|Yes| D["Review release notes and confirm Update"]
+    B -->|Yes| D["Review release notes and confirm Upgrade"]
     D --> E{"Printer idle, filament clear and offer current?"}
     E -->|No| F["Resolve the prompt and check again"]
     E -->|Yes| G["K2 System downloads or reuses verified firmware and updater"]
@@ -79,9 +80,17 @@ normal bootloader path.
 | Chamber camera | Capture 30 frames without errors at the model's expected resolution | Warn and continue |
 | Nozzle camera | If USB ID `32e6:9221` appeared before restart, check that it appears again. Capture remains untested. | Warn and continue |
 
+During RAM maintenance, the screen shows **Firmware upgrade in progress**
+with the current stage: **Checking compatibility**, **Preparing firmware**,
+**Writing firmware**, **Verifying firmware**, or **Restarting printer**.
+The write and readback stages show progress for the current image. A failure
+shows **Firmware upgrade failed** with the reason and reporting instructions.
+
 A kernel hang can prevent the updater from writing a failure message.
 The last saved checkpoint can then be the only evidence. A blank screen
-alone does not tell you whether a write has started.
+alone does not tell you whether a write has started. If the RAM maintenance
+screen reports a failure, follow its power-cycle instruction. The screen
+does not promise which firmware will boot.
 
 ## What happens to the slots
 
@@ -98,9 +107,9 @@ the **default for the next normal boot** can differ.
 | Successful confirmation | Updated K2 Unlocked | Creality intact | Original choice |
 
 The configuration archive preserves settings. Restoring the old system
-requires reinstalling that firmware. After both readbacks pass, the updater retains supported calibration,
-resets other archived settings and leaves backups in place. The setup wizard
-can run again. See [what the RAM updater changes](firmware-upgrades.md#what-the-ram-updater-changes).
+requires reinstalling that firmware. After both readbacks pass, the updater merges supported hardware settings and
+calibration, resets other archived settings to the new defaults, and keeps
+backups. Basic preferences and completed setup are retained. See [what the RAM updater changes](firmware-upgrades.md#what-the-ram-updater-changes).
 
 ## First-boot confirmation
 
@@ -112,13 +121,15 @@ the touchscreen backend and the touchscreen service to be running.
 If those checks fail, Creality remains the default for the next normal boot.
 A timeout does not force a reboot. If they pass, K2 System restores the
 automatic package setting and the previous boot preference. A printer that
-started K2 Unlocked just once from Creality can therefore confirm the update
+started K2 Unlocked just once from Creality can therefore confirm the upgrade
 and still default to Creality. Cleanup can fail after the default is restored.
 [Verify the version, default and update status](firmware-upgrades.md#what-counts-as-success).
 
 ## Diagnostics and reporting
 
-Save the evidence before retrying. A later attempt can replace these files
+The touchscreen reports download failure separately from upgrade failure. Check
+your connection and retry after a download failure. If the upgrade fails or
+is reported as incomplete after restart, follow the reporting instruction. Save the evidence before retrying. A later attempt can replace these files
 in the printer's `/mnt/UDISK/` directory.
 
 | File | What it tells you |
@@ -129,7 +140,9 @@ in the printer's `/mnt/UDISK/` directory.
 | `K2-update-report.zip` | The text and JSON reports together. Save the upgrade log separately. |
 
 The RAM report ends before first-boot confirmation. Check `firmware.status`
-for the final result. A failure before report creation can leave older files
+for the final result. A verified upgrade records completion; a failed attempt
+that returns to the previous K2 Unlocked installation is reported as failed
+by versions with persistent upgrade status support. A failure before report creation can leave older files
 in place. Compare the recorded kernel and stage with the attempt you are
 investigating.
 

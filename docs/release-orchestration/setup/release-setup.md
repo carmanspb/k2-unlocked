@@ -141,8 +141,10 @@ distribution. An absent secret skips the notice; notification failure does not
 undo the website deployment or trigger an automatic retry.
 
 Finalization automatically dispatches testing Pages after a successful
-alpha or beta distribution publication. Stable Pages must be dispatched
-manually. Do not configure testing Pages to replace the stable site.
+alpha or beta distribution publication, including the reviewed development
+website. For stable full firmware, publish the verified GitHub draft directly
+before dispatching stable Pages manually. Do not configure testing Pages to
+replace the stable site.
 
 ## 7. Verify the setup
 

@@ -17,10 +17,12 @@ download for the user.
    the version job resolves the current reviewed updater branch (main for stable,
    develop for testing) once and records its exact revision in the firmware ZIP.
 2. After publication, [04 Deploy GitHub Pages](../../.github/workflows/pages.yml)
-   selects the newest eligible release in each channel, verifies both asset
+   publishes stable metadata; [testing Pages](https://github.com/carmanspb/k2-unlocked-package-feed/actions/workflows/development-pages.yml)
+   publishes alpha and beta metadata. Each verifies both asset
    digests and signs the metadata. See the [deployment checks](../release-orchestration/release.md#step-6-deploy-and-verify-updates).
 3. [K2 System](https://github.com/carmanspb/k2-unlocked-platform-services/blob/develop/services/k2-system/firmware.go)
-   takes the installed channel from the printer's `/etc/apk/k2-unlocked.repositories`.
+   takes the installed APK channel from the printer's `/etc/apk/k2-unlocked.repositories`
+   and stores the firmware release channel preference separately on UDISK.
    It verifies the exact bytes of each eligible channel's `latest.json` against
    `latest.json.sig` with `/etc/apk/keys/k2-unlocked.rsa.pub` before using the
    metadata.
@@ -29,7 +31,7 @@ K2 System reads the installed version from `/etc/k2-unlocked/firmware-version`.
 On older images it looks up `/etc/k2-unlocked/assembly-inputs.sha256` in
 the signed assembly map. An unidentified build cannot accept an offer.
 
-On stable, K2 System offers a strictly newer full firmware release if the exact
+When both the installed and target releases are stable, K2 System offers a strictly newer full firmware release if the exact
 production Platform version, kernel release, or Alpine Linux version changes.
 It compares the signed fields with `K2_PLATFORM_VERSION` in
 `/usr/lib/os-release`, `/proc/sys/kernel/osrelease`, and `/etc/alpine-release`.
@@ -37,20 +39,21 @@ Older metadata omits Alpine. A refreshed installer with the same base and
 newer component packages leaves stable printers on their existing
 [major-scoped APK feed](../distribution%20and%20updates/updates.md).
 
-On alpha, K2 System checks both alpha and beta and offers the highest
-eligible signed full firmware version that is strictly newer than the installed
-version, in semantic version order. Beta outranks alpha at the same numeric
-version; a newer numeric alpha version outranks an older beta. On beta, K2
-System checks only beta. An eligible testing release can
+The firmware release channel controls discovery: Stable considers stable, Beta
+considers beta and stable, and Alpha considers alpha, beta and stable. K2
+System offers the highest eligible signed full firmware version that is strictly
+newer than the installed version, in semantic version order. Stable outranks
+beta, and beta outranks alpha, at the same numeric version. A newer numeric
+alpha version outranks an older beta. An eligible testing release can
 change packages without changing the Platform, kernel, or Alpine. Package-only
 releases do not create firmware offers. Testing images use
 [version-specific feeds](../release-orchestration/candidate-releases.md#platform-specific-testing-repositories);
 legacy major-scoped testing feeds remain valid.
 
-Use the normal firmware update check to find the release. Review and confirm
-an offer before installing it. An alpha printer changes to the beta feed only
-when the selected beta firmware boots; checking or staging an offer does not
-change its current APK feed.
+Use the normal firmware upgrade check to find the release. Review and confirm
+an offer before upgrading. Changing the firmware release channel, checking or
+staging an offer does not change the installed APK feed. Booting the selected
+firmware changes the installed feed to that image's repository.
 
 Before offering a same-major Platform-only stable upgrade, qualify and
 publish the updated K2 System package through the current major's stable
@@ -66,18 +69,19 @@ The touchscreen sends one JSON request per line to the printer's
 {"version":1,"method":"firmware.status"}
 ```
 
-- `firmware.check` returns an offer or null. Its ID is the SHA-256 of the
-  signed JSON bytes. Even an edit to the release notes can change the ID.
-  Refresh a stale offer and let the user confirm the current one.
-  The ordinary request includes eligible beta releases on alpha. Stage and
+- `firmware.check` returns an offer or null. Its ID binds the signed release
+  metadata except the descriptive release notes. A notes-only edit does not
+  invalidate confirmation or a verified stage. Changes to versions, artifact
+  hashes or other signed fields require a new confirmation. Each metadata
+  document must pass signature verification.
+  The ordinary request uses the selected firmware release channel. Stage and
   install use the exact signed release ID without a separate promotion flag.
   K2 System fetches the eligible signed metadata again before staging or
   installing and rejects a release ID that no longer identifies the selected
-  offer. On alpha, either candidate's `latest.json` can be absent (HTTP 404),
-  provided K2 System can identify the installed build. Older alpha builds that
-  require the signed assembly map still need their own channel's metadata.
-  Stable and beta require their own channel's metadata. Signature, channel,
-  and transport errors stop the check.
+  offer. Optional channels can have no published `latest.json` (HTTP 404).
+  Legacy builds that rely on the assembly map need their own signed metadata
+  to identify the installed build. Signature, channel and transport errors
+  stop the check.
 - `firmware.install` takes the offer's `id` as `release_id` and requires
   `confirmed: true`.
   K2 System excludes concurrent package work, checks for an idle printer,
@@ -121,17 +125,17 @@ in case the backup or settings changed after the initial checks.
    Existing backups, `.tk` and Moonraker secret files are excluded.
    The updater runs the new image’s K2 Application Settings service in RAM.
    It merges the live Klipper `SAVE_CONFIG` block into the matching K2 Plus or
-   K2 Pro template and comments out conflicting defaults in that file. A
-   malformed block stops the upgrade before slot selection or writes.
+   K2 Pro template, matching hardware selections in `printer-overrides.cfg`
+   and supported settings in `cartographer.cfg`. A malformed block stops the upgrade before slot selection or writes.
 2. Record the original default, K2 slot and target identity in `pending.json`
    in the staging directory. Select Creality as the persistent default and
    verify the selection before writing either partition.
 3. Write and read back `rootfs.ext4`, then `boot.img` on the K2 slot.
    The fresh writable filesystem replaces local modifications and extra
    installed applications. There is no writable filesystem backup.
-4. After both readbacks pass, install the merged `printer.cfg` if calibration
-   was present. Clear the other archived settings so startup creates fresh
-   defaults and runs the normal setup wizard. Keep previous
+4. After both readbacks pass, install the merged configuration files when
+   present. Clear other archived settings so startup creates fresh defaults.
+   Preserve touchscreen preferences and setup completion. Keep previous
    backups, shared G-code and timelapses. Users can download the archive
    from **Configuration Files → backups** in Fluidd or Mainsail.
 5. Write `verified.json` and request a one-time boot into K2 Unlocked.
@@ -144,7 +148,10 @@ checks the signed stage, both records, boot origin, running slot, assembly
 and kernel. It allows up to three minutes for the one-time boot request to
 clear and for Klipper, Moonraker and the touchscreen services to become ready.
 It restores the automatic package setting and the user's previous boot
-default, then retires and removes the stage. A restart can retry cleanup.
+default, records confirmed completion, then retires and removes the stage. The
+firmware release channel preference stays on UDISK. Automatic package updates are
+off by default. Upgrades retain the existing preference. A restart can
+retry cleanup.
 
 Record the original default before a test. After boot, check
 `firmware.status` and compare these read-only results on the printer.
@@ -171,6 +178,9 @@ normal offer discovery.
 | Default restored but staging files remain | Inspect cleanup errors and the target image's K2 System version. Older builds may expect a previous writable backup. |
 
 Never interrupt a partition write or delete pending records to force success.
+If the RAM maintenance screen reports a failure, follow its power-cycle
+instruction and save the indicated UDISK report if available. The screen does
+not assume a recovery destination.
 The next firmware handoff replaces `/mnt/UDISK/K2-upgrade.log`. Cleanup
 and APK updates leave it in place.
 

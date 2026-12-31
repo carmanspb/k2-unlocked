@@ -10,7 +10,7 @@ For example, [K2 Print Watch](../10-print-watch/overview.md) and its two detecti
 
 ## Signed updates for Stable, Beta and Alpha
 
-The installed [K2 Platform](../00-platform/overview.md) and release channel determine which feed the printer checks. Each channel has its own signed package repository. The printer verifies the package index with the K2 Unlocked public key before calculating which updates it can install.
+The installed [K2 Platform](../00-platform/overview.md) and its installed release channel determine which package feed the printer checks. Changing the firmware release channel preference does not change the package feed. Each channel has its own signed package repository. The printer verifies the package index with the K2 Unlocked public key before calculating which updates it can install.
 
 ## Version and release note preview on the touchscreen
 
@@ -20,8 +20,8 @@ The installed [K2 Platform](../00-platform/overview.md) and release channel dete
 
 ## Automatic updates while the printer is idle
 
-The printer checks for new packages daily. With **Update packages automatically** enabled, K2 System waits until the printer is idle before installing them. If a print is in progress, the update stays pending and K2 System tries again later.
+The printer checks for new packages daily. With **Update packages automatically** enabled (off by default), K2 System waits until the printer is idle before installing them. If a print is in progress, the update stays pending and K2 System tries again later.
 
-Automatic updates cover packages only. A new kernel or Platform generation requires a separate [full firmware upgrade](../../guides/05-updates.md#full-firmware-upgrades).
+Automatic updates cover packages only. A change to the kernel, Alpine Linux, or the exact Platform version requires a separate [full firmware upgrade](../../guides/05-updates.md#full-firmware-upgrades).
 
 [Package updates from the touchscreen or SSH](../../guides/05-updates.md#package-updates) · [K2 System services](../01-platform-services/overview.md)

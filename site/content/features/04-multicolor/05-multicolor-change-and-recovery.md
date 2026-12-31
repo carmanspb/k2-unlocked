@@ -2,7 +2,7 @@
 
 During a multicolour print, [Klipper](../05-klipper/02-klipper-cfs.md) switches spools according to the assignments for that job. The [spool indicators](../03-touchscreen/19-touchscreen-filament-change-progress.md) show which filament is loading or unloading.
 
-With [automatic refill](../03-touchscreen/18-touchscreen-automatic-filament-refill.md) enabled, a spare spool can take over when the current one runs out. Both spools need the same material and exact colour code.
+With [automatic refill](../03-touchscreen/18-touchscreen-automatic-filament-refill.md) enabled, a spare spool can take over when the current one runs out. Both spools need the same material and exact colour code. If you refill the exhausted CFS spool while the remaining filament is still being used or cleared, you can enter its new material and colour when the printer permits that slot's edit. Other printing spools remain locked; this does not start a new load or unload operation.
 
 <div class="k2-image-gallery" markdown="block">
 

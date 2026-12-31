@@ -69,9 +69,11 @@ a major distribution upgrade.
 K2 System offers a [full firmware upgrade](../development/firmware-upgrades.md)
 on stable when newer full firmware changes the Alpine version, kernel release,
 or exact production Platform version. The same major-scoped APK feed remains
-valid. Alpha offers the highest eligible newer signed full firmware release
-from alpha or beta. Beta offers only newer beta firmware. Testing releases can
-be offered even when the base is unchanged. The distribution major alone does
+valid. The selected firmware release channel controls discovery: Stable offers
+stable releases, Beta offers beta or stable, and Alpha offers alpha, beta or
+stable. K2 System offers the highest eligible strictly newer signed release.
+Testing releases can be offered even when the base is unchanged. The installed
+APK repository remains independent of this preference. The distribution major alone does
 not determine eligibility. Bootloader and peripheral firmware are outside
 ordinary package updates.
 
