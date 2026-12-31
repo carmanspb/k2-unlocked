@@ -169,6 +169,35 @@ class PagesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'does not identify the selected release request'):
                 pages.check_publication(candidate, ('alpha', 'beta'))
 
+    def test_withdrawn_selected_release_allows_previous_public_firmware(self):
+        for channel, suffix in [('stable', ''), ('beta', '-beta.1')]:
+            with self.subTest(channel=channel):
+                self.releases.clear()
+                previous = self.release('5.9.1' + suffix)
+                withdrawn = self.release('5.9.2' + suffix, draft=True)
+                withdrawn['published_at'] = '2026-12-24T00:00:00Z'
+                previous['assets'].append({'name': 'release-identity.json', 'id': 90})
+                withdrawn['assets'].append({'name': 'release-identity.json', 'id': 91})
+                candidate = self.root / 'candidate.json'
+                candidate.write_text(json.dumps({'channel': channel, 'full_firmware': True,
+                    'orchestration': {'request_id': 42, 'workflow_commit': 'a' * 40}}))
+                selected = {'tag': withdrawn['tag_name'], 'channel': channel, 'request_id': 42,
+                            'candidate_sha256': hashlib.sha256(candidate.read_bytes()).hexdigest()}
+                identities = {90: dict(selected, tag=previous['tag_name'], request_id=41), 91: selected}
+                with patch.object(pages, 'request_reference', return_value=None), \
+                        patch.object(pages, 'published', return_value=self.releases), \
+                        patch.object(pages, 'read_release_json', side_effect=lambda _, a: identities[a['id']]):
+                    pages.check_publication(candidate, (channel,), previous['tag_name'], channel)
+                    self.assertEqual(pages.select(self.releases, (channel,))[0][channel][1],
+                                     f"k2-unlocked-{previous['tag_name']}.zip")
+                    selected['request_id'] = 99
+                    with self.assertRaisesRegex(ValueError, 'does not identify the selected release request'):
+                        pages.check_publication(candidate, (channel,))
+                    selected['request_id'] = 42
+                    withdrawn['published_at'] = None
+                    with self.assertRaisesRegex(ValueError, 'manually before deploying'):
+                        pages.check_publication(candidate, (channel,))
+
     def test_testing_pages_restage_edited_public_notes_without_changing_artifact_identity(self):
         beta = self.release('5.9.2-beta.1')
         private = subprocess.check_output(['openssl', 'genrsa', '2048'])

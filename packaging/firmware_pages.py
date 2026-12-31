@@ -86,15 +86,33 @@ def check_publication(candidate_path, channels, expected_tag='', expected_channe
     if candidate and candidate['channel'] in channels and candidate.get('full_firmware'):
         channel = candidate['channel']
         latest, _ = select(releases, channels)
-        if channel not in latest:
-            raise ValueError('Publish the selected firmware release before deploying Pages')
-        _, archive, assets, _ = latest[channel]
-        tag = archive.removeprefix('k2-unlocked-').removesuffix('.zip')
-        identity = read_release_json(REPO, assets['release-identity.json'])
-        if (identity.get('tag') != tag or identity.get('channel') != channel
-                or identity.get('request_id') != candidate['orchestration']['request_id']
-                or identity.get('candidate_sha256') != hashlib.sha256(raw).hexdigest()):
-            raise ValueError('The latest published firmware does not identify the selected release request')
+        def matches_selection(tag, assets):
+            if 'release-identity.json' not in assets:
+                return False
+            identity = read_release_json(REPO, assets['release-identity.json'])
+            return (identity.get('tag') == tag and identity.get('channel') == channel
+                    and identity.get('request_id') == candidate['orchestration']['request_id']
+                    and identity.get('candidate_sha256') == hashlib.sha256(raw).hexdigest())
+
+        if channel in latest:
+            _, archive, assets, _ = latest[channel]
+            tag = archive.removeprefix('k2-unlocked-').removesuffix('.zip')
+            if matches_selection(tag, assets):
+                return
+        # A previously published release can be withdrawn after its request
+        # completes. Only its exact archived identity permits fallback; an
+        # unrelated historical draft or a never-published draft cannot.
+        for release in releases:
+            tag = release['tag_name']
+            match = FIRMWARE_TAG.fullmatch(tag)
+            if (not match or (match[4] or 'stable') != channel
+                    or not release['draft'] or not release.get('published_at')
+                    or release['prerelease'] != (channel != 'stable')):
+                continue
+            assets = {asset['name']: asset for asset in release['assets']}
+            if matches_selection(tag, assets):
+                return
+        raise ValueError('The latest published firmware does not identify the selected release request')
 
 
 def download(asset, path, limit):
