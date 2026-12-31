@@ -22,6 +22,6 @@ The installed [K2 Platform](../00-platform/overview.md) and its installed releas
 
 The printer checks for new packages daily. With **Update packages automatically** enabled (off by default), K2 System waits until the printer is idle before installing them. If a print is in progress, the update stays pending and K2 System tries again later.
 
-Automatic updates cover packages only. A new kernel or Platform generation requires a separate [full firmware upgrade](../../guides/05-updates.md#full-firmware-upgrades).
+Automatic updates cover packages only. A change to the kernel, Alpine Linux, or the exact Platform version requires a separate [full firmware upgrade](../../guides/05-updates.md#full-firmware-upgrades).
 
 [Package updates from the touchscreen or SSH](../../guides/05-updates.md#package-updates) · [K2 System services](../01-platform-services/overview.md)

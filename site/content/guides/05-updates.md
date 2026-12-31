@@ -5,7 +5,7 @@ There are two ways to update K2 Unlocked. Most updates do not require installing
 | What is changing? | How to update |
 | --- | --- |
 | K2 Unlocked apps, services or printer configuration | [Package updates](#package-updates) |
-| Kernel, boot compatibility or a new Platform generation | [Full firmware upgrade](#full-firmware-upgrades) |
+| Kernel, Alpine Linux, Platform version or eligible full release across selected channels | [Full firmware upgrade](#full-firmware-upgrades) |
 
 ## Package updates
 
@@ -19,7 +19,7 @@ There are two ways to update K2 Unlocked. Most updates do not require installing
 
    ![Package updates review with grouped releases and the Update button](../images/features/package-review.png)
 
-3. Tap **Update** and wait for **Packages have been updated**. If prompted to restart the printer, do so before starting another print.
+3. Tap **Update** and wait for **Packages have been updated**. If prompted to restart the printer, do so before starting another print. If the update fails, the touchscreen displays the failure once. Check the installed versions before retrying.
 
    ![Packages have been updated confirmation](../images/features/packages-updated.png)
 
@@ -45,13 +45,15 @@ The repository file is already configured for your installed K2 Unlocked Platfor
 
 When an eligible newer firmware is available, **Settings → System → Software updates** shows **Firmware upgrade available**. The selected firmware release channel determines which firmware releases you can be offered; package updates continue to use the installed firmware’s package feed.
 
-Unload filament, wait for the printer to cool, and make sure it is idle. Open the offer, review the release notes and tap **Upgrade firmware**, then **Upgrade** to confirm. Older firmware versions show **Update firmware** and **Update** instead.
+Unload filament, wait for the printer to cool, and make sure it is idle. Open the offer and review the release notes, including the individual component notes. Tap **Upgrade firmware** to close the notes and open the confirmation, then tap **Upgrade**. If **Check filament** appears, tap **Go to Filament** and unload before retrying. Older firmware versions show **Update firmware** and **Update** instead.
 
 ![Confirmation before starting a full firmware upgrade](../images/features/firmware-confirmation.png)
 
 The updater checks the downloads and loads the new kernel with its installer into RAM. It checks that the kernel is running on the expected hardware before replacing firmware. It saves your printer configuration and makes Creality the default boot firmware as a fallback **before** writing the K2 Unlocked slot. It then verifies the writes and boots K2 Unlocked once.
 
-If the touchscreen reports **Firmware download failed**, check your connection and retry. If it reports **Firmware upgrade failed**, follow the on-screen reporting instruction.
+During installation, the upgrade screen shows five stages: **Checking compatibility**, **Preparing firmware**, **Writing firmware**, **Verifying firmware**, and **Restarting printer**. Writing and verifying show progress for the image being processed. After a confirmed restart, the touchscreen shows the installed version and **Firmware upgraded.**
+
+If the touchscreen reports **Firmware download failed**, check your connection and retry. If it reports **Firmware upgrade failed** or **Firmware upgrade incomplete**, follow the on-screen reporting instruction.
 
 Keep the printer powered on throughout. If the new firmware starts and passes its startup checks, the installer restores your previous default boot selection. If it fails after Creality was selected as the fallback, Creality remains the default. Recovery is not guaranteed in every failure case. If RAM maintenance reports a failure, follow its power-cycle instruction and save the indicated report from UDISK if available.
 

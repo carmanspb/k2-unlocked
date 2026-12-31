@@ -16,8 +16,8 @@ During a print, you can [tune speed, flow and Z offset](11-touchscreen-live-prin
 
 The controls you can use depend on why the print paused.
 
-- **Manual pause** — You can [load or unload filament](10-touchscreen-cfs-support.md) before you resume. Manual movement stays locked.
-- **[Failed print detected](../../guides/03-print-watch.md#print-needs-attention)** — You can continue, cancel or [skip the failed object](21-touchscreen-skip-print-objects.md) if the file supports it.
+- **Manual pause** — You can [load or unload filament](10-touchscreen-cfs-support.md) before you resume. Once the head has parked and the printer confirms clearance, you can move it in X and Y. Z movement and homing stay locked.
+- **[Failed print detected](../../guides/03-print-watch.md#print-needs-attention)** — You can continue, cancel or [skip the failed object](21-touchscreen-skip-print-objects.md) if the file supports it. Once the printer confirms clearance, you can use X and Y movement for inspection. Nozzle temperature and extrusion controls become available when filament service is safe.
 - **[Filament may not be extruding](../../guides/03-print-watch.md#filament-may-not-be-extruding)** — You can adjust the nozzle temperature. Once the head is parked and the printer confirms clearance, you can move it along X and Y. Z movement and homing stay locked.
 
 <div class="k2-image-gallery" markdown="block">

@@ -69,9 +69,11 @@ The touchscreen sends one JSON request per line to the printer's
 {"version":1,"method":"firmware.status"}
 ```
 
-- `firmware.check` returns an offer or null. Its ID is the SHA-256 of the
-  signed JSON bytes. Even an edit to the release notes can change the ID.
-  Refresh a stale offer and let the user confirm the current one.
+- `firmware.check` returns an offer or null. Its ID binds the signed release
+  metadata except the descriptive release notes. A notes-only edit does not
+  invalidate confirmation or a verified stage. Changes to versions, artifact
+  hashes or other signed fields require a new confirmation. Each metadata
+  document must pass signature verification.
   The ordinary request uses the selected firmware release channel. Stage and
   install use the exact signed release ID without a separate promotion flag.
   K2 System fetches the eligible signed metadata again before staging or

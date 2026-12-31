@@ -323,6 +323,9 @@ Wait for **03 Finalize approved release** to finish successfully. Open
 
 K2 Unlocked's release description includes the reviewed release notes
 organized by component. Review the final description and edit it if needed.
+The touchscreen displays introductory Markdown (including level-one `#`
+headings) in order and opens each level-two `##` heading as a separate section.
+Keep component headings at level two and any introductory prose before them.
 Subsequent edits to an individual component's release notes do not
 automatically update the K2 Unlocked description.
 

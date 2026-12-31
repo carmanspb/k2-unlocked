@@ -108,8 +108,9 @@ checkpoint was not saved yet, also supply the successful `assembly-run-id`.
 
 Combined notes use the prepared distribution notes and the reviewed GitHub
 release descriptions of components whose versions differ from the prior
-published full firmware. The Compatibility Check has its own release and version. Each component has its own section; empty category
-headings are omitted. Finish editing component draft release notes before reviewing and merging the
+published full firmware. Finalization generates an initial summary from the
+reviewed notes, followed by the component sections. The Compatibility Check
+has its own release and version. Empty category headings are omitted. Finish editing component draft release notes before reviewing and merging the
 K2 Unlocked integration PR into `develop`.
 Finalization does not rescan historical pull requests. Firmware ZIPs, APK bundles, signatures, and prepared component assets
 are published without rebuilding them.

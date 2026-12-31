@@ -14,9 +14,10 @@ updates, see [Software updates](../distribution%20and%20updates/updates.md).
 ## From the touchscreen to the first confirmed boot
 
 Open **Settings → System → Software updates** or open the release notes from the
-Home screen notification. Review the release notes and tap **Upgrade firmware**. If the
-screen says **Check filament**, tap **Go to Filament** and unload before
-retrying. Tap **Upgrade** to confirm. The upgrade replaces extra software
+Home screen notification. Review the release notes and open individual component
+notes as needed. Tap **Upgrade firmware** to close the notes and open the separate
+confirmation. If the screen says **Check filament**, tap **Go to Filament** and
+unload before retrying. Tap **Upgrade** to confirm. The upgrade replaces extra software
 and local system changes. Older firmware versions use the label **Update**.
 
 ```mermaid
@@ -79,6 +80,12 @@ normal bootloader path.
 | Chamber camera | Capture 30 frames without errors at the model's expected resolution | Warn and continue |
 | Nozzle camera | If USB ID `32e6:9221` appeared before restart, check that it appears again. Capture remains untested. | Warn and continue |
 
+During RAM maintenance, the screen shows **Firmware upgrade in progress**
+with the current stage: **Checking compatibility**, **Preparing firmware**,
+**Writing firmware**, **Verifying firmware**, or **Restarting printer**.
+The write and readback stages show progress for the current image. A failure
+shows **Firmware upgrade failed** with the reason and reporting instructions.
+
 A kernel hang can prevent the updater from writing a failure message.
 The last saved checkpoint can then be the only evidence. A blank screen
 alone does not tell you whether a write has started. If the RAM maintenance
@@ -121,8 +128,8 @@ and still default to Creality. Cleanup can fail after the default is restored.
 ## Diagnostics and reporting
 
 The touchscreen reports download failure separately from upgrade failure. Check
-your connection and retry after a download failure. If the upgrade fails,
-follow the reporting instruction. Save the evidence before retrying. A later attempt can replace these files
+your connection and retry after a download failure. If the upgrade fails or
+is reported as incomplete after restart, follow the reporting instruction. Save the evidence before retrying. A later attempt can replace these files
 in the printer's `/mnt/UDISK/` directory.
 
 | File | What it tells you |
