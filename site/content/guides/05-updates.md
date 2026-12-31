@@ -23,7 +23,7 @@ There are two ways to update K2 Unlocked. Most updates do not require installing
 
    ![Packages have been updated confirmation](../images/features/packages-updated.png)
 
-If you prefer, enable **Update packages automatically**. It applies only to package updates, not full firmware changes.
+Optional: enable **Update packages automatically**. It is off by default. It applies only to package updates, not firmware upgrades. Existing preferences are retained during an upgrade.
 
 ### From SSH
 
@@ -43,24 +43,26 @@ The repository file is already configured for your installed K2 Unlocked Platfor
 
 ### Option 1. From K2 Unlocked
 
-When a newer compatible firmware with a different Platform or kernel is available, **Settings → System → Software updates** shows **Firmware update available**.
+When an eligible newer firmware is available, **Settings → System → Software updates** shows **Firmware upgrade available**. The selected firmware release channel determines which firmware releases you can be offered; package updates continue to use the installed firmware’s package feed.
 
-Unload filament, wait for the printer to cool, and make sure it is idle. Open the offer, review the release notes and tap **Update firmware**.
+Unload filament, wait for the printer to cool, and make sure it is idle. Open the offer, review the release notes and tap **Upgrade firmware**, then **Upgrade** to confirm. Older firmware versions show **Update firmware** and **Update** instead.
 
-![Confirmation before starting a full firmware update](../images/features/firmware-confirmation.png)
+![Confirmation before starting a full firmware upgrade](../images/features/firmware-confirmation.png)
 
 The updater checks the downloads and loads the new kernel with its installer into RAM. It checks that the kernel is running on the expected hardware before replacing firmware. It saves your printer configuration and makes Creality the default boot firmware as a fallback **before** writing the K2 Unlocked slot. It then verifies the writes and boots K2 Unlocked once.
 
-Keep the printer powered on throughout. If the new firmware starts and passes its startup checks, the installer restores your previous default boot selection. If it fails, the Creality slot remains the fallback. Recovery is not guaranteed in every failure case.
+If the touchscreen reports **Firmware download failed**, check your connection and retry. If it reports **Firmware upgrade failed**, follow the on-screen reporting instruction.
 
-A full upgrade starts with fresh printer settings and replaces the old K2 writable filesystem; it keeps shared files including G-code and timelapses. Extra apps you installed yourself need reinstalling. Your archived configuration is available in **Configuration Files → backups**.
+Keep the printer powered on throughout. If the new firmware starts and passes its startup checks, the installer restores your previous default boot selection. If it fails after Creality was selected as the fallback, Creality remains the default. Recovery is not guaranteed in every failure case. If RAM maintenance reports a failure, follow its power-cycle instruction and save the indicated report from UDISK if available.
+
+A full upgrade applies the new firmware’s defaults and replaces the old K2 writable filesystem. It retains supported hardware settings, calibration, basic preferences and shared files including G-code and timelapses. Extra apps you installed yourself need reinstalling. Your archived configuration is available in **Configuration Files → backups**.
 
 ### Option 2. From Creality
 
-If the touchscreen doesn't offer the update, or you prefer to upgrade from stock firmware:
+If the touchscreen doesn't offer the upgrade, or you prefer to upgrade from stock firmware:
 
 1. [Switch to Creality](10-switch-firmware.md).
 2. For a new kernel, run the [compatibility check](../get-k2-unlocked/01-kernel-compatibility.md) before you install.
 3. [Install the latest compatible K2 Unlocked firmware and boot it once](../get-k2-unlocked/02-install.md). Check that it works, then [make it the default](../get-k2-unlocked/03-make-default.md).
 
-*Screenshots use touchscreen demo data.*
+*Screenshots use touchscreen demo data from an earlier version; button labels can differ.*

@@ -95,7 +95,7 @@ password hash and Dropbear host key are initialized in protected UDISK storage
 on first boot. Each printer generates its own host key and starts with the
 predefined root password. Later boots and updates keep the saved key and any
 password change.
-Use `~/printer_data/` for files that must survive a firmware update.
+Use `~/printer_data/` for files that must survive a firmware upgrade.
 
 ## Persistent storage
 
@@ -256,7 +256,7 @@ Bridge reuses the issued credentials in
 
 On first boot, create the persistent `system/platform/web-current` symlink
 with `/var/www/fluidd` as its default target. Keep the existing symlink on
-an initialized printer, including during firmware updates.
+an initialized printer, including during firmware upgrades.
 Before starting nginx, read the persistent link and create
 `/run/k2-unlocked/web/current` pointing directly to the selected web root.
 Accept only `/var/www/fluidd` or `/var/www/mainsail` and refresh the runtime
@@ -475,12 +475,12 @@ registration keys (`.tk`) and Moonraker secrets files.
   settings, K2 Application Settings archives the affected files. For example,
   a Moonraker settings change backs up `moonraker.conf`. See the
   [Platform Services contract](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/k2-application-settings.md).
-- **Full firmware updates** create and verify a `config-firmware-*.tar.gz`
+- **Full firmware upgrades** create and verify a `config-firmware-*.tar.gz`
   archive of printer and K2 service configurations before writing the
-  K2 Unlocked slot. If the backup fails, the update stops. After verifying
+  K2 Unlocked slot. If the backup fails, the upgrade stops. After verifying
   the written slot, the updater merges saved calibration into the new printer
   profile and carries matching hardware include selections into the new
-  `printer-overrides.cfg`. New options keep their shipped defaults. Other
+  `printer-overrides.cfg`. Matching Cartographer settings are also merged. New options keep their shipped defaults. Other
   custom override lines remain in the backup. The updater retains touchscreen
   preferences and leaves `setup.json` outside the configuration reset, so
   completed setup stays complete. Shared G-code and timelapse files stay in place.
