@@ -70,6 +70,8 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn('--channel alpha', post)
         self.assertNotIn('--channel beta', post)
         self.assertIn('discord_release.py capture', before)
+        self.assertIn('needs: [validate-feeds, publication-check]', before)
+        self.assertIn('--check-publication config/release-candidate.json', before)
         self.assertIn('discord_release.py plan', before)
         self.assertLess(before.index('discord_release.py plan'), before.index('uses: actions/deploy-pages@'))
 
@@ -116,6 +118,80 @@ class PagesTests(unittest.TestCase):
             self.assertEqual(result['notes'], 'Changes for ' + version)
             self.assertEqual(result['assemblies'], {pages.manifest_digest({'build': 1}): '1.0.0'})
         self.assertEqual(len([p for p in self.site.rglob('*') if p.is_file()]), 6)
+
+    def test_pending_draft_blocks_manual_pages_of_its_channel(self):
+        self.release('5.9.0')
+        self.release('5.9.1')
+        self.release('5.9.2-beta.1')
+        pending = self.release('5.9.3-beta.1', draft=True)
+        with self.assertRaisesRegex(ValueError, 'Publish v5.9.3-beta.1 manually'):
+            pages.require_publication(self.releases, ('alpha', 'beta'))
+        pages.require_publication(self.releases, ('stable',), 'v5.9.1', 'stable')
+        pending['draft'] = False
+        pages.require_publication(self.releases, ('alpha', 'beta'), 'v5.9.3-beta.1', 'beta')
+        with self.assertRaisesRegex(ValueError, 'another channel'):
+            pages.require_publication(self.releases, ('alpha', 'beta'), 'v5.9.3-beta.1', 'alpha')
+        with self.assertRaisesRegex(ValueError, 'latest published'):
+            pages.require_publication(self.releases, ('alpha', 'beta'), 'v5.9.2-beta.1', 'beta')
+        withdrawn = self.release('5.9.4-beta.1', draft=True)
+        withdrawn['published_at'] = '2026-12-24T00:00:00Z'
+        pages.require_publication(self.releases, ('alpha', 'beta'))
+        self.release('5.9.5', draft=True)
+        with self.assertRaisesRegex(ValueError, 'Publish v5.9.5 manually'):
+            pages.require_publication(self.releases, ('stable',))
+
+    def test_active_selected_release_blocks_pages_before_draft_exists(self):
+        candidate = self.root / 'candidate.json'
+        candidate.write_text(json.dumps({'channel': 'beta', 'orchestration': {
+            'request_id': 42, 'workflow_commit': 'a' * 40}}))
+        with patch.object(pages, 'request_reference', return_value='a' * 40), \
+                patch.object(pages, 'published') as inventory:
+            with self.assertRaisesRegex(ValueError, 'Wait for the selected release request'):
+                pages.check_publication(candidate, ('alpha', 'beta'))
+            inventory.assert_not_called()
+        with patch.object(pages, 'request_reference', return_value=None), \
+                patch.object(pages, 'published', return_value=[]):
+            pages.check_publication(candidate, ('alpha', 'beta'))
+
+    def test_full_selected_request_requires_exact_published_identity_even_without_draft(self):
+        release = self.release('5.9.2-beta.1')
+        release['assets'].append({'name': 'release-identity.json'})
+        candidate = self.root / 'candidate.json'
+        candidate.write_text(json.dumps({'channel': 'beta', 'full_firmware': True,
+            'orchestration': {'request_id': 42, 'workflow_commit': 'a' * 40}}))
+        identity = {'tag': 'v5.9.2-beta.1', 'channel': 'beta', 'request_id': 42,
+                    'candidate_sha256': hashlib.sha256(candidate.read_bytes()).hexdigest()}
+        with patch.object(pages, 'request_reference', return_value=None), \
+                patch.object(pages, 'published', return_value=self.releases), \
+                patch.object(pages, 'read_release_json', return_value=identity):
+            pages.check_publication(candidate, ('alpha', 'beta'))
+            identity['request_id'] = 41
+            with self.assertRaisesRegex(ValueError, 'does not identify the selected release request'):
+                pages.check_publication(candidate, ('alpha', 'beta'))
+
+    def test_testing_pages_restage_edited_public_notes_without_changing_artifact_identity(self):
+        beta = self.release('5.9.2-beta.1')
+        private = subprocess.check_output(['openssl', 'genrsa', '2048'])
+        public = self.root / 'key.pub'
+        public.write_bytes(subprocess.check_output(['openssl', 'pkey', '-pubout'], input=private))
+        def download(asset, path, limit):
+            path.write_bytes(self.blobs[asset['id']])
+        snapshots = []
+        for label, body in [('before', 'Generated notes'), ('after', '# Edited release\n\nIntro\n\n## Summary\n- Reviewed change')]:
+            beta['body'] = body
+            site = self.root / label
+            with patch.object(pages, 'published', return_value=self.releases), \
+                    patch.object(pages, 'download', side_effect=download), \
+                    patch.dict(os.environ, APK_SIGNING_PRIVATE_KEY=private.decode()):
+                pages.stage(site, public, channels=('alpha', 'beta'))
+            raw = site / 'firmware/beta/latest.json'
+            subprocess.run(['openssl', 'dgst', '-sha256', '-verify', public,
+                            '-signature', raw.with_suffix('.json.sig'), raw], check=True)
+            record = json.loads(raw.read_bytes())
+            self.assertEqual(record.pop('notes'), body)
+            self.assertFalse((site / 'firmware/latest.json').exists())
+            snapshots.append(record)
+        self.assertEqual(snapshots[0], snapshots[1])
 
     def test_split_pages_publish_only_their_selected_channels(self):
         for version in ('5.6.0', '5.7.0-alpha.1', '5.7.0-beta.2'):

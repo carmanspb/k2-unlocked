@@ -15,6 +15,11 @@ on:
       - site/**
       - assets/banner.png
   workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Exact published stable firmware tag (optional for package-only or site refresh)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -115,8 +120,35 @@ jobs:
           fi
           python3 -B packaging/apk_feed.py \
             --registry "$registry" --site "$RUNNER_TEMP/feed-validation" "${args[@]}"
+  publication-check:
+    name: Verify manually published stable release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release-orchestration
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Read pending firmware drafts
+        id: access
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ vars.K2_RELEASE_APP_CLIENT_ID || vars.K2_RELEASE_APP_ID }}
+          private-key: ${{ secrets.K2_RELEASE_APP_PRIVATE_KEY }}
+          owner: carmanspb
+          repositories: k2-unlocked
+          # GitHub requires push-authorized contents visibility for drafts.
+          permission-contents: write
+      - name: Require the published stable release before updating Pages
+        env:
+          GH_TOKEN: ${{ steps.access.outputs.token }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        run: |
+          python3 -B packaging/firmware_pages.py --check-publication config/release-candidate.json \
+            --channel stable --expected-tag "$RELEASE_TAG" --expected-channel stable
   deploy:
-    needs: validate-feeds
+    needs: [validate-feeds, publication-check]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

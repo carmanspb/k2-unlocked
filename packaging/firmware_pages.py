@@ -1,5 +1,6 @@
 """Stage signed on-printer firmware metadata for selected Pages channels."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import tempfile
 
 from firmware_installer import PUBLIC, digest, sign
 from firmware_version import FIRMWARE_TAG, read_release_json
+from release_candidate_identity import request_active, request_reference
 from verify_trial_inputs import manifest_digest
 
 REPO = 'carmanspb/k2-unlocked'
@@ -47,6 +49,52 @@ def select(releases, channels):
         if channel not in latest or order > latest[channel][0]:
             latest[channel] = (order, archive, assets, release.get('body') or '')
     return latest, legacy
+
+
+def require_publication(releases, channels, expected_tag='', expected_channel='all'):
+    """Block advancing a site's feeds while a newer firmware is still a draft."""
+    latest, _ = select(releases, channels)
+    for release in releases:
+        match = FIRMWARE_TAG.fullmatch(release['tag_name'])
+        if not match or not release['draft'] or release.get('published_at'):
+            continue  # Withdrawn historical releases are not pending decisions.
+        channel = match[4] or 'stable'
+        if channel not in channels:
+            continue
+        order = (*map(int, match.groups()[:3]), int(match[5] or 0))
+        if channel not in latest or order >= latest[channel][0]:
+            raise ValueError(f"Publish {release['tag_name']} manually before deploying Pages")
+    if expected_tag:
+        match = FIRMWARE_TAG.fullmatch(expected_tag)
+        channel = (match[4] or 'stable') if match else None
+        if channel not in channels or expected_channel not in ('all', channel):
+            raise ValueError('The selected release tag is for another channel')
+        if channel not in latest or latest[channel][1] != f'k2-unlocked-{expected_tag}.zip':
+            raise ValueError('The selected firmware release must be the latest published release for its channel')
+
+
+def check_publication(candidate_path, channels, expected_tag='', expected_channel='all'):
+    candidate = None
+    if candidate_path.is_file():
+        raw = candidate_path.read_bytes()
+        candidate = json.loads(raw)
+        if candidate['channel'] in channels and request_active(
+                candidate, lambda run_id: request_reference(REPO, run_id)):
+            raise ValueError('Wait for the selected release request to finish before deploying Pages')
+    releases = published()
+    require_publication(releases, channels, expected_tag, expected_channel)
+    if candidate and candidate['channel'] in channels and candidate.get('full_firmware'):
+        channel = candidate['channel']
+        latest, _ = select(releases, channels)
+        if channel not in latest:
+            raise ValueError('Publish the selected firmware release before deploying Pages')
+        _, archive, assets, _ = latest[channel]
+        tag = archive.removeprefix('k2-unlocked-').removesuffix('.zip')
+        identity = read_release_json(REPO, assets['release-identity.json'])
+        if (identity.get('tag') != tag or identity.get('channel') != channel
+                or identity.get('request_id') != candidate['orchestration']['request_id']
+                or identity.get('candidate_sha256') != hashlib.sha256(raw).hexdigest()):
+            raise ValueError('The latest published firmware does not identify the selected release request')
 
 
 def download(asset, path, limit):
@@ -98,7 +146,15 @@ def stage(site, public=PUBLIC, *, channels=('stable',)):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--site', type=Path, required=True)
+    parser.add_argument('--site', type=Path)
+    parser.add_argument('--check-publication', type=Path, metavar='CANDIDATE')
+    parser.add_argument('--expected-tag', default='')
+    parser.add_argument('--expected-channel', choices=('all', *CHANNELS), default='all')
     parser.add_argument('--channel', action='append', choices=CHANNELS, required=True)
     args = parser.parse_args()
-    stage(args.site, channels=args.channel)
+    if args.check_publication:
+        check_publication(args.check_publication, args.channel, args.expected_tag, args.expected_channel)
+    elif args.site:
+        stage(args.site, channels=args.channel)
+    else:
+        parser.error('Choose --site or --check-publication')
