@@ -22,6 +22,15 @@ class InstallerTests(unittest.TestCase):
         item = {'repository': 'carmanspb/k2-unlocked-platform', 'branch': branch, 'revision': revision}
         return {'artifacts': {'platform': dict(item), 'platform-tools': dict(item)}}
 
+    def test_assembly_checkout_includes_maintenance_artwork(self):
+        # Exercise the actual assembly action's checkout contract. The selected
+        # Platform packer and verifier both read these audited source files.
+        action = Path(__file__).resolve().parents[2] / '.github/actions/assemble-firmware/action.yml'
+        checkout = action.read_text().split('    - name: Check out the reviewed RAM updater\n', 1)[1]
+        paths = checkout.split('        sparse-checkout: |\n', 1)[1].split('    - name:', 1)[0]
+        sparse_paths = {line.strip() for line in paths.splitlines() if line.strip()}
+        self.assertIn('compatibility-check/assets', sparse_paths)
+
     def test_select_exact_fresh_and_retained_platform_sources(self):
         for channel, branch in [('stable', 'main'), ('alpha', 'develop'), ('beta', 'develop')]:
             revision = 'a' * 40
