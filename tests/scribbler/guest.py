@@ -16,6 +16,7 @@ import profiles
 import smoke
 import box
 import controls
+from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
 
 FORK = Path('fork').resolve()
 sys.path[:0] = [str(FORK / 'tools' / name) for name in ['k2-kernel', 'k2-plus', 'k2-klipper']]
@@ -36,13 +37,14 @@ def initramfs(model, case, scenario, units):
     with open('init.cpio', 'wb') as dest:
         subprocess.run(['cpio', '-o', '-H', 'newc', '--owner=0:0'], cwd='root',
                        input=('\n'.join(paths) + '\n').encode(), stdout=dest, check=True)
+    compress_initramfs(Path('init.cpio'), Path('init.cpio.gz'))
 
 
 def guest(model, panel, case):
     Path('args').write_bytes(check.handoff(panel))
     start = 0x50000000
-    size = Path('init.cpio').stat().st_size
-    run.require(size < 230 << 20, 'RAM workspace too large')
+    size = Path('init.cpio.gz').stat().st_size
+    run.require(size < MAX_RAM_WORKSPACE, 'RAM workspace too large')
     for name, value in [('start', start), ('end', start + size)]:
         subprocess.run(['fdtput', '-t', 'x', 'args', '/chosen', 'linux,initrd-' + name,
                         hex(value)], check=True)
@@ -52,7 +54,7 @@ def guest(model, panel, case):
                '-no-reboot', '-serial', 'stdio', '-serial', 'null',
                '-serial', 'unix:uart0', '-serial', 'unix:uart1']
     for path, addr in [('z', '0x44000000'), ('args', '0x40000100'),
-                       ('init.cpio', hex(start)), ('stub', '0x4b000000,cpu-num=0')]:
+                       ('init.cpio.gz', hex(start)), ('stub', '0x4b000000,cpu-num=0')]:
         command += ['-device', f'loader,file={path},addr={addr},force-raw=on']
     return command
 
