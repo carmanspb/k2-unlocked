@@ -420,6 +420,9 @@ def assemble(manifest, artifact_dir, output, *, ssh_startup_report=False, firmwa
             overlay.contents("etc/k2-unlocked/firmware-version", (firmware_version + "\n").encode())
         if apk_managed:
             add_apk_configuration(overlay, sources["platform"])
+            # Fresh installs default on. Do not ship this setting in an APK:
+            # the full-upgrade confirmation restores the previous preference.
+            overlay.contents("etc/k2-unlocked/automatic-packages", b"on\n", 0o600)
             overlay.contents("etc/k2-unlocked/apk-feed.json", encode({
                 "release_tag": approved["release_tag"], "sha256": approved["sha256"],
                 "repository": repository,

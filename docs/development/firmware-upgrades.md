@@ -145,6 +145,9 @@ and kernel. It allows up to three minutes for the one-time boot request to
 clear and for Klipper, Moonraker and the touchscreen services to become ready.
 It restores the automatic package setting and the user's previous boot
 default, then retires and removes the stage. A restart can retry cleanup.
+Fresh assembled firmware enables automatic package updates. An upgrade
+restores the previous setting: a legacy missing marker means off, not the
+new installation default. Firmware upgrades themselves remain manual.
 
 Record the original default before a test. After boot, check
 `firmware.status` and compare these read-only results on the printer.

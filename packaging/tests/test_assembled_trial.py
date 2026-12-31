@@ -472,6 +472,9 @@ class AssembledTrial(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "model asset checksum mismatch"):
             validate_trial_rootfs.validate(broken)
         with tarfile.open(rootfs) as staged:
+            setting = staged.getmember("etc/k2-unlocked/automatic-packages")
+            self.assertEqual(setting.mode, 0o600)
+            self.assertEqual(staged.extractfile(setting).read(), b"on\n")
             self.assertEqual(staged.extractfile("etc/k2-unlocked/data-layout.json").read(),
                              b"original package data-layout file")
             self.assertEqual(staged.extractfile("etc/conf.d/k2-data-layout").read(),
