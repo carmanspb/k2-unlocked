@@ -3,7 +3,7 @@
 !!! abstract "At a glance"
     - **Why was it created?** I did not want to brick my printer.
     - **What does it do?** Temporarily boots the K2 Unlocked kernel in the inactive firmware slot, checks basic hardware and restores the slot afterward.
-    - **Who is it for?** Run a kernel trial on K2 Plus with **1.1.5.5** or later, K2 Pro with **1.1.8.3** or later, or base K2 with **1.1.8.9** or later. A pass verifies kernel compatibility, not printing.
+    - **Who is it for?** Run a kernel trial on K2 Plus with **1.1.5.5** or later, K2 Pro with **1.1.8.3** or later, or base K2 with **1.1.8.3** or later. A pass verifies kernel compatibility, not printing.
     - **Only need a hardware report?** Run the [read-only hardware report](../faq/09-hardware-report.md) on any stock firmware version, including base K2.
     - **What if it fails?** Follow the [recovery steps](#recovery) and [submit a compatibility report on GitHub](https://github.com/carmanspb/k2-unlocked/issues/new?template=printer_compatibility.yml) to help improve support.
 
