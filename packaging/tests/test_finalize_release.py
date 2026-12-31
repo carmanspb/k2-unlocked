@@ -30,9 +30,16 @@ class FinalizerTests(unittest.TestCase):
                 self.assertEqual(values['checker-platform'], expected)
 
 
-    def test_testing_pages_follows_only_approved_testing_distribution(self):
+    def test_release_finalization_leaves_all_pages_manually_dispatched(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/finalize-release.yml').read_text()
+        publish = workflow.index('id: root-feed')
+        complete = workflow.index('name: Complete the request and remove its owned internal branches')
+        self.assertLess(publish, complete)
+        self.assertNotIn('development-pages.yml', workflow)
+        self.assertNotIn('--workflow pages.yml', workflow)
+        self.assertIn('--workflow release-checker.yml', workflow)
         for channel in ('stable', 'alpha', 'beta'):
-            for full, feed in ((False, False), (False, True), (True, False), (True, True)):
+            for full, feed in ((False, True), (True, False), (True, True)):
                 selection = dict(channel=channel, full_firmware=full, release_platform=False,
                                  platform={'version': '2.0.6'}, release_feed=feed, release_projects=[])
                 with self.subTest(selection=selection), tempfile.TemporaryDirectory() as folder:
@@ -40,35 +47,10 @@ class FinalizerTests(unittest.TestCase):
                     with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
                         finalize.emit_outputs(({'selection': selection}, None, True), Path(folder))
                     values = dict(line.split('=', 1) for line in output.read_text().splitlines())
-                    expected = channel != 'stable' and (full or feed)
-                    self.assertEqual(values['testing-pages'], str(expected).lower())
-                    self.assertEqual(values['testing-pages-channel'], channel if expected else '')
-        with tempfile.TemporaryDirectory() as folder:
-            output = Path(folder) / 'output'
-            with patch.dict('os.environ', GITHUB_OUTPUT=str(output)):
-                finalize.emit_outputs(None, Path(folder))
-            self.assertIn('testing-pages=false', output.read_text())
-
-    def test_testing_pages_requires_successful_publication_and_precedes_completion(self):
-        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/finalize-release.yml').read_text()
-        publish = workflow.index('id: root-feed')
-        mint = workflow.index('name: Mint testing Pages dispatch access after publication')
-        deploy = workflow.index('name: Deploy approved testing distribution and verify completion')
-        complete = workflow.index('name: Complete the request and remove its owned internal branches')
-        self.assertLess(publish, mint)
-        self.assertLess(mint, deploy)
-        self.assertLess(deploy, complete)
-        self.assertIn('TESTING_CHANNEL: ${{ steps.plan.outputs.testing-pages-channel }}', workflow)
-        self.assertIn('{"notification-channel":$channel}', workflow)
-        condition = "if: steps.plan.outputs.testing-pages == 'true' && steps.root-feed.outcome == 'success'"
-        self.assertIn(condition, workflow[mint:deploy])
-        self.assertIn(condition, workflow[deploy:complete])
-        self.assertIn('repositories: k2-unlocked-package-feed', workflow[mint:deploy])
-        self.assertIn('permission-actions: write', workflow[mint:deploy])
-        self.assertIn('repo=carmanspb/k2-unlocked-package-feed', workflow[deploy:complete])
-        self.assertIn('--workflow development-pages.yml --ref main', workflow[deploy:complete])
-        self.assertIn('--exit-status', workflow[deploy:complete])
-        self.assertNotIn('--workflow pages.yml', workflow)
+                    self.assertNotIn('testing-pages', values)
+                    self.assertEqual(values['selected'], 'true')
+                    self.assertEqual(values['final'], ','.join(
+                        x for x, include in (('k2-unlocked', full), ('k2-unlocked-package-feed', feed)) if include))
 
     def test_replacement_notes_use_tagged_withdrawn_firmware(self):
         record = dict(tag_name='v5.3.0', draft=True, prerelease=False, created_at='2026-12-24',
