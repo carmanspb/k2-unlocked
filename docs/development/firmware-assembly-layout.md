@@ -320,8 +320,9 @@ Hardware Bus, and Moonraker write to their service-owned directories under
 Klipper and Hardware Bus keep five backups; Moonraker keeps two. Hardware
 Bus caps each summary file at 1 MiB and does not write raw frame traces by
 default. The support collector includes the dedicated Hardware Bus log group
-and its retained rotations. Moonraker exposes Klipper and Moonraker logs
-for browsing and download. Camera, Creality Bridge, Print Watch,
+and its retained rotations. Moonraker exposes Klipper, Hardware Bus, and Moonraker summary logs
+for browsing and download. The Hardware Bus summary is readable by the
+Klipper group (mode `0640`); Moonraker belongs to that group. Camera, Creality Bridge, Print Watch,
 Timelapse, K2 System, and both touchscreen processes send tagged output to
 the RAM-backed system log. BusyBox rotates `messages` and
 `nginx-access.log` at 128 KiB with two backups per file. Use the bundled
