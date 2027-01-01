@@ -9,6 +9,7 @@ K2 Unlocked separates distribution and component responsibilities across these r
 | [k2-unlocked-platform-services](https://github.com/carmanspb/k2-unlocked-platform-services/blob/main/docs/services-overview.md) | Platform service definitions, implementations, startup dependencies, and build selection contract |
 | [k2-unlocked-config](https://github.com/carmanspb/k2-unlocked-config) | Printer/board profiles, shared macros, extruder/hotend/probe/accessory fragments, configuration schemas/defaults and component configuration migrations |
 | [k2-unlocked-klipper](https://github.com/carmanspb/k2-unlocked-klipper) | Klipper host/controller integration, K2 motion, motors, CFS, probing, and Cartographer integration and calibration tooling |
+| [k2-unlocked-hardware-bus](https://github.com/carmanspb/k2-unlocked-hardware-bus) | Native RS-485 transport ownership, device adapters, command scheduling, bounded recovery, and transport diagnostics |
 | [k2-unlocked-moonraker](https://github.com/carmanspb/k2-unlocked-moonraker) | Moonraker API/backend integration, service controls, and exposure of distribution-approved update operations |
 | [k2-unlocked-fluidd](https://github.com/carmanspb/k2-unlocked-fluidd) | Fluidd presentation, interaction and frontend integration |
 | [k2-unlocked-mainsail](https://github.com/carmanspb/k2-unlocked-mainsail) | Mainsail presentation, interaction and frontend integration |
@@ -24,6 +25,7 @@ For the target APK packaging and configuration ownership boundaries, see
 ## Shared boundaries
 
 - Run one printer-control backend and one macro/configuration source. Fluidd, Mainsail, the touchscreen and the optional bridge consume shared APIs rather than creating competing control owners.
+- Give the vendor RS-485 bus one owner. Hardware Bus serializes motor, CFS, and reader requests; Klipper owns print and motion safety through its client. The standard Klipper MCU transport remains separate.
 - Give camera capture one owner. Interfaces and the bridge consume its streams/snapshots; a viewer defect can belong to an interface, while a failing shared producer belongs to camera.
 - Keep factory identity preservation and stock recovery independent of whether Creality account support is enabled.
 - Bring upstream changes into the relevant component, validate them, and release through K2 Unlocked's approved manifests. Installed printers must not automatically track upstream `main`, `master`, or `develop`.

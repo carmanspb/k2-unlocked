@@ -60,7 +60,7 @@ jobs:
               print('This release request is already complete or cancelled.')
               raise SystemExit(0)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              changed = 'k2-unlocked-klipper' in data.get('release_projects', [])
+              changed = bool({'k2-unlocked-klipper', 'k2-unlocked-hardware-bus'} & set(data.get('release_projects', [])))
               output.write('klipper=' + str(changed).lower() + '\n')
               output.write('selected=true\n')
               output.write('full-firmware=' + str(data['full_firmware']).lower() + '\n')

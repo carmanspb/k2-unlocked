@@ -75,6 +75,7 @@ the Klipper socket and shared G-code access.
 | Directory | Owner and group | Mode | Access |
 | --- | --- | --- | --- |
 | `/run/k2-unlocked`, `/run/k2-unlocked/storage`, `/run/k2-unlocked/web`, `/var/log/k2-unlocked` | `root:root` | `0755` | Platform creates runtime parents and publishes the web link |
+| `/run/k2-hardware-bus` | `klipper:klipper` | `0700` | Private native bus socket, lease journal, and service PID |
 | `/run/k2-unlocked/klipper` | `klipper:klipper` | `0750` | Klipper owns the socket directory. Moonraker uses its `klipper` group membership |
 | `/run/k2-unlocked/moonraker` | `moonraker:moonraker` | `0750` | Moonraker owns its runtime socket directory |
 | `/run/k2-unlocked/touchscreen` | `touchscreen:touchscreen` | `0750` | Touchscreen frontend and backend share the socket directory |

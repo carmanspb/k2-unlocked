@@ -83,6 +83,7 @@ jobs:
             k2-unlocked-config
             k2-unlocked-creality-bridge
             k2-unlocked-fluidd
+            k2-unlocked-hardware-bus
             k2-unlocked-klipper
             k2-unlocked-mainsail
             k2-unlocked-moonraker
@@ -205,6 +206,7 @@ jobs:
             k2-unlocked-config
             k2-unlocked-creality-bridge
             k2-unlocked-fluidd
+            k2-unlocked-hardware-bus
             k2-unlocked-klipper
             k2-unlocked-mainsail
             k2-unlocked-moonraker

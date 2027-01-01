@@ -217,6 +217,45 @@ def validate_print_watch_model(archive, members, stem, model_id):
     return digests
 
 
+def validate_hardware_bus(archive, members, packages):
+    from apk_feed import HARDWARE_BUS_PACKAGES
+
+    pair = set(packages) & HARDWARE_BUS_PACKAGES
+    if not pair:
+        return  # Historical signed feeds did not contain the native bus.
+    require(pair == HARDWARE_BUS_PACKAGES, "Incomplete Hardware Bus package pair")
+    main = "usr/sbin/k2-hardware-bus"
+    files = {
+        main: 0o755,
+        "etc/init.d/k2-hardware-bus": 0o755,
+        "etc/k2-unlocked/hardware-bus/recovery-v1.conf": 0o644,
+        "usr/share/licenses/k2-unlocked-hardware-bus/LICENSE": 0o644,
+    }
+    for name in ("k2_hardware_bus_client.py", "k2_hardware_bus_cfs.py",
+                 "k2_hardware_bus_codec.py", "k2_hardware_bus_context.py"):
+        files["usr/lib/k2-unlocked/klipper/klippy/extras/" + name] = 0o644
+    for path, mode in files.items():
+        entry = members.get(path)
+        require(entry is not None and entry.isfile() and entry.size > 0
+                and entry.mode == mode and entry.uid == 0 and entry.gid == 0,
+                f"Missing or invalid Hardware Bus package file: {path}")
+    with archive.extractfile(members[main]) as stream:
+        header = stream.read(20)
+    require(header.startswith(b"\x7fELF\x01\x01") and header[18:20] == b"\x28\x00",
+            "Expected ARM ELF32 for Hardware Bus")
+    script = read_member(archive, members, "etc/init.d/k2-klipper")
+    require(any(b"k2-hardware-bus" in line.split()[1:]
+                for line in script.splitlines() if line.lstrip().startswith(b"need ")),
+            "Klipper must require the Hardware Bus service")
+    layout_path = "etc/k2-unlocked/data-layout-assembled.json"
+    layout = json.loads(read_member(archive, members, layout_path))
+    log_path = ".k2-unlocked/printer_data/logs/hardware-bus"
+    directories = {entry["path"]: entry for entry in layout["directories"]}
+    entry = directories.get(log_path, {})
+    require(entry.get("user") == "klipper" and entry.get("group") == "klipper"
+            and entry.get("mode") == "0750", "Invalid Hardware Bus log directory ownership")
+
+
 def validate_apk_state(archive, members):
     if "etc/k2-unlocked/apk-feed.json" not in members:
         return
@@ -243,6 +282,7 @@ def validate_apk_state(archive, members):
                                     for name, version in feed["packages"].items()),
             "APK package database or world state differs from approved feed")
     validate_apk_ownership(records, feed["packages"], members)
+    validate_hardware_bus(archive, members, feed["packages"])
     model_digests = {}
     if BED_DEBRIS_MODEL in feed["packages"]:
         model_digests = validate_print_watch_model(archive, members, "bed-debris", "k2-plus-bed-debris")

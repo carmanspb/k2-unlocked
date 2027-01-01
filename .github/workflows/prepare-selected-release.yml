@@ -45,6 +45,10 @@ on:
         description: Check Fluidd for release changes
         type: boolean
         default: false
+      hardware-bus:
+        description: Check Hardware Bus for release changes
+        type: boolean
+        default: false
       klipper:
         description: Check Klipper for release changes
         type: boolean
