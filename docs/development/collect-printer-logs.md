@@ -17,17 +17,18 @@ ssh -T root@PRINTER_HOST k2-logs > k2-logs.zip
 ```
 
 Pass one or more group names to narrow the collection. The following commands
-collect Klipper and Moonraker together, or Camera and boot logs together.
+collect Klipper and Moonraker together, Hardware Bus and Klipper together, or Camera and boot logs together.
 
 ```sh
 ssh -T root@PRINTER_HOST k2-logs klipper moonraker > printing.zip
+ssh -T root@PRINTER_HOST k2-logs hardware-bus klipper > hardware-bus.zip
 ssh -T root@PRINTER_HOST k2-logs camera boot > camera-boot.zip
 ssh -T root@PRINTER_HOST k2-logs --help
 ```
 
 Open `summary.txt` in the ZIP to confirm the requested groups, collection
-time, and sources that failed to read. Use `unzip -t camera-boot.zip` to check
-the archive after a transfer. If SSH disconnects before the command finishes,
+time, and sources that failed to read or were truncated during collection.
+Use `unzip -t camera-boot.zip` to check the archive after a transfer. If SSH disconnects before the command finishes,
 run it again to replace the partial ZIP.
 
 ## Choose log groups
@@ -37,6 +38,7 @@ run it again to replace the partial ZIP.
 | `boot` | Kernel messages, OpenRC startup output and service status, and saved boot reports when present. |
 | `camera` | Camera service messages from syslog. |
 | `creality-bridge` | Creality Bridge service messages and retained standalone logs from older builds. |
+| `hardware-bus` | K2 Hardware Bus persistent summary log and retained midnight-dated rotations in its own directory, when present. |
 | `klipper` | Klipper's current log and retained rotations, including configuration text written by Klipper. |
 | `moonraker` | Moonraker's current log and retained rotations, including configuration text written by Moonraker. |
 | `network` | Tagged network, DHCP, and Wi-Fi messages. |
@@ -50,8 +52,8 @@ run it again to replace the partial ZIP.
 
 Collect RAM-backed logs before rebooting. The printer reuses that storage on
 the next boot, and rotation can remove older messages during the current boot.
-Klipper and Moonraker logs and saved boot and update reports survive on
-persistent storage. Print Watch images are available only for sessions that
+Klipper, Hardware Bus, and Moonraker logs and saved boot and update reports
+survive on persistent storage. Print Watch images are available only for sessions that
 saved captures.
 
 Print Watch alert captures use the latest session with saved NV12 inputs per
@@ -68,6 +70,15 @@ saved inputs, the newest session is used. Missing directories are skipped;
 symlinks and unrelated files are excluded. Inputs stream directly into the ZIP
 without staging copies in RAM or on printer storage. The USB Gather Logs action
 runs this same collector with all groups selected.
+
+Hardware Bus logs come only from
+`/mnt/UDISK/.k2-unlocked/printer_data/logs/hardware-bus/k2-hardware-bus.log`
+and its uncompressed midnight-dated rotations. Files with multiple hard
+links, raw diagnostic traces, device journals, lock files, and unrelated
+files are not collected from this directory. Previous trial logs under
+`logs/klipper/k2-hardware-bus.log` and matching dated rotations remain in
+place and appear under `hardware-bus/legacy-klipper/` in the ZIP. The
+collector never renames, combines, or deletes these log files.
 
 ## Export Print Watch training evidence
 

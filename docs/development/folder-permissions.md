@@ -80,6 +80,7 @@ the Klipper socket and shared G-code access.
 | `/run/k2-unlocked/touchscreen` | `touchscreen:touchscreen` | `0750` | Touchscreen frontend and backend share the socket directory |
 | `/run/k2-unlocked/ssh` | `root:root` | `0700` | Root prepares SSH credentials |
 | `/mnt/UDISK/.k2-unlocked/printer_data/logs/klipper` | `klipper:klipper` | `0750` | Klipper log directory |
+| `/mnt/UDISK/.k2-unlocked/printer_data/logs/hardware-bus` | `klipper:klipper` | `0750` | Hardware Bus summary log directory |
 | `/mnt/UDISK/.k2-unlocked/printer_data/logs/moonraker` | `moonraker:moonraker` | `0750` | Moonraker log directory |
 | `/var/log/k2-unlocked/creality-bridge` | `creality-bridge:creality-bridge` | `0750` | Creality Bridge log directory |
 
