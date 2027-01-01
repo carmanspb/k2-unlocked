@@ -1,0 +1,120 @@
+name: Synchronize issue statuses
+on:
+  issues:
+    types: [labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      apply_backfill:
+        description: Apply existing open issue statuses (false previews changes only)
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  synchronize:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.state == 'open' &&
+      contains(fromJSON('["awaiting release","waiting for user","awaiting information","needs investigation"]'),
+      github.event.label.name))
+    concurrency:
+      group: issue-status-${{ github.event.issue.number || 'backfill' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Synchronize native issue status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import subprocess
+
+          # Priority is significant if more than one mapped label is present.
+          mapping = {
+              'awaiting release': 'In review',
+              'waiting for user': 'In progress',
+              'awaiting information': 'In progress',
+              'needs investigation': 'Todo',
+          }
+          endpoint = 'repos/' + os.environ['GITHUB_REPOSITORY']
+          headers = ['-H', 'Accept: application/vnd.github+json',
+                     '-H', 'X-GitHub-Api-Version: 2026-03-10']
+
+          def request(path, *args):
+              return subprocess.run(
+                  ['gh', 'api', *headers, *args, path], check=True,
+                  capture_output=True, text=True).stdout
+
+          def api(path, *args):
+              return json.loads(request(path, *args))
+
+          def open_issues():
+              # gh --paginate emits consecutive JSON arrays on older CLI
+              # versions too; decode them without relying on --slurp.
+              remaining = request(endpoint + '/issues?state=open&per_page=100',
+                                  '--paginate').lstrip()
+              decoder = json.JSONDecoder()
+              while remaining:
+                  page, end = decoder.raw_decode(remaining)
+                  yield from page
+                  remaining = remaining[end:].lstrip()
+
+          def target(issue):
+              if issue.get('state') != 'open' or 'pull_request' in issue:
+                  return None
+              labels = {label['name'] for label in issue.get('labels', [])}
+              return next((status for label, status in mapping.items()
+                           if label in labels), None)
+
+          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as event:
+              payload = json.load(event)
+          manual = os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch'
+          if manual:
+              apply = payload.get('inputs', {}).get('apply_backfill') == 'true'
+              numbers = [issue['number'] for issue in open_issues()
+                         if target(issue)]
+          else:
+              if (payload.get('action') not in ('labeled', 'unlabeled')
+                      or payload.get('label', {}).get('name') not in mapping
+                      or payload['issue'].get('state') != 'open'
+                      or 'pull_request' in payload['issue']):
+                  raise SystemExit(0)
+              apply = True
+              numbers = [payload['issue']['number']]
+          if not numbers:
+              raise SystemExit(0)
+
+          # Use repository-native status names, not Project fields or IDs.
+          statuses = api(endpoint + '/planning-statuses')
+          available = {status['name'] for status in statuses
+                       if status['category'] in ('planned', 'started')}
+          if not set(mapping.values()) <= available:
+              raise RuntimeError('Required native open issue statuses unavailable')
+
+          for number in sorted(set(numbers)):
+              path = f'{endpoint}/issues/{number}'
+              # Re-read labels and state immediately before each update; the
+              # event/list snapshot may be stale. An unaffected label never
+              # triggers an update, and removing the last mapped label is a no-op.
+              issue = api(path)
+              desired = target(issue)
+              if not desired:
+                  continue
+              if 'status' not in issue:
+                  raise RuntimeError('Native issue status missing from API response')
+              current = (issue['status'] or {}).get('name')
+              if current == desired:
+                  continue
+              print(f"#{number}: {current} -> {desired}" +
+                    ('' if apply else ' (dry run)'))
+              if apply:
+                  updated = api(path, '--method', 'PATCH',
+                                '--raw-field', 'status=' + desired)
+                  if (updated.get('state') != 'open'
+                          or (updated.get('status') or {}).get('name') != desired):
+                      raise RuntimeError(f'Issue #{number} status change not confirmed')
