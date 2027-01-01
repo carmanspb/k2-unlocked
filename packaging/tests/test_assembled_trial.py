@@ -514,6 +514,7 @@ class AssembledTrial(unittest.TestCase):
             "usr/sbin/k2-hardware-bus": ARM_ELF,
             "etc/init.d/k2-hardware-bus": SERVICE,
             "etc/k2-unlocked/hardware-bus/recovery-v1.conf": b"schema=1\n",
+            "etc/k2-unlocked/hardware-bus/readiness-v1.conf": b"version=1\n",
             "usr/share/licenses/k2-unlocked-hardware-bus/LICENSE": b"GPL-3.0\n",
         }
         for module in ("k2_hardware_bus_client.py", "k2_hardware_bus_cfs.py",
@@ -544,6 +545,7 @@ class AssembledTrial(unittest.TestCase):
                 ("etc/init.d/k2-klipper", SERVICE, "Klipper must require"),
                 (layout_path, original_layout, "Invalid Hardware Bus log directory ownership"),
                 ("etc/k2-unlocked/hardware-bus/recovery-v1.conf", b"", "Missing or invalid Hardware Bus package file"),
+                ("etc/k2-unlocked/hardware-bus/readiness-v1.conf", b"", "Missing or invalid Hardware Bus package file"),
         )):
             original = files[path]
             files[path] = bad

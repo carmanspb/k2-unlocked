@@ -229,6 +229,7 @@ def validate_hardware_bus(archive, members, packages):
         main: 0o755,
         "etc/init.d/k2-hardware-bus": 0o755,
         "etc/k2-unlocked/hardware-bus/recovery-v1.conf": 0o644,
+        "etc/k2-unlocked/hardware-bus/readiness-v1.conf": 0o644,
         "usr/share/licenses/k2-unlocked-hardware-bus/LICENSE": 0o644,
     }
     for name in ("k2_hardware_bus_client.py", "k2_hardware_bus_cfs.py",

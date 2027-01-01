@@ -48,7 +48,9 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   ├── group                        # Service group membership set during assembly
 │   ├── nginx/                       # Web roots and API and camera proxy rules
 │   └── k2-unlocked/                 # Immutable defaults and image metadata
-│       └── hardware-bus/recovery-v1.conf # Native recovery policy
+│       └── hardware-bus/
+│           ├── recovery-v1.conf     # Native recovery policy
+│           └── readiness-v1.conf    # Native readiness policy
 ├── usr/
 │   ├── bin/                         # Python, FFmpeg and administration tools
 │   │   └── k2-logs                  # SSH log collector
