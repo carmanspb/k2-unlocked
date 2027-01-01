@@ -283,7 +283,7 @@ class AssembledTrial(unittest.TestCase):
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
-            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-hardware-bus,k2-klipper,k2-moonraker,k2-print-watch\n", system)
             for setting in (
                 b"apk_stable_base_url=https://k2unlocked.org/apk",
                 b"apk_alpha_base_url=https://dev.k2unlocked.org/alpha",
@@ -490,7 +490,7 @@ class AssembledTrial(unittest.TestCase):
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
-            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-hardware-bus,k2-klipper,k2-moonraker,k2-print-watch\n", system)
             for setting in (
                 b"apk_stable_base_url=https://k2unlocked.org/apk",
                 b"apk_alpha_base_url=https://dev.k2unlocked.org/alpha",
