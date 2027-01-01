@@ -111,6 +111,15 @@ class ReleaseRequestTests(unittest.TestCase):
             self.assertEqual([coordinator.receipt_key(projects[key]) for key in selected],
                              ['carmanspb/' + key for key in selected])
 
+    def test_hardware_bus_is_independently_selectable_and_legacy_inputs_work(self):
+        name = 'k2-unlocked-hardware-bus'
+        projects = {**PROJECTS, name: {'repository': 'carmanspb/' + name}}
+        choice = coordinator.make_plan(options(**{'hardware-bus': True}), projects, 123, 'a' * 40)
+        self.assertEqual(choice['components'], [name])
+        legacy = options(fluidd=True)
+        del legacy['hardware-bus']
+        self.assertEqual(coordinator.make_plan(legacy, projects, 123, 'a' * 40)['components'], [FLUIDD])
+
     def test_selects_any_combination_and_all_components(self):
         selected = coordinator.make_plan(options(fluidd=True), PROJECTS, 123, 'a' * 40)
         self.assertEqual(selected['components'], [FLUIDD])
