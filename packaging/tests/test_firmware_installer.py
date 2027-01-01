@@ -133,7 +133,15 @@ class InstallerTests(unittest.TestCase):
                         'etc/k2-unlocked/defaults/klipper/printer-overrides.cfg',
                         'etc/k2-unlocked/defaults/klipper/K2Pro.cfg',
                         'etc/k2-unlocked/defaults/klipper/cartographer-K2Plus.cfg',
-                        'etc/k2-unlocked/defaults/klipper/cartographer-K2Pro.cfg'}
+                        'etc/k2-unlocked/defaults/klipper/cartographer-K2Pro.cfg',
+                        'etc/k2-unlocked/defaults/print-watch/print-watch.cfg',
+                        'etc/k2-unlocked/defaults/creality-bridge/creality-bridge.cfg'}
+            service_defaults = {
+                'etc/k2-unlocked/defaults/print-watch/print-watch.cfg':
+                    b'[print_watch]\nenabled=false\n',
+                'etc/k2-unlocked/defaults/creality-bridge/creality-bridge.cfg':
+                    b'[creality_bridge]\nenabled=false\n',
+            }
             with tarfile.open(work / 'rootfs.tar', 'w') as archive:
                 for name in sorted(expected | {'etc/shadow', 'etc/wpa_supplicant.conf',
                                                'etc/dropbear/dropbear_ed25519_host_key', 'usr/sbin/k2-system'}):
@@ -143,13 +151,18 @@ class InstallerTests(unittest.TestCase):
                         link.linkname = '../bin/kmod'
                         archive.addfile(link)
                     else:
-                        archive.addfile(tarfile.TarInfo(name))
+                        entry = tarfile.TarInfo(name)
+                        content = service_defaults.get(name, b'')
+                        entry.size = len(content)
+                        archive.addfile(entry, io.BytesIO(content))
 
             def check_inputs(command, check):
                 self.assertEqual(command[2], packer)
                 root = Path(command[command.index('--rootfs') + 1])
                 self.assertEqual({str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()}, expected)
                 self.assertEqual((root / 'sbin/modprobe').resolve(), root / 'bin/kmod')
+                for name, content in service_defaults.items():
+                    self.assertEqual((root / name).read_bytes(), content)
 
             with patch.object(installer, 'verify', return_value={'platform-tools': tools}), \
                     patch.object(installer, 'verify_updater_checkout') as checkout, \

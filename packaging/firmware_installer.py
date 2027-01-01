@@ -132,7 +132,9 @@ def build(work, destination, version, *, updater_source):
                                     'etc/k2-unlocked/defaults/klipper/printer-overrides.cfg',
                                     'etc/k2-unlocked/defaults/klipper/K2Pro.cfg',
                                     'etc/k2-unlocked/defaults/klipper/cartographer-K2Plus.cfg',
-                                    'etc/k2-unlocked/defaults/klipper/cartographer-K2Pro.cfg')]
+                                    'etc/k2-unlocked/defaults/klipper/cartographer-K2Pro.cfg',
+                                    'etc/k2-unlocked/defaults/print-watch/print-watch.cfg',
+                                    'etc/k2-unlocked/defaults/creality-bridge/creality-bridge.cfg')]
             image.extractall(root, members=selected, filter='data')
         subprocess.run([sys.executable, '-B', packer, '--rootfs', root,
                         '--archive', destination / f'k2-unlocked-v{version}.zip',
