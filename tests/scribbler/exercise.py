@@ -64,7 +64,62 @@ def verify_initializing_admission(model, units, before):
           rejected=True, no_job=True, operation_unchanged=True), sort_keys=True), flush=True)
 
 
-def startup(case, units=0):
+MULTICFS_MARKER = 'K2 MULTICFS '
+
+
+def startup_link_reclaim(model, units):
+    """Only an actual per-unit UART cut: do not call this a power cycle."""
+    require(units == 4, 'Expected four-unit link control')
+    initial = snapshot()['box']
+    require(initial['topology_ready'] and not initial['cfs_ready']
+            and initial['startup_phase'] == 'initializing',
+            'Fourth-unit control missed the actual initializing interval')
+    addresses = json.loads(Path('state/filament_box.json').read_text())['addresses']
+    topology.evidence(units, addresses)
+    physical = next(i + 1 for i in range(units) if topology.unit_uid(i) == addresses['4'])
+    action(f'cfs-link-off-{physical}')
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        current = snapshot()
+        box = current['box']
+        online = [unit['address'] for unit in box['boxes'] if unit['online']]
+        if online == [1, 2, 3] and not box['cfs_ready']:
+            require(not current['virtual_sdcard']['is_active'] and not current['virtual_sdcard']['file_path'],
+                    'Lost startup link admitted a print')
+            with Webhooks() as client:
+                ids = client.send(('gcode/script', {'script': start_command(True, current, units)}))
+                replies = client.wait(ids)
+            blocker = box.get('startup_error') or 'CFS is initializing'
+            require(len(replies) == 1 and 'error' in replies[0]
+                    and blocker in str(replies[0]['error']),
+                    'Expected specific CFS startup rejection while fourth unit offline')
+            after = snapshot()
+            require(not after['virtual_sdcard']['is_active'] and not after['virtual_sdcard']['file_path']
+                    and after['box'].get('operation') == box.get('operation'),
+                    'Rejected command changed job or operation')
+            break
+        time.sleep(.15)
+    else:
+        raise TimeoutError('No observed isolated fourth-unit startup link loss')
+    action(f'cfs-link-on-{physical}')
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        recovered = snapshot()
+        box = recovered['box']
+        if box['cfs_ready'] and [unit['address'] for unit in box['boxes'] if unit['online']] == [1, 2, 3, 4]:
+            observed = json.loads(Path('state/filament_box.json').read_text())['addresses']
+            require(observed == addresses and recovered['motor_control']['motor_ready'],
+                    'Reappearance changed identity or lost motor readiness')
+            print(MULTICFS_MARKER + json.dumps(dict(case='startup-link-reclaim', units=units,
+                  addresses=addresses, recovered=observed, physical=physical, offline=4,
+                  online_during=[1, 2, 3], rejected=True, no_job=True, same_uid=True, scope='uart-link-only'),
+                  sort_keys=True), flush=True)
+            return
+        time.sleep(.15)
+    raise TimeoutError('Fourth unit did not reclaim the original UID and readiness')
+
+
+def startup(case, units=0, multicfs=None):
     last_phase = None
     check_admission = case == 'cfs' and units > 1 and Path('/genuine-controller').is_file()
     admission_checked = False
@@ -87,6 +142,11 @@ def startup(case, units=0):
                     and sum(unit['online'] for unit in box['boxes']) == units):
                 verify_initializing_admission(Path('/model').read_text().strip(), units, state)
                 admission_checked = True
+                if multicfs == 'multicfs-startup-link-reclaim':
+                    startup_link_reclaim(Path('/model').read_text().strip(), units)
+                    # Re-sample after live link restoration rather than reuse
+                    # the pre-intervention readiness snapshot.
+                    continue
         if case == 'zero':
             require(not state['motor_control']['motor_ready'], 'Zero calibration accepted')
             log = Path('klippy.log').read_text(errors='replace')
@@ -262,9 +322,9 @@ def printing(state):
             and state['toolhead']['homed_axes'] == 'xyz')
 
 
-def start_command(cfs, state, units=0):
+def start_command(cfs, state, units=0, selected=None):
     if cfs:
-        mapping = ','.join(f'{tool}:{slot}' for tool, slot in topology.mapping(units or 1).items())
+        mapping = ','.join(f'{tool}:{slot}' for tool, slot in (topology.mapping(units or 1) if selected is None else selected).items())
     else:
         slots = [slot['index'] for slot in state['box']['slots'] if slot['external']]
         require(len(slots) == 1, 'Expected one external spool slot')
@@ -272,14 +332,14 @@ def start_command(cfs, state, units=0):
     return f'BOX_PRINT_START FILENAME="{FILE}" MAP={mapping}'
 
 
-def start(cfs, units=0, calibrate=False):
+def start(cfs, units=0, calibrate=False, selected=None):
     command(f'BOX_PRINT_INFO FILENAME="{FILE}"')
     state = snapshot()
     info = state['box']['print_info']
     expected = {0, 1} if cfs else {0}
     require({tool['tool'] for tool in info['tools']} == expected,
             'Slicer metadata does not identify the fixture tools')
-    command(start_command(cfs, state, units) + (' CALIBRATE=1' if calibrate else ''))
+    command(start_command(cfs, state, units, selected) + (' CALIBRATE=1' if calibrate else ''))
 
 
 def warmup():
@@ -418,7 +478,7 @@ def finish_print():
 
 def exercise(model, case, scenario='standard', units=0):
     units = int(units)
-    startup(case, units)
+    startup(case, units, scenario if scenario.startswith('multicfs-') else None)
     if case in ('zero', 'small'):
         return
     cfs = case == 'cfs'
@@ -442,7 +502,7 @@ def exercise(model, case, scenario='standard', units=0):
         destination.write_text(smoke.print_file(cfs))
     else:
         shutil.copyfile(fixture, destination)
-    if scenario in ('standard', 'smoke'):
+    if scenario in ('standard', 'smoke', 'multicfs-second-print', 'multicfs-startup-link-reclaim'):
         # Genuine cold full-grid rows can supply calibration to later clean
         # fault boots. Capture actual guest status, not the world geometry.
         measured = scenario == 'standard' and Path('/genuine-controller').is_file()
@@ -459,6 +519,22 @@ def exercise(model, case, scenario='standard', units=0):
                     'Expected the saved default mesh')
             print('K2 STEP saved mesh reused')
         finish_print()
+        if scenario == 'multicfs-second-print':
+            # First print uses the historical three physical units. The
+            # second maps tools to logical slots 4 and 5 (unit two A/B).
+            selected = {0: 4, 1: 5}
+            before = topology.discover(units, snapshot()['box'])
+            historical = topology.discover(units, snapshot()['box'], selected=selected)
+            require(before['addresses'] == historical['addresses'],
+                    'CFS identity changed before second print')
+            start(True, units, selected=selected)
+            verify_print_ready(wait_active())
+            finish_print()
+            after = topology.discover(units, snapshot()['box'], selected=selected)
+            require(after == historical, 'CFS identity changed during second print')
+            print(MULTICFS_MARKER + json.dumps(dict(case='second-print', units=units,
+                  first=before, second=historical, completed=2,
+                  scope='stock-traffic-no-forced-overflow'), sort_keys=True), flush=True)
         return
     cancel_during_warmup(cfs, units)
     start(cfs, units)

@@ -120,6 +120,8 @@ def record_valid(record, run, artifact, now):
     when = timestamp(record['timestamp'])
     if not timestamp(run['created_at']) <= when <= now:
         raise ValueError('Nightly record time outside workflow interval')
+    if record.get('diagnostic'):
+        raise ValueError('Diagnostic candidate record cannot qualify regular nightly history')
     if kind == 'qualified' and (run.get('status') != 'completed'
                                   or run.get('conclusion') != 'success'
                                   or record.get('validate_result') != 'success'
@@ -249,6 +251,20 @@ def write_outputs(values):
             print(f'{key}={value}', file=output)
 
 
+def diagnostic_ref(event, revision, pr_number):
+    """An explicit manual same-repository PR head is diagnostic only."""
+    if not revision and not pr_number:
+        return ''
+    if event != 'workflow_dispatch' or not SHA.fullmatch(revision) or not re.fullmatch(r'[1-9][0-9]*', pr_number):
+        raise ValueError('Candidate emulator requires manual dispatch with exact SHA and PR number')
+    record = gh_json(f'repos/carmanspb/scribbler/pulls/{pr_number}')
+    if (record.get('state') != 'open' or record['head']['sha'] != revision
+            or record['head']['repo']['full_name'] != 'carmanspb/scribbler'
+            or record['base']['repo']['full_name'] != 'carmanspb/scribbler'):
+        raise ValueError('Candidate must be the exact current head of a trusted Scribbler PR')
+    return revision
+
+
 def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
     from profiles import matrix
     candidate = json.loads(Path(candidate_file).read_text())
@@ -261,6 +277,8 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
     run_id = int(os.environ['GITHUB_RUN_ID'])
     attempt = int(os.environ['GITHUB_RUN_ATTEMPT'])
     event = os.environ['GITHUB_EVENT_NAME']
+    emulator = diagnostic_ref(event, os.environ.get('SCRIBBLER_CANDIDATE',''), os.environ.get('SCRIBBLER_PR',''))
+    diagnostic = bool(emulator)
     problem = None
     try:
         attempted, qualified, problem = history(os.environ['GITHUB_REPOSITORY'], now, run_id)
@@ -271,6 +289,8 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
         problem = type(error).__name__
     force = 'workflow_dispatch' if attempt > 1 else event
     run, reason = decide(force, current, attempted, qualified, now, problem)
+    if diagnostic:
+        run, reason = True, 'manual pinned Scribbler candidate; diagnostic only, no weekly qualification'
     row_ids = [r['id'] for r in matrix('all', 'guest', 'nightly')]
     row_count = len(row_ids)
     provenance = dict(candidate=int(candidate_id), candidate_artifact=int(artifact_id), assembly_commit=assembly_sha,
@@ -278,19 +298,20 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
                       versions=candidate['version_inputs'], harness=os.environ['HARNESS'])
     record = dict(schema=SCHEMA, mode=MODE, run_id=run_id, run_attempt=attempt,
                   timestamp=now.isoformat(), fingerprint=current, row_count=row_count,
+                  diagnostic=diagnostic, diagnostic_emulator=emulator,
                   suite='nightly', model='all', row_ids=row_ids,
                   status='attempted' if run else 'skipped', reason=reason,
                   event=event, provenance=provenance,
                   last_attempt=attempted['timestamp'] if attempted else None,
                   last_qualified=qualified['timestamp'] if qualified else None,
                   history_problem=problem)
-    artifact = f"genuine-nightly-{'attempt' if run else 'decision'}-{run_id}-{attempt}"
+    artifact = f"genuine-nightly-{'diagnostic-attempt' if diagnostic else 'attempt' if run else 'decision'}-{run_id}-{attempt}"
     Path('nightly-record.json').write_text(json.dumps(record, indent=2) + '\n')
     current_qualified = bool(qualified and qualified['fingerprint'] == current
                              and now - timestamp(qualified['timestamp']) < WEEK
                              and (not attempted or timestamp(qualified['timestamp']) >= timestamp(attempted['timestamp'])))
     write_outputs(dict(run=str(run).lower(), qualified=str(current_qualified).lower(),
-                       reason=reason, fingerprint=current,
+                       reason=reason, fingerprint=current, diagnostic=str(diagnostic).lower(), emulator=emulator,
                        revision=revision, native=native, policy=policy, candidate=candidate_id, candidate_artifact=artifact_id,
                        assembly_commit=assembly_sha, artifact=artifact))
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
@@ -380,7 +401,9 @@ def finish(path, result, reports, host_path=None):
     record['attempted_at'] = record['timestamp']
     record['timestamp'] = datetime.now(timezone.utc).isoformat()
     record['run_attempt'] = int(os.environ['GITHUB_RUN_ATTEMPT'])
-    record['status'] = 'qualified' if result == 'success' else 'incomplete'
+    record['status'] = 'diagnostic' if record.get('diagnostic') else 'qualified' if result == 'success' else 'incomplete'
+    if record.get('diagnostic'):
+        record['qualification_scope'] = 'never updates main weekly qualification'
     record['validate_result'] = result
     Path('nightly-record.json').write_text(json.dumps(record, indent=2) + '\n')
     artifact = f"genuine-nightly-{record['status']}-{record['run_id']}-{record['run_attempt']}"

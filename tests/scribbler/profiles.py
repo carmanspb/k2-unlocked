@@ -104,6 +104,21 @@ def verify_row_mode(row):
         raise ValueError('Selected row does not match required emulation mode')
 
 
+def multicfs_rows(rows):
+    """New genuine-only scenarios; frozen regular/release profiles are unchanged."""
+    additions = []
+    for row in rows:
+        if row['case'] != 'cfs' or row['box'] != 'G32-153':
+            continue
+        if row['main'] == 'PLUS':
+            additions.append(dict(row, genuine=True, cfs_units=3,
+                                  multicfs='second-print', id=row['id'] + '-three-unit-second-print'))
+        elif (row['main'], row['nozzle']) == ('PRO32', 'HEAD30'):
+            additions.append(dict(row, genuine=True, cfs_units=4,
+                                  multicfs='startup-link-reclaim', id=row['id'] + '-fourth-link-reclaim'))
+    return additions
+
+
 def matrix(model, engine, suite):
     if suite == 'bus-faults':
         return fault_matrix(model, engine)
@@ -114,7 +129,7 @@ def matrix(model, engine, suite):
         if suite == 'nightly':
             ordinary = matrix(model, engine, 'lifecycle') + rows
             return ([dict(row, genuine=True) for row in ordinary] + alternate_motor_controls(rows)
-                    + fault_matrix(model, engine, genuine=True))
+                    + fault_matrix(model, engine, genuine=True) + multicfs_rows(rows))
         return [dict(row, smoke=True) if row['case'] in ('solo', 'cfs') else row
                 for row in rows]
     if suite == 'lifecycle':
@@ -150,6 +165,16 @@ def matrix(model, engine, suite):
 
 
 def unit_count(row):
+    if 'multicfs' in row:
+        expected = {'second-print': ('PLUS', 'HEAD30', 3),
+                    'startup-link-reclaim': ('PRO32', 'HEAD30', 4)}.get(row['multicfs'])
+        if (row.get('genuine') is not True or row['engine'] != 'guest'
+                or row['case'] != 'cfs' or row['box'] != 'G32-153'
+                or expected != (row['main'], row['nozzle'], row.get('cfs_units'))):
+            raise ValueError('Unsupported explicit multi-CFS profile')
+        return row['cfs_units']
+    if 'cfs_units' in row:
+        raise ValueError('Explicit unit count requires a reviewed multi-CFS case')
     if row['engine'] != 'guest' or not row['box']:
         return 0
     if row['main'] == 'PRO32' and row['nozzle'] == 'HEAD30':
@@ -158,6 +183,9 @@ def unit_count(row):
 
 
 def scenario(row):
+    if row.get('multicfs'):
+        unit_count(row)
+        return 'multicfs-' + row['multicfs']
     if row.get('adaptive_diagnostic'):
         return 'adaptive-diagnostic'
     if row.get('smoke'):

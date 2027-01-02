@@ -16,7 +16,7 @@ class NightlyCoverageTest(unittest.TestCase):
         mapped = {row for entry in records for row in entry['rows']}
         self.assertTrue({r['id'] for r in rows if r.get('fault')} <= mapped)
         multi = next(r for r in records if r['id'] == 'BUS09')
-        self.assertEqual(len(multi['rows']), 2)
+        self.assertEqual(len(multi['rows']), 3)
         self.assertTrue(all(r['state'] in ('planned', 'incomplete') for r in records))
         for key in ('BUS09', 'BUS13', 'BUS17', 'BUS22', 'RFID05', 'FEEDER', 'THERMAL'):
             self.assertEqual(next(r for r in records if r['id'] == key)['state'], 'incomplete')

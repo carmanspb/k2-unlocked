@@ -4,6 +4,7 @@ on:
   workflow_call:
     inputs:
       nightly: {type: string, default: ''}
+      emulator-ref: {type: string, default: ''}
       emulation-mode: {type: string, default: protocol-model}
       package-only: {type: boolean, default: false}
       candidate: {type: string, required: true}
@@ -135,10 +136,15 @@ jobs:
           SUITE: ${{ inputs.suite }}
           NIGHTLY: ${{ inputs.nightly }}
           MODE: ${{ inputs.emulation-mode || 'protocol-model' }}
+          EMULATOR_REF: ${{ inputs.emulator-ref }}
         run: |
           python3 -B -m unittest discover -s tests/scribbler
           rows=$(python3 tests/scribbler/profiles.py plan "$MODEL" "$ENGINE" "$SUITE" "$NIGHTLY" "$MODE")
           ref=$(python3 tests/scribbler/source.py candidate-run.json candidate-identity/release-identity.json "$NIGHTLY")
+          if [[ -n "$EMULATOR_REF" ]]; then
+            [[ "$MODE" == genuine-stock && -n "$NIGHTLY" && "$EMULATOR_REF" =~ ^[0-9a-f]{40}$ && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+            ref="$EMULATOR_REF"
+          fi
           echo "scribbler-ref=$ref" >> "$GITHUB_OUTPUT"
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
@@ -192,6 +198,7 @@ jobs:
         run: |
           actual=$(tar -xOf work/emulator.tgz scribbler-revision.txt)
           [[ "$actual" == "$EXPECTED_SHA" && "$actual" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$SCRIBBLER_REF" =~ ^[0-9a-f]{40}$ ]]; then [[ "$actual" == "$SCRIBBLER_REF" ]]; fi
           printf 'Scribbler %s @ %s\n' "$SCRIBBLER_REF" "$actual" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ "${{ needs.plan.outputs.genuine }}" == true ]]; then
             tar -tf work/emulator.tgz | grep -Fx qemu-rv32 >/dev/null

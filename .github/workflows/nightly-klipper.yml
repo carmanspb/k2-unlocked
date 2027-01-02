@@ -4,6 +4,15 @@ on:
     - cron: '0 0 * * *'
       timezone: America/Detroit
   workflow_dispatch:
+    inputs:
+      scribbler_candidate:
+        description: Exact same-repository Scribbler PR head (diagnostic only; optional)
+        type: string
+        default: ''
+      scribbler_pr:
+        description: Open Scribbler pull request number for diagnostic candidate
+        type: string
+        default: ''
 
 # Serialize separate overnight selections so two planned full matrices cannot
 # miss each other's attempt record. Matrix jobs within a run fan out together.
@@ -21,6 +30,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       revision: ${{ steps.pick.outputs.revision }}
+      diagnostic: ${{ steps.pick.outputs.diagnostic }}
+      emulator: ${{ steps.pick.outputs.emulator }}
       native: ${{ steps.pick.outputs.native }}
       policy: ${{ steps.pick.outputs.policy }}
       candidate: ${{ steps.pick.outputs.candidate }}
@@ -39,6 +50,8 @@ jobs:
         env:
           HARNESS: ${{ hashFiles('tests/scribbler/**', '!tests/scribbler/**/*.md', '!tests/scribbler/test_*.py', '.github/workflows/scribbler-klipper.yml', '.github/workflows/nightly-klipper.yml', '.github/workflows/scribbler-genuine-case.yml') }}
           GH_TOKEN: ${{ github.token }}
+          SCRIBBLER_CANDIDATE: ${{ inputs.scribbler_candidate }}
+          SCRIBBLER_PR: ${{ inputs.scribbler_pr }}
         run: |
           revision=$(gh api 'repos/carmanspb/k2-unlocked-klipper/commits?sha=develop&path=klippy&per_page=1' --jq '.[0].sha')
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
@@ -84,6 +97,7 @@ jobs:
       nightly: ${{ needs.select.outputs.revision }}
       suite: nightly
       emulation-mode: genuine-stock
+      emulator-ref: ${{ needs.select.outputs.emulator }}
     secrets: inherit
 
   host-contracts:
@@ -151,7 +165,7 @@ jobs:
 
   mark-result:
     needs: [select, validate, host-contracts]
-    if: always() && needs.select.result == 'success' && needs.select.outputs.run == 'true' && github.ref == 'refs/heads/main'
+    if: always() && needs.select.result == 'success' && needs.select.outputs.run == 'true' && (github.ref == 'refs/heads/main' || needs.select.outputs.diagnostic == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09

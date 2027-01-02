@@ -280,7 +280,7 @@ def start_guest_components(stack, row, firmware, driver, helper):
         return procs, host_control(stack, procs, model, case) + [profiles.scenario(row)], None
     if row['box']:
         procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row),
-                                 fault_control=bool(driver and driver.kind == 'jam')))
+                                 fault_control=bool((driver and driver.kind == 'jam') or row.get('multicfs') == 'startup-link-reclaim')))
     if driver:
         attach_fault_driver(stack, cmd, firmware, driver, controllers)
     return procs, cmd, controllers

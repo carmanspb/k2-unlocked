@@ -182,7 +182,7 @@ class FullQualification(unittest.TestCase):
                 gate.complete_proof(record, folder)
             with patch('nightly_coverage.required_gaps', return_value=[]):
                 self.assertEqual(gate.complete_proof(record, folder),
-                                 dict(validated_rows=42, scribbler_revision='a' * 40,
+                                 dict(validated_rows=44, scribbler_revision='a' * 40,
                                       candidate_zip_sha256='a' * 64, hardware_bus_sha256='b' * 64))
             last = folder / (rows[-1]['id'] + '.json')
             previous = json.loads(last.read_text())
@@ -237,3 +237,21 @@ class HistorySelection(unittest.TestCase):
         run, reason = gate.decide('schedule', attempted['fingerprint'], attempted, qualified, NOW, problem)
         self.assertFalse(run)
         self.assertIn('overdue', reason)
+
+
+class ManualDiagnostic(unittest.TestCase):
+    def test_manual_same_repo_exact_head_only(self):
+        from unittest.mock import patch
+        sha = 'a'*40
+        data = {'state':'open','head':{'sha':sha,'repo':{'full_name':'carmanspb/scribbler'}},
+                'base':{'repo':{'full_name':'carmanspb/scribbler'}}}
+        with patch.object(gate,'gh_json',return_value=data):
+            self.assertEqual(gate.diagnostic_ref('workflow_dispatch',sha,'32'),sha)
+            self.assertEqual(gate.diagnostic_ref('schedule','',''),'')
+            for event,s,n in [('schedule',sha,'32'),('workflow_dispatch','develop','32'),
+                              ('workflow_dispatch',sha,''),('workflow_dispatch','b'*40,'32')]:
+                with self.assertRaises(ValueError):
+                    gate.diagnostic_ref(event,s,n)
+        with patch.object(gate,'gh_json',return_value=dict(data,head={'sha':sha,'repo':{'full_name':'fork/scribbler'}})):
+            with self.assertRaises(ValueError):
+                gate.diagnostic_ref('workflow_dispatch',sha,'32')

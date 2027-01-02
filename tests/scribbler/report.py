@@ -51,13 +51,61 @@ def topology_record(row, output):
         return {}
 
 
-def valid_trace(row, record, trace):
+def multicfs_receipt(row, output, actions=''):
+    if not row.get('multicfs'):
+        return {}
+    try:
+        records = re.findall(r'^K2 MULTICFS (.+)$', output, re.M)
+        if len(records) != 1:
+            return {}
+        receipt = json.loads(records[0])
+        if not valid_multicfs(row, receipt, topology_record(row, output)):
+            return {}
+        if row['multicfs'] == 'startup-link-reclaim':
+            index = receipt['physical']
+            expected = [f'cfs-link-{state}-{index} box-qmp{index} cfs1={state} ack'
+                        for state in ('off', 'on')]
+            if actions.splitlines() != expected:
+                return {}
+        return receipt
+    except (ValueError, TypeError, KeyError):
+        return {}
+
+
+def valid_multicfs(row, receipt, record):
+    try:
+        if row['multicfs'] == 'second-print':
+            expected = dict(case='second-print', units=3, first=record,
+                            second=topology.evidence(3, record['addresses'], {0: 4, 1: 5}),
+                            completed=2, scope='stock-traffic-no-forced-overflow')
+        elif row['multicfs'] == 'startup-link-reclaim':
+            addresses = record['addresses']
+            physical = next(i + 1 for i in range(4) if topology.unit_uid(i) == addresses['4'])
+            expected = dict(case='startup-link-reclaim', units=4, addresses=addresses,
+                            recovered=addresses, physical=physical, offline=4,
+                            online_during=[1, 2, 3], rejected=True, no_job=True, same_uid=True,
+                            scope='uart-link-only')
+        else:
+            return False
+        return receipt == expected
+    except (ValueError, TypeError, KeyError, StopIteration):
+        return False
+
+
+def valid_trace(row, record, trace, multicfs=None):
     if not unit_count(row):
         return True
     try:
         expected = topology.evidence(unit_count(row), record['addresses'])
         if record != expected:
             return False
+        if row.get('multicfs'):
+            if not valid_multicfs(row, multicfs, record):
+                return False
+            expected_trace = expected['trace']
+            if row['multicfs'] == 'second-print':
+                expected_trace += multicfs['second']['trace']
+            return trace.get('slots') == expected_trace
         if row.get('fault'):
             _, phase, outcome = bus_faults.CASES[row['fault']]
             if outcome != 'complete':
@@ -95,7 +143,7 @@ def verify(row, output, version):
                     checkpoints.append('valid measured adaptive diagnostic proof missing')
             except ValueError:
                 checkpoints.append('valid measured adaptive diagnostic proof missing')
-        elif selected != 'standard':
+        elif selected != 'standard' and not row.get('multicfs'):
             checkpoints += ['repeat production warmup cancel', 'preparing guards',
                             'same file restarted', 'active guards', 'paused guards',
                             'resumed motion']
@@ -407,7 +455,10 @@ def record(row):
     steps = re.findall(r'^K2 STEP (.+)$', output, re.M)
     trace = box.evidence() if row['box'] else {}
     discovered = topology_record(row, output)
-    if not valid_trace(row, discovered, trace):
+    multicfs = multicfs_receipt(row, output, read(Path('actions.log')))
+    if row.get('multicfs') and not multicfs:
+        missing.append('exact genuine multi-CFS scenario and control evidence')
+    if not valid_trace(row, discovered, trace, multicfs):
         missing.append('expected physical toolhead transitions for discovered CFS mapping')
     emulator = read(Path('scribbler-revision.txt')).strip()
     if row.get('genuine') and not re.fullmatch('[0-9a-f]{40}', emulator):
@@ -429,6 +480,8 @@ def record(row):
                   scribbler_revision=emulator,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
                   images=images)
+    if row.get('multicfs'):
+        result['multicfs_receipt'] = multicfs
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
     if not passed:
         raise SystemExit(f"Failed after {steps}, missing evidence {missing}")
@@ -447,7 +500,7 @@ def summarize_row(row, directory):
     valid = (result.get('passed') is True and set(version) == VERSIONS
              and all(result.get(k) == v for k, v in row.items())
              and result.get('emulation_mode') == emulation_mode(row)
-             and valid_trace(row, result.get('topology') or {}, trace)
+             and valid_trace(row, result.get('topology') or {}, trace, result.get('multicfs_receipt'))
              and controller_evidence.verified(row, result.get('stock_controllers') or {}))
     if row.get('genuine'):
         emulator = result.get('scribbler_revision', '')
@@ -478,7 +531,7 @@ def summarize_row(row, directory):
         test += ' · ' + row['fault']
     elif row.get('smoke'):
         test += ' · short print with saved mesh'
-    elif row.get('lifecycle'):
+    elif row.get('lifecycle') or row.get('multicfs'):
         test += ' · ' + scenario(row)
     test += ' · ' + emulation_mode(row)
     if row.get('genuine'):

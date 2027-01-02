@@ -107,6 +107,8 @@ def coverage(rows):
     result = []
     for entry in OBLIGATIONS:
         matched = [row['id'] for row in rows if row.get('fault') in entry.rows
+                   or (row.get('multicfs') == 'second-print' and entry.key in ('BUS03', 'BUS22'))
+                   or (row.get('multicfs') == 'startup-link-reclaim' and entry.key in ('BUS03', 'BUS04', 'BUS09', 'BUS11'))
                    or (not row.get('fault') and ('all' in entry.baseline or
                        ('multi-unit' in entry.baseline and row.get('main') == 'PRO32'
                         and row.get('nozzle') == 'HEAD30' and row.get('case') == 'cfs')))]

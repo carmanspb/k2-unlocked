@@ -124,8 +124,8 @@ to modeled protocol replies if an input, controller, or qualifying
 virtual plant is unavailable.
 
 The full prints, motor controls, and interruption checks run separately
-from release validation. The 42 existing nightly case rows share one
-integrated emulator build. After the build, 22 independent rows and two
+from release validation. The 44 nightly case rows share one
+integrated emulator build. After the build, 24 independent rows and two
 full-print calibration producers run in parallel. The 15 Plus and three
 Pro adaptive fault rows wait only for their matching producer. A producer
 that measures a valid mesh but fails during a later print phase can supply
@@ -154,8 +154,8 @@ that the smaller measured grid covers those bounds without replacing the
 default profile.
 
 A shared-boot grouping is a separate optimization. The candidate groups
-retain all 42 independent case verdicts while reducing setup episodes from
-42 to 37. They are not enabled until each case has a distinct receiver
+retain all 44 independent case verdicts while reducing setup episodes from
+44 to 39. They are not enabled until each case has a distinct receiver
 window, a verified fresh authority boundary, and no pending actor or lease.
 Terminal faults retain fresh guest state. Packing fresh boots in one runner
 requires measured duration and does not replace parallel group scheduling.
@@ -257,6 +257,8 @@ subset when required emulation evidence is missing. In particular:
 - [#299](https://github.com/carmanspb/k2-unlocked/issues/299): the old tail and
   new inlet must coexist in a virtual physical path with distinct ownership.
   A single-filament-path model does not establish this scenario.
+
+The additional genuine three-unit historical second-print row verifies slots 4 to 5 and two real print traces; the four-unit startup row verifies a scoped link loss/reappearance and admission rejection. Neither proves the actual belt overflow or forced delayed preload.
 
 The virtual plant and sensors remain a model; physical electrical collision,
 mechanical cutting and containment, and touchscreen behavior require separate
@@ -425,3 +427,13 @@ launcher default lag limit of 20. A native host process follows wall time,
 so its MCUs use a lag limit of 1. The base, probe, and busy factors are 1.
 Keep these settings fixed when comparing builds. A missed deadline is a
 failure to investigate, even if a later run succeeds.
+
+### Manual candidate diagnostics
+
+To collect genuine test evidence before a Scribbler change reaches `main`,
+run the nightly workflow manually from its trusted branch with the exact
+open, same-repository Scribbler PR head and PR number. The workflow verifies
+the current PR head, builds that immutable revision, and records the run as
+diagnostic-only. It does not refresh the weekly qualified timestamp or
+allow a beta to escape the full coverage gate. Scheduled builds and regular
+release checks retain their original source selection.
