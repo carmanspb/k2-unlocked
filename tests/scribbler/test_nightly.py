@@ -71,7 +71,7 @@ class EmulationWorkflowSeparation(unittest.TestCase):
         self.assertIn('artifact-ids: ${{ inputs.candidate-artifact-id }}', workflow)
         self.assertIn('genuine-nightly-selection', nightly)
         self.assertIn('report-unqualified:', nightly)
-        self.assertIn('emulation-mode: protocol-model', release)
+        self.assertNotIn('emulation-mode:', release)
         self.assertIn('profiles.py plan "$MODEL" "$ENGINE" "$SUITE" "$NIGHTLY" "$MODE"', workflow)
         self.assertIn('SCRIBBLER_EMULATION_MODE: ${{ needs.plan.outputs.mode }}', workflow)
         self.assertIn('fail-fast: false', workflow)

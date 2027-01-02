@@ -1,5 +1,5 @@
 name: Test Klipper with Creality MCU firmware in Scribbler
-run-name: Scribbler ${{ inputs.emulation-mode || 'protocol-model' }} · ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
+run-name: Scribbler${{ inputs.emulation-mode == 'genuine-stock' && ' genuine-stock' || '' }} · ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
 on:
   workflow_call:
     inputs:
@@ -166,7 +166,7 @@ jobs:
         id: emulator-cache
         with:
           path: work/emulator.tgz
-          key: scribbler-ubuntu24-${{ runner.arch }}-${{ needs.plan.outputs.genuine }}-${{ steps.scribbler.outputs.commit }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
+          key: scribbler-ubuntu24-${{ runner.arch }}${{ needs.plan.outputs.genuine == 'true' && '-genuine-stock' || '' }}-${{ steps.scribbler.outputs.commit }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
       - name: Build the resolved emulator targets once
         if: steps.emulator-cache.outputs.cache-hit != 'true'
         env:
