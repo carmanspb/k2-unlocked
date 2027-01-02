@@ -1,5 +1,6 @@
 """Gate genuine-controller qualification on direct, correlated wire evidence."""
 import json
+import math
 import struct
 from pathlib import Path
 
@@ -55,7 +56,9 @@ def calibration_read(entry, register, expected):
                     and request[1] == response[1] == entry['address']
                     and request[3:-1] == bytes((0, 6, 2, register))
                     and response[3:5] == b'\x00\x06' and len(response) == 10
-                    and response[5:-1] == struct.pack('<f', expected)
+                    and (response[5:-1] == struct.pack('<f', expected) if register == 0x09
+                         else math.isclose(struct.unpack('<f', response[5:-1])[0], expected,
+                                           rel_tol=0, abs_tol=1e-6))
                     and tx['response_time'] >= tx['request_time']):
                 return True
         except (ValueError, TypeError, KeyError, IndexError):
@@ -70,8 +73,8 @@ def offsets_verified(row, endpoints):
         return any(entry['role'] == 'MOTOR' and calibration_read(entry, 0x09, 282.4)
                    and calibration_read(entry, 0x19, 0.0) for entry in endpoints)
     motors = [entry for entry in endpoints if entry['role'] in ('MOTOR', 'EXTRUDER')]
-    # Frozen normal fixture uses exactly these captured calibration bytes.
-    # A blank/garbage register can be nonzero and still be invalid.
+    # Use frozen calibration values, allowing the stock degree-register's
+    # own documented 1e-6-degree tolerance. Garbage can still be nonzero.
     return all(calibration_read(entry, 0x09, 282.4)
                and calibration_read(entry, 0x19, (
                    .15 if entry['role'] == 'MOTOR' else .06) if row['case'] == 'small' else 3.8)

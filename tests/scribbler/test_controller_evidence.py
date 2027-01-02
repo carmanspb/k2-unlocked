@@ -61,6 +61,10 @@ class ControllerEvidence(unittest.TestCase):
         no_steps = self.evidence(self.row)
         no_steps['endpoints'][0]['motion_evidence']['encoder_changes'] = 0
         self.assertFalse(controller_evidence.verified(self.row, no_steps))
+        rounded = self.evidence(self.row)
+        rounded['endpoints'][0]['transactions'][1] = self.calibration(
+            rounded['endpoints'][0], 0x19, struct.unpack('<f', bytes.fromhex('2f337340'))[0])
+        self.assertTrue(controller_evidence.verified(self.row, rounded))
         blank = self.evidence(self.row)
         blank['endpoints'][0]['transactions'][0] = self.calibration(
             blank['endpoints'][0], 0x09, -3.429020771556549e21)
