@@ -502,7 +502,7 @@ def hotend_identity():
     return {key: value[key] for key in ('slot', 'material', 'color', 'temperature')}
 
 
-def source_refill(model, units, destination):
+def prepare_source_refill(model, units, destination):
     require(model == 'K2Plus' and units == 1 and Path('/genuine-controller').is_file()
             and Path('/adaptive-mesh').is_file(), 'Exact genuine measured Plus refill profile required')
     require(not snapshot()['virtual_sdcard']['is_active'], 'Refill setup requires idle guest')
@@ -531,6 +531,10 @@ def source_refill(model, units, destination):
     require(hotend == dict(slot=0, material='PLA', color='#FFFFFF', temperature=220),
             'Initial print hotend does not own original source')
     initial_mapping = active['box']['print_mapping']
+    return old, target, hotend, initial_mapping
+
+
+def edit_refilled_source(old, hotend, initial_mapping):
     action(refill_case.ACTIONS[0])
     removed = wait_for('CFS source depleted but old tail still loaded', lambda st: (
         printing(st) and not source_slot(st)['present'] and st['box']['loaded_slot'] == 0
@@ -568,6 +572,15 @@ def source_refill(model, units, destination):
             and (after['box']['runout'] or {}).get('chain') == [],
             'Refilled metadata changed the outgoing tail identity or active assignment')
     edited_position = after['virtual_sdcard']['file_position']
+    return dict(removed=removed, before_live=before_live, before=before, saved=saved,
+                after=after, after_hotend=after_hotend, stale=stale, other=other,
+                load=load, edited_position=edited_position)
+
+
+def finish_source_refill(destination, old, target, hotend, initial_mapping, edit):
+    removed, before_live, before, saved, after, after_hotend, stale, other, load, edited_position = (
+        edit[key] for key in ('removed', 'before_live', 'before', 'saved', 'after', 'after_hotend',
+                              'stale', 'other', 'load', 'edited_position'))
     action(refill_case.ACTIONS[2])
     continued = wait_for('planned T1 after actual source tail purge', lambda st: (
         printing(st) and st['print_stats']['info']['current_layer'] >= 2
@@ -607,6 +620,12 @@ def source_refill(model, units, destination):
         resume=True, completed=True, final_profile=final_profile)
     require(refill_case.valid_guest(evidence), 'Incomplete genuine source-refill guest evidence')
     print(refill_case.MARKER + json.dumps(evidence, sort_keys=True), flush=True)
+
+
+def source_refill(model, units, destination):
+    old, target, hotend, initial_mapping = prepare_source_refill(model, units, destination)
+    edit = edit_refilled_source(old, hotend, initial_mapping)
+    finish_source_refill(destination, old, target, hotend, initial_mapping, edit)
 
 
 def exercise(model, case, scenario='standard', units=0):
