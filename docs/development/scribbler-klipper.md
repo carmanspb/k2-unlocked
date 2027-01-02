@@ -63,8 +63,18 @@ The suite checks the source overlay's Hardware Bus IPC version and requires
 a real packaged daemon handshake. It does not substitute a new daemon or
 change archived MCU firmware when the inputs are incompatible.
 
-The normal overnight matrix runs the full prints, motor controls and these
-interruption checks separately from release validation:
+The overnight matrix requires genuine stock main, nozzle, CFS, motor,
+belt (K2 Plus) and side RFID applications. The nightly emulator build
+includes both ARM and RV32 targets from the same resolved Scribbler
+source. Firmware inputs come from encrypted Actions secrets and pass
+SHA-256 verification before each row. The emulator does not fall back
+to modeled protocol replies if an input, controller, or qualifying
+virtual plant is unavailable.
+
+The full prints, motor controls, and interruption checks run separately
+from release validation. The fixture's motor 023 application covers all
+ordinary and fault rows; two representative CFS print rows additionally
+exercise motor 022, one per printer model.
 
 | Printer and filament | Additional checks |
 | --- | --- |
@@ -73,7 +83,9 @@ interruption checks separately from release validation:
 | K2 Plus CFS G32/153 | Conflicting commands during a tool change, pause and resume |
 
 All three interruption cases cancel twice during warmup and check cleanup
-before restarting the same file.
+before restarting the same file. The small- and zero-offset controls
+require the genuine motor application's actual calibration parameter
+readback, not a canned reply.
 
 ### Hardware Bus fault cases
 
@@ -89,6 +101,9 @@ no production service exposes a fault injection API.
 | `standby-mdly` | Offer finite unrelated chatter after a completed print. Verify the original reply without replay, a fresh clean protection query, unchanged healthy connection and advancing completions before a second full print. This is standby service continuation, not a required extended-hold recovery. |
 | `active-crc`, `active-chatter` | Disturb an active periodic motor read; verify the original response and finish the same print. The chatter case also checks the optional side-reader outcome. |
 | `active-storm` | Sustain representative unknown/corrupt frames across an admitted motor read; require protective shutdown without unverified continuation. |
+| `active-motor-timeout` | Withhold one healthy response emitted by the real motor application; require a typed timeout and protective stop. |
+| `active-motor-duplicate` | Deliver two copies of one actual motor protection response; require typed ambiguity and protective stop. |
+| `active-motor-late` | Return the actual withheld protection response only after the guest confirms expiry and protective stop; require revoked authority to stay revoked. |
 | `tool-change-cfs-delay` | Delay a genuine CFS state response during an actual tool change; complete the original operation and the print. |
 | `tool-change-protection` | Trigger the existing modeled protection input during a long CFS lease; require actual emergency commands and shutdown responses from both standard MCU sockets without overlapping shared-bus motor verification. |
 | `tool-change-jam` | Jam slot B through the existing CFS mechanical model; require a slot-B feed-path recovery pause, not an unrelated system shutdown. |
@@ -108,16 +123,19 @@ single observed MCU session, an emergency command after motion commands, and
 a fresh post-signal ACK drain; they do not assign a physical timestamp to
 raw serial bytes. Raw captures stay in the test workspace; only the receipt
 is published. Sending an injection alone does not
-prove that the receiver saw it. The host and nozzle MCUs and the CFS unit
-run the same verified bin files; motor controller replies and mechanical
-sensors remain modeled. This suite does not verify the physical feeder,
-cutting or touchscreen display.
+prove that the receiver saw it. Genuine nightly rows fail if the
+independent controller receipts lack the expected firmware, endpoint,
+CRC-valid request and reply, or qualified virtual motion. The actual
+motor application supplies the response for timeout, duplicate and late
+tests. The test actor only alters delivery of that response.
 
-A real timeout or protection-register fault in a motor controller requires
-a faithful responder suppression seam or stock motor controller firmware
-emulation. A successful paired service restart is distinct from automatic
-recovery after an expired lease or a daemon crash. The report lists these
-coverage gaps separately from passing rows.
+Physical motors, sensors, motion loads, and filament paths remain
+virtual. These tests do not establish physical electrical timing, feeder
+containment, cutting or touchscreen behavior. A firmware-generated
+motor-register fault is distinct from suppressing an actual reply and
+requires its own verified physical-fault input. A successful paired
+service restart is distinct from automatic recovery after an expired
+lease or daemon crash. The report lists remaining gaps separately.
 
 ## Choose what to run
 
