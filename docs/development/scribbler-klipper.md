@@ -89,7 +89,7 @@ no production service exposes a fault injection API.
 | `active-crc`, `active-chatter` | Disturb an active periodic motor read; verify the original response and finish the same print. The chatter case also checks the optional side-reader outcome. |
 | `active-storm` | Sustain representative unknown/corrupt frames across an admitted motor read; require protective shutdown without unverified continuation. |
 | `tool-change-cfs-delay` | Delay a genuine CFS state response during an actual tool change; complete the original operation and the print. |
-| `tool-change-protection` | Trigger the existing modeled protection input during a long CFS lease; require independent MCU emergency commands without overlapping shared-bus motor verification. |
+| `tool-change-protection` | Trigger the existing modeled protection input during a long CFS lease; require actual emergency commands and shutdown responses from both standard MCU sockets without overlapping shared-bus motor verification. |
 | `tool-change-jam` | Jam slot B through the existing CFS mechanical model; require a slot-B feed-path recovery pause, not an unrelated system shutdown. |
 | `standby-daemon-crash`, `standby-daemon-hang` | Kill or stop the actual packaged daemon at verified standby; require its current explicit fail-stop outcome. |
 | `standby-daemon-restart` | Explicitly stop and restart the paired services at verified standby without clearing the journal; require a fresh daemon instance and a completed print. |
@@ -98,7 +98,11 @@ no production service exposes a fault injection API.
 The report distinguishes a verified original response and completed print,
 a protective shutdown, and an actionable filament pause. Actor receipts,
 receiver traces, the persistent daemon log and Klipper's actual state are
-required for the applicable outcome. Sending an injection alone does not
+required for the applicable outcome. Active protective failures also require
+CRC-verified emergency commands and shutdown responses on both existing
+standard MCU serial sockets. The observer decodes each MCU's actual firmware
+identify response with the packaged Klipper parser. Raw serial captures stay
+in the test workspace; only the receipt is published. Sending an injection alone does not
 prove that the receiver saw it. The host and nozzle MCUs and the CFS unit
 run the same verified bin files; motor controller replies and mechanical
 sensors remain modeled. This suite does not verify the physical feeder,

@@ -77,17 +77,43 @@ def verify_recovery(before, address, function, mode, phase):
     raise TimeoutError('No verified recovery of original wire lease')
 
 
-def wait_shutdown(reason):
+def mcu_snapshot():
+    names = ('mcu', 'mcu nozzle_mcu')
+    status = rpc('objects/query', objects={name: None for name in names})['status']
+    keys = ('send_seq', 'receive_seq', 'ready_bytes', 'upcoming_bytes')
+    return {name: {key: int(status[name]['last_stats'][key]) for key in keys} for name in names}
+
+
+def mcu_drained(before):
+    current = mcu_snapshot()
+    return all(current[name]['send_seq'] > baseline['send_seq']
+               and current[name]['receive_seq'] >= current[name]['send_seq']
+               and not current[name]['ready_bytes'] and not current[name]['upcoming_bytes']
+               for name, baseline in before.items())
+
+
+def wait_shutdown(reason, mcu_before=None):
     deadline = time.monotonic() + 180
+    shutdown_seen = None
     while time.monotonic() < deadline:
         info = rpc('info')
         if info['state'] == 'shutdown':
             actual = info['state_message']
             require(reason.lower() in actual.lower(), 'Unexpected shutdown: ' + actual)
+            if shutdown_seen is None:
+                shutdown_seen = time.monotonic()
             observed = state()
-            require(not observed['motor_ready'] and not observed['printing'],
-                    'Shutdown did not revoke print authority')
-            return dict(reason=actual, state=observed)
+            # The state message can precede other callbacks and serial TX.
+            # Wait for real revocation and a fresh drained serial boundary,
+            # not a fixed delay. The host independently decodes actual wire.
+            revoked = not observed['motor_ready'] and not observed['printing']
+            if revoked and (mcu_before is None or mcu_drained(mcu_before)):
+                return dict(reason=actual, state=observed,
+                            shutdown_observation_s=time.monotonic() - shutdown_seen)
+            # Klipper publishes serial stats once per second. This is only
+            # a bounded test evidence collection window, not motion authority.
+            if time.monotonic() - shutdown_seen >= 5:
+                raise TimeoutError('Missing revoked authority or acknowledged MCU serial drain')
         time.sleep(.15)
     raise TimeoutError('Missing protective shutdown')
 
@@ -128,12 +154,13 @@ def daemon_loss(fault, kind, phase, daemon_pid):
     prior = state()
     require(prior['connected'] and prior['motor_ready'], 'Service was not healthy')
     require(prior['printing'] == (phase == 'active'), 'Wrong service fault phase')
+    baseline = mcu_snapshot() if phase == 'active' else None
     arm(fault)
     sig = signal.SIGKILL if kind == 'crash' else signal.SIGSTOP
     os.kill(daemon_pid, sig)
     print('K2 FAULT SIGNAL ' + sig.name, flush=True)
     # True loss is fail-stop in the current client, including standby.
-    proof = wait_shutdown('Motor bus disconnected')
+    proof = wait_shutdown('Motor bus disconnected', baseline)
     if kind == 'hang':
         # Dispose of the frozen process after observing loss; never resume
         # old wire work or claim automatic service recovery.
@@ -169,11 +196,12 @@ def wire_fault(fault, kind, phase, expected, address, units):
                    and (s['box']['operation'] or {}).get('kind') == 'change'
                    and (s['box']['operation'] or {}).get('state') == 'running')
     before = len(log_text())
+    baseline = mcu_snapshot() if kind in ('storm', 'gpio') else None
     arm(fault)
     if kind == 'storm':
-        emit(fault, 'shutdown', **wait_shutdown('unverified protection'))
+        emit(fault, 'shutdown', **wait_shutdown('unverified protection', baseline))
     elif kind == 'gpio':
-        emit(fault, 'shutdown', **wait_shutdown('lease_conflict'))
+        emit(fault, 'shutdown', **wait_shutdown('lease_conflict', baseline))
     elif kind == 'jam':
         emit(fault, 'paused', state=wait_filament_pause())
     else:

@@ -112,14 +112,6 @@ def hardware_bus_record(output, bus_log):
     return dict(build=match[1], abi=int(match[2])) if match else {}
 
 
-def emergency_mcus(output):
-    # Each Klipper serial dump starts with its own MCU name. Do not
-    # count duplicate commands in one dump as evidence for both MCUs.
-    parts = re.split(r"^MCU '([^']+)' shutdown:.*$", output, flags=re.M)
-    return {name for name, section in zip(parts[1::2], parts[2::2])
-            if re.search(r'^Sent .*\bemergency_stop\b', section, re.M)}
-
-
 def verify_stimulus(fault, kind, phase, output, result, actor, missing):
     before = result.get('before', {})
     receiver = []
@@ -140,10 +132,16 @@ def verify_stimulus(fault, kind, phase, output, result, actor, missing):
     elif kind in ('gpio', 'jam'):
         if not any(item.get('event') == 'qmp-ack' for item in actor):
             missing.append('observed modeled physical intervention')
+        if kind == 'gpio' and not any(item.get('event') == 'gpio-wire-verified' for item in actor):
+            missing.append('GPIO original CFS lease without overlapping motor verification')
     else:
         receiver = [item for item in actor if item.get('event') == 'receiver-verified']
         if len(receiver) != 1 or not receiver[0].get('request'):
             missing.append('receiver-certified injection inside original lease')
+        elif kind == 'storm':
+            continued = receiver[0].get('continued_storm', {})
+            if continued.get('count', 0) < 2 or continued.get('span_s', 0) < .05:
+                missing.append('receiver-certified sustained storm after early rejection')
     return receiver
 
 
@@ -189,7 +187,15 @@ def verify_completed_fault(fault, kind, phase, output, result, receiver, missing
         missing.append('explicit optional RFID outcome')
 
 
-def verify_shutdown_fault(kind, phase, output, result, missing):
+def verify_mcu_emergency(actor):
+    records = [item for item in actor if item.get('event') == 'mcu-emergency-verified']
+    return (len(records) == 2 and {item.get('mcu') for item in records} == {'mcu', 'nozzle_mcu'}
+            and all(item.get('commands', 0) > 0 and item.get('shutdown_responses', 0) > 0
+                    and re.fullmatch(r'[0-9a-f]{64}', str(item.get('dictionary_sha256') or ''))
+                    for item in records))
+
+
+def verify_shutdown_fault(kind, phase, output, result, actor, missing):
     state = result.get('state', {})
     if state.get('printer') != 'shutdown' or state.get('motor_ready') or state.get('printing'):
         missing.append('protective shutdown revoked motion/print authority')
@@ -197,8 +203,17 @@ def verify_shutdown_fault(kind, phase, output, result, missing):
              'storm': 'unverified protection', 'gpio': 'lease_conflict'}[kind]
     if cause not in str(result.get('reason') or '').lower():
         missing.append('typed actionable shutdown cause')
-    if phase != 'standby' and not {'mcu', 'nozzle_mcu'} <= emergency_mcus(output):
-        missing.append('independent standard MCU emergency commands')
+    if kind in ('storm', 'gpio'):
+        log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
+        parser = bus_faults.storm_fault if kind == 'storm' else bus_faults.gpio_fault
+        if not parser(log):
+            missing.append('attributable native protective fault')
+    if phase != 'standby':
+        if not verify_mcu_emergency(actor):
+            missing.append('actual command and shutdown response from each standard MCU')
+        observed = result.get('shutdown_observation_s')
+        if type(observed) not in (int, float) or not 0 <= observed <= 5:
+            missing.append('bounded observation of revoked authority and serial ACK drain')
 
 
 def verify_fault(row, output, version, actor):
@@ -224,7 +239,7 @@ def verify_fault(row, output, version, actor):
     if expected == 'complete':
         verify_completed_fault(fault, kind, phase, output, result, receiver, missing)
     elif expected == 'shutdown':
-        verify_shutdown_fault(kind, phase, output, result, missing)
+        verify_shutdown_fault(kind, phase, output, result, actor, missing)
     elif (state.get('printer') != 'ready' or not state.get('motor_ready')
           or not state.get('paused') or not bus_faults.jam_recovery(state)):
         missing.append('actionable filament pause without unrelated shutdown')

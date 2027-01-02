@@ -40,6 +40,34 @@ class BusFaults(unittest.TestCase):
         self.assertFalse(faults.correlated_window(output, next_request, bad))
         self.assertFalse(faults.correlated_window(output, request, faults.BAD))
 
+    def test_wire_offset_excludes_prior_identical_injection(self):
+        request = frame('f78404000c0b')
+        original = frame('f7840b000c0000000000000000')
+        bad = faults.damaged(original)
+        first = f'rs485 1.000 > {request.hex()}\nrs485 1.002 < {bad.hex()}\n'
+        second = f'rs485 2.000 > {request.hex()}\nrs485 2.001 < {original.hex()}\n'
+        second += f'rs485 2.002 < {bad.hex()}\n'
+        self.assertEqual(faults.correlated_window(first + second, request, bad, len(first))
+                         ['injected_time'], 2.002)
+
+    def test_storm_exit_requires_attributable_ambiguity_and_owner_loss(self):
+        log = ('k2-bus event=lease_detail epoch=1 job=2 address=129 fn=12 outcome=2 '
+               'tx_verified=1 disposition=terminal crc=4 unmatched=4\n'
+               'k2-bus event=request_completion epoch=1 job=2 status=4\n')
+        fault = 'k2-bus event=transport_fault epoch=1 reason=6\n'
+        self.assertTrue(faults.storm_fault(log))
+        self.assertFalse(faults.storm_fault(log, require_owner_loss=True))
+        self.assertTrue(faults.storm_fault(log + fault, require_owner_loss=True))
+        self.assertFalse(faults.storm_fault(log.replace('status=4', 'status=0') + fault))
+
+    def test_gpio_exit_requires_no_tx_and_actual_blocker(self):
+        log = ('k2-bus event=event_verification_conflict epoch=1 job=2 status=10 no_tx=1 fn=12 '
+               'blocker_job=3 blocker_address=1 blocker_fn=17 blocker_stage=1 blocker_reply=0\n')
+        fault = 'k2-bus event=transport_fault epoch=1 job=3 reason=6\n'
+        self.assertTrue(faults.gpio_fault(log + fault, require_owner_loss=True))
+        self.assertFalse(faults.gpio_fault(log + fault.replace('job=3', 'job=4'), True))
+        self.assertFalse(faults.gpio_fault(log.replace('no_tx=1', 'no_tx=0') + fault))
+
     def test_original_completion_needs_detail_and_matching_epoch(self):
         summary = ('k2-bus event=lease_recovery_detail epoch=1 job=2 '
                    'disposition=terminal outcome=0 mode=2 first_bad_us=10\n')

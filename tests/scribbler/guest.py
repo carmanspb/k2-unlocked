@@ -17,6 +17,7 @@ import smoke
 import box
 import controls
 import bus_faults
+import mcu_wire
 from guest_runtime import selected_native_pair
 from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
 
@@ -89,7 +90,7 @@ def boards(model, case, firmware):
     Path('printer.json').write_text(json.dumps(printer))
 
 
-def chips(stack, firmware, host):
+def chips(stack, firmware, host, capture_mcu=False):
     procs = {}
     for i, name in enumerate(firmware):
         machine = f'printer-boards,desc=printer.json,world=world,chip={i},line-rate=on'
@@ -98,6 +99,8 @@ def chips(stack, firmware, host):
                '-serial', 'pty' if host else f'unix:uart{i},server=on,wait=off']
         if i == 0:
             cmd += ['-qmp', 'unix:qmp,server=on,wait=off']
+        if capture_mcu:
+            mcu_wire.capture_serial(cmd, i, server=True)
         key = f'chip{i}'
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
@@ -194,6 +197,24 @@ def wait_for_job(procs, row, fault_driver=None):
     raise TimeoutError('No completion marker before timeout')
 
 
+def start_fault_guest(stack, command):
+    # QEMU RS-485 debug writes stderr, while the guest console writes stdout.
+    # Keep the two original byte streams distinct so neither can break JSON
+    # receipts or persistent daemon records in the other.
+    console = stack.enter_context(open('serial.log', 'wb'))
+    wire = stack.enter_context(open('wire.log', 'wb'))
+    proc = subprocess.Popen(command, stdout=console, stderr=wire, stdin=subprocess.DEVNULL)
+    stack.callback(run.stop, proc)
+    return proc
+
+
+def attach_fault_driver(stack, cmd, firmware, driver):
+    if driver.capture_mcu:
+        for index in range(len(firmware)):
+            mcu_wire.capture_serial(cmd, index, server=False)
+    driver.attach(stack, cmd)
+
+
 def launch(row):
     host = row['engine'] == 'host'
     model, case = row['model'], row['case']
@@ -220,7 +241,8 @@ def launch(row):
     if fault_driver and fault_driver.kind not in ('crash', 'hang', 'restart'):
         os.environ['SCRIBBLER_RS485_DEBUG'] = '1'
     with ExitStack() as stack:
-        procs = chips(stack, firmware, host)
+        procs = (chips(stack, firmware, host, capture_mcu=True)
+                 if fault_driver and fault_driver.capture_mcu else chips(stack, firmware, host))
         if host:
             cmd = host_control(stack, procs, model, case) + [profiles.scenario(row)]
         else:
@@ -232,10 +254,11 @@ def launch(row):
                 else:
                     procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row)))
             if fault_driver:
-                fault_driver.attach(stack, cmd)
+                attach_fault_driver(stack, cmd, firmware, fault_driver)
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
-        procs['serial'] = run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL)
+        procs['serial'] = (start_fault_guest(stack, cmd) if fault_driver else
+                           run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL))
         if fault_driver:
             wait_for_job(procs, row, fault_driver)
         else:

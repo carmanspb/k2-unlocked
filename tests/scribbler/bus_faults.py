@@ -126,31 +126,40 @@ def healthy_motor_reply(frame, address):
             and frame[3:5] == b'\x00\x0c' and not any(frame[5:-1]))
 
 
+def wire_observations(output):
+    return [(match.start(), float(match[1]), match[2], bytes.fromhex(match[3]))
+            for match in re.finditer(r'rs485\s+([\d.]+)\s+([<>])\s+([0-9a-f]+)', output)]
+
+
 def wire_frames(output):
-    return [(float(when), direction, bytes.fromhex(raw))
-            for when, direction, raw in re.findall(
-                r'rs485\s+([\d.]+)\s+([<>])\s+([0-9a-f]+)', output)]
+    return [(when, direction, frame) for _, when, direction, frame in wire_observations(output)]
 
 
-def correlated_window(output, request, injected):
+def correlated_window(output, request, injected, minimum_offset=0):
     """Prove the receiver saw the stimulus during the original transaction."""
-    frames = wire_frames(output)
-    for index, (when, direction, frame) in enumerate(frames):
-        if direction != '<' or frame != injected:
+    frames = wire_observations(output)
+    for index, (offset, when, direction, frame) in enumerate(frames):
+        if offset < minimum_offset or direction != '<' or frame != injected:
             continue
-        previous = next((i for i in range(index - 1, -1, -1) if frames[i][1] == '>'), None)
-        if previous is None or frames[previous][2] != request:
+        previous = next((i for i in range(index - 1, -1, -1) if frames[i][2] == '>'), None)
+        if previous is None or frames[previous][3] != request:
             continue
-        following = next((i for i in range(index + 1, len(frames)) if frames[i][1] == '>'), len(frames))
+        following = next((i for i in range(index + 1, len(frames)) if frames[i][2] == '>'), len(frames))
         window = frames[previous:following]
-        good = [(t, data.hex()) for t, side, data in window[1:]
+        good = [(t, data.hex()) for _, t, side, data in window[1:]
                 if side == '<' and valid(data) and data[1] == request[1] and data[4] == request[4]]
-        stimuli = [t for t, side, data in window[1:] if side == '<' and data == injected]
+        stimuli = [t for _, t, side, data in window[1:] if side == '<' and data == injected]
         span = stimuli[-1] - stimuli[0]
-        return dict(request=request.hex(), request_time=window[0][0], injected_time=when,
+        return dict(request=request.hex(), request_time=window[0][1], injected_time=when,
                     original_matches=good, stimulus_count=len(stimuli), stimulus_span_s=span,
-                    next_tx=frames[following][2].hex() if following < len(frames) else None)
+                    next_tx=frames[following][3].hex() if following < len(frames) else None)
     return {}
+
+
+def sustained_stimulus(output, injected, minimum_offset):
+    times = [time for offset, time, direction, frame in wire_observations(output)
+             if offset >= minimum_offset and direction == '<' and frame == injected]
+    return dict(count=len(times), span_s=times[-1] - times[0] if times else 0)
 
 
 def fields(line):
@@ -186,12 +195,52 @@ def recovery(log, address, function, mode):
     return proofs[0] if len(proofs) == 1 else None
 
 
+def storm_fault(log, require_owner_loss=False):
+    """A real native ambiguous motor read followed by owner-loss fail-stop."""
+    rows = [fields(line) for line in log.splitlines() if line.startswith('k2-bus ')]
+    proofs = []
+    for lease in rows:
+        if (lease.get('event') != 'lease_detail' or lease.get('address') != '129'
+                or lease.get('fn') != '12' or lease.get('outcome') != '2'
+                or lease.get('tx_verified') != '1' or lease.get('disposition') != 'terminal'
+                or int(lease.get('crc', 0)) == 0 or int(lease.get('unmatched', 0)) == 0):
+            continue
+        epoch, job = lease['epoch'], lease['job']
+        completion = any(row.get('event') == 'request_completion' and row.get('epoch') == epoch
+                         and row.get('job') == job and row.get('status') == '4' for row in rows)
+        fault = any(row.get('event') == 'transport_fault' and row.get('epoch') == epoch
+                    and row.get('reason') == '6' for row in rows)
+        if completion and (fault or not require_owner_loss):
+            proofs.append(dict(epoch=epoch, job=job, status=4, transport_reason=6 if fault else None))
+    return proofs[0] if len(proofs) == 1 else None
+
+
+def gpio_fault(log, require_owner_loss=False):
+    rows = [fields(line) for line in log.splitlines() if line.startswith('k2-bus ')]
+    proofs = []
+    for event in rows:
+        if (event.get('event') != 'event_verification_conflict' or event.get('status') != '10'
+                or event.get('no_tx') != '1' or event.get('fn') != '12'
+                or event.get('blocker_address') != '1' or event.get('blocker_fn') != '17'
+                or event.get('blocker_stage') != '1' or event.get('blocker_reply') != '0'):
+            continue
+        epoch, blocker = event['epoch'], event['blocker_job']
+        fault = any(row.get('event') == 'transport_fault' and row.get('epoch') == epoch
+                    and row.get('job') == blocker and row.get('reason') == '6' for row in rows)
+        if fault or not require_owner_loss:
+            proofs.append(dict(epoch=epoch, job=event['job'], blocker_job=blocker,
+                               status=10, transport_reason=6 if fault else None))
+    return proofs[0] if len(proofs) == 1 else None
+
+
 class Driver:
     """A temporary far-peer or external-CFS wire proxy, never production code."""
     def __init__(self, row):
         self.row = row
         self.case = row['fault']
         self.kind, self.phase, self.expected = CASES[self.case]
+        self.capture_mcu = self.expected == 'shutdown' and self.phase != 'standby'
+        self.wire_offset = 0
         self.stop = threading.Event()
         self.error = None
         self.sent = False
@@ -289,6 +338,7 @@ class Driver:
             # Genuine stage-one CFS unload request; no shared motor TX.
             if valid(frame) and frame[1:7] == bytes.fromhex('0105ff110101'):
                 self.request = frame
+                self.wire_offset = Path('wire.log').stat().st_size
                 from controls import qmp_control
                 qmp_control('qmp', 'fault0=kind=stop_pressed,part=1,for_ms=2000,seed=1,id=1')
                 self.sent = True
@@ -305,7 +355,7 @@ class Driver:
         if self.kind == 'trailing-crc':
             return damaged(frame), 0
         if self.kind == 'chatter':
-            return MDLY * 8, .2
+            return MDLY, .2
         return (BAD + bytes(56) + UNKNOWN) * 2, 3.0
 
     def far_peer(self, client):
@@ -336,10 +386,11 @@ class Driver:
                     continue
                 burst, duration = selected
                 self.injected = burst[:7] if self.kind != 'trailing-crc' else burst
+                self.wire_offset = Path('wire.log').stat().st_size
                 client.sendall(burst)
                 self.record('injected', request=self.request.hex(),
                             stimulus=self.injected.hex(), duration=duration,
-                            offered_bytes_per_second=OFFER_BYTES_PER_SEC)
+                            offered_bytes_per_second=OFFER_BYTES_PER_SEC, wire_offset=self.wire_offset)
                 self.sent = True
                 offered = len(burst)
                 if duration:
@@ -360,12 +411,13 @@ class Driver:
                 # Corrupt candidate followed by the real original
                 # response after a finite injected delay.
                 self.injected = damaged(frame)
+                self.wire_offset = Path('wire.log').stat().st_size
                 client.sendall(self.injected)
                 time.sleep(.025)
                 client.sendall(frame)
                 self.sent = True
                 self.record('injected', request=self.request.hex(),
-                            stimulus=self.injected.hex(), delay_ms=25)
+                            stimulus=self.injected.hex(), delay_ms=25, wire_offset=self.wire_offset)
             else:
                 client.sendall(frame)
 
@@ -387,31 +439,39 @@ class Driver:
                     else:
                         self.proxy_response(client, responses, chunk)
 
-    def verify(self, output):
-        if self.kind in ('crash', 'hang', 'restart'):
-            return
-        if self.error or not self.sent:
-            raise RuntimeError(f'No qualified fault stimulus: {self.error or self.case}')
-        if self.kind in ('jam', 'gpio'):
-            if self.kind == 'gpio':
-                section = output.partition(MARKER + self.case)[2].partition('K2 FAULT RESULT ')[0]
-                frames = wire_frames(section)
-                targets = [i for i, (_, side, frame) in enumerate(frames)
-                           if side == '>' and frame == self.request]
-                if len(targets) != 1:
-                    raise RuntimeError('Long CFS lease absent or repeated')
-                for _, side, frame in frames[targets[0] + 1:]:
-                    if side == '>' and valid(frame) and frame[1] in (0x81, 0x82, 0x83, 0x84) and frame[4] == 0x0c:
-                        raise RuntimeError('Motor verification overlapped unresolved CFS lease')
-            return
-        window = correlated_window(output.partition(MARKER + self.case)[2],
-                                   self.request, self.injected)
+    def verify_gpio(self, wire):
+        frames = wire_observations(wire)
+        # The far peer saw the original request before triggering GPIO.
+        # Include the last emitted TX line even if its debug write lagged.
+        preceding = [index for index, (offset, _, side, _) in enumerate(frames)
+                     if side == '>' and offset <= self.wire_offset]
+        if not preceding or frames[preceding[-1]][3] != self.request:
+            raise RuntimeError('Long CFS lease absent at GPIO trigger')
+        target = preceding[-1]
+        for _, _, side, frame in frames[target + 1:]:
+            if side != '>' or not valid(frame):
+                continue
+            if frame == self.request:
+                raise RuntimeError('Long CFS lease replayed after GPIO trigger')
+            if frame[1] in (0x81, 0x82, 0x83, 0x84) and frame[4] == 0x0c:
+                raise RuntimeError('Motor verification overlapped unresolved CFS lease')
+        self.record('gpio-wire-verified', request=self.request.hex(), wire_offset=self.wire_offset)
+
+    def verify_wire(self, wire):
+        window = correlated_window(wire, self.request, self.injected, self.wire_offset)
         if not window:
             raise RuntimeError('Fault was not received under its original wire request')
         matches = window['original_matches']
-        if self.kind in ('chatter', 'storm') and (window['stimulus_count'] < 2
-                or window['stimulus_span_s'] < .05):
-            raise RuntimeError('Sustained disturbance not demonstrated at receiver')
+        if self.kind == 'storm':
+            # A correct early rejection must not be held open solely to meet
+            # the stimulus duration. Observe the persistent traffic separately.
+            pulse = sustained_stimulus(wire, self.injected, self.wire_offset)
+            if pulse['count'] < 2 or pulse['span_s'] < .05:
+                raise RuntimeError('Sustained disturbance not demonstrated at receiver')
+            window['continued_storm'] = pulse
+        elif self.kind == 'chatter' and (window['stimulus_count'] < 2
+                                        or window['stimulus_span_s'] < .05):
+            raise RuntimeError('Finite chatter not demonstrated within original lease')
         if window['next_tx'] == window['request']:
             raise RuntimeError('Original wire request replayed')
         if self.expected == 'complete':
@@ -422,3 +482,20 @@ class Driver:
             if self.kind == 'proxy' and matches[0][0] < window['injected_time']:
                 raise RuntimeError('Expected corruption before delayed original response')
         self.record('receiver-verified', **window)
+
+    def verify(self, output):
+        if self.kind not in ('crash', 'hang', 'restart'):
+            if self.error or not self.sent:
+                raise RuntimeError(f'No qualified fault stimulus: {self.error or self.case}')
+            if self.kind != 'jam':
+                # Separate simulator stderr from guest console; use byte offsets
+                # to tie a stimulus to the original wire window, not console order.
+                wire = Path('wire.log').read_bytes().decode('latin1')
+                if self.kind == 'gpio':
+                    self.verify_gpio(wire)
+                else:
+                    self.verify_wire(wire)
+        if self.capture_mcu:
+            from mcu_wire import verify_emergencies
+            for proof in verify_emergencies():
+                self.record('mcu-emergency-verified', **proof)

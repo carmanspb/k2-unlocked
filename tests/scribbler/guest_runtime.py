@@ -1,5 +1,6 @@
 """Launch the packaged Hardware Bus and Klipper in the disposable ARM guest."""
 import grp
+import json
 import os
 import pwd
 import select
@@ -152,19 +153,35 @@ def launch_pair(identity, fault=None):
         os.setpriority(os.PRIO_PROCESS, 0, old_priority)
 
 
-def watch_exercise(daemon, klippy, exercise, intentional_loss):
+def expected_daemon_loss(kind, daemon):
+    if kind in ('crash', 'hang'):
+        return True
+    if kind not in ('storm', 'gpio') or not LOG.is_file():
+        return False
+    parser = bus_faults.storm_fault if kind == 'storm' else bus_faults.gpio_fault
+    proof = parser(LOG.read_text(errors='replace'), require_owner_loss=True)
+    if not proof:
+        return False
+    print('K2 FAULT NATIVE TERMINAL ' + json.dumps(dict(proof, kind=kind,
+                                                            daemon_exit=daemon.returncode)), flush=True)
+    return True
+
+
+def watch_exercise(daemon, klippy, exercise, kind):
     processes = {process.pid: process for process in (daemon, klippy, exercise)}
+    daemon_loss_verified = False
     while True:
         pid, status = os.waitpid(-1, 0)
         finished = processes[pid]
         finished.returncode = os.waitstatus_to_exitcode(status)
         if finished is exercise:
             break
-        if finished is daemon and intentional_loss:
+        if finished is daemon and expected_daemon_loss(kind, daemon):
+            daemon_loss_verified = True
             continue
         raise RuntimeError('Hardware Bus or Klipper exited during exercise')
-    if (klippy.poll() is not None
-            or (daemon.poll() is not None and not intentional_loss)):
+    if (daemon.poll() is not None and not daemon_loss_verified
+            and not expected_daemon_loss(kind, daemon)) or klippy.poll() is not None:
         raise RuntimeError('Hardware Bus or Klipper exited before completion')
     return exercise.returncode
 
@@ -184,7 +201,7 @@ def run(args):
             command[2] = '/tools/probe/fault_exercise.py'
             command += [fault, str(daemon.pid)]
         exercise = subprocess.Popen(command)
-        result = watch_exercise(daemon, klippy, exercise, kind in ('crash', 'hang'))
+        result = watch_exercise(daemon, klippy, exercise, kind)
         if result == 0 and kind == 'restart':
             # Explicit paired service stop/start at verified standby. Keep
             # the existing daemon lock and journal, never clear quarantine.
@@ -194,7 +211,7 @@ def run(args):
             daemon, klippy = launch_pair(identity)
             command[-1] = str(daemon.pid)
             exercise = subprocess.Popen(command + ['after-restart'])
-            result = watch_exercise(daemon, klippy, exercise, False)
+            result = watch_exercise(daemon, klippy, exercise, None)
         return result
     finally:
         for process in (exercise, klippy, daemon):
