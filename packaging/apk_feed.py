@@ -24,6 +24,7 @@ TAG = re.compile(rf"platform-({VERSION.pattern})-feed-([1-9][0-9]*)")
 
 BED_DEBRIS_MODEL = "k2-print-watch-model-bed-debris"
 FAILED_PRINT_MODEL = "k2-print-watch-model-failed-print"
+HARDWARE_BUS_PACKAGES = {"k2-unlocked-hardware-bus", "k2-hardware-bus"}
 
 EXPECTED_PACKAGES = {
     "k2-application-settings", "k2-boot-cleanup", "k2-bootsplash", "k2-data-layout",
@@ -33,9 +34,15 @@ EXPECTED_PACKAGES = {
 }
 
 def valid_inventory(packages):
-    # Keep pre-model and bed-only feeds readable during upgrades.
-    return set(packages) - {"k2-timelapse"} in (EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL},
-                             EXPECTED_PACKAGES | {BED_DEBRIS_MODEL, FAILED_PRINT_MODEL})
+    # Historical feeds remain readable; a native transport and its service
+    # definition must arrive together, never as an incomplete pair.
+    packages = set(packages) - {"k2-timelapse"}
+    bus = packages & HARDWARE_BUS_PACKAGES
+    if bus and bus != HARDWARE_BUS_PACKAGES:
+        return False
+    return packages - HARDWARE_BUS_PACKAGES in (
+        EXPECTED_PACKAGES, EXPECTED_PACKAGES | {BED_DEBRIS_MODEL},
+        EXPECTED_PACKAGES | {BED_DEBRIS_MODEL, FAILED_PRINT_MODEL})
 
 
 

@@ -28,6 +28,12 @@ class PrintWatchInventoryTests(unittest.TestCase):
         self.assertTrue(PUBLISHER.valid_inventory(base))
         self.assertFalse(PUBLISHER.valid_inventory(base | {failed}))
         self.assertFalse(PUBLISHER.valid_inventory(base | {bed, failed, "unexpected"}))
+        pair = PUBLISHER.HARDWARE_BUS_PACKAGES
+        self.assertTrue(PUBLISHER.valid_inventory(base | pair | {bed, failed}))
+        self.assertTrue(PUBLISHER.valid_inventory(base | pair | {"k2-timelapse"}))
+        for name in pair:
+            self.assertFalse(PUBLISHER.valid_inventory(base | {name}))
+        self.assertFalse(PUBLISHER.valid_inventory(base | pair | {"unexpected"}))
 
 
 class BuilderImageTests(unittest.TestCase):

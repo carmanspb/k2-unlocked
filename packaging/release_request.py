@@ -23,7 +23,7 @@ PLATFORM = 'k2-unlocked-platform'
 FEED = 'k2-unlocked-package-feed'
 OPTIONS = {name.removeprefix('k2-unlocked-'): name for name in (
     'k2-unlocked-camera', 'k2-unlocked-config', 'k2-unlocked-creality-bridge',
-    'k2-unlocked-fluidd', 'k2-unlocked-klipper', 'k2-unlocked-mainsail',
+    'k2-unlocked-fluidd', 'k2-unlocked-hardware-bus', 'k2-unlocked-klipper', 'k2-unlocked-mainsail',
     'k2-unlocked-moonraker', 'k2-unlocked-platform-services', 'k2-unlocked-touchscreen', 'k2-unlocked-print-watch',
     'k2-unlocked-print-watch-failed-print')}
 WORKFLOW = '.github/workflows/prepare-release.yml'
@@ -44,7 +44,7 @@ def api(repository, endpoint, payload=None, *, root=False, token=None):
 
 def normalize_options(options):
     # GitHub omits empty optional string inputs from the workflow inputs context.
-    return {'approved-platform-major': '', 'print-watch': False, 'print-watch-failed-print': False, **options}
+    return {'approved-platform-major': '', 'print-watch': False, 'print-watch-failed-print': False, 'hardware-bus': False, **options}
 
 
 def make_plan(options, projects, run_id, workflow_commit):
