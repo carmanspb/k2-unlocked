@@ -256,8 +256,14 @@ class ReleaseAndNightly(unittest.TestCase):
 
     def test_nightly_runs_full_profiles_including_interruptions(self):
         rows = profiles.matrix('all', 'guest', 'nightly')
-        self.assertEqual(len({r['id'] for r in rows}), 20)
-        self.assertNotIn('smoke', {profiles.scenario(r) for r in rows})
+        ordinary = [row for row in rows if not row.get('fault')]
+        faults = [row for row in rows if row.get('fault')]
+        self.assertEqual(len({r['id'] for r in ordinary}), 20)
+        self.assertNotIn('smoke', {profiles.scenario(r) for r in ordinary})
+        self.assertEqual(faults, profiles.matrix('all', 'guest', 'bus-faults'))
+        self.assertEqual(len(rows), len({r['id'] for r in rows}))
+        self.assertTrue(all(profiles.unit_count(row) == 1 for row in faults))
+        self.assertEqual({'K2Plus', 'K2Pro'}, {row['model'] for row in faults})
         for suite in ('all', 'lifecycle'):
             for row in profiles.matrix('all', 'guest', suite):
                 self.assertIn(row, rows)

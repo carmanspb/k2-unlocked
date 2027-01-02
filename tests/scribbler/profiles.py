@@ -8,6 +8,8 @@ import shutil
 import zipfile
 from pathlib import Path
 
+from bus_faults import CASES
+
 # The first part of a filename identifies the board. The second is its firmware.
 IMAGES = {
     'PLUS': ('mcu0_140_G32-mcu0_022_000.bin', '846867c1007a8534865c5fd69f5447cdc56c7df50dc3d93b067ff5d22af6b181'),
@@ -31,12 +33,29 @@ PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_80
 
 
 def matrix(model, engine, suite):
+    if suite == 'bus-faults':
+        if engine != 'guest':
+            raise ValueError('Hardware Bus fault tests require an ARM guest')
+        rows = []
+        for row in matrix(model, engine, 'smoke'):
+            if row['case'] != 'cfs' or unit_count(row) != 1:
+                continue
+            if row['main'] == 'PLUS' and row['box'] == 'G32-153':
+                names = CASES
+            elif (row['main'], row['nozzle'], row['box']) == ('PRO32', 'HEAD50', 'G32-153'):
+                names = ('active-crc', 'active-storm', 'active-daemon-crash')
+            else:
+                continue
+            rows.extend(dict(row, fault=name, id=row['id'] + '-' + name) for name in names)
+        if not rows:
+            raise ValueError('No matching fault profiles')
+        return rows
     if suite in ('smoke', 'smoke-solo', 'nightly'):
         if engine != 'guest':
             raise ValueError('Release and nightly tests require an ARM guest')
         rows = matrix(model, engine, 'solo' if suite == 'smoke-solo' else 'all')
         if suite == 'nightly':
-            return matrix(model, engine, 'lifecycle') + rows
+            return matrix(model, engine, 'lifecycle') + rows + matrix(model, engine, 'bus-faults')
         return [dict(row, smoke=True) if row['case'] in ('solo', 'cfs') else row
                 for row in rows]
     if suite == 'lifecycle':
@@ -98,7 +117,7 @@ def lifecycle_scenario(row):
 
 
 def images(row):
-    suite = 'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all'
+    suite = 'bus-faults' if row.get('fault') else 'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all'
     if row not in matrix(row['model'], row['engine'], suite):
         raise ValueError('Unsupported profile or MCU family')
     files = []

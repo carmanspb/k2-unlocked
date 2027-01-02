@@ -19,7 +19,7 @@ path 1600
 """
 
 
-def connect(stack, start, key, command, count=1):
+def connect(stack, start, key, command, count=1, fault_control=False):
     name = CFS[key][0]
     procs = {}
     sockets = []
@@ -32,10 +32,13 @@ def connect(stack, start, key, command, count=1):
         machine = (f'creality-unit,board=cfs,index={index + 1},box={index},desc={desc},'
                    f'loader=fork/firmware/unit-boot/cfs.bin,flash={flash},'
                    f'program=firmware/{name},link=world.cfs,store={store}')
-        proc = start(stack, sock, ['./qemu', '-nodefaults', '-display', 'none', '-icount',
-                                  'shift=3,sleep=on,align=on', '-M', machine,
-                                  '-serial', f'unix:{sock},server=on,wait=off',
-                                  '-serial', f'file:{console}'])
+        unit_command = ['./qemu', '-nodefaults', '-display', 'none', '-icount',
+                        'shift=3,sleep=on,align=on', '-M', machine,
+                        '-serial', f'unix:{sock},server=on,wait=off',
+                        '-serial', f'file:{console}']
+        if fault_control:
+            unit_command += ['-qmp', f'unix:box-qmp{suffix},server=on,wait=off']
+        proc = start(stack, sock, unit_command)
         procs[sock] = proc
         for _ in range(200):
             if Path(sock).is_socket():

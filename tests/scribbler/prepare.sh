@@ -25,6 +25,6 @@ fi
 mkdir -p root/{dev,sys,proc}
 mkdir -p root/tools/probe
 cp "$src/init" root/
-cp "$src/smoke.py" "$src/exercise.py" "$src/topology.py" "$src/guest_runtime.py" root/tools/probe/
+cp "$src/smoke.py" "$src/exercise.py" "$src/topology.py" "$src/guest_runtime.py" "$src/bus_faults.py" "$src/fault_exercise.py" root/tools/probe/
 cp -a "$src/fixtures" root/tools/probe/
 cp fork/tools/k2-klipper/run.py root/tools/probe/

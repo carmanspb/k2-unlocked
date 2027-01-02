@@ -54,7 +54,7 @@ on:
         required: true
         type: choice
         default: solo
-        options: [solo, cfs, all, smoke, smoke-solo]
+        options: [solo, cfs, all, smoke, smoke-solo, bus-faults]
 
 permissions:
   actions: read
@@ -228,6 +228,7 @@ jobs:
           test -f "$target/chelper/c_helper.so"
           # A Python overlay must not silently mix incompatible native sources.
           diff -qr --exclude=c_helper.so --exclude=__pycache__ --exclude='*.pyc' nightly/klippy/chelper "$target/chelper"
+          python3 tests/scribbler/source.py abi "$target" nightly/klippy
           rsync -a --delete --exclude=c_helper.so --exclude=.version nightly/klippy/ "$target/"
           touch "$target/chelper/c_helper.so"
       - name: Install host-only Python dependencies
@@ -268,6 +269,7 @@ jobs:
             work/last.json
             work/printer.json
             work/manifest.json
+            work/fault-actor.json
             work/scribbler-revision.txt
             work/boards
 

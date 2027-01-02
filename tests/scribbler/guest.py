@@ -16,6 +16,7 @@ import profiles
 import smoke
 import box
 import controls
+import bus_faults
 from guest_runtime import selected_native_pair
 from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
 
@@ -26,13 +27,15 @@ import profile
 import run
 
 
-def initramfs(model, case, scenario, units):
+def initramfs(model, case, scenario, units, fault=None):
     if scenario == 'smoke':
         Path('root/saved-mesh.cfg').write_text(smoke.profile(model))
     Path('root/model').write_text(model)
     Path('root/case').write_text(case)
     Path('root/scenario').write_text(scenario)
     Path('root/units').write_text(str(units))
+    if fault:
+        Path('root/fault-case').write_text(fault)
     paths = [str(p.relative_to('root')) for p in Path('root').rglob('*')
              if not any(part in ('scipy', 'moonraker', 'gstreamer-1.0') for part in p.parts)]
     with open('init.cpio', 'wb') as dest:
@@ -152,7 +155,7 @@ def host_control(stack, procs, model, case):
     return [sys.executable, '-u', 'root/tools/probe/exercise.py', model, case]
 
 
-def wait_for_job(procs, row):
+def wait_for_job(procs, row, fault_driver=None):
     host, case = row['engine'] == 'host', row['case']
     seconds = 3600 if case == 'cfs' or row.get('lifecycle') else 2400
     if case in ('small', 'zero'):
@@ -169,6 +172,8 @@ def wait_for_job(procs, row):
             time.sleep(1)
         serial = Path('serial.log').read_text(errors='replace')
         actions.observe(serial)
+        if fault_driver and fault_driver.error:
+            raise RuntimeError('Fault actor failed: ' + fault_driver.error)
         run.require('Kernel panic' not in serial, 'Guest kernel panic')
         if host and procs['serial'].poll() is not None:
             run.require(procs['serial'].returncode == 0, 'Host exercise failed')
@@ -182,6 +187,9 @@ def wait_for_job(procs, row):
         if not host and 'K2 EXIT ' in serial:
             run.require('K2 EXIT 0' in serial, 'Guest exercise failed')
             actions.assert_complete()
+            if fault_driver:
+                fault_driver.close()
+                fault_driver.verify(serial)
             return
     raise TimeoutError('No completion marker before timeout')
 
@@ -190,6 +198,8 @@ def launch(row):
     host = row['engine'] == 'host'
     model, case = row['model'], row['case']
     native = selected_native_pair(Path('root'), Path('upper/lib/apk/db/installed'))
+    if row.get('fault') and not native:
+        raise ValueError('Fault cases require the selected native Hardware Bus pair')
     if native and host:
         raise ValueError('Packaged ARM Hardware Bus requires the ARM guest')
     firmware = profiles.images(row)
@@ -203,9 +213,12 @@ def launch(row):
     if host:
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
-        initramfs(model, case, profiles.scenario(row), profiles.unit_count(row))
+        initramfs(model, case, profiles.scenario(row), profiles.unit_count(row), row.get('fault'))
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))
         os.environ['SCRIBBLER_CLOCK_FILE'] = str(Path('clock').resolve())
+    fault_driver = bus_faults.Driver(row) if row.get('fault') else None
+    if fault_driver and fault_driver.kind not in ('crash', 'hang', 'restart'):
+        os.environ['SCRIBBLER_RS485_DEBUG'] = '1'
     with ExitStack() as stack:
         procs = chips(stack, firmware, host)
         if host:
@@ -213,11 +226,20 @@ def launch(row):
         else:
             cmd = guest(model, profiles.PANELS[model], case)
             if row['box']:
-                procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row)))
+                if fault_driver and fault_driver.kind == 'jam':
+                    procs.update(box.connect(stack, run.start, row['box'], cmd,
+                                             profiles.unit_count(row), fault_control=True))
+                else:
+                    procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row)))
+            if fault_driver:
+                fault_driver.attach(stack, cmd)
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
         procs['serial'] = run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL)
-        wait_for_job(procs, row)
+        if fault_driver:
+            wait_for_job(procs, row, fault_driver)
+        else:
+            wait_for_job(procs, row)
 
 
 if __name__ == '__main__':

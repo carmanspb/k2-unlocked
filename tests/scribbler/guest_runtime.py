@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import bus_faults
+
 
 CLIENT = 'usr/lib/k2-unlocked/klipper/klippy/extras/k2_hardware_bus_client.py'
 BUS = 'usr/sbin/k2-hardware-bus'
@@ -119,45 +121,81 @@ def stop(process):
         process.wait(timeout=2)
 
 
+def launch_pair(identity, fault=None):
+    bus_command = service_command()
+    old_priority = os.getpriority(os.PRIO_PROCESS, 0)
+    read_fd, write_fd = os.pipe()
+    daemon = klippy = None
+    try:
+        try:
+            bus_command[bus_command.index('--ready-fd') + 1] = str(write_fd)
+            os.setpriority(os.PRIO_PROCESS, 0, -5)
+            daemon = subprocess.Popen(bus_command, pass_fds=(write_fd,),
+                                      umask=0o077, **identity)
+        finally:
+            os.close(write_fd)
+        await_ready(read_fd, daemon)
+        print('K2 STEP hardware bus ready', flush=True)
+        if fault and bus_faults.CASES[fault][1] == 'startup':
+            print(bus_faults.MARKER + fault, flush=True)
+        klippy = subprocess.Popen(
+            [sys.executable, '/usr/lib/k2-unlocked/klipper/klippy/klippy.py',
+             'config/printer.cfg', '-I', 'input', '-a', 'api', '-l', 'klippy.log'],
+            umask=0o007, **identity)
+        return daemon, klippy
+    except BaseException:
+        stop(klippy)
+        stop(daemon)
+        raise
+    finally:
+        os.close(read_fd)
+        os.setpriority(os.PRIO_PROCESS, 0, old_priority)
+
+
+def watch_exercise(daemon, klippy, exercise, intentional_loss):
+    processes = {process.pid: process for process in (daemon, klippy, exercise)}
+    while True:
+        pid, status = os.waitpid(-1, 0)
+        finished = processes[pid]
+        finished.returncode = os.waitstatus_to_exitcode(status)
+        if finished is exercise:
+            break
+        if finished is daemon and intentional_loss:
+            continue
+        raise RuntimeError('Hardware Bus or Klipper exited during exercise')
+    if (klippy.poll() is not None
+            or (daemon.poll() is not None and not intentional_loss)):
+        raise RuntimeError('Hardware Bus or Klipper exited before completion')
+    return exercise.returncode
+
+
 def run(args):
     if not native_pair(Path('/')):
         raise ValueError('Expected packaged Hardware Bus')
     identity = guest_identity()
-    bus_command = service_command()
-    old_priority = os.getpriority(os.PRIO_PROCESS, 0)
-    read_fd, write_fd = os.pipe()
+    fault_path = Path('/fault-case')
+    fault = fault_path.read_text().strip() if fault_path.is_file() else None
+    kind = bus_faults.CASES[fault][0] if fault else None
     daemon = klippy = exercise = None
     try:
-        try:
-            bus_command[bus_command.index('--ready-fd') + 1] = str(write_fd)
-            # Both production services run at nice -5. Set it before
-            # dropping privileges, and restore the exercise's own priority.
-            try:
-                os.setpriority(os.PRIO_PROCESS, 0, -5)
-                daemon = subprocess.Popen(bus_command, pass_fds=(write_fd,),
-                                          umask=0o077, **identity)
-            finally:
-                os.close(write_fd)
-            await_ready(read_fd, daemon)
-            print('K2 STEP hardware bus ready', flush=True)
-            klippy = subprocess.Popen(
-                [sys.executable, '/usr/lib/k2-unlocked/klipper/klippy/klippy.py',
-                 'config/printer.cfg', '-I', 'input', '-a', 'api', '-l', 'klippy.log'],
-                umask=0o007, **identity)
-        finally:
-            os.close(read_fd)
-            os.setpriority(os.PRIO_PROCESS, 0, old_priority)
-        exercise = subprocess.Popen(
-            [sys.executable, '-u', '/tools/probe/exercise.py', *args])
-        pid, status = os.waitpid(-1, 0)
-        processes = {process.pid: process for process in (daemon, klippy, exercise)}
-        finished = processes[pid]
-        finished.returncode = os.waitstatus_to_exitcode(status)
-        if finished is not exercise:
-            raise RuntimeError('Hardware Bus or Klipper exited during exercise')
-        if daemon.poll() is not None or klippy.poll() is not None:
-            raise RuntimeError('Hardware Bus or Klipper exited before completion')
-        return exercise.returncode
+        daemon, klippy = launch_pair(identity, fault)
+        command = [sys.executable, '-u', '/tools/probe/exercise.py', *args]
+        if fault:
+            command[2] = '/tools/probe/fault_exercise.py'
+            command += [fault, str(daemon.pid)]
+        exercise = subprocess.Popen(command)
+        result = watch_exercise(daemon, klippy, exercise, kind in ('crash', 'hang'))
+        if result == 0 and kind == 'restart':
+            # Explicit paired service stop/start at verified standby. Keep
+            # the existing daemon lock and journal, never clear quarantine.
+            stop(klippy)
+            stop(daemon)
+            print('K2 STEP explicit paired service restart', flush=True)
+            daemon, klippy = launch_pair(identity)
+            command[-1] = str(daemon.pid)
+            exercise = subprocess.Popen(command + ['after-restart'])
+            result = watch_exercise(daemon, klippy, exercise, False)
+        return result
     finally:
         for process in (exercise, klippy, daemon):
             stop(process)

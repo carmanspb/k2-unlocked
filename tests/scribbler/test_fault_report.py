@@ -1,0 +1,87 @@
+"""Require independent terminal and reception evidence for fault cases."""
+import json
+import unittest
+
+import report
+import bus_faults as faults
+
+
+class FaultReport(unittest.TestCase):
+    def output(self, case, result):
+        return '\n'.join(("Loaded MCU 'mcu'", "Loaded MCU 'nozzle_mcu'",
+                          'Machine model: Creality K2 Plus',
+                          'K2 GUEST 6.18-test', 'K2 EXIT 0',
+                          'k2-panel-enabled=' + report.PANELS['K2Plus'],
+                          'K2 STEP hardware bus ready', 'K2 STEP motors ready',
+                          'K2 STEP production homed and meshed',
+                          'K2 STEP saved mesh reused',
+                          'K2 FAULT ARM ' + case,
+                          'K2 FAULT RESULT ' + json.dumps(result)))
+
+    def verify(self, case, result, actor=(), extra=''):
+        row = {'model': 'K2Plus', 'fault': case}
+        return report.verify_fault(row, self.output(case, result) + '\n' + extra,
+                                   {'kernel_release': '6.18-test'}, actor)[0]
+
+    def test_standby_crash_requires_actual_signal_and_revocation(self):
+        case = 'standby-daemon-crash'
+        result = {'case': case, 'outcome': 'shutdown',
+                  'before': {'connected': True, 'motor_ready': True, 'printing': False},
+                  'state': {'printer': 'shutdown', 'motor_ready': False, 'printing': False},
+                  'reason': 'Motor bus disconnected: reader_error'}
+        self.assertIn('actual guest daemon signal', self.verify(case, result))
+        self.assertFalse(self.verify(case, result, extra='K2 FAULT SIGNAL SIGKILL'))
+        result['reason'] = 'Unrelated thermal fault'
+        self.assertIn('typed actionable shutdown cause',
+                      self.verify(case, result, extra='K2 FAULT SIGNAL SIGKILL'))
+        result['reason'] = 'Motor bus disconnected: reader_error'
+        result['state']['motor_ready'] = True
+        self.assertIn('protective shutdown revoked motion/print authority',
+                      self.verify(case, result, extra='K2 FAULT SIGNAL SIGKILL'))
+
+    def test_active_recovery_needs_receiver_proof_and_actual_print(self):
+        case = 'active-crc'
+        log = ('k2-bus event=lease_recovery_detail epoch=1 job=2 '
+               'disposition=terminal outcome=0 mode=2 first_bad_us=10\n'
+               'k2-bus event=lease_detail epoch=1 job=2 address=132 fn=12 '
+               'tx_verified=1 first_match_us=5\n'
+               'k2-bus event=request_completion epoch=1 job=2 status=0\n')
+        proof = faults.recovery(log, 132, 12, 2)
+        result = {'case': case, 'outcome': 'complete', 'recovery': proof,
+                  'state': {'printer': 'ready', 'connected': True, 'motor_ready': True,
+                            'print_state': 'complete'}}
+        extra = 'K2 STEP production complete\nK2 BUS LOG\n' + log + 'K2 LOG\n'
+        self.assertIn('receiver-certified injection inside original lease',
+                      self.verify(case, result, extra=extra))
+        actor = [{'event': 'receiver-verified', 'request': 'f78404000c0b95',
+                  'original_matches': [[1.0, 'f7840b000c0000000000000000fb']]}]
+        self.assertFalse(self.verify(case, result, actor, extra))
+        self.assertIn('actual completed print count', self.verify(case, result, actor))
+        actor[0]['request'] = 'f78104000c0b95'
+        self.assertIn('original response and recovery refer to same wire operation',
+                      self.verify(case, result, actor, extra))
+        actor[0]['request'] = 'f78404000c0b95'
+        self.assertIn('unique verified original lease recovery', self.verify(
+            case, result, actor, extra.replace('K2 LOG\n', log.replace('job=2', 'job=3') + 'K2 LOG\n')))
+        proof['status'] = 1
+        self.assertIn('unique verified original lease recovery', self.verify(case, result, actor, extra))
+
+    def test_emergency_commands_are_distinct_mcus(self):
+        main = "MCU 'mcu' shutdown:\nSent 98 1 1 06: seq: 1c, emergency_stop\n"
+        nozzle = main.replace("'mcu'", "'nozzle_mcu'")
+        self.assertEqual(report.emergency_mcus(main + main), {'mcu'})
+        self.assertEqual(report.emergency_mcus(main + nozzle), {'mcu', 'nozzle_mcu'})
+
+    def test_jam_requires_slot_b_change_and_feed_path_reason(self):
+        state = {'recovery': {'blocked': True, 'target': 1, 'reason': 'Filament stopped moving'},
+                 'operation': {'kind': 'change', 'target': 1}}
+        self.assertTrue(faults.jam_recovery(state))
+        state['recovery']['target'] = 0
+        self.assertFalse(faults.jam_recovery(state))
+        state['recovery']['target'] = 1
+        state['recovery']['reason'] = 'CFS connection error'
+        self.assertFalse(faults.jam_recovery(state))
+
+
+if __name__ == '__main__':
+    unittest.main()

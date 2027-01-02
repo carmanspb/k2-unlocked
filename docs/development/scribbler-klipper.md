@@ -49,25 +49,22 @@ job stops early. Assembly requires the entire matrix to succeed.
 
 ## Overnight full prints and interruptions
 
-[Test changed firmware and Klipper inputs overnight](../../.github/workflows/nightly-klipper.yml)
-checks for changes at 07:37 UTC on the default branch. **Run workflow** forces
-a manual repeat. Scheduled runs skip emulation while a successful match is
-retained (90 days). Failed runs remain eligible. The following inputs determine a match.
+[Test firmware and Hardware Bus overnight](../../.github/workflows/nightly-klipper.yml)
+runs every night at midnight in the `America/Detroit` time zone, including
+when the inputs are unchanged. **Run workflow** starts a manual repeat.
+The summary identifies the exact selected inputs:
 
-- The latest change to `klippy/` on Klipper’s `develop` branch.
-- The Platform version (including the kernel), configuration and Klipper
-  package versions in the latest retained successful full assembly on
-  `develop`. Changes to the kernel or configuration enter this suite once
-  assembled. An unrelated package update or new run ID alone has no effect.
-- The integration workflows, emulator build inputs, MCU pins and print fixtures.
+- The latest change to `klippy/` on Klipper's `develop` branch.
+- The Platform, configuration, Klipper, Hardware Bus and policy package
+  versions in the latest retained successful full assembly on `develop`.
+- The integration workflows, emulator build inputs, MCU firmware and print fixtures.
 
-The full matrix runs 15 three-layer OrcaSlicer prints with fresh mesh probing
-and both motor controls. Three more guests cover the interruptions below.
-The concurrency limit stays at 17. The workflow replaces the guest Python
-source only. It checks the native helper sources against the candidate
-before reusing its ARM library and dependencies. If there is no compatible
-baseline, inspect the run before preparing a new full assembly.
-The summary identifies the source revision and baseline package versions.
+The suite checks the source overlay's Hardware Bus IPC version and requires
+a real packaged daemon handshake. It does not substitute a new daemon or
+change archived MCU firmware when the inputs are incompatible.
+
+The normal overnight matrix runs the full prints, motor controls and these
+interruption checks separately from release validation:
 
 | Printer and filament | Additional checks |
 | --- | --- |
@@ -75,9 +72,43 @@ The summary identifies the source revision and baseline package versions.
 | K2 Pro G32/G30 external spool | Cancel while paused, restart, pause and resume |
 | K2 Plus CFS G32/153 | Conflicting commands during a tool change, pause and resume |
 
-All three cancel twice during warmup and check cleanup before restarting
-the same file. These interruption checks run separately from release
-validation.
+All three interruption cases cancel twice during warmup and check cleanup
+before restarting the same file.
+
+### Hardware Bus fault cases
+
+The overnight guest suite adds selected fault cases to the existing one-CFS
+smoke print. The `bus-faults` suite runs only those cases. The normal release
+suite is unchanged. Fault stimuli run in the test process or guest only;
+no production service exposes a fault injection API.
+
+| Test | Disturbance and required outcome |
+| --- | --- |
+| `startup-cfs-delay` | Corrupt one candidate, delay its genuine stock CFS response, verify readiness and complete the print. |
+| `standby-crc`, `standby-mdly` | Disturb a periodic motor read after a completed print; recover the original response and complete a second print. |
+| `active-crc`, `active-chatter` | Disturb an active periodic motor read; verify the original response and finish the same print. The chatter case also checks the optional side-reader outcome. |
+| `active-storm` | Sustain representative unknown/corrupt frames across an admitted motor read; require protective shutdown without unverified continuation. |
+| `tool-change-cfs-delay` | Delay a genuine CFS state response during an actual tool change; complete the original operation and the print. |
+| `tool-change-protection` | Trigger the existing modeled protection input during a long CFS lease; require independent MCU emergency commands without overlapping shared-bus motor verification. |
+| `tool-change-jam` | Jam slot B through the existing CFS mechanical model; require a slot-B feed-path recovery pause, not an unrelated system shutdown. |
+| `standby-daemon-crash`, `standby-daemon-hang` | Kill or stop the actual packaged daemon at verified standby; require its current explicit fail-stop outcome. |
+| `standby-daemon-restart` | Explicitly stop and restart the paired services at verified standby without clearing the journal; require a fresh daemon instance and a completed print. |
+| `active-daemon-crash`, `active-daemon-hang` | Kill or stop the actual packaged daemon during motion; require protective shutdown and no continuation with stale authority. |
+
+The report distinguishes a verified original response and completed print,
+a protective shutdown, and an actionable filament pause. Actor receipts,
+receiver traces, the persistent daemon log and Klipper's actual state are
+required for the applicable outcome. Sending an injection alone does not
+prove that the receiver saw it. The host and nozzle MCUs and the CFS unit
+run the same verified bin files; motor controller replies and mechanical
+sensors remain modeled. This suite does not verify the physical feeder,
+cutting or touchscreen display.
+
+A real timeout or protection-register fault in a motor controller requires
+a faithful responder suppression seam or stock motor controller firmware
+emulation. A successful paired service restart is distinct from automatic
+recovery after an expired lease or a daemon crash. The report lists these
+coverage gaps separately from passing rows.
 
 ## Choose what to run
 
