@@ -110,8 +110,24 @@ def consumed_motion_verified(row, evidence):
                                           for consumed, source in pairs)
 
 
+def timeline_verified(row, entry):
+    timeline = entry.get('step_timeline', {})
+    keys = ('published', 'consumed', 'source_origin_ns', 'horizon_ns', 'waits', 'max_wait_host_ns')
+    if (timeline.get('abi') != 0x54494D01 or any(timeline.get(k) != 1 for k in ('armed', 'active', 'ready'))
+            or any(type(timeline.get(k)) is not int or timeline[k] < 0 for k in keys)):
+        return False
+    remaining = timeline['published'] - timeline['consumed']
+    if (timeline['consumed'] <= 0 or not 0 <= remaining <= 65536
+            or timeline['horizon_ns'] < timeline['source_origin_ns']):
+        return False
+    # A successful end-to-end print must consume every chronological input.
+    # A protective failure may deliberately revoke the remaining motion.
+    outcome = bus_faults.CASES[row['fault']][2] if row.get('fault') else 'complete'
+    return outcome != 'complete' or row['case'] in ('small', 'zero') or remaining == 0
+
+
 def motion_verified(row, receipt, endpoints):
-    if not receipt.get('main_step_external'):
+    if not receipt.get('main_step_external') or not receipt.get('chronological_step_timeline'):
         return False
     no_motion = row['case'] in ('small', 'zero') or row.get('fault') in (
         'standby-daemon-crash', 'standby-daemon-hang')
@@ -119,6 +135,8 @@ def motion_verified(row, receipt, endpoints):
     if not no_motion and receipt.get('motion_qualified') is not True:
         return False
     for entry in motors:
+        if not timeline_verified(row, entry):
+            return False
         evidence = entry.get('motion_evidence', {})
         if no_motion:
             if evidence.get('enabled_forward') != 0 or evidence.get('enabled_reverse') != 0:
@@ -168,12 +186,14 @@ def compact(receipt):
                     'process_alive', 'request', 'response', 'origin', 'errors', 'icount',
                     'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
         selected['motion_evidence'] = entry.get('motion_evidence', {})
+        selected['step_timeline'] = entry.get('step_timeline', {})
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
                                     if tx.get('request', '')[8:14] in ('060209', '060219')]
         entries.append(selected)
     return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries,
                 nozzle_external=receipt['nozzle_external'],
                 shared_clock_aligned=receipt['shared_clock_aligned'],
+                chronological_step_timeline=receipt['chronological_step_timeline'],
                 main_step_external=receipt['main_step_external'],
                 motion_qualified=receipt.get('motion_qualified', False))
 
