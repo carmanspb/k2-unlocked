@@ -1,6 +1,8 @@
+from pathlib import Path
+import tempfile
 import unittest
 
-from source import branch
+from source import branch, verify_abi
 
 
 class Source(unittest.TestCase):
@@ -25,3 +27,21 @@ class Source(unittest.TestCase):
                         {'repository': 'other/repo'}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 branch(self.run, {**self.identity, 'channel': 'stable', **changes}, '')
+
+
+    def test_nightly_native_abi_requires_matching_packaged_client(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            packaged, nightly = root / 'packaged', root / 'nightly'
+            for tree in (packaged, nightly):
+                (tree / 'extras').mkdir(parents=True)
+            verify_abi(packaged, nightly)
+            client = 'extras/k2_hardware_bus_client.py'
+            (packaged / client).write_text('IPC_VERSION = 4\n')
+            with self.assertRaisesRegex(ValueError, 'ABI differs'):
+                verify_abi(packaged, nightly)
+            (nightly / client).write_text('IPC_VERSION = 4\n')
+            verify_abi(packaged, nightly)
+            (nightly / client).write_text('IPC_VERSION = 5\n')
+            with self.assertRaisesRegex(ValueError, 'ABI differs'):
+                verify_abi(packaged, nightly)

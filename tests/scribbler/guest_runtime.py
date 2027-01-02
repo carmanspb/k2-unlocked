@@ -1,13 +1,20 @@
 """Launch the packaged Hardware Bus and Klipper in the disposable ARM guest."""
 import grp
+import json
 import os
 import pwd
+import re
+import signal
+import socket
+import time
 import select
 import shlex
 import stat
 import subprocess
 import sys
 from pathlib import Path
+
+import bus_faults
 
 
 CLIENT = 'usr/lib/k2-unlocked/klipper/klippy/extras/k2_hardware_bus_client.py'
@@ -119,45 +126,166 @@ def stop(process):
         process.wait(timeout=2)
 
 
+def launch_pair(identity, fault=None):
+    bus_command = service_command()
+    old_priority = os.getpriority(os.PRIO_PROCESS, 0)
+    read_fd, write_fd = os.pipe()
+    daemon = klippy = None
+    try:
+        try:
+            bus_command[bus_command.index('--ready-fd') + 1] = str(write_fd)
+            os.setpriority(os.PRIO_PROCESS, 0, -5)
+            daemon = subprocess.Popen(bus_command, pass_fds=(write_fd,),
+                                      umask=0o077, **identity)
+        finally:
+            os.close(write_fd)
+        await_ready(read_fd, daemon)
+        print('K2 STEP hardware bus ready', flush=True)
+        if fault and bus_faults.CASES[fault][1] == 'startup':
+            print(bus_faults.MARKER + fault, flush=True)
+        klippy = subprocess.Popen(
+            [sys.executable, '/usr/lib/k2-unlocked/klipper/klippy/klippy.py',
+             'config/printer.cfg', '-I', 'input', '-a', 'api', '-l', 'klippy.log'],
+            umask=0o007, **identity)
+        return daemon, klippy
+    except BaseException:
+        stop(klippy)
+        stop(daemon)
+        raise
+    finally:
+        os.close(read_fd)
+        os.setpriority(os.PRIO_PROCESS, 0, old_priority)
+
+
+def expected_daemon_loss(kind, daemon):
+    if kind in ('crash', 'hang'):
+        return True
+    if kind not in ('storm', 'gpio', *bus_faults.MOTOR_FAULTS) or not LOG.is_file():
+        return False
+    log = LOG.read_text(errors='replace')
+    if kind in bus_faults.MOTOR_FAULTS:
+        proof = bus_faults.motor_terminal(log, 0x84, kind, require_owner_loss=True)
+    else:
+        parser = bus_faults.storm_fault if kind == 'storm' else bus_faults.gpio_fault
+        proof = parser(log, require_owner_loss=True)
+    if not proof:
+        return False
+    print('K2 FAULT NATIVE TERMINAL ' + json.dumps(dict(proof, kind=kind,
+                                                            daemon_exit=daemon.returncode)), flush=True)
+    return True
+
+
+def watch_exercise(daemon, klippy, exercise, kind):
+    processes = {process.pid: process for process in (daemon, klippy, exercise)}
+    daemon_loss_verified = False
+    while True:
+        pid, status = os.waitpid(-1, 0)
+        finished = processes[pid]
+        finished.returncode = os.waitstatus_to_exitcode(status)
+        if finished is exercise:
+            break
+        if finished is daemon and expected_daemon_loss(kind, daemon):
+            daemon_loss_verified = True
+            continue
+        raise RuntimeError('Hardware Bus or Klipper exited during exercise')
+    if (daemon.poll() is not None and not daemon_loss_verified
+            and not expected_daemon_loss(kind, daemon)) or klippy.poll() is not None:
+        raise RuntimeError('Hardware Bus or Klipper exited before completion')
+    return exercise.returncode
+
+
+def startup_owner_status(rpc, require):
+    status = rpc('objects/query', objects={
+        'motor_control': None, 'box': None, 'serial_485 serial485': None,
+        'virtual_sdcard': None})['status']
+    bus = status['serial_485 serial485']
+    before = dict(motor_ready=status['motor_control']['motor_ready'],
+                  startup=status['box'].get('startup_phase'),
+                  printing=status['virtual_sdcard']['is_active'],
+                  connected=bus['connected'], generation=bus['client_generation'])
+    require(before['motor_ready'] is False and before['startup'] == 'discovering'
+            and before['printing'] is False and before['connected'] is True
+            and before['generation'] > 0, 'Not a connected pre-ready startup owner')
+    return before
+
+
+def verify_owner_socket_closed():
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as endpoint:
+        endpoint.settimeout(1)
+        try:
+            endpoint.connect(str(RUNTIME / 'control.sock'))
+        except (ConnectionRefusedError, FileNotFoundError):
+            pass
+        else:
+            raise RuntimeError('Stale owner left accepting native socket')
+
+
+def startup_owner_loss(daemon, klippy, fault):
+    """Kill only the real principal after host confirms its held A2 lease."""
+    from run import rpc, require
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        require(daemon.poll() is None and klippy.poll() is None,
+                'Unexpected process loss before verified startup stimulus')
+        if not select.select([sys.stdin], [], [], .02)[0]:
+            continue
+        line = sys.stdin.readline().strip()
+        token = line.removeprefix(bus_faults.OWNER_LOSS_ACK)
+        require(line.startswith(bus_faults.OWNER_LOSS_ACK)
+                and re.fullmatch('[0-9a-f]{64}', token), 'Invalid startup receiver ACK')
+        before = startup_owner_status(rpc, require)
+        require(daemon.poll() is None and klippy.poll() is None,
+                'Owner or daemon was already lost')
+        require(b'klippy.py' in (Path('/proc') / str(klippy.pid) / 'cmdline').read_bytes(),
+                'Unexpected owner PID')
+        print('K2 FAULT STARTUP BEFORE ' + json.dumps(before, sort_keys=True), flush=True)
+        started = time.monotonic()
+        klippy.kill()
+        owner_exit = klippy.wait(timeout=5)
+        daemon_exit = daemon.wait(timeout=5)
+        require(owner_exit == -signal.SIGKILL and daemon_exit > 0,
+                'Unquiesced owner loss did not independently terminate native daemon')
+        verify_owner_socket_closed()
+        terminal = bus_faults.startup_owner_terminal(LOG.read_text(errors='replace'))
+        require(bool(terminal), 'Native terminal reason is not loss of original A2 owner')
+        result = dict(case=fault, outcome='owner-revoked', before=before,
+                      owner_pid=klippy.pid, owner_exit=owner_exit,
+                      daemon_exit=daemon_exit, socket_closed=True, token=token,
+                      terminal=terminal, elapsed_s=time.monotonic()-started)
+        print('K2 FAULT RESULT ' + json.dumps(result, sort_keys=True), flush=True)
+        return 0
+    raise TimeoutError('No host-verified held startup A2 response')
+
+
 def run(args):
     if not native_pair(Path('/')):
         raise ValueError('Expected packaged Hardware Bus')
     identity = guest_identity()
-    bus_command = service_command()
-    old_priority = os.getpriority(os.PRIO_PROCESS, 0)
-    read_fd, write_fd = os.pipe()
+    fault_path = Path('/fault-case')
+    fault = fault_path.read_text().strip() if fault_path.is_file() else None
+    kind = bus_faults.CASES[fault][0] if fault else None
     daemon = klippy = exercise = None
     try:
-        try:
-            bus_command[bus_command.index('--ready-fd') + 1] = str(write_fd)
-            # Both production services run at nice -5. Set it before
-            # dropping privileges, and restore the exercise's own priority.
-            try:
-                os.setpriority(os.PRIO_PROCESS, 0, -5)
-                daemon = subprocess.Popen(bus_command, pass_fds=(write_fd,),
-                                          umask=0o077, **identity)
-            finally:
-                os.close(write_fd)
-            await_ready(read_fd, daemon)
-            print('K2 STEP hardware bus ready', flush=True)
-            klippy = subprocess.Popen(
-                [sys.executable, '/usr/lib/k2-unlocked/klipper/klippy/klippy.py',
-                 'config/printer.cfg', '-I', 'input', '-a', 'api', '-l', 'klippy.log'],
-                umask=0o007, **identity)
-        finally:
-            os.close(read_fd)
-            os.setpriority(os.PRIO_PROCESS, 0, old_priority)
-        exercise = subprocess.Popen(
-            [sys.executable, '-u', '/tools/probe/exercise.py', *args])
-        pid, status = os.waitpid(-1, 0)
-        processes = {process.pid: process for process in (daemon, klippy, exercise)}
-        finished = processes[pid]
-        finished.returncode = os.waitstatus_to_exitcode(status)
-        if finished is not exercise:
-            raise RuntimeError('Hardware Bus or Klipper exited during exercise')
-        if daemon.poll() is not None or klippy.poll() is not None:
-            raise RuntimeError('Hardware Bus or Klipper exited before completion')
-        return exercise.returncode
+        daemon, klippy = launch_pair(identity, fault)
+        if kind == 'owner-loss':
+            return startup_owner_loss(daemon, klippy, fault)
+        command = [sys.executable, '-u', '/tools/probe/exercise.py', *args]
+        if fault:
+            command[2] = '/tools/probe/fault_exercise.py'
+            command += [fault, str(daemon.pid)]
+        exercise = subprocess.Popen(command)
+        result = watch_exercise(daemon, klippy, exercise, kind)
+        if result == 0 and kind == 'restart':
+            # Explicit paired service stop/start at verified standby. Keep
+            # the existing daemon lock and journal, never clear quarantine.
+            stop(klippy)
+            stop(daemon)
+            print('K2 STEP explicit paired service restart', flush=True)
+            daemon, klippy = launch_pair(identity)
+            command[-1] = str(daemon.pid)
+            exercise = subprocess.Popen(command + ['after-restart'])
+            result = watch_exercise(daemon, klippy, exercise, None)
+        return result
     finally:
         for process in (exercise, klippy, daemon):
             stop(process)

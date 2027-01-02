@@ -1,8 +1,24 @@
-name: Test changed firmware and Klipper inputs overnight
+name: Test firmware and Hardware Bus overnight
 on:
   schedule:
-    - cron: '37 7 * * *'
+    - cron: '0 0 * * *'
+      timezone: America/Detroit
   workflow_dispatch:
+    inputs:
+      scribbler_candidate:
+        description: Exact same-repository Scribbler PR head (diagnostic only; optional)
+        type: string
+        default: ''
+      scribbler_pr:
+        description: Open Scribbler pull request number for diagnostic candidate
+        type: string
+        default: ''
+
+# Serialize separate overnight selections so two planned full matrices cannot
+# miss each other's attempt record. Matrix jobs within a run fan out together.
+concurrency:
+  group: genuine-nightly-selection
+  cancel-in-progress: false
 
 permissions:
   actions: read
@@ -14,73 +30,180 @@ jobs:
     timeout-minutes: 5
     outputs:
       revision: ${{ steps.pick.outputs.revision }}
+      diagnostic: ${{ steps.pick.outputs.diagnostic }}
+      emulator: ${{ steps.pick.outputs.emulator }}
+      native: ${{ steps.pick.outputs.native }}
+      policy: ${{ steps.pick.outputs.policy }}
       candidate: ${{ steps.pick.outputs.candidate }}
+      candidate-artifact: ${{ steps.pick.outputs.candidate_artifact }}
+      assembly-commit: ${{ steps.pick.outputs.assembly_commit }}
       fingerprint: ${{ steps.pick.outputs.fingerprint }}
+      run: ${{ steps.pick.outputs.run }}
+      qualified: ${{ steps.pick.outputs.qualified }}
+      reason: ${{ steps.pick.outputs.reason }}
+      artifact: ${{ steps.pick.outputs.artifact }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - id: pick
         env:
-          HARNESS: ${{ hashFiles('tests/scribbler/**', '!tests/scribbler/**/*.md', '!tests/scribbler/test_*.py', '.github/workflows/scribbler-klipper.yml', '.github/workflows/nightly-klipper.yml') }}
-          EVENT: ${{ github.event_name }}
+          HARNESS: ${{ hashFiles('tests/scribbler/**', '!tests/scribbler/**/*.md', '!tests/scribbler/test_*.py', '.github/workflows/scribbler-klipper.yml', '.github/workflows/nightly-klipper.yml', '.github/workflows/scribbler-genuine-case.yml') }}
           GH_TOKEN: ${{ github.token }}
+          SCRIBBLER_CANDIDATE: ${{ inputs.scribbler_candidate }}
+          SCRIBBLER_PR: ${{ inputs.scribbler_pr }}
         run: |
           revision=$(gh api 'repos/carmanspb/k2-unlocked-klipper/commits?sha=develop&path=klippy&per_page=1' --jq '.[0].sha')
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           api="repos/$GITHUB_REPOSITORY/actions"
-          candidates=$(gh api "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | .workflow_run.id')
-          for id in $(echo "$candidates" | sort -rnu); do
+          candidates=$(gh api --paginate "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | [.workflow_run.id, .id] | @tsv')
+          while IFS=$'\t' read -r id artifact; do
+            [[ "$id" =~ ^[0-9]+$ && "$artifact" =~ ^[0-9]+$ ]] || continue
             if gh api "$api/runs/$id" --jq 'select(.conclusion == "success" and .path == ".github/workflows/assemble-candidate.yml") | .id' | grep -qx "$id"; then
               # Package-only runs upload the same artifact name without a firmware ZIP.
               # The assembly step may belong to an earlier successful job attempt.
               gh api --paginate "$api/runs/$id/jobs?filter=all&per_page=100" \
                 --jq '.jobs[].steps[]? | select(.name == "Assemble and validate firmware" and .conclusion == "success") | .name' \
                 | grep -Fx 'Assemble and validate firmware' >/dev/null || continue
-              # Use the actual selected kernel/platform and packages. A new
-              # assembly ID or unrelated package alone should not trigger a run.
+              # Verify the selected assembly and fingerprint only its effective
+              # Hardware Bus source/protocol/client integration inputs.
               sha=$(gh api "$api/runs/$id" --jq .head_sha)
               [[ "$sha" =~ ^[a-f0-9]{40}$ && "$HARNESS" =~ ^[a-f0-9]{64}$ ]]
-              baseline=$(gh api "repos/$GITHUB_REPOSITORY/contents/config/release-candidate.json?ref=$sha" \
-                -H 'Accept: application/vnd.github.raw+json' | jq -er '
-                  .version_inputs | [.platform, .packages["k2-unlocked-config"], .packages["k2-unlocked-klipper"]]
-                  | select(all(.[]; type == "string" and length > 0)) | @tsv')
-              fingerprint=$(printf '%s\n' "$revision" "$baseline" "$HARNESS" | sha256sum | cut -d' ' -f1)
-              marker="klipper-nightly-passed-$fingerprint"
-              seen=$(gh api "$api/artifacts?name=$marker" --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and .expired == false)] | length')
-              echo "Platform, configuration and Klipper packages: $baseline" >> "$GITHUB_STEP_SUMMARY"
-              if [[ "$EVENT" == schedule && "$seen" != 0 ]]; then
-                echo "Unchanged tested inputs. Skipping emulation." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
-              echo "revision=$revision" >> "$GITHUB_OUTPUT"
-              echo "candidate=$id" >> "$GITHUB_OUTPUT"
-              echo "Testing Klipper $revision against assembly $id" >> "$GITHUB_STEP_SUMMARY"
+              gh api "repos/$GITHUB_REPOSITORY/contents/config/release-candidate.json?ref=$sha" \
+                -H 'Accept: application/vnd.github.raw+json' > selected-candidate.json
+              python3 tests/scribbler/nightly_gate.py select "$id" "$artifact" "$sha" "$revision" selected-candidate.json
               exit 0
             fi
-          done
+          done <<< "$(printf '%s\n' "$candidates" | sort -t$'\t' -k1,1nr -k2,2nr)"
           echo "::error::No retained full firmware artifact from a successful develop assembly."
           exit 1
 
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: steps.pick.outputs.artifact != ''
+        with:
+          name: ${{ steps.pick.outputs.artifact }}
+          path: nightly-record.json
+          retention-days: 90
+          if-no-files-found: error
+
   validate:
     needs: select
-    if: needs.select.outputs.revision != ''
+    if: needs.select.outputs.run == 'true'
     uses: ./.github/workflows/scribbler-klipper.yml
     with:
       candidate: ${{ needs.select.outputs.candidate }}
+      candidate-artifact-id: ${{ needs.select.outputs.candidate-artifact }}
+      candidate-assembly-sha: ${{ needs.select.outputs.assembly-commit }}
       nightly: ${{ needs.select.outputs.revision }}
       suite: nightly
+      emulation-mode: genuine-stock
+      emulator-ref: ${{ needs.select.outputs.emulator }}
     secrets: inherit
 
-  mark-success:
-    needs: [select, validate]
-    if: needs.validate.result == 'success' && github.ref == 'refs/heads/main'
+  host-contracts:
+    needs: select
+    if: needs.select.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-hardware-bus
+          ref: ${{ needs.select.outputs.native }}
+          path: native
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-platform-services
+          ref: ${{ needs.select.outputs.policy }}
+          path: policy
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-klipper
+          ref: ${{ needs.select.outputs.revision }}
+          path: klipper
+          persist-credentials: false
+      - name: Native C and PTY contract tests (no stock firmware claim)
+        env:
+          NATIVE_REVISION: ${{ needs.select.outputs.native }}
+        run: |
+          set -o pipefail
+          test "$(git -C native rev-parse HEAD)" = "$NATIVE_REVISION"
+          export K2_BUS_POLICY="$PWD/policy/services/k2-hardware-bus/recovery-v1.conf"
+          export K2_BUS_READINESS_POLICY="$PWD/policy/services/k2-hardware-bus/readiness-v1.conf"
+          test -s "$K2_BUS_POLICY" && test -s "$K2_BUS_READINESS_POLICY"
+          make -C native BUILD_ID="$NATIVE_REVISION" check check-faults 2>&1 | tee native-contracts.log
+      - name: Exact Klipper application regression contracts
+        run: |
+          set -o pipefail
+          python3 -m venv contract-env
+          contract-env/bin/pip install -r klipper/scripts/klippy-requirements.txt
+          selectors=$(python3 tests/scribbler/host_contracts.py klipper-selectors)
+          export PYTHONPATH="$PWD/klipper/klippy:$PWD/klipper/test/k2"
+          export K2_BUS_BIN="$PWD/native/build/k2-hardware-bus"
+          export K2_BUS_POLICY="$PWD/policy/services/k2-hardware-bus/recovery-v1.conf"
+          export K2_BUS_READINESS_POLICY="$PWD/policy/services/k2-hardware-bus/readiness-v1.conf"
+          contract-env/bin/python -m unittest -v $selectors 2>&1 | tee klipper-contracts.log
+      - name: Record exact host results and provenance
+        env:
+          HOST_SOURCE_REVISIONS: ${{ format('{{"native":"{0}","policy":"{1}","klipper":"{2}"}}', needs.select.outputs.native, needs.select.outputs.policy, needs.select.outputs.revision) }}
+        run: python3 tests/scribbler/host_contracts.py record
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: nightly-host-contracts
+          path: |
+            host-contracts.json
+            native-contracts.log
+            klipper-contracts.log
+          retention-days: 7
+          if-no-files-found: error
+
+  mark-result:
+    needs: [select, validate, host-contracts]
+    if: always() && needs.select.result == 'success' && needs.select.outputs.run == 'true' && (github.ref == 'refs/heads/main' || needs.select.outputs.diagnostic == 'true')
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "${{ needs.select.outputs.revision }}" > revision.txt
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          name: klipper-nightly-passed-${{ needs.select.outputs.fingerprint }}
-          path: revision.txt
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ needs.select.outputs.artifact }}
+          path: attempt
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: needs.validate.result == 'success'
+        with:
+          name: klipper-nightly-${{ needs.select.outputs.revision }}
+          path: full-qualification
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: needs.host-contracts.result == 'success'
+        with:
+          name: nightly-host-contracts
+          path: host-contracts-receipt
+      - id: result
+        env:
+          VALIDATION: ${{ needs.validate.result == 'success' && needs.host-contracts.result == 'success' && 'success' || 'incomplete' }}
+        run: python3 tests/scribbler/nightly_gate.py finish attempt/nightly-record.json "$VALIDATION" full-qualification/reports host-contracts-receipt/host-contracts.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && steps.result.outputs.artifact != ''
+        with:
+          name: ${{ steps.result.outputs.artifact }}
+          path: nightly-record.json
           retention-days: 90
+          if-no-files-found: error
+
+  report-unqualified:
+    needs: select
+    if: needs.select.outputs.run == 'false' && needs.select.outputs.qualified == 'false'
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          REASON: ${{ needs.select.outputs.reason }}
+        run: |
+          echo "::error::Full genuine nightly is not qualified: $REASON"
+          exit 1

@@ -124,6 +124,26 @@ class WebhooksTimeout(unittest.TestCase):
 
 
 class Checkpoints(unittest.TestCase):
+    def test_genuine_heater_telemetry_reuses_actual_snapshot(self):
+        observed = state(active=True)
+        observed['display_status'] = {'activity': {'phase': 'heating_nozzle', 'message': 'Temperature'}}
+        observed['extruder'] = {'target': 140., 'temperature': 139.1, 'power': .26}
+        observed['heater_bed'] = {'target': 50., 'temperature': 49.8, 'power': .08}
+        with patch.object(exercise.Path, 'is_file', return_value=True), \
+                patch.object(exercise, 'snapshot', return_value=observed) as sample, \
+                patch.object(exercise, 'rpc') as rpc, \
+                patch('builtins.print') as output:
+            result = exercise.wait_for('temperature', lambda s: True)
+        self.assertIs(result, observed)
+        self.assertEqual(sample.call_count, 1)
+        rpc.assert_not_called()
+        report = next(c.args[0] for c in output.call_args_list
+                      if c.args[0].startswith('K2 THERMAL '))
+        thermal = json.loads(report.removeprefix('K2 THERMAL '))
+        self.assertEqual(thermal['extruder'], observed['extruder'])
+        self.assertEqual(thermal['bed'], observed['heater_bed'])
+        self.assertEqual(thermal['phase'], 'heating_nozzle')
+
     def test_poll_observes_phase_and_finishes_at_checkpoint(self):
         first = state(active=True)
         first['display_status'] = {'activity': {'phase': 'homing'}}
@@ -175,6 +195,16 @@ class Startup(unittest.TestCase):
                             'startup_error': 'CFS 2 disconnected'}}):
             with self.assertRaisesRegex(AssertionError, 'CFS 2 disconnected'):
                 exercise.startup('cfs')
+
+    def test_genuine_terminal_motor_failure_is_not_a_generic_timeout(self):
+        with patch.object(Path, 'is_file', return_value=True):
+            with self.assertRaisesRegex(RuntimeError, 'applying motor calibration'):
+                exercise.terminal_motor_failure('!! motor control startup failed while applying motor calibration')
+            with self.assertRaisesRegex(RuntimeError, 'apply_overrides'):
+                exercise.terminal_motor_failure('startup step failed: apply_overrides')
+            exercise.terminal_motor_failure('startup step 5/7 apply_overrides')
+        with patch.object(Path, 'is_file', return_value=False):
+            exercise.terminal_motor_failure('startup step failed: apply_overrides')
 
     def test_socket_not_yet_listening(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -247,3 +277,31 @@ class ReleasePrint(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'saved default mesh'):
                     exercise.exercise(model, 'solo', 'smoke')
                 finish.assert_called_once()
+
+
+class InitializingAdmission(unittest.TestCase):
+    def setUp(self):
+        self.before = {'box': {'topology_ready': True, 'cfs_ready': False, 'startup_phase': 'initializing',
+                               'boxes': [{'address': i, 'online': True} for i in (1, 2)],
+                               'operation': None},
+                       'virtual_sdcard': {'is_active': False, 'file_path': None}}
+        self.api = MagicMock()
+        self.api.__enter__.return_value = self.api
+        self.enterContext(patch.object(exercise, 'Webhooks', return_value=self.api))
+        self.enterContext(patch.object(exercise.shutil, 'copyfile'))
+        self.snapshot = self.enterContext(patch.object(exercise, 'snapshot', return_value=self.before))
+
+    def test_real_command_specific_rejection_and_no_job(self):
+        self.api.wait.return_value = [{'error': {'message': 'CFS is initializing. Please wait.'}}]
+        exercise.verify_initializing_admission('K2Pro', 2, self.before)
+        self.assertIn('MAP=0:0,1:5', self.api.send.call_args.args[0][1]['script'])
+
+    def test_acceptance_or_unrelated_error_fails(self):
+        for reply in ({'result': {}}, {'error': {'message': 'Printer not ready'}}):
+            self.api.wait.return_value = [reply]
+            with self.assertRaisesRegex(AssertionError, 'specifically rejected'):
+                exercise.verify_initializing_admission('K2Pro', 2, self.before)
+        self.api.wait.return_value = [{'error': {'message': 'CFS is initializing. Please wait.'}}]
+        self.snapshot.return_value = dict(self.before, virtual_sdcard={'is_active': True, 'file_path': 'real-print.gcode'})
+        with self.assertRaisesRegex(AssertionError, 'changed active job'):
+            exercise.verify_initializing_admission('K2Pro', 2, self.before)

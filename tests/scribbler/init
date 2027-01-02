@@ -14,7 +14,7 @@ mkdir -p "$data/config" "$data/gcodes" "$data/state"
 cp /etc/k2-unlocked/defaults/klipper/*.cfg "$data/config/"
 cp "$data/config/$(cat /model).cfg" "$data/config/printer.cfg"
 cd "$data"
-if [ "$(cat /scenario)" = smoke ]; then
+if [ -f /saved-mesh.cfg ]; then
     cat /saved-mesh.cfg >> config/printer.cfg
 fi
 status=0

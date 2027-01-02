@@ -5,6 +5,23 @@ Use this guide to check a firmware candidate before testing a printer. The
 Linux guest in RAM. It doesn't install firmware, change slots, contact a
 printer, or start the touchscreen, Moonraker, or web interfaces.
 
+## Emulation modes
+
+The workflow has two distinct configurations. Both run the original main
+and nozzle applications; the ARM guest also runs the selected original CFS
+application. Neither configuration claims physical validation.
+
+| Mode | Entry point | Motor, belt and side RFID controllers |
+| --- | --- | --- |
+| `protocol-model` | Regular component/release validation and manual case tests | Fast protocol models, no additional controller firmware inputs |
+| `genuine-stock` | Midnight overnight workflow or its manual repeat | Original controller application binaries and verified virtual wire receipts |
+
+The overnight caller explicitly selects `genuine-stock`, an exact Klipper
+revision, and the `nightly` suite. Any missing application or incompatible
+emulator fails the selected row. Regular tests do not use the additional
+controller secrets, build the RV32 application emulator, or fall back from
+an attempted genuine test.
+
 ## Release gate
 
 After a selected full firmware candidate and its provenance are available on `develop`,
@@ -34,12 +51,13 @@ CFS units in the other; the remaining eight direct CFS rows use one unit.
 Two additional Plus jobs check motor calibration. Full guest validation queues
 the four-unit and two-unit CFS scenarios first, followed by the
 remaining CFS tests, external spool tests and calibration controls.
-Each job gets its own runner. Only one integration suite runs at a time,
-with up to 17 concurrent guest jobs or five package-only or host jobs,
-subject to runner availability.
+Each regular job gets its own runner. Regular suites run one at a time
+within their own concurrency group, with up to 17 concurrent guest jobs
+or five package-only or host jobs, subject to runner availability.
 
-The emulator archive includes QEMU, the ARM startup stub and both host
-bus helpers. The cache key covers the runner architecture, Ubuntu version,
+The regular emulator archive includes ARM QEMU, the ARM startup stub and
+both host bus helpers. The genuine nightly archive additionally includes
+RV32 QEMU; each configuration has a separate cache key. The cache key covers the runner architecture, Ubuntu version,
 build script, the resolved Scribbler `main` commit, and `solo.c`. All firmware
 validation and overnight runs use the latest reviewed Scribbler `main`, regardless
 of the K2 Unlocked release channel. Each job
@@ -49,25 +67,99 @@ job stops early. Assembly requires the entire matrix to succeed.
 
 ## Overnight full prints and interruptions
 
-[Test changed firmware and Klipper inputs overnight](../../.github/workflows/nightly-klipper.yml)
-checks for changes at 07:37 UTC on the default branch. **Run workflow** forces
-a manual repeat. Scheduled runs skip emulation while a successful match is
-retained (90 days). Failed runs remain eligible. The following inputs determine a match.
+[Test firmware and Hardware Bus overnight](../../.github/workflows/nightly-klipper.yml)
+checks every night at midnight in the `America/Detroit` time zone. A full
+genuine matrix runs when the effective Hardware Bus source signature changes,
+or when the weekly qualification is due. **Run workflow** always starts a
+full manual run, including when testing new Creality applications, emulator
+changes or scenarios. Ordinary config, platform, UI and unrelated Klipper
+changes use regular validation instead.
 
-- The latest change to `klippy/` on Klipper’s `develop` branch.
-- The Platform version (including the kernel), configuration and Klipper
-  package versions in the latest retained successful full assembly on
-  `develop`. Changes to the kernel or configuration enter this suite once
-  assembled. An unrelated package update or new run ID alone has no effect.
-- The integration workflows, emulator build inputs, MCU pins and print fixtures.
+The source signature uses Git blob identities at the exact source revisions
+selected by the assembly or Klipper overlay, not package version strings or
+the latest generic commit. It includes:
 
-The full matrix runs 15 three-layer OrcaSlicer prints with fresh mesh probing
-and both motor controls. Three more guests cover the interruptions below.
-The concurrency limit stays at 17. The workflow replaces the guest Python
-source only. It checks the native helper sources against the candidate
-before reusing its ARM library and dependencies. If there is no compatible
-baseline, inspect the run before preparing a new full assembly.
-The summary identifies the source revision and baseline package versions.
+- The Hardware Bus daemon's native `src/` tree and Makefile, its runtime
+  transport/client source and protocol integration patches.
+- The selected bus-specific OpenRC service and readiness/recovery policy
+  files, not the other Platform Services components.
+- Klipper's `k2_hardware_bus*` client, `serial_485.py`, motor control
+  and register map, CFS address/protocol/lifecycle and direct API/authority
+  paths, external RFID transport, and the homing/Z-align files that directly
+  acquire or query motor protection. Generic G-code parsing, print-watch,
+  unrelated UI, config and documentation are excluded.
+
+The [gate](../../tests/scribbler/nightly_gate.py) lists these paths explicitly.
+A source error cannot be interpreted as unchanged. If a new direct bus
+integration module is introduced outside the named groups, update the
+gate as part of that integration.
+
+The last successful full run remains qualified for seven days when its
+effective signature is unchanged and no later attempt failed. A failed
+or partial attempt never refreshes this timestamp. The same failed signature
+does not launch every night: the next automatic full attempt is due after
+seven days, or immediately after a relevant change. Use manual dispatch to
+retry sooner. An overdue or unqualified skip is reported as such, not as a
+successful qualification. The workflow records selection decisions, attempts
+and complete results separately; only a successful result with all planned
+genuine per-row receipts counts toward the weekly qualification.
+
+The summary identifies the exact selected inputs:
+
+- The latest change to `klippy/` on Klipper's `develop` branch.
+- The Platform, configuration, Klipper, Hardware Bus and policy package
+  versions in the latest retained successful full assembly on `develop`.
+- The integration workflows, emulator build inputs, MCU firmware and print fixtures.
+
+The suite checks the source overlay's Hardware Bus IPC version and requires
+a real packaged daemon handshake. It does not substitute a new daemon or
+change archived MCU firmware when the inputs are incompatible.
+
+The overnight matrix requires genuine stock main, nozzle, CFS, motor,
+belt (K2 Plus) and side RFID applications. The nightly emulator build
+includes both ARM and RV32 targets from the same resolved Scribbler
+source. Firmware inputs come from encrypted Actions secrets and pass
+SHA-256 verification before each row. The emulator does not fall back
+to modeled protocol replies if an input, controller, or qualifying
+virtual plant is unavailable.
+
+The full prints, motor controls, and interruption checks run separately
+from release validation. The 46 nightly case rows share one
+integrated emulator build. After the build, 25 independent rows and two
+full-print calibration producers run in parallel. The 16 Plus and three
+Pro adaptive fault rows wait only for their matching producer. A producer
+that measures a valid mesh but fails during a later print phase can supply
+its calibration artifact; its print verdict still fails. A missing or invalid
+profile fails its dependent case rather than substituting a saved synthetic
+mesh. Nonprinting standby daemon-loss cases require no calibration.
+
+The nightly jobs have no artificial parallel cap and do not stop remaining
+cases after a failure. GitHub schedules jobs according to available standard
+runner capacity. Genuine jobs use a 320-minute guest wall budget, a 340-minute
+exercise step, and a 350-minute job limit. Regular validation retains its
+63-minute exercise and 75-minute job limits and separate concurrency group.
+
+The verified 023 application runs on the main motors in all nightly rows.
+Two representative CFS print rows also use the distinct 022 extruder
+application, one per printer model. Those mixed rows do not qualify an
+all-022 main-motor topology. The full cold print measures the normal bed
+mesh; it does not use the release smoke test's saved mesh. Fault prints
+use the existing short CFS print geometry and production adaptive probing.
+The calibration artifact includes the actual measured default profile,
+exact selected input fingerprints, and captured serial evidence. The verifier
+matches every one of the 121 contact coordinates to the stored matrix and
+rejects mismatched source, firmware, config, or geometry. Each fresh fault
+guest requests `CALIBRATE=1` with its actual first-layer bounds, then verifies
+that the smaller measured grid covers those bounds without replacing the
+default profile.
+
+A shared-boot grouping is a separate optimization. The candidate groups
+retain all 46 independent case verdicts while reducing setup episodes from
+46 to 41. They are not enabled until each case has a distinct receiver
+window, a verified fresh authority boundary, and no pending actor or lease.
+Terminal faults retain fresh guest state. Packing fresh boots in one runner
+requires measured duration and does not replace parallel group scheduling.
+
 
 | Printer and filament | Additional checks |
 | --- | --- |
@@ -75,9 +167,103 @@ The summary identifies the source revision and baseline package versions.
 | K2 Pro G32/G30 external spool | Cancel while paused, restart, pause and resume |
 | K2 Plus CFS G32/153 | Conflicting commands during a tool change, pause and resume |
 
-All three cancel twice during warmup and check cleanup before restarting
-the same file. These interruption checks run separately from release
-validation.
+All three interruption cases cancel twice during warmup and check cleanup
+before restarting the same file. The small- and zero-offset controls
+require the genuine motor application's actual calibration parameter
+readback, not a canned reply.
+
+### Hardware Bus fault cases
+
+The overnight guest suite adds selected fault cases to the existing one-CFS
+smoke print. The manual `bus-faults` suite runs the 17 protocol-model
+fault rows without additional controller firmware. The three cases that
+alter an actual stock motor response (timeout, duplicate, late) run only
+in genuine nightly mode. Neither changes the normal release suite. Fault stimuli run in the test process or guest only;
+no production service exposes a fault injection API.
+
+| Test | Disturbance and required outcome |
+| --- | --- |
+| `startup-cfs-delay` | Corrupt one candidate, delay its genuine stock CFS response, verify readiness and complete the print. |
+| `standby-crc` | Disturb a periodic motor read after a completed print; recover the original response and complete a second print. |
+| `standby-mdly` | Offer finite unrelated chatter after a completed print. Verify the original reply without replay, a fresh clean protection query, unchanged healthy connection and advancing completions before a second full print. This is standby service continuation, not a required extended-hold recovery. |
+| `active-crc`, `active-chatter` | Disturb an active periodic motor read; verify the original response and finish the same print. The chatter case also checks the optional side-reader outcome. |
+| `active-storm` | Sustain representative unknown/corrupt frames across an admitted motor read; require protective shutdown without unverified continuation. |
+| `active-motor-timeout` | Withhold one healthy response emitted by the real motor application; require a typed timeout and protective stop. |
+| `active-motor-duplicate` | Deliver two copies of one actual motor protection response; require typed ambiguity and protective stop. |
+| `active-motor-late` | Return the actual withheld protection response only after the guest confirms expiry and protective stop; require revoked authority to stay revoked. |
+| `tool-change-cfs-delay` | Delay a genuine CFS state response during an actual tool change; complete the original operation and the print. |
+| `tool-change-protection` | Trigger the existing modeled protection input during a long CFS lease; require actual emergency commands and shutdown responses from both standard MCU sockets without overlapping shared-bus motor verification. |
+| `tool-change-jam` | Jam slot B through the existing CFS mechanical model; require a slot-B feed-path recovery pause, not an unrelated system shutdown. |
+| `standby-daemon-crash`, `standby-daemon-hang` | Kill or stop the actual packaged daemon at verified standby; require its current explicit fail-stop outcome. |
+| `standby-daemon-restart` | Explicitly stop and restart the paired services at verified standby without clearing the journal; require a fresh daemon instance and a completed print. |
+| `active-daemon-crash`, `active-daemon-hang` | Kill or stop the actual packaged daemon during motion; require protective shutdown and no continuation with stale authority. |
+
+The report distinguishes a verified original response and completed print,
+a protective shutdown, and an actionable filament pause. Actor receipts,
+receiver traces, the persistent daemon log and Klipper's actual state are
+required for the applicable outcome. Active protective failures also require
+CRC-verified emergency commands and shutdown responses on both existing
+standard MCU serial sockets. The observer decodes each MCU's actual firmware
+identify response with the packaged Klipper parser. Storm and GPIO proofs
+use byte offsets observed before injection. Daemon signal cases verify the
+single observed MCU session, an emergency command after motion commands, and
+a fresh post-signal ACK drain; they do not assign a physical timestamp to
+raw serial bytes. Raw captures stay in the test workspace; only the receipt
+is published. Sending an injection alone does not
+prove that the receiver saw it. Genuine nightly rows fail if the
+independent controller receipts lack the expected firmware, endpoint,
+CRC-valid request and reply, source-timed T113-to-main-motor UART
+evidence, or qualified virtual motion. Timing receipts include actual
+source/delivered/mirrored bytes and receive-idle boundaries. The source
+model records overlapping transmissions; this is not electrical
+collision qualification. The actual
+motor application supplies the response for timeout, duplicate and late
+tests. The test actor only alters delivery of that response.
+
+Physical motors, sensors, motion loads, and filament paths remain
+virtual. These tests do not establish physical electrical timing, feeder
+containment, cutting or touchscreen behavior. A firmware-generated
+motor-register fault is distinct from suppressing an actual reply and
+requires its own verified physical-fault input. A successful paired
+service restart is distinct from automatic recovery after an expired
+lease or daemon crash. The report lists remaining gaps separately.
+
+The [historical coverage registry](../../tests/scribbler/nightly_coverage.py)
+tracks 22 Hardware Bus, seven RFID, 12 recovery, feeder, and thermal
+obligations. One independent native contract job runs the selected Hardware
+Bus source, selected production policy, and selected Klipper source in
+parallel with the genuine firmware matrix. It runs native C/PTY tests and
+explicit application regression selectors. The [host contract registry](../../tests/scribbler/host_contracts.py)
+identifies each required test; the verifier checks exact successful test IDs,
+source revisions, and log hashes. Host contract success establishes parser,
+IPC, journal, policy, or application behavior only, not actual stock-device
+or virtual plant behavior. The full qualification gate rejects a passing
+subset when required emulation evidence is missing. In particular:
+
+- [#292](https://github.com/carmanspb/k2-unlocked/issues/292) and
+  [#293](https://github.com/carmanspb/k2-unlocked/issues/293): representative
+  injected bus storm and actual protected stop differ from the stock Y-belt
+  controller generating a storm during a second print with three G32/153
+  CFS units and slots 4 to 5. The latter requires its own virtual physical
+  condition and actual stock response evidence.
+- [#313](https://github.com/carmanspb/k2-unlocked/issues/313): malformed or
+  missing protection queries are separate from a fault register asserted by
+  actual motor firmware. The latter requires the real encoder/stall path.
+- [Klipper #181](https://github.com/carmanspb/k2-unlocked-klipper/pull/181):
+  the two- and four-unit genuine baseline rows observe rejection of a real
+  print start while discovered CFS units are initializing, without loading
+  a job or changing the operation. Forced late preloading and fourth-unit
+  failure require separate actual virtual inlet and feeder conditions.
+- [#299](https://github.com/carmanspb/k2-unlocked/issues/299): the old tail and
+  new inlet must coexist in a virtual physical path with distinct ownership.
+  A single-filament-path model does not establish this scenario.
+
+The additional genuine three-unit historical second-print row verifies slots 4 to 5 and two real print traces; the four-unit startup row verifies scoped link loss/reappearance and admission rejection. The startup owner-loss row has its own exact CFS identity/no-motion scope and requires a held actual A2 response, revoked owner and no later transmission; it cannot qualify normal motion. The source-refill row requires the opt-in CFS plant source and observed runtime segment capability before exercising actual old-tail and new-inlet state. Missing plant capability fails that row without stopping independent jobs. These cases do not prove the actual belt overflow, forced delayed preload, or physical machinery.
+
+The virtual plant and sensors remain a model; physical electrical collision,
+mechanical cutting and containment, and touchscreen behavior require separate
+qualification. Cartographer requires its own USB scanner firmware and probe
+model; the existing Eddy model is not a substitute.
 
 ## Choose what to run
 
@@ -87,11 +273,15 @@ validation.
 | `host` | Candidate Klipper Python source on the runner with a native C helper and virtual serial paths | The same test without the ARM Linux guest, to help isolate regressions |
 
 Both engines start separate Scribbler processes with `-kernel` for the original
-main and nozzle **application binaries**. These tests don't run the Creality
-bootloader or flash an MCU. Motors, belt electronics, sensors, heaters and
-filament motion use behavioral models. The guest runs original CFS applications
-with Scribbler’s replacement loader. The host uses a simulated box. The tests can't establish physical
-clearances, stall protection, heater safety, or mesh accuracy.
+main and nozzle **application binaries**. These tests don't run the original
+controller bootloaders or flash an MCU. In regular protocol-model mode, the
+motor, belt and side RFID replies are modeled. Genuine nightly mode executes
+the original controller applications under test. Sensors, heaters, geometry,
+motor loads and filament motion remain virtual in both modes. The ARM guest
+runs original CFS applications with Scribbler's replacement loader; the host
+uses a simulated box. The tests can't establish physical clearances, electrical
+collision behavior, stall protection, heater safety, or mesh accuracy.
+
 
 The independent Platform kernel workflow covers the broader panel and radio
 matrix. This workflow uses one panel per model and groups printers with the
@@ -237,3 +427,13 @@ launcher default lag limit of 20. A native host process follows wall time,
 so its MCUs use a lag limit of 1. The base, probe, and busy factors are 1.
 Keep these settings fixed when comparing builds. A missed deadline is a
 failure to investigate, even if a later run succeeds.
+
+### Manual candidate diagnostics
+
+To collect genuine test evidence before a Scribbler change reaches `main`,
+run the nightly workflow manually from its trusted branch with the exact
+open, same-repository Scribbler PR head and PR number. The workflow verifies
+the current PR head, builds that immutable revision, and records the run as
+diagnostic-only. It does not refresh the weekly qualified timestamp or
+allow a beta to escape the full coverage gate. Scheduled builds and regular
+release checks retain their original source selection.

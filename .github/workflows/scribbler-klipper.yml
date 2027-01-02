@@ -1,11 +1,15 @@
 name: Test Klipper with Creality MCU firmware in Scribbler
-run-name: Scribbler ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
+run-name: Scribbler${{ inputs.emulation-mode == 'genuine-stock' && ' genuine-stock' || '' }} · ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
 on:
   workflow_call:
     inputs:
       nightly: {type: string, default: ''}
+      emulator-ref: {type: string, default: ''}
+      emulation-mode: {type: string, default: protocol-model}
       package-only: {type: boolean, default: false}
       candidate: {type: string, required: true}
+      candidate-artifact-id: {type: string, default: ''}
+      candidate-assembly-sha: {type: string, default: ''}
       model: {type: string, default: all}
       engine: {type: string, default: guest}
       suite: {type: string, default: all}
@@ -15,6 +19,16 @@ on:
       K2_MCU_PRO50: {required: true}
       K2_MCU_HEAD30: {required: true}
       K2_MCU_HEAD50: {required: true}
+      K2_MOTOR_1: {required: false}
+      K2_MOTOR_2: {required: false}
+      K2_MOTOR_3: {required: false}
+      K2_MOTOR_4: {required: false}
+      K2_MOTOR_022_1: {required: false}
+      K2_MOTOR_022_2: {required: false}
+      K2_MOTOR_022_3: {required: false}
+      K2_MOTOR_022_4: {required: false}
+      K2_BELT: {required: false}
+      K2_RFID: {required: false}
       K2_CFS_150_1: {required: true}
       K2_CFS_150_2: {required: true}
       K2_CFS_150_3: {required: true}
@@ -54,14 +68,14 @@ on:
         required: true
         type: choice
         default: solo
-        options: [solo, cfs, all, smoke, smoke-solo]
+        options: [solo, cfs, all, smoke, smoke-solo, bus-faults]
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: scribbler-integration
+  group: ${{ inputs.emulation-mode == 'genuine-stock' && 'scribbler-genuine-nightly' || 'scribbler-integration' }}
   cancel-in-progress: false
 
 jobs:
@@ -71,6 +85,14 @@ jobs:
     outputs:
       rows: ${{ steps.plan.outputs.rows }}
       scribbler-ref: ${{ steps.plan.outputs.scribbler-ref }}
+      genuine: ${{ steps.plan.outputs.genuine }}
+      mode: ${{ steps.plan.outputs.mode }}
+      row-count: ${{ steps.plan.outputs.row-count }}
+      ordinary: ${{ steps.plan.outputs.ordinary }}
+      plus-producer: ${{ steps.plan.outputs.plus_producer }}
+      pro-producer: ${{ steps.plan.outputs.pro_producer }}
+      plus-faults: ${{ steps.plan.outputs.plus_faults }}
+      pro-faults: ${{ steps.plan.outputs.pro_faults }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -79,6 +101,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ inputs.candidate }}
+          CANDIDATE_ARTIFACT: ${{ inputs.candidate-artifact-id }}
+          ASSEMBLY_SHA: ${{ inputs.candidate-assembly-sha }}
+          MODE: ${{ inputs.emulation-mode || 'protocol-model' }}
         run: |
           [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" > candidate-run.json
@@ -87,6 +112,16 @@ jobs:
             (.head_branch == "develop" or .head_branch == "main") and
             .head_repository.id == .repository.id and
             ((.id | tostring) == $current or .conclusion == "success")' candidate-run.json
+          if [[ "$MODE" == genuine-stock ]]; then
+            [[ "$CANDIDATE_ARTIFACT" =~ ^[0-9]+$ && "$ASSEMBLY_SHA" =~ ^[0-9a-f]{40}$ ]]
+            jq -e --arg sha "$ASSEMBLY_SHA" '.head_sha == $sha' candidate-run.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT" \
+              | jq -e --arg candidate "$CANDIDATE" '
+                .name == "firmware-candidate" and .expired == false and
+                (.workflow_run.id | tostring) == $candidate'
+          else
+            [[ -z "$CANDIDATE_ARTIFACT" && -z "$ASSEMBLY_SHA" ]]
+          fi
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         if: ${{ !inputs.nightly }}
         with:
@@ -100,15 +135,26 @@ jobs:
           ENGINE: ${{ inputs.engine }}
           SUITE: ${{ inputs.suite }}
           NIGHTLY: ${{ inputs.nightly }}
+          MODE: ${{ inputs.emulation-mode || 'protocol-model' }}
+          EMULATOR_REF: ${{ inputs.emulator-ref }}
         run: |
           python3 -B -m unittest discover -s tests/scribbler
-          if [[ -n "$NIGHTLY" ]]; then
-            [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == nightly && "$ENGINE" == guest ]]
-          fi
+          rows=$(python3 tests/scribbler/profiles.py plan "$MODEL" "$ENGINE" "$SUITE" "$NIGHTLY" "$MODE")
           ref=$(python3 tests/scribbler/source.py candidate-run.json candidate-identity/release-identity.json "$NIGHTLY")
+          if [[ -n "$EMULATOR_REF" ]]; then
+            [[ "$MODE" == genuine-stock && -n "$NIGHTLY" && "$EMULATOR_REF" =~ ^[0-9a-f]{40}$ && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+            ref="$EMULATOR_REF"
+          fi
           echo "scribbler-ref=$ref" >> "$GITHUB_OUTPUT"
-          rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "row-count=$(jq length <<< "$rows")" >> "$GITHUB_OUTPUT"
+          genuine=$(jq -r 'any(.[]; .genuine == true)' <<< "$rows")
+          echo "genuine=$genuine" >> "$GITHUB_OUTPUT"
+          partition=$(python3 tests/scribbler/nightly_groups.py <<< "$rows")
+          for key in ordinary plus_producer pro_producer plus_faults pro_faults; do
+            echo "$key=$(jq -c --arg key "$key" '.[$key]' <<< "$partition")" >> "$GITHUB_OUTPUT"
+          done
 
   build:
     needs: plan
@@ -128,13 +174,18 @@ jobs:
           ref: ${{ needs.plan.outputs.scribbler-ref }}
           path: work/fork
           persist-credentials: false
+      - name: Require the genuine controller harness
+        if: needs.plan.outputs.genuine == 'true'
+        run: test -f work/fork/tools/k2-wch/stock_controllers.py
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: emulator-cache
         with:
           path: work/emulator.tgz
-          key: scribbler-ubuntu24-${{ runner.arch }}-${{ steps.scribbler.outputs.commit }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
-      - name: Build the resolved ARM emulator once
+          key: scribbler-ubuntu24-${{ runner.arch }}${{ needs.plan.outputs.genuine == 'true' && '-genuine-stock' || '' }}-${{ steps.scribbler.outputs.commit }}-${{ hashFiles('tests/scribbler/build.sh', 'tests/scribbler/solo.c') }}
+      - name: Build the resolved emulator targets once
         if: steps.emulator-cache.outputs.cache-hit != 'true'
+        env:
+          SCRIBBLER_GENUINE: ${{ needs.plan.outputs.genuine }}
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils-arm-linux-gnueabihf ninja-build meson libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
@@ -147,7 +198,11 @@ jobs:
         run: |
           actual=$(tar -xOf work/emulator.tgz scribbler-revision.txt)
           [[ "$actual" == "$EXPECTED_SHA" && "$actual" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$SCRIBBLER_REF" =~ ^[0-9a-f]{40}$ ]]; then [[ "$actual" == "$SCRIBBLER_REF" ]]; fi
           printf 'Scribbler %s @ %s\n' "$SCRIBBLER_REF" "$actual" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ needs.plan.outputs.genuine }}" == true ]]; then
+            tar -tf work/emulator.tgz | grep -Fx qemu-rv32 >/dev/null
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: scribbler-arm
@@ -158,6 +213,7 @@ jobs:
 
   test:
     needs: [plan, build]
+    if: needs.plan.outputs.genuine != 'true'
     name: ${{ matrix.id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -168,6 +224,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.rows) }}
     env:
       ROW: ${{ toJSON(matrix) }}
+      SCRIBBLER_EMULATION_MODE: ${{ needs.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -228,6 +285,7 @@ jobs:
           test -f "$target/chelper/c_helper.so"
           # A Python overlay must not silently mix incompatible native sources.
           diff -qr --exclude=c_helper.so --exclude=__pycache__ --exclude='*.pyc' nightly/klippy/chelper "$target/chelper"
+          python3 tests/scribbler/source.py abi "$target" nightly/klippy
           rsync -a --delete --exclude=c_helper.so --exclude=.version nightly/klippy/ "$target/"
           touch "$target/chelper/c_helper.so"
       - name: Install host-only Python dependencies
@@ -268,11 +326,89 @@ jobs:
             work/last.json
             work/printer.json
             work/manifest.json
+            work/fault-actor.json
+            work/stock-controllers.json
             work/scribbler-revision.txt
             work/boards
 
+  genuine-ordinary:
+    needs: [plan, build]
+    if: needs.plan.outputs.genuine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.ordinary) }}
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ toJSON(matrix) }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+    secrets: inherit
+
+  genuine-plus-calibration:
+    needs: [plan, build]
+    if: needs.plan.outputs.genuine == 'true'
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ needs.plan.outputs.plus-producer }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-producer: true
+    secrets: inherit
+
+  genuine-plus-faults:
+    needs: [plan, build, genuine-plus-calibration]
+    if: always() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.plan.outputs.genuine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plus-faults) }}
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ toJSON(matrix) }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-artifact: ${{ format('calibration-{0}', fromJSON(needs.plan.outputs.plus-producer).id) }}
+    secrets: inherit
+
+  genuine-pro-calibration:
+    needs: [plan, build]
+    if: needs.plan.outputs.genuine == 'true'
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ needs.plan.outputs.pro-producer }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-producer: true
+    secrets: inherit
+
+  genuine-pro-faults:
+    needs: [plan, build, genuine-pro-calibration]
+    if: always() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.plan.outputs.genuine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.pro-faults) }}
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ toJSON(matrix) }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-artifact: ${{ format('calibration-{0}', fromJSON(needs.plan.outputs.pro-producer).id) }}
+    secrets: inherit
+
   summary:
-    needs: [plan, build, test]
+    needs: [plan, build, test, genuine-ordinary, genuine-plus-calibration, genuine-pro-calibration, genuine-plus-faults, genuine-pro-faults]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -289,8 +425,9 @@ jobs:
         if: always()
         env:
           ROWS: ${{ needs.plan.outputs.rows }}
+          SCRIBBLER_SHA: ${{ needs.build.outputs.scribbler-sha }}
           NIGHTLY: ${{ inputs.nightly }}
-          REPORT_TITLE: ${{ inputs.nightly && 'Nightly Klipper source validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
+          REPORT_TITLE: ${{ inputs.nightly && 'Nightly genuine stock Klipper validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
         run: python3 tests/scribbler/report.py summarize
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

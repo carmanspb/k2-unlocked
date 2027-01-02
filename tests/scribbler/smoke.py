@@ -28,7 +28,7 @@ points:
 """
 
 
-def print_file(cfs):
+def print_file(cfs, adaptive=False):
     """Three layers on the common bed area, with real tool selections."""
     lines = [
         '; Synthetic Scribbler release print',
@@ -42,8 +42,12 @@ def print_file(cfs):
     if cfs:
         lines.extend(['; single_extruder_multi_material = 1',
                       '; flush_volumes_matrix = 0,116,200,0'])
+    start = 'START_PRINT EXTRUDER_TEMP=220 BED_TEMP=50'
+    if adaptive:
+        # The actual maximum extrusion coordinates of the squares below.
+        start += f' PRINT_MIN=140,140 PRINT_MAX={172 if cfs else 152},152'
     lines.extend(['SET_PRINT_STATS_INFO TOTAL_LAYER=3',
-                  'START_PRINT EXTRUDER_TEMP=220 BED_TEMP=50', 'T0', 'G90', 'G21', 'M83'])
+                  start, 'T0', 'G90', 'G21', 'M83'])
     # Two squares on the first CFS layer, then one per layer. Keep the
     # T0 -> T1 -> T0 -> T1 transition sequence checked by the bus.
     tools = ((0, 1), (0,), (1,)) if cfs else ((0,), (0,), (0,))

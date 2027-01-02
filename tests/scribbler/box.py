@@ -19,7 +19,22 @@ path 1600
 """
 
 
-def connect(stack, start, key, command, count=1):
+def verify_refill_endpoint(proc, qmp):
+    from controls import qmp_status
+    from refill_case import require_plant_status
+    for _ in range(200):
+        if Path(qmp).is_socket():
+            require_plant_status(qmp_status(qmp))
+            return
+        if proc.poll() is not None:
+            break
+        time.sleep(.05)
+    raise RuntimeError('Genuine source-refill QMP capability unavailable')
+
+
+def connect(stack, start, key, command, count=1, fault_control=False, refill=False):
+    if refill and (key != 'G32-153' or count != 1 or not fault_control):
+        raise ValueError('Source-refill requires the exact one-unit genuine CFS board')
     name = CFS[key][0]
     procs = {}
     sockets = []
@@ -28,14 +43,21 @@ def connect(stack, start, key, command, count=1):
         suffix = str(index + 1)
         desc, flash, store = 'unit' + suffix, 'flash' + suffix, 'store' + suffix
         sock, console = 'box' + suffix, 'boxconsole' + suffix + '.log'
-        Path(desc).write_text(unit_description(index, name))
+        Path(desc).write_text(unit_description(index, name)
+                              + ('refill-segments\n' if refill else ''))
         machine = (f'creality-unit,board=cfs,index={index + 1},box={index},desc={desc},'
                    f'loader=fork/firmware/unit-boot/cfs.bin,flash={flash},'
                    f'program=firmware/{name},link=world.cfs,store={store}')
-        proc = start(stack, sock, ['./qemu', '-nodefaults', '-display', 'none', '-icount',
-                                  'shift=3,sleep=on,align=on', '-M', machine,
-                                  '-serial', f'unix:{sock},server=on,wait=off',
-                                  '-serial', f'file:{console}'])
+        unit_command = ['./qemu', '-nodefaults', '-display', 'none', '-icount',
+                        'shift=3,sleep=on,align=on', '-M', machine,
+                        '-serial', f'unix:{sock},server=on,wait=off',
+                        '-serial', f'file:{console}']
+        if fault_control:
+            unit_command += ['-qmp', f'unix:box-qmp{suffix},server=on,wait=off']
+        if refill:
+            with Path('commands.log').open('a') as stream:
+                print(*unit_command, file=stream)
+        proc = start(stack, sock, unit_command)
         procs[sock] = proc
         for _ in range(200):
             if Path(sock).is_socket():
@@ -46,7 +68,16 @@ def connect(stack, start, key, command, count=1):
             time.sleep(.05)
         else:
             raise RuntimeError(f'{sock} direct serial socket unavailable')
-    command[2] += ',rs485-unit=' + ':'.join(sockets) + ',cfs-link=world.cfs,cfs=cfs'
+        if refill:
+            verify_refill_endpoint(proc, f'box-qmp{suffix}')
+    if ',rs485-unit=' in command[2]:
+        # Genuine stock controllers already own this bus; preserve their links.
+        machine, units = command[2].split(',rs485-unit=', 1)
+        ids, separator, rest = units.partition(',')
+        command[2] = (machine + ',rs485-unit=' + ids + ':' + ':'.join(sockets)
+                      + ',cfs-link=world.cfs,cfs=cfs' + separator + rest)
+    else:
+        command[2] += ',rs485-unit=' + ':'.join(sockets) + ',cfs-link=world.cfs,cfs=cfs'
     for sock in sockets:
         command.extend(['-chardev', f'socket,id={sock},path={sock}'])
     return procs

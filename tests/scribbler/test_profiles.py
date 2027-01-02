@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -78,6 +79,52 @@ class Profiles(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'mismatched'):
                 profiles.images(self.plus)
 
+    def test_genuine_controller_inputs_fail_closed(self):
+        plus = dict(self.plus, genuine=True)
+        pro = dict(plus, model='K2Pro')
+        alternate = dict(plus, extruder_variant='022')
+        self.assertEqual(profiles.controller_inputs(plus),
+                         {'MOTOR': 'MOTOR', 'BELT': 'BELT', 'RFID': 'RFID'})
+        self.assertEqual(profiles.controller_inputs(pro), {'MOTOR': 'MOTOR', 'RFID': 'RFID'})
+        self.assertEqual(profiles.controller_inputs(alternate)['MOTOR'], 'MOTOR')
+        self.assertEqual(profiles.controller_inputs(alternate)['EXTRUDER'], 'MOTOR_022')
+        self.assertFalse(profiles.controller_inputs(self.plus))
+        with self.assertRaisesRegex(ValueError, 'Unsupported stock motor topology'):
+            profiles.controller_inputs(dict(plus, extruder_variant='unknown'))
+        with self.assertRaisesRegex(ValueError, 'Unsupported stock motor topology'):
+            profiles.controller_inputs(dict(plus, motor_variant='022'))
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, 'Missing or mismatched stock MOTOR'):
+                profiles.controller_images(plus)
+
+    def test_genuine_controller_input_digests_and_selected_variant(self):
+        data = {key: key.encode() * 20 for key in profiles.CONTROLLERS}
+        inputs = {key: (key + '.bin', hashlib.sha256(raw).hexdigest())
+                  for key, raw in data.items()}
+        env = {}
+        for key, raw in data.items():
+            encoded = base64.b64encode(raw).decode()
+            if key.startswith('MOTOR'):
+                env.update({f'{key}_{i + 1}': encoded[i * 16:(i + 1) * 16]
+                            for i in range(3)})
+                env[key + '_4'] = encoded[48:]
+            else:
+                env[key] = encoded
+        with patch.object(profiles, 'CONTROLLERS', inputs), patch.dict(os.environ, env, clear=True):
+            for row, key in ((dict(self.plus, genuine=True), 'MOTOR'),
+                             (dict(self.plus, genuine=True, extruder_variant='022'), 'MOTOR_022')):
+                images = profiles.controller_images(row)
+                self.assertEqual(images['MOTOR'].read_bytes(), data['MOTOR'])
+                if key == 'MOTOR_022':
+                    self.assertEqual(images['EXTRUDER'].read_bytes(), data[key])
+                else:
+                    self.assertNotIn('EXTRUDER', images)
+                self.assertEqual(images['BELT'].read_bytes(), data['BELT'])
+                self.assertEqual(images['RFID'].read_bytes(), data['RFID'])
+            images['EXTRUDER'].write_bytes(data['MOTOR'])
+            with self.assertRaisesRegex(ValueError, 'Mismatched stock MOTOR_022'):
+                profiles.controller_images(row)
+
     def test_candidate_checks_both_layers(self):
         path = Path('k2-unlocked-vtest.zip')
         checksums = {name: hashlib.sha256(b'valid').hexdigest() for name in ['boot.img', 'rootfs.ext4']}
@@ -132,7 +179,7 @@ class Profiles(unittest.TestCase):
         self.assertIn('120_G50', text)
         self.assertIn('Missing', text)
         for row in rows:
-            result = dict(row, versions=self.version, passed=True)
+            result = dict(row, versions=self.version, passed=True, emulation_mode=profiles.PROTOCOL_MODEL)
             Path(row['id'] + '.json').write_text(json.dumps(result))
         text, passed = report.summarize(rows, self.directory)
         self.assertTrue(passed)
@@ -144,7 +191,7 @@ class Profiles(unittest.TestCase):
 
     def test_preload_is_not_a_change(self):
         row = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
-        result = dict(row, versions=self.version, passed=True,
+        result = dict(row, versions=self.version, passed=True, emulation_mode=profiles.PROTOCOL_MODEL,
                       topology=topology.evidence(1, {'1': topology.unit_uid(0)}))
         path = Path(row['id'] + '.json')
         for slots, expected in [([0, 1], False), (report.CFS_TRACE, True)]:
@@ -256,11 +303,49 @@ class ReleaseAndNightly(unittest.TestCase):
 
     def test_nightly_runs_full_profiles_including_interruptions(self):
         rows = profiles.matrix('all', 'guest', 'nightly')
-        self.assertEqual(len({r['id'] for r in rows}), 20)
-        self.assertNotIn('smoke', {profiles.scenario(r) for r in rows})
+        ordinary = [row for row in rows if not row.get('fault')]
+        faults = [row for row in rows if row.get('fault')]
+        self.assertEqual(len({r['id'] for r in ordinary}), 25)
+        self.assertTrue(all(row['genuine'] for row in rows))
+        alternate = [row for row in ordinary if row.get('extruder_variant') == '022']
+        self.assertEqual(len(alternate), 2)
+        self.assertEqual({row['model'] for row in alternate}, {'K2Plus', 'K2Pro'})
+        self.assertEqual({row['case'] for row in alternate}, {'cfs'})
+        self.assertNotIn('smoke', {profiles.scenario(r) for r in ordinary})
+        regular_faults = profiles.matrix('all', 'guest', 'bus-faults')
+        self.assertEqual(len(regular_faults), 17)
+        self.assertTrue(all(not row.get('genuine') for row in regular_faults))
+        self.assertEqual(faults, profiles.fault_matrix('all', 'guest', genuine=True))
+        self.assertEqual({row['id'] for row in faults} - {row['id'] for row in regular_faults},
+                         {row['id'] for row in faults if row['fault'].startswith('active-motor-') or row['fault'] == 'startup-owner-loss'})
+        self.assertEqual(len(rows), len({r['id'] for r in rows}))
+        self.assertTrue(all(profiles.unit_count(row) == 1 for row in faults))
+        self.assertEqual({'K2Plus', 'K2Pro'}, {row['model'] for row in faults})
         for suite in ('all', 'lifecycle'):
             for row in profiles.matrix('all', 'guest', suite):
-                self.assertIn(row, rows)
+                self.assertIn(dict(row, genuine=True), rows)
+
+    def test_mode_plans_are_explicit_and_fail_closed(self):
+        for suite in ('solo', 'cfs', 'all', 'smoke', 'smoke-solo', 'bus-faults'):
+            modeled = profiles.planned_matrix('all', 'guest', suite, '', profiles.PROTOCOL_MODEL)
+            self.assertTrue(all(profiles.emulation_mode(r) == profiles.PROTOCOL_MODEL for r in modeled))
+            self.assertTrue(all(not profiles.controller_inputs(r) for r in modeled))
+        rows = profiles.planned_matrix('all', 'guest', 'nightly', 'a' * 40, profiles.GENUINE_STOCK)
+        self.assertEqual(len(rows), 46)
+        self.assertTrue(all(profiles.emulation_mode(r) == profiles.GENUINE_STOCK for r in rows))
+        for engine, suite, revision, mode in (
+                ('guest', 'nightly', '', profiles.PROTOCOL_MODEL),
+                ('guest', 'nightly', '', profiles.GENUINE_STOCK),
+                ('guest', 'nightly', 'a' * 40, profiles.PROTOCOL_MODEL),
+                ('guest', 'smoke', 'a' * 40, profiles.GENUINE_STOCK),
+                ('guest', 'bus-faults', 'a' * 40, profiles.GENUINE_STOCK),
+                ('guest', 'nightly', 'bad', profiles.GENUINE_STOCK),
+                ('host', 'nightly', 'a' * 40, profiles.GENUINE_STOCK)):
+            with self.subTest(suite=suite, mode=mode), self.assertRaises(ValueError):
+                profiles.planned_matrix('all', engine, suite, revision, mode)
+        with patch.dict(os.environ, {'SCRIBBLER_EMULATION_MODE': profiles.GENUINE_STOCK}):
+            with self.assertRaisesRegex(ValueError, 'required emulation mode'):
+                profiles.verify_row_mode(dict(rows[0], genuine=False))
 
     def test_host_cannot_claim_saved_mesh_coverage(self):
         with self.assertRaises(ValueError):
