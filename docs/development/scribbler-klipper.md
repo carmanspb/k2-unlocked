@@ -230,8 +230,15 @@ lease or daemon crash. The report lists remaining gaps separately.
 
 The [historical coverage registry](../../tests/scribbler/nightly_coverage.py)
 tracks 22 Hardware Bus, seven RFID, 12 recovery, feeder, and thermal
-obligations. The full qualification gate rejects a passing subset when
-required emulation evidence is missing. In particular:
+obligations. One independent native contract job runs the selected Hardware
+Bus source, selected production policy, and selected Klipper source in
+parallel with the genuine firmware matrix. It runs native C/PTY tests and
+explicit application regression selectors. The [host contract registry](../../tests/scribbler/host_contracts.py)
+identifies each required test; the verifier checks exact successful test IDs,
+source revisions, and log hashes. Host contract success establishes parser,
+IPC, journal, policy, or application behavior only, not actual stock-device
+or virtual plant behavior. The full qualification gate rejects a passing
+subset when required emulation evidence is missing. In particular:
 
 - [#292](https://github.com/carmanspb/k2-unlocked/issues/292) and
   [#293](https://github.com/carmanspb/k2-unlocked/issues/293): representative

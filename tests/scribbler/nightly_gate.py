@@ -11,6 +11,7 @@ import tempfile
 import nightly_coverage
 import nightly_groups
 import measured_mesh
+import host_contracts
 
 MODE = 'genuine-stock'
 WEEK = timedelta(days=7)
@@ -125,7 +126,8 @@ def record_valid(record, run, artifact, now):
                                   or record.get('validated_rows') != record['row_count']
                                   or not SHA.fullmatch(record.get('scribbler_revision', ''))
                                   or not DIGEST.fullmatch(record.get('candidate_zip_sha256', ''))
-                                  or not DIGEST.fullmatch(record.get('hardware_bus_sha256', ''))):
+                                  or not DIGEST.fullmatch(record.get('hardware_bus_sha256', ''))
+                                  or not DIGEST.fullmatch(record.get('host_contracts_sha256', ''))):
         raise ValueError('Qualified record lacks successful completed workflow')
     return record
 
@@ -289,7 +291,7 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
                              and (not attempted or timestamp(qualified['timestamp']) >= timestamp(attempted['timestamp'])))
     write_outputs(dict(run=str(run).lower(), qualified=str(current_qualified).lower(),
                        reason=reason, fingerprint=current,
-                       revision=revision, candidate=candidate_id, candidate_artifact=artifact_id,
+                       revision=revision, native=native, policy=policy, candidate=candidate_id, candidate_artifact=artifact_id,
                        assembly_commit=assembly_sha, artifact=artifact))
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
         print(f"**Genuine nightly:** {'run' if run else 'skip'} — {reason}.", file=summary)
@@ -358,13 +360,18 @@ def complete_proof(record, reports):
                 candidate_zip_sha256=archives.pop(), hardware_bus_sha256=daemons.pop())
 
 
-def finish(path, result, reports):
+def finish(path, result, reports, host_path=None):
     record = json.loads(Path(path).read_text())
     if record.get('status') != 'attempted':
         raise ValueError('Cannot qualify an unverified full nightly attempt')
     proof_error = None
     if result == 'success':
         try:
+            sources = record['provenance']['sources']
+            expected = {'native': sources[BUS], 'policy': sources[POLICY], 'klipper': sources[KLIPPER]}
+            if not host_path or not host_contracts.verify_artifact(host_path, expected):
+                raise ValueError('Missing exact native host/application contract receipt')
+            record['host_contracts_sha256'] = host_contracts.digest(host_path)
             record.update(complete_proof(record, reports))
         except (ValueError, TypeError, KeyError, OSError) as error:
             proof_error = str(error)

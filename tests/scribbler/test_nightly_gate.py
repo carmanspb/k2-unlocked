@@ -132,7 +132,7 @@ class HistoryIdentity(unittest.TestCase):
                       fingerprint=gate.fingerprint(groups), status='qualified', row_count=42, suite='nightly', model='all',
                       row_ids=[f'row-{i}' for i in range(42)], validate_result='success',
                       validated_rows=42, scribbler_revision='b' * 40, candidate_zip_sha256='a' * 64,
-                      hardware_bus_sha256='b' * 64,
+                      hardware_bus_sha256='b' * 64, host_contracts_sha256='c' * 64,
                       provenance=dict(relevant_blobs=groups,
                                       sources={repo: 'a' * 40 for repo in groups},
                                       assembly_commit='a' * 40, candidate=23, candidate_artifact=123))

@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       revision: ${{ steps.pick.outputs.revision }}
+      native: ${{ steps.pick.outputs.native }}
+      policy: ${{ steps.pick.outputs.policy }}
       candidate: ${{ steps.pick.outputs.candidate }}
       candidate-artifact: ${{ steps.pick.outputs.candidate_artifact }}
       assembly-commit: ${{ steps.pick.outputs.assembly_commit }}
@@ -84,8 +86,71 @@ jobs:
       emulation-mode: genuine-stock
     secrets: inherit
 
+  host-contracts:
+    needs: select
+    if: needs.select.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-hardware-bus
+          ref: ${{ needs.select.outputs.native }}
+          path: native
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-platform-services
+          ref: ${{ needs.select.outputs.policy }}
+          path: policy
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: carmanspb/k2-unlocked-klipper
+          ref: ${{ needs.select.outputs.revision }}
+          path: klipper
+          persist-credentials: false
+      - name: Native C and PTY contract tests (no stock firmware claim)
+        env:
+          NATIVE_REVISION: ${{ needs.select.outputs.native }}
+        run: |
+          set -o pipefail
+          test "$(git -C native rev-parse HEAD)" = "$NATIVE_REVISION"
+          export K2_BUS_POLICY="$PWD/policy/services/k2-hardware-bus/recovery-v1.conf"
+          export K2_BUS_READINESS_POLICY="$PWD/policy/services/k2-hardware-bus/readiness-v1.conf"
+          test -s "$K2_BUS_POLICY" && test -s "$K2_BUS_READINESS_POLICY"
+          make -C native BUILD_ID="$NATIVE_REVISION" check check-faults 2>&1 | tee native-contracts.log
+      - name: Exact Klipper application regression contracts
+        run: |
+          set -o pipefail
+          python3 -m venv contract-env
+          contract-env/bin/pip install -r klipper/scripts/klippy-requirements.txt
+          selectors=$(python3 tests/scribbler/host_contracts.py klipper-selectors)
+          export PYTHONPATH="$PWD/klipper/klippy:$PWD/klipper/test/k2"
+          export K2_BUS_BIN="$PWD/native/build/k2-hardware-bus"
+          export K2_BUS_POLICY="$PWD/policy/services/k2-hardware-bus/recovery-v1.conf"
+          export K2_BUS_READINESS_POLICY="$PWD/policy/services/k2-hardware-bus/readiness-v1.conf"
+          contract-env/bin/python -m unittest -v $selectors 2>&1 | tee klipper-contracts.log
+      - name: Record exact host results and provenance
+        env:
+          HOST_SOURCE_REVISIONS: ${{ format('{{"native":"{0}","policy":"{1}","klipper":"{2}"}}', needs.select.outputs.native, needs.select.outputs.policy, needs.select.outputs.revision) }}
+        run: python3 tests/scribbler/host_contracts.py record
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: nightly-host-contracts
+          path: |
+            host-contracts.json
+            native-contracts.log
+            klipper-contracts.log
+          retention-days: 7
+          if-no-files-found: error
+
   mark-result:
-    needs: [select, validate]
+    needs: [select, validate, host-contracts]
     if: always() && needs.select.result == 'success' && needs.select.outputs.run == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
@@ -101,10 +166,15 @@ jobs:
         with:
           name: klipper-nightly-${{ needs.select.outputs.revision }}
           path: full-qualification
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: needs.host-contracts.result == 'success'
+        with:
+          name: nightly-host-contracts
+          path: host-contracts-receipt
       - id: result
         env:
-          VALIDATION: ${{ needs.validate.result }}
-        run: python3 tests/scribbler/nightly_gate.py finish attempt/nightly-record.json "$VALIDATION" full-qualification/reports
+          VALIDATION: ${{ needs.validate.result == 'success' && needs.host-contracts.result == 'success' && 'success' || 'incomplete' }}
+        run: python3 tests/scribbler/nightly_gate.py finish attempt/nightly-record.json "$VALIDATION" full-qualification/reports host-contracts-receipt/host-contracts.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always() && steps.result.outputs.artifact != ''
         with:

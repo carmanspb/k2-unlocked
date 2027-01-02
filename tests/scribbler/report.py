@@ -134,13 +134,14 @@ def hardware_bus_record(output, bus_log):
     return dict(build=match[1], abi=int(match[2])) if match else {}
 
 
-def verify_stimulus(fault, kind, phase, output, result, actor, missing):
+def verify_stimulus(fault, kind, phase, output, result, actor, missing, genuine=False):
     before = result.get('before', {})
     receiver = []
     if phase in ('active', 'change'):
         pre_arm = output.partition(bus_faults.MARKER + fault)[0]
+        mesh_marker = measured_mesh.ADAPTIVE_MARKER if genuine else 'K2 STEP saved mesh reused'
         if any(marker not in pre_arm for marker in
-               ('K2 STEP production homed and meshed', 'K2 STEP saved mesh reused')):
+               ('K2 STEP production homed and meshed', mesh_marker)):
             missing.append('verified actual print preparation before fault')
     if kind in ('crash', 'hang', 'restart'):
         if not before.get('connected') or not before.get('motor_ready'):
@@ -337,7 +338,7 @@ def verify_fault(row, output, version, actor):
             valid_meshes = False
         if not valid_meshes:
             missing.append('actual measured adaptive footprint mesh evidence')
-    receiver = verify_stimulus(fault, kind, phase, output, result, actor, missing)
+    receiver = verify_stimulus(fault, kind, phase, output, result, actor, missing, genuine=bool(row.get('genuine')))
     state = result.get('state', {})
     if expected == 'complete':
         verify_completed_fault(fault, kind, phase, output, result, receiver, missing, genuine=bool(row.get('genuine')))
@@ -552,10 +553,11 @@ def summarize(rows, directory):
     if all(row.get('genuine') for row in rows):
         coverage = nightly_coverage.coverage(rows)
         lines.extend(['', '## Historical coverage obligations', '',
-                      '| ID | Planned row IDs | Required remaining evidence |', '|---|---|---|'])
+                      '| ID | Planned genuine rows | Exact host contract tests (separate lane) | Required remaining evidence |', '|---|---|---|---|'])
         for item in coverage:
             names = ', '.join(item['rows']) or 'No executable row yet'
-            lines.append(f"| {item['id']} | {names} | {item['missing'] or 'Planned; see individual verdicts'} |")
+            host = ', '.join(item['host_tests']) or 'None'
+            lines.append(f"| {item['id']} | {names} | {host} | {item['missing'] or 'Planned; see individual verdicts'} |")
         if nightly_coverage.required_gaps(rows):
             passed = False
             lines.append('**Full historical coverage is incomplete; a passing subset is not qualification.**')

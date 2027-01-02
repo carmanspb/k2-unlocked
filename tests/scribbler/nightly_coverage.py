@@ -4,6 +4,7 @@ A mapped row is a planned test, not a pass. Gaps stay explicit rather than
 being hidden by a healthy baseline row or a modeled peripheral reply.
 """
 from dataclasses import dataclass
+import host_contracts
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ OBLIGATIONS = (
     Obligation('BUS04', 'A0 assignment/epoch, A2 identity and same-UID reclaim',
                (), 'same-UID power-cycle, A0 late/duplicate/uncertain mutation and A2 evidence'),
     Obligation('BUS05', 'Unsupported legacy four-byte normal state rejected, valid status event accepted',
-               (), 'legacy response-shape negative and current stock positive; no old firmware downgrade'),
+               (), '', ('all',)),
     Obligation('BUS06', 'Strap restore/readback and owner loss',
                (), 'actual startup owner loss during strap context; physical electrical restoration separate'),
     Obligation('BUS07', 'XY/Z/extruder startup, calibration, model-specific protection',
@@ -81,7 +82,7 @@ OBLIGATIONS = (
                ('active-motor-timeout',), 'verified standby fence recovery and safe other scope'),
     Obligation('RCV04', 'Wrong key/identity, duplicate/contradictory and expired match',
                ('active-motor-duplicate', 'active-motor-late'), 'wrong UID and contradiction, actual same-key re-admission'),
-    Obligation('RCV05', 'Busy before TX, deferred admission, fresh operation after quiet', (), 'real pre-TX bus and queue timing'),
+    Obligation('RCV05', 'Busy before TX, deferred admission, fresh operation after quiet'),
     Obligation('RCV06', 'Optional RFID failure degrades only optional state',
                ('active-chatter',), 'independent tag and stale-cache state'),
     Obligation('RCV07', 'Required vs unrelated CFS paths and retained tail',
@@ -93,7 +94,7 @@ OBLIGATIONS = (
     Obligation('RCV10', 'Persistent storm and true daemon loss',
                ('active-storm', 'active-daemon-crash', 'active-daemon-hang')),
     Obligation('RCV11', 'Uncertain mutation never replayed', (), 'actual A0/CFS write ACK loss or contradiction and retained journal'),
-    Obligation('RCV12', 'Policy configuration parsing and bounded print admission', (), 'exact packaged config negative/positive and policy OFF/ON native lane'),
+    Obligation('RCV12', 'Policy configuration parsing and bounded print admission', (), '', ('all',)),
     Obligation('FEEDER', 'Feeder stop/containment, cutter and independent slot/path sensors',
                ('tool-change-jam',), 'virtual physical path/actuator observations, physical electrical/cutting qualification separate'),
     Obligation('THERMAL', 'Cold/no-saved full production mesh, adaptive mesh and actual nozzle/bed readiness',
@@ -109,9 +110,10 @@ def coverage(rows):
                    or (not row.get('fault') and ('all' in entry.baseline or
                        ('multi-unit' in entry.baseline and row.get('main') == 'PRO32'
                         and row.get('nozzle') == 'HEAD30' and row.get('case') == 'cfs')))]
-        result.append(dict(id=entry.key, requirement=entry.requirement, rows=matched,
+        host = list(host_contracts.NATIVE.get(entry.key, ())) + list(host_contracts.KLIPPER.get(entry.key, ()))
+        result.append(dict(id=entry.key, requirement=entry.requirement, rows=matched, host_tests=host,
                            missing=entry.missing,
-                           state='incomplete' if entry.missing or not matched else 'planned'))
+                           state='incomplete' if entry.missing or not (matched or host) else 'planned'))
     return result
 
 
