@@ -1,4 +1,5 @@
 """Production Macro/Virtual SD lifecycle exercised through Klipper webhooks."""
+import hashlib
 import json
 import math
 import re
@@ -12,6 +13,7 @@ from run import command, require, rpc, sample
 import topology
 import smoke
 import measured_mesh
+import refill_case
 
 FILE = 'real-print.gcode'
 BED_PHASES = {'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'}
@@ -476,6 +478,137 @@ def finish_print():
     print('K2 STEP production complete')
 
 
+def refill_profile(slot, **params):
+    return rpc('box/api/profile', request=dict(api_version=1, slot=slot, **params))
+
+
+def profile_ok(response):
+    require(response.get('ok') is True, str(response.get('error')))
+    return {key: response[key] for key in ('slot', 'identity', 'topology', 'revision', 'profile')}
+
+
+def profile_error(response, code):
+    require(response.get('ok') is False and response.get('error', {}).get('code') == code,
+            'Unexpected profile/motion guard: ' + str(response))
+    return code
+
+
+def source_slot(state, slot=0):
+    return next(item for item in state['box']['slots'] if item['index'] == slot)
+
+
+def hotend_identity():
+    value = json.loads(Path('state/filament_box.json').read_text())['runtime']['hotend_filament']
+    return {key: value[key] for key in ('slot', 'material', 'color', 'temperature')}
+
+
+def source_refill(model, units, destination):
+    require(model == 'K2Plus' and units == 1 and Path('/genuine-controller').is_file()
+            and Path('/adaptive-mesh').is_file(), 'Exact genuine measured Plus refill profile required')
+    require(not snapshot()['virtual_sdcard']['is_active'], 'Refill setup requires idle guest')
+    # Establish known original print profiles through the real metadata CAS,
+    # not by writing the persisted state or assuming a tag was read.
+    for slot, color in ((0, '#FFFFFF'), (1, '#1E88E5')):
+        profile = profile_ok(refill_profile(slot))
+        profile_ok(refill_profile(slot, topology=profile['topology'], if_revision=profile['revision'],
+                                  changes=dict(material='PLA', color=color, target_temp=220)))
+    command('_BOX_SET_RFID_INSERT_READING ENABLE=1')
+    require(snapshot()['box']['rfid_insert_reading_enabled'] is True, 'Actual insert RFID policy not enabled')
+    destination.write_text(refill_case.print_file())
+    saved_mesh = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh']['profiles']['default']
+    start(True, units, calibrate=True)
+    active = wait_for('source A genuine first layer', lambda st: (
+        printing(st) and st['box']['loaded_slot'] == 0
+        and st['box']['filament_detected'] is True and source_slot(st)['present']))
+    verify_print_ready(active)
+    mesh = rpc('objects/query', objects={'bed_mesh': None, 'configfile': ['settings']})['status']
+    proof = measured_mesh.verify_adaptive(mesh['bed_mesh'], mesh['configfile']['settings']['bed_mesh'],
+                                         refill_case.LOWER, refill_case.UPPER, saved_mesh)
+    print(measured_mesh.ADAPTIVE_MARKER + json.dumps(proof, sort_keys=True), flush=True)
+    old = profile_ok(refill_profile(0))
+    target = profile_ok(refill_profile(1))
+    hotend = hotend_identity()
+    require(hotend == dict(slot=0, material='PLA', color='#FFFFFF', temperature=220),
+            'Initial print hotend does not own original source')
+    initial_mapping = active['box']['print_mapping']
+    action(refill_case.ACTIONS[0])
+    removed = wait_for('CFS source depleted but old tail still loaded', lambda st: (
+        printing(st) and not source_slot(st)['present'] and st['box']['loaded_slot'] == 0
+        and st['box']['filament_detected'] is True and (st['box']['runout'] or {}).get('loaded_slot') == 0))
+    require(not removed['box']['runout']['chain'], 'Unexpected automatic recovery candidate before refill')
+    action(refill_case.ACTIONS[1])
+    before_live = wait_for('physically refilled source metadata becomes available while printing', lambda st: (
+        printing(st) and source_slot(st)['present'] and source_slot(st)['rfid_pending']
+        and not source_slot(st)['rfid_identified'] and st['box']['filament_detected'] is True
+        and st['box']['loaded_slot'] == 0 and st['box']['runout_profile_editable_slots'] == [0]))
+    require((before_live['box']['runout'] or {}).get('chain') == [],
+            'Consumed source unexpectedly changed recovery match')
+    before = profile_ok(refill_profile(0, refill=True))
+    require(before['revision'] == source_slot(before_live)['runout_profile_revision']
+            and before['topology'] == source_slot(before_live)['runout_profile_topology']
+            and not before['profile']['material'] and not before['profile']['color'],
+            'New inlet must not inherit the consumed spool profile')
+    # Negative controls: an old revision, another inlet and a motion command
+    # cannot be accepted under the narrow metadata-only authorization.
+    stale = profile_error(refill_profile(0, refill=True, topology=before['topology'],
+                          if_revision=old['revision'], changes={'name': 'stale'}), 'profile_conflict')
+    other = profile_error(refill_profile(1, refill=True), 'print_slot_locked')
+    api = rpc('box/api/info', request={'api_version': 1})
+    require(api.get('ok') is True, 'Missing production CFS API session')
+    load = profile_error(rpc('box/api/submit', request=dict(api_version=1,
+        request_id=api['next_request_id'], operation='load', slot=0, topology=before['topology'])), 'printing')
+    saved = profile_ok(refill_profile(0, refill=True, topology=before['topology'],
+                                     if_revision=before['revision'], changes=refill_case.CHANGES))
+    after = wait_for('new metadata saved independently while original tail is loaded', lambda st: (
+        printing(st) and source_slot(st)['present'] and not source_slot(st)['rfid_pending']
+        and source_slot(st)['name'] == refill_case.CHANGES['name']
+        and st['box']['loaded_slot'] == 0 and st['box']['filament_detected'] is True))
+    after_hotend = hotend_identity()
+    require(after_hotend == hotend and after['box']['print_mapping'] == initial_mapping
+            and (after['box']['runout'] or {}).get('chain') == [],
+            'Refilled metadata changed the outgoing tail identity or active assignment')
+    edited_position = after['virtual_sdcard']['file_position']
+    action(refill_case.ACTIONS[2])
+    continued = wait_for('planned T1 after actual source tail purge', lambda st: (
+        printing(st) and st['print_stats']['info']['current_layer'] >= 2
+        and st['box']['print_mapping']['active_tool'] == 1
+        and st['box']['print_mapping']['active_slot'] == 1
+        and st['box']['loaded_slot'] == 1 and st['box']['filament_detected'] is True))
+    require(continued['virtual_sdcard']['file_position'] > edited_position,
+            'Planned print did not continue beyond metadata edit')
+    # Use actual Webhooks pause/resume after the old-tail recovery, not an
+    # artificial resume during uncleared filament or an active mutation.
+    paused = pause()
+    require(paused['box']['loaded_slot'] == 1 and not (paused['box']['recovery'] or {}).get('blocked'),
+            'Cannot resume an unresolved old-tail recovery')
+    resume(paused)
+    finish_print()
+    final_profile = profile_ok(refill_profile(0))
+    log = Path('klippy.log').read_text(errors='replace')
+    require('CFS tail ejection allowance:' in log and 'purging its leftover filament' in log,
+            'Missing production old-tail purge, cannot count a normal unload')
+    evidence = dict(case=refill_case.SCENARIO,
+        fixture_sha256=hashlib.sha256(destination.read_bytes()).hexdigest(),
+        old=old, target=target, before=before, saved=saved, old_hotend=hotend, after_hotend=after_hotend,
+        guards=dict(stale=stale, other=other, load=load), edited_position=edited_position,
+        removed=dict(source_present=source_slot(removed)['present'],
+                     source_loaded=removed['box']['loaded_slot'] == 0, head=removed['box']['filament_detected'],
+                     printing=printing(removed)),
+        before_live=dict(editable=before_live['box']['runout_profile_editable_slots'],
+                         pending=source_slot(before_live)['rfid_pending'],
+                         source_loaded=before_live['box']['loaded_slot'] == 0,
+                         head=before_live['box']['filament_detected'], chain=before_live['box']['runout']['chain']),
+        after_live=dict(source_present=source_slot(after)['present'], pending=source_slot(after)['rfid_pending'],
+                        source_loaded=after['box']['loaded_slot'] == 0, head=after['box']['filament_detected'],
+                        chain=after['box']['runout']['chain'], printing=printing(after)),
+        mapping_unchanged=after['box']['print_mapping'] == initial_mapping,
+        continued=dict(slot=continued['box']['loaded_slot'], tool=continued['box']['print_mapping']['active_tool'],
+                       position=continued['virtual_sdcard']['file_position'], printing=printing(continued)),
+        resume=True, completed=True, final_profile=final_profile)
+    require(refill_case.valid_guest(evidence), 'Incomplete genuine source-refill guest evidence')
+    print(refill_case.MARKER + json.dumps(evidence, sort_keys=True), flush=True)
+
+
 def exercise(model, case, scenario='standard', units=0):
     units = int(units)
     startup(case, units, scenario if scenario.startswith('multicfs-') else None)
@@ -484,6 +617,9 @@ def exercise(model, case, scenario='standard', units=0):
     cfs = case == 'cfs'
     fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
     destination = Path('gcodes') / FILE
+    if scenario == refill_case.SCENARIO:
+        source_refill(model, units, destination)
+        return
     if scenario == 'adaptive-diagnostic':
         require(cfs and Path('/genuine-controller').is_file() and Path('/adaptive-mesh').is_file(),
                 'Local adaptive diagnostic requires genuine measured calibration')

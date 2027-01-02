@@ -33,7 +33,7 @@ import run
 
 
 def initramfs(model, case, scenario, units, fault=None, genuine=False, calibration=None):
-    if scenario in ('smoke', 'adaptive-diagnostic'):
+    if scenario in ('smoke', 'adaptive-diagnostic', 'refill-source'):
         if genuine:
             if calibration:
                 Path('root/saved-mesh.cfg').write_text(calibration)
@@ -216,16 +216,17 @@ def wait_for_job(procs, row, fault_driver=None):
     raise TimeoutError('No completion marker before timeout')
 
 
-def start_fault_guest(stack, command, driver):
+def start_fault_guest(stack, command, driver=None):
     # QEMU RS-485 debug writes stderr, while the guest console writes stdout.
     # Keep the two original byte streams distinct so neither can break JSON
     # receipts or persistent daemon records in the other.
     console = stack.enter_context(open('serial.log', 'wb'))
     wire = stack.enter_context(open('wire.log', 'wb'))
-    stdin = (subprocess.PIPE if driver.case in ('standby-mdly', 'active-motor-late', 'startup-owner-loss')
+    stdin = (subprocess.PIPE if driver and driver.case in ('standby-mdly', 'active-motor-late', 'startup-owner-loss')
              else subprocess.DEVNULL)
     proc = subprocess.Popen(command, stdout=console, stderr=wire, stdin=stdin)
-    driver.console_input = proc.stdin
+    if driver:
+        driver.console_input = proc.stdin
     stack.callback(run.stop, proc)
     return proc
 
@@ -280,7 +281,9 @@ def start_guest_components(stack, row, firmware, driver, helper):
         return procs, host_control(stack, procs, model, case) + [profiles.scenario(row)], None
     if row['box']:
         procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row),
-                                 fault_control=bool((driver and driver.kind == 'jam') or row.get('multicfs') == 'startup-link-reclaim')))
+                                 fault_control=bool((driver and driver.kind == 'jam') or row.get('refill')
+                                                    or row.get('multicfs') == 'startup-link-reclaim'),
+                                 refill=bool(row.get('refill'))))
     if driver:
         attach_fault_driver(stack, cmd, firmware, driver, controllers)
     return procs, cmd, controllers
@@ -299,6 +302,9 @@ def record_controller_receipt(controllers):
 
 def launch(row):
     wall_budget.seconds(row)
+    if row.get('refill'):
+        import refill_case
+        refill_case.require_plant_source(FORK)
     host = row['engine'] == 'host'
     model, case = row['model'], row['case']
     helper = controller_helper(row)
@@ -319,7 +325,7 @@ def launch(row):
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
         calibration = None
-        if helper and (row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'))):
+        if helper and (row.get('refill') or row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'))):
             receipt_path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
             if not receipt_path:
                 raise ValueError('Missing genuine fault calibration receipt')
@@ -337,13 +343,13 @@ def launch(row):
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))
         os.environ['SCRIBBLER_CLOCK_FILE'] = str(Path('clock').resolve())
     fault_driver = bus_faults.Driver(row) if row.get('fault') else None
-    if fault_driver and fault_driver.kind not in ('crash', 'hang', 'restart'):
+    if row.get('refill') or (fault_driver and fault_driver.kind not in ('crash', 'hang', 'restart')):
         os.environ['SCRIBBLER_RS485_DEBUG'] = '1'
     with ExitStack() as stack:
         procs, cmd, controllers = start_guest_components(stack, row, firmware, fault_driver, helper)
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
-        procs['serial'] = (start_fault_guest(stack, cmd, fault_driver) if fault_driver else
+        procs['serial'] = (start_fault_guest(stack, cmd, fault_driver) if fault_driver or row.get('refill') else
                            run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL))
         try:
             wait_for_job(procs, row, fault_driver)

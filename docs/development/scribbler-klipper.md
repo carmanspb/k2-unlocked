@@ -124,9 +124,9 @@ to modeled protocol replies if an input, controller, or qualifying
 virtual plant is unavailable.
 
 The full prints, motor controls, and interruption checks run separately
-from release validation. The 44 nightly case rows share one
-integrated emulator build. After the build, 24 independent rows and two
-full-print calibration producers run in parallel. The 15 Plus and three
+from release validation. The 46 nightly case rows share one
+integrated emulator build. After the build, 25 independent rows and two
+full-print calibration producers run in parallel. The 16 Plus and three
 Pro adaptive fault rows wait only for their matching producer. A producer
 that measures a valid mesh but fails during a later print phase can supply
 its calibration artifact; its print verdict still fails. A missing or invalid
@@ -154,8 +154,8 @@ that the smaller measured grid covers those bounds without replacing the
 default profile.
 
 A shared-boot grouping is a separate optimization. The candidate groups
-retain all 44 independent case verdicts while reducing setup episodes from
-44 to 39. They are not enabled until each case has a distinct receiver
+retain all 46 independent case verdicts while reducing setup episodes from
+46 to 41. They are not enabled until each case has a distinct receiver
 window, a verified fresh authority boundary, and no pending actor or lease.
 Terminal faults retain fresh guest state. Packing fresh boots in one runner
 requires measured duration and does not replace parallel group scheduling.
@@ -258,7 +258,7 @@ subset when required emulation evidence is missing. In particular:
   new inlet must coexist in a virtual physical path with distinct ownership.
   A single-filament-path model does not establish this scenario.
 
-The additional genuine three-unit historical second-print row verifies slots 4 to 5 and two real print traces; the four-unit startup row verifies a scoped link loss/reappearance and admission rejection. Neither proves the actual belt overflow or forced delayed preload.
+The additional genuine three-unit historical second-print row verifies slots 4 to 5 and two real print traces; the four-unit startup row verifies scoped link loss/reappearance and admission rejection. The startup owner-loss row has its own exact CFS identity/no-motion scope and requires a held actual A2 response, revoked owner and no later transmission; it cannot qualify normal motion. The source-refill row requires the opt-in CFS plant source and observed runtime segment capability before exercising actual old-tail and new-inlet state. Missing plant capability fails that row without stopping independent jobs. These cases do not prove the actual belt overflow, forced delayed preload, or physical machinery.
 
 The virtual plant and sensors remain a model; physical electrical collision,
 mechanical cutting and containment, and touchscreen behavior require separate

@@ -168,9 +168,9 @@ class FullQualification(unittest.TestCase):
             for row in rows:
                 from nightly_groups import PRODUCERS, NO_MESH_FAULTS
                 mesh = {}
-                if row['id'] in PRODUCERS.values() or (row.get('fault') and row['fault'] not in NO_MESH_FAULTS):
+                if row['id'] in PRODUCERS.values() or row.get('refill') or (row.get('fault') and row['fault'] not in NO_MESH_FAULTS):
                     producer = row['id'] in PRODUCERS.values()
-                    marker = dict(bounds=[[135,135],[177,157]],counts=[4,4])
+                    marker = dict(bounds=[[135,135],[197,165] if row.get('refill') else [177,157]],counts=[4,4])
                     count = 2 if row.get('fault') in ('standby-crc','standby-mdly') else 1
                     digest = 'c' if row['main']=='PLUS' else 'd'
                     mesh = dict(role='producer' if producer else 'adaptive', fingerprint=digest*64,
@@ -178,14 +178,15 @@ class FullQualification(unittest.TestCase):
                                 proofs=[] if producer else [marker]*count)
                 (folder / (row['id'] + '.json')).write_text(json.dumps(
                     dict(row, passed=True, emulation_mode=gate.MODE, scribbler_revision='a' * 40,
-                         measured_mesh=mesh, versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64},
+                         measured_mesh=mesh, refill_receipt=__import__('test_refill_case').sample_receipt() if row.get('refill') else {},
+                         versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64},
                          trace=dict(slots=[0], strokes=0, feed_timeouts=0),
                          stock_controllers=dict(scope='startup-identity-no-motion-only'))))
             with self.assertRaisesRegex(ValueError, 'historical coverage incomplete'):
                 gate.complete_proof(record, folder)
             with patch('nightly_coverage.required_gaps', return_value=[]):
                 self.assertEqual(gate.complete_proof(record, folder),
-                                 dict(validated_rows=45, scribbler_revision='a' * 40,
+                                 dict(validated_rows=46, scribbler_revision='a' * 40,
                                       candidate_zip_sha256='a' * 64, hardware_bus_sha256='b' * 64))
             last = folder / (rows[-1]['id'] + '.json')
             previous = json.loads(last.read_text())

@@ -12,6 +12,7 @@ import controller_evidence
 import measured_mesh
 import nightly_coverage
 import nightly_groups
+import refill_case
 from profiles import IMAGES, PANELS, scenario, unit_count, emulation_mode
 import topology
 from guest_runtime import BUS, CLIENT
@@ -102,6 +103,10 @@ def valid_trace(row, record, trace, multicfs=None):
         expected = topology.evidence(unit_count(row), record['addresses'])
         if record != expected:
             return False
+        if row.get('refill'):
+            # Dedicated source-refill fixture deliberately never reuses T0
+            # after its profile changes. The head must clear A before B.
+            return trace.get('slots') == expected['trace'][:4]
         if row.get('multicfs'):
             if not valid_multicfs(row, multicfs, record):
                 return False
@@ -146,6 +151,8 @@ def verify(row, output, version):
                     checkpoints.append('valid measured adaptive diagnostic proof missing')
             except ValueError:
                 checkpoints.append('valid measured adaptive diagnostic proof missing')
+        elif selected == refill_case.SCENARIO:
+            checkpoints += ['paused by webhooks', 'resumed motion']
         elif selected != 'standard' and not row.get('multicfs'):
             checkpoints += ['repeat production warmup cancel', 'preparing guards',
                             'same file restarted', 'active guards', 'paused guards',
@@ -494,7 +501,9 @@ def measured_receipt_record(row, output):
         if receipt['scope'] != 'measured-contact-mesh-only' or receipt['probe_count'] != 121:
             return {}
         proofs = [json.loads(raw) for raw in re.findall(r'^' + re.escape(measured_mesh.ADAPTIVE_MARKER) + r'(.+)$', output, re.M)]
-        if any(not measured_mesh.valid_adaptive_proof(proof) for proof in proofs):
+        bounds = (refill_case.LOWER, refill_case.UPPER) if row.get('refill') else ()
+        if (row.get('refill') and len(proofs) != 1
+                or any(not measured_mesh.valid_adaptive_proof(proof, *bounds) for proof in proofs)):
             return {}
         return dict(fingerprint=receipt['fingerprint'], serial_sha256=receipt['serial_sha256'],
                     profile_sha256=hashlib.sha256(measured_mesh.profile_text(receipt['profile']).encode()).hexdigest(),
@@ -537,6 +546,15 @@ def record(row):
     multicfs = multicfs_receipt(row, output, read(Path('actions.log')))
     if row.get('multicfs') and not multicfs:
         missing.append('exact genuine multi-CFS scenario and control evidence')
+    refill = {}
+    if row.get('refill'):
+        wire = Path('wire.log')
+        refill = refill_case.receipt(output, read(Path('refill-actor.log')),
+                                     wire.read_bytes().decode('latin1') if wire.is_file() else '',
+                                     commands=read(Path('commands.log')),
+                                     descriptor=read(Path('unit1')), boards=read(Path('boards')))
+        if not refill or not Path('boards').is_file():
+            missing.append('genuine source-refill physical overlap, stock UART and production metadata/purge evidence')
     if not valid_trace(row, discovered, trace, multicfs):
         missing.append('expected physical toolhead transitions for discovered CFS mapping')
     emulator = read(Path('scribbler-revision.txt')).strip()
@@ -547,7 +565,8 @@ def record(row):
         missing.append('verified independent stock controller wire evidence without model fallback')
     mesh = measured_receipt_record(row, output)
     if row.get('genuine') and (row['id'] in nightly_groups.PRODUCERS.values() or
-            (row.get('fault') and row['fault'] not in nightly_groups.NO_MESH_FAULTS) or row.get('adaptive_diagnostic')):
+            (row.get('fault') and row['fault'] not in nightly_groups.NO_MESH_FAULTS)
+            or row.get('adaptive_diagnostic') or row.get('refill')):
         if not mesh:
             missing.append('verified measured calibration provenance')
     passed = not missing and os.environ.get('OUTCOME') == 'success'
@@ -561,6 +580,8 @@ def record(row):
                   images=images)
     if row.get('multicfs'):
         result['multicfs_receipt'] = multicfs
+    if row.get('refill'):
+        result['refill_receipt'] = refill
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
     if not passed:
         raise SystemExit(f"Failed after {steps}, missing evidence {missing}")
@@ -586,6 +607,8 @@ def summarize_row(row, directory):
         expected = os.environ.get('SCRIBBLER_SHA')
         valid = valid and isinstance(emulator, str) and bool(re.fullmatch('[0-9a-f]{40}', emulator)) and (
             not expected or emulator == expected)
+    if row.get('refill'):
+        valid = valid and bool(bus) and refill_case.valid_receipt(result.get('refill_receipt', {}))
     if row.get('fault'):
         fault_result = result.get('fault_result') or {}
         valid = (valid and bool(bus) and fault_result.get('case') == row['fault']
@@ -599,7 +622,7 @@ def summarize_row(row, directory):
         slots = ' → '.join('empty' if n == 0 else f'{(n-1)//4+1}{chr(65+(n-1)%4)}'
                            for n in trace['slots'])
         detail = f"{slots} / {trace['feed_timeouts']} / {trace['strokes']}"
-        if valid and not row.get('fault') and (trace['feed_timeouts'] != 0 or not trace['strokes']):
+        if valid and not row.get('fault') and (trace['feed_timeouts'] != 0 or not (trace['strokes'] or row.get('refill'))):
             status = '🟡 Passed with caveats'
     main, nozzle = (IMAGES[row[key]][0][:-4].split('_', 1)[1].replace('-mcu0_', '/').replace('-noz0_', '/')
                     for key in ('main', 'nozzle'))
@@ -612,7 +635,7 @@ def summarize_row(row, directory):
         test += ' · ' + row['fault']
     elif row.get('smoke'):
         test += ' · short print with saved mesh'
-    elif row.get('lifecycle') or row.get('multicfs'):
+    elif row.get('lifecycle') or row.get('multicfs') or row.get('refill'):
         test += ' · ' + scenario(row)
     test += ' · ' + emulation_mode(row)
     if row.get('genuine'):

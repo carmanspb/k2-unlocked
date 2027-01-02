@@ -354,10 +354,12 @@ def verify_calibration_verdicts(rows, verdicts):
             raise ValueError(f'Missing exact {name} measured calibration producer evidence')
         for row in partition[name+'_faults']:
             adaptive = verdicts[row['id']].get('measured_mesh', {})
-            count = 2 if row['fault'] in ('standby-crc','standby-mdly') else 1
+            count = 2 if row.get('fault') in ('standby-crc','standby-mdly') else 1
+            import refill_case
+            bounds = (refill_case.LOWER, refill_case.UPPER) if row.get('refill') else ()
             if (adaptive.get('role') != 'adaptive' or any(adaptive.get(key) != producer[key] for key in digests)
                     or len(adaptive.get('proofs',[])) != count
-                    or not all(measured_mesh.valid_adaptive_proof(proof) for proof in adaptive['proofs'])):
+                    or not all(measured_mesh.valid_adaptive_proof(proof, *bounds) for proof in adaptive['proofs'])):
                 raise ValueError(f'Missing or mismatched measured adaptive proof: {row["id"]}')
 
 
@@ -365,6 +367,7 @@ def complete_proof(record, reports):
     from profiles import matrix
     from controller_evidence import verified
     from report import startup_result_verified, valid_trace
+    import refill_case
     rows = matrix('all', 'guest', 'nightly')
     expected = {row['id']: row for row in rows}
     if (record.get('suite') != 'nightly' or record.get('model') != 'all'
@@ -388,6 +391,8 @@ def complete_proof(record, reports):
                     or not valid_trace(row, verdict.get('topology') or {}, verdict.get('trace') or {})
                     or not startup_result_verified(row, result, result.get('startup_scope') or {})):
                 raise ValueError(f'Unqualified startup owner-loss scope: {key}')
+        if row.get('refill') and not refill_case.valid_receipt(verdict.get('refill_receipt', {})):
+            raise ValueError(f'Missing exact source-refill receipt: {key}')
         revision = verdict.get('scribbler_revision', '')
         if not SHA.fullmatch(revision):
             raise ValueError(f'Missing exact emulator revision: {key}')

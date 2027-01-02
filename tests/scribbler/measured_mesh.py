@@ -222,7 +222,7 @@ def verified_profile(receipt, expected, raw_serial):
     return profile_text(receipt['profile'])
 
 
-def valid_adaptive_proof(proof):
+def valid_adaptive_proof(proof, lower=(140, 140), upper=(172, 152)):
     """Validate the independent host receipt from the verified guest marker."""
     if not isinstance(proof, dict):
         return False
@@ -234,7 +234,7 @@ def valid_adaptive_proof(proof):
             and isinstance(bounds, list) and len(bounds) == 2
             and all(isinstance(pair, list) and len(pair) == 2 and all(map(finite, pair)) for pair in bounds)
             and all(lo <= target_lo < target_hi <= hi for lo, target_lo, target_hi, hi in
-                    zip(bounds[0], (140, 140), (172, 152), bounds[1])))
+                    zip(bounds[0], lower, upper, bounds[1])))
 
 
 def verify_observer_lineage(receipt, expected, receipt_path, approved_audit_sha):

@@ -305,7 +305,7 @@ class ReleaseAndNightly(unittest.TestCase):
         rows = profiles.matrix('all', 'guest', 'nightly')
         ordinary = [row for row in rows if not row.get('fault')]
         faults = [row for row in rows if row.get('fault')]
-        self.assertEqual(len({r['id'] for r in ordinary}), 24)
+        self.assertEqual(len({r['id'] for r in ordinary}), 25)
         self.assertTrue(all(row['genuine'] for row in rows))
         alternate = [row for row in ordinary if row.get('extruder_variant') == '022']
         self.assertEqual(len(alternate), 2)
@@ -331,7 +331,7 @@ class ReleaseAndNightly(unittest.TestCase):
             self.assertTrue(all(profiles.emulation_mode(r) == profiles.PROTOCOL_MODEL for r in modeled))
             self.assertTrue(all(not profiles.controller_inputs(r) for r in modeled))
         rows = profiles.planned_matrix('all', 'guest', 'nightly', 'a' * 40, profiles.GENUINE_STOCK)
-        self.assertEqual(len(rows), 45)
+        self.assertEqual(len(rows), 46)
         self.assertTrue(all(profiles.emulation_mode(r) == profiles.GENUINE_STOCK for r in rows))
         for engine, suite, revision, mode in (
                 ('guest', 'nightly', '', profiles.PROTOCOL_MODEL),

@@ -119,6 +119,12 @@ def multicfs_rows(rows):
     return additions
 
 
+def refill_rows(rows):
+    return [dict(row, genuine=True, refill=True, id=row['id'] + '-source-refill')
+            for row in rows if row['main'] == 'PLUS' and row['nozzle'] == 'HEAD30'
+            and row['case'] == 'cfs' and row['box'] == 'G32-153']
+
+
 def matrix(model, engine, suite):
     if suite == 'bus-faults':
         return fault_matrix(model, engine)
@@ -129,7 +135,7 @@ def matrix(model, engine, suite):
         if suite == 'nightly':
             ordinary = matrix(model, engine, 'lifecycle') + rows
             return ([dict(row, genuine=True) for row in ordinary] + alternate_motor_controls(rows)
-                    + fault_matrix(model, engine, genuine=True) + multicfs_rows(rows))
+                    + fault_matrix(model, engine, genuine=True) + multicfs_rows(rows) + refill_rows(rows))
         return [dict(row, smoke=True) if row['case'] in ('solo', 'cfs') else row
                 for row in rows]
     if suite == 'lifecycle':
@@ -186,6 +192,12 @@ def scenario(row):
     if row.get('multicfs'):
         unit_count(row)
         return 'multicfs-' + row['multicfs']
+    if row.get('refill'):
+        if (row.get('genuine') is not True or row.get('fault') or row['engine'] != 'guest'
+                or (row['main'], row['nozzle'], row['case'], row['box']) !=
+                    ('PLUS', 'HEAD30', 'cfs', 'G32-153') or unit_count(row) != 1):
+            raise ValueError('Unsupported genuine source-refill profile')
+        return 'refill-source'
     if row.get('adaptive_diagnostic'):
         return 'adaptive-diagnostic'
     if row.get('smoke'):

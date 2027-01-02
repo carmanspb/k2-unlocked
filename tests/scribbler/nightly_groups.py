@@ -80,7 +80,7 @@ def job_partition(rows):
     for row in rows:
         if row['id'] in PRODUCERS.values():
             continue
-        if not row.get('fault') or row['fault'] in NO_MESH_FAULTS:
+        if not row.get('refill') and (not row.get('fault') or row['fault'] in NO_MESH_FAULTS):
             groups['ordinary'].append(row)
             continue
         key = 'plus' if row['main'] == 'PLUS' else 'pro'
