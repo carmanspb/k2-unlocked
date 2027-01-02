@@ -33,6 +33,10 @@ def transaction_verified(record):
                 and request[4] == response[4] and response[3] == 0
                 and request[4] == {'MOTOR': 0x0c, 'EXTRUDER': 0x0c,
                                    'BELT': 0x00, 'RFID': 0x14}[record['role']]
+                and record['icount'] == {'MOTOR': 'shift=5,align=on,sleep=on',
+                                          'EXTRUDER': 'shift=5,align=on,sleep=on',
+                                          'BELT': 'shift=6,align=on,sleep=on',
+                                          'RFID': 'shift=0,align=on,sleep=on'}[record['role']]
                 and record['process_alive'] is True
                 and not record['errors'] and record['transaction_count'] > 0
                 and not record['invalid_guest_frames']
@@ -119,6 +123,7 @@ def verified(row, receipt):
                   for entry in endpoints}
         return (receipt['modeled_responders'] == []
                 and receipt.get('nozzle_external') is True
+                and receipt.get('shared_clock_aligned') is True
                 and motion_verified(row, receipt, endpoints)
                 and len(actual) == len(endpoints)
                 and actual == expected and all(transaction_verified(entry) for entry in endpoints)
@@ -135,7 +140,7 @@ def compact(receipt):
     entries = []
     for entry in receipt.get('endpoints', []):
         selected = {key: entry[key] for key in ('bus', 'role', 'address', 'sha256',
-                    'process_alive', 'request', 'response', 'origin', 'errors',
+                    'process_alive', 'request', 'response', 'origin', 'errors', 'icount',
                     'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
         selected['motion_evidence'] = entry.get('motion_evidence', {})
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
@@ -143,6 +148,7 @@ def compact(receipt):
         entries.append(selected)
     return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries,
                 nozzle_external=receipt['nozzle_external'],
+                shared_clock_aligned=receipt['shared_clock_aligned'],
                 main_step_external=receipt['main_step_external'],
                 motion_qualified=receipt.get('motion_qualified', False))
 

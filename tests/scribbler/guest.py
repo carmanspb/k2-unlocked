@@ -254,7 +254,8 @@ def start_guest_components(stack, row, firmware, driver, helper):
             controllers = helper.connect(stack, run.start, model=model, case=case,
                                          qemu_rv32=Path('qemu-rv32').resolve(),
                                          motor_image=images['MOTOR'], belt_image=images.get('BELT'),
-                                         rfid_image=images['RFID'], command=cmd, motion=True)
+                                         rfid_image=images['RFID'], command=cmd, motion=True,
+                                         shared_clock=True)
     try:
         procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
     except Exception:
@@ -274,7 +275,14 @@ def start_guest_components(stack, row, firmware, driver, helper):
 
 
 def record_controller_receipt(controllers):
-    Path(controller_evidence.RECEIPT).write_text(json.dumps(controllers.receipt()))
+    receipt = controllers.receipt()
+    # QMP CPU/DMA/RAM snapshots are useful locally, but the hosted
+    # artifact must not expose raw stock controller memory.
+    diagnostics = {f"{entry['bus']}:{entry['role']}:{entry['address']}": entry.pop('debug_state')
+                   for entry in receipt.get('endpoints', []) if 'debug_state' in entry}
+    if diagnostics:
+        Path('stock-controller-diagnostics.json').write_text(json.dumps(diagnostics))
+    Path(controller_evidence.RECEIPT).write_text(json.dumps(receipt))
 
 
 def launch(row):

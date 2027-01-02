@@ -37,7 +37,9 @@ class ControllerEvidence(unittest.TestCase):
             request = frame(address, bytes([0xff if role == 'RFID' else 0, fn, 0x0b]))
             payload = {'BELT': bytes.fromhex('01020304'), 'RFID': b'010' + bytes(24)}.get(role, bytes(8))
             response = frame(address, bytes([0, fn]) + payload)
-            records.append(dict(bus=bus, role=role, address=address, sha256=digest,
+            shift = {'MOTOR': 5, 'EXTRUDER': 5, 'BELT': 6, 'RFID': 0}[role]
+            records.append(dict(bus=bus, role=role, address=address,
+                                icount=f'shift={shift},align=on,sleep=on', sha256=digest,
                                 request=request, response=response,
                                 request_time=1.0, response_time=1.1, process_alive=True,
                                 origin='guest', transactions=[], transaction_count=1, errors=[], invalid_guest_frames=0))
@@ -49,7 +51,7 @@ class ControllerEvidence(unittest.TestCase):
                     enabled_reverse=1, source_virtual_ns=5000, motor_virtual_ns=6000,
                     encoder_reads=4, encoder_changes=3, timer_reads=3)
         return dict(modeled_responders=[], endpoints=records, nozzle_external=True,
-                    main_step_external=True, motion_qualified=True)
+                    main_step_external=True, shared_clock_aligned=True, motion_qualified=True)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
         receipt = self.evidence(self.row)
@@ -57,6 +59,10 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(controller_evidence.verified(self.row, {}))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, motion_qualified=False)))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, nozzle_external=False)))
+        self.assertFalse(controller_evidence.verified(self.row, dict(receipt, shared_clock_aligned=False)))
+        unpaced = self.evidence(self.row)
+        unpaced['endpoints'][0]['icount'] = 'shift=5,align=off,sleep=off'
+        self.assertFalse(controller_evidence.verified(self.row, unpaced))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, main_step_external=False)))
         no_steps = self.evidence(self.row)
         no_steps['endpoints'][0]['motion_evidence']['encoder_changes'] = 0
