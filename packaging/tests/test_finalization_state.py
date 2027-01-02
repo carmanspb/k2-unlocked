@@ -11,6 +11,8 @@ from pathlib import Path
 import sys
 import subprocess
 import unittest
+
+from git_fixture_env import isolate_git_fixture
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -181,6 +183,7 @@ class FinalizationCheckpointTests(unittest.TestCase):
             api.assert_called_once_with('git/ref/heads/repo/release-request-123', missing=True)
 
     def test_atomic_cleanup_cannot_delete_a_concurrently_reassigned_lease(self):
+        isolate_git_fixture(self)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             remote, source = root / 'remote.git', root / 'source'
@@ -203,6 +206,7 @@ class FinalizationCheckpointTests(unittest.TestCase):
                 self.assertEqual(git('ls-remote', str(remote), 'refs/' + reference), '')
 
     def test_completed_reference_cleanup_is_atomic_when_one_checkpoint_changes(self):
+        isolate_git_fixture(self)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             remote, source = root / 'remote.git', root / 'source'
