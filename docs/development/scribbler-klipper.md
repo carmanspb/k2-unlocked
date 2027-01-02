@@ -101,8 +101,12 @@ receiver traces, the persistent daemon log and Klipper's actual state are
 required for the applicable outcome. Active protective failures also require
 CRC-verified emergency commands and shutdown responses on both existing
 standard MCU serial sockets. The observer decodes each MCU's actual firmware
-identify response with the packaged Klipper parser. Raw serial captures stay
-in the test workspace; only the receipt is published. Sending an injection alone does not
+identify response with the packaged Klipper parser. Storm and GPIO proofs
+use byte offsets observed before injection. Daemon signal cases verify the
+single observed MCU session, an emergency command after motion commands, and
+a fresh post-signal ACK drain; they do not assign a physical timestamp to
+raw serial bytes. Raw captures stay in the test workspace; only the receipt
+is published. Sending an injection alone does not
 prove that the receiver saw it. The host and nozzle MCUs and the CFS unit
 run the same verified bin files; motor controller replies and mechanical
 sensors remain modeled. This suite does not verify the physical feeder,

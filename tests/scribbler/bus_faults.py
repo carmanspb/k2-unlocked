@@ -58,6 +58,7 @@ def jam_recovery(state):
 
 MARKER = 'K2 FAULT ARM '
 OFFER_BYTES_PER_SEC = 8000  # conservative host offer; guest receiver rate is separate
+STORM_ADDRESS = 0x81  # same original periodic-protection key on both selected profiles
 MDLY = bytes.fromhex('f722040000015f')
 
 
@@ -200,7 +201,7 @@ def storm_fault(log, require_owner_loss=False):
     rows = [fields(line) for line in log.splitlines() if line.startswith('k2-bus ')]
     proofs = []
     for lease in rows:
-        if (lease.get('event') != 'lease_detail' or lease.get('address') != '129'
+        if (lease.get('event') != 'lease_detail' or lease.get('address') != str(STORM_ADDRESS)
                 or lease.get('fn') != '12' or lease.get('outcome') != '2'
                 or lease.get('tx_verified') != '1' or lease.get('disposition') != 'terminal'
                 or int(lease.get('crc', 0)) == 0 or int(lease.get('unmatched', 0)) == 0):
@@ -241,6 +242,7 @@ class Driver:
         self.kind, self.phase, self.expected = CASES[self.case]
         self.capture_mcu = self.expected == 'shutdown' and self.phase != 'standby'
         self.wire_offset = 0
+        self.mcu_offsets = None
         self.stop = threading.Event()
         self.error = None
         self.sent = False
@@ -339,6 +341,8 @@ class Driver:
             if valid(frame) and frame[1:7] == bytes.fromhex('0105ff110101'):
                 self.request = frame
                 self.wire_offset = Path('wire.log').stat().st_size
+                from mcu_wire import capture_offsets
+                self.mcu_offsets = capture_offsets()
                 from controls import qmp_control
                 qmp_control('qmp', 'fault0=kind=stop_pressed,part=1,for_ms=2000,seed=1,id=1')
                 self.sent = True
@@ -362,7 +366,7 @@ class Driver:
         parser = Frames()
         address = motor_address(self.row)
         if self.kind == 'storm':
-            address = 0x81  # representative historical active protection scope
+            address = STORM_ADDRESS
         burst, until, next_send = b'', 0, 0
         offered = 0
         while not self.stop.is_set():
@@ -387,6 +391,9 @@ class Driver:
                 burst, duration = selected
                 self.injected = burst[:7] if self.kind != 'trailing-crc' else burst
                 self.wire_offset = Path('wire.log').stat().st_size
+                if self.capture_mcu:
+                    from mcu_wire import capture_offsets
+                    self.mcu_offsets = capture_offsets()
                 client.sendall(burst)
                 self.record('injected', request=self.request.hex(),
                             stimulus=self.injected.hex(), duration=duration,
@@ -497,5 +504,5 @@ class Driver:
                     self.verify_wire(wire)
         if self.capture_mcu:
             from mcu_wire import verify_emergencies
-            for proof in verify_emergencies():
+            for proof in verify_emergencies(self.mcu_offsets):
                 self.record('mcu-emergency-verified', **proof)

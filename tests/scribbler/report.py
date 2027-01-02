@@ -187,10 +187,13 @@ def verify_completed_fault(fault, kind, phase, output, result, receiver, missing
         missing.append('explicit optional RFID outcome')
 
 
-def verify_mcu_emergency(actor):
+def verify_mcu_emergency(actor, require_injection_scope=False):
     records = [item for item in actor if item.get('event') == 'mcu-emergency-verified']
     return (len(records) == 2 and {item.get('mcu') for item in records} == {'mcu', 'nozzle_mcu'}
             and all(item.get('commands', 0) > 0 and item.get('shutdown_responses', 0) > 0
+                    and item.get('single_identify') is True and item.get('motion_before_emergency') is True
+                    and item.get('scope') in ('whole_run', 'post_injection')
+                    and (not require_injection_scope or item.get('scope') == 'post_injection')
                     and re.fullmatch(r'[0-9a-f]{64}', str(item.get('dictionary_sha256') or ''))
                     for item in records))
 
@@ -209,7 +212,7 @@ def verify_shutdown_fault(kind, phase, output, result, actor, missing):
         if not parser(log):
             missing.append('attributable native protective fault')
     if phase != 'standby':
-        if not verify_mcu_emergency(actor):
+        if not verify_mcu_emergency(actor, require_injection_scope=kind in ('storm', 'gpio')):
             missing.append('actual command and shutdown response from each standard MCU')
         observed = result.get('shutdown_observation_s')
         if type(observed) not in (int, float) or not 0 <= observed <= 5:

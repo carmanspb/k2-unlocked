@@ -59,6 +59,7 @@ class BusFaults(unittest.TestCase):
         self.assertFalse(faults.storm_fault(log, require_owner_loss=True))
         self.assertTrue(faults.storm_fault(log + fault, require_owner_loss=True))
         self.assertFalse(faults.storm_fault(log.replace('status=4', 'status=0') + fault))
+        self.assertFalse(faults.storm_fault(log.replace('address=129', 'address=132') + fault))
 
     def test_gpio_exit_requires_no_tx_and_actual_blocker(self):
         log = ('k2-bus event=event_verification_conflict epoch=1 job=2 status=10 no_tx=1 fn=12 '

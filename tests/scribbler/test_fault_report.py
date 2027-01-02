@@ -68,11 +68,15 @@ class FaultReport(unittest.TestCase):
 
     def test_emergency_commands_and_responses_are_distinct_mcus(self):
         main = dict(event='mcu-emergency-verified', mcu='mcu', commands=1,
-                    shutdown_responses=1, dictionary_sha256='a' * 64)
+                    shutdown_responses=1, dictionary_sha256='a' * 64, single_identify=True,
+                    motion_before_emergency=True, scope='whole_run')
         nozzle = dict(main, mcu='nozzle_mcu')
         self.assertFalse(report.verify_mcu_emergency([main, main]))
         self.assertFalse(report.verify_mcu_emergency([main, dict(nozzle, shutdown_responses=0)]))
         self.assertTrue(report.verify_mcu_emergency([main, nozzle]))
+        self.assertFalse(report.verify_mcu_emergency([main, nozzle], require_injection_scope=True))
+        self.assertTrue(report.verify_mcu_emergency([dict(main, scope='post_injection'),
+                                                     dict(nozzle, scope='post_injection')], True))
 
     def test_active_shutdown_requires_actual_wire_and_bounded_observation(self):
         case = 'active-daemon-crash'
@@ -81,7 +85,8 @@ class FaultReport(unittest.TestCase):
                   'state': {'printer': 'shutdown', 'motor_ready': False, 'printing': False},
                   'reason': 'Motor bus disconnected: reader_error', 'shutdown_observation_s': 1.0}
         main = dict(event='mcu-emergency-verified', mcu='mcu', commands=1,
-                    shutdown_responses=1, dictionary_sha256='a' * 64)
+                    shutdown_responses=1, dictionary_sha256='a' * 64, single_identify=True,
+                    motion_before_emergency=True, scope='whole_run')
         actor = [main, dict(main, mcu='nozzle_mcu')]
         self.assertFalse(self.verify(case, result, actor, 'K2 FAULT SIGNAL SIGKILL'))
         self.assertIn('actual command and shutdown response from each standard MCU',

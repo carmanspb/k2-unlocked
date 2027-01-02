@@ -23,13 +23,17 @@ class McuWire(unittest.TestCase):
         first = {'#name': 'identify_response', 'offset': 0, 'data': b'abc'}
         duplicate = dict(first)
         terminal = dict(first, offset=3, data=b'')
-        with patch.object(mcu_wire, 'packets', return_value=[b'x'] * 3):
+        with patch.object(mcu_wire, 'packets', return_value=[b'xx\x00'] * 3):
             parser.parse.side_effect = [first, duplicate, terminal]
             self.assertEqual(mcu_wire.identify_packets(parser, b''), b'abc')
             parser.parse.side_effect = [first, dict(first, data=b'bad'), terminal]
             with self.assertRaisesRegex(ValueError, 'Conflicting duplicate'):
                 mcu_wire.identify_packets(parser, b'')
-        with patch.object(mcu_wire, 'packets', return_value=[b'x']):
+        with patch.object(mcu_wire, 'packets', return_value=[b'xx\x00'] * 3):
+            parser.parse.side_effect = [first, terminal, first]
+            with self.assertRaisesRegex(ValueError, 'Unexpected new MCU identify'):
+                mcu_wire.identify_packets(parser, b'')
+        with patch.object(mcu_wire, 'packets', return_value=[b'xx\x00']):
             parser.parse.side_effect = [first]
             with self.assertRaisesRegex(ValueError, 'Missing complete'):
                 mcu_wire.identify_packets(parser, b'')
