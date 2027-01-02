@@ -8,6 +8,8 @@ import sys
 import tarfile
 import tempfile
 import unittest
+
+from git_fixture_env import isolate_git_fixture
 from unittest.mock import patch
 import zipfile
 
@@ -64,6 +66,7 @@ class InstallerTests(unittest.TestCase):
                     installer.updater_revision(modified)
 
     def test_refuse_stale_or_locally_changed_checkout(self):
+        isolate_git_fixture(self)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             subprocess.run(['git', 'init', '-q', str(root)], check=True)

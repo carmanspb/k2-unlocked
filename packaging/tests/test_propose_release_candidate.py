@@ -8,6 +8,8 @@ import sys
 import tempfile
 import textwrap
 import unittest
+
+from git_fixture_env import isolate_git_fixture
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -252,6 +254,7 @@ class ProposalTests(unittest.TestCase):
                 self.assertFalse(output.exists())
 
     def test_publish_pushes_only_integration_branch_and_reviewed_files(self):
+        isolate_git_fixture(self)
         import subprocess
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
