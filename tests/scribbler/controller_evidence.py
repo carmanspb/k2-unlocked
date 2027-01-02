@@ -1,5 +1,7 @@
 """Gate genuine-controller qualification on direct, correlated wire evidence."""
 import json
+import math
+import struct
 from pathlib import Path
 
 import bus_faults
@@ -37,6 +39,35 @@ def transaction_verified(record):
         return False
 
 
+def offset_read(entry, expected):
+    """Verify actual guest readback, not a modeled fixture declaration."""
+    for tx in entry.get('transactions', []):
+        try:
+            request, response = (bytes.fromhex(tx[key]) for key in ('request', 'response'))
+            if (tx.get('scope') == 'guest' and bus_faults.valid(request) and bus_faults.valid(response)
+                    and request[1] == response[1] == entry['address']
+                    and request[3:-1] == b'\x00\x06\x02\x19'
+                    and response[3:5] == b'\x00\x06' and len(response) == 10
+                    and math.isclose(struct.unpack('<f', response[5:-1])[0], expected,
+                                     rel_tol=0, abs_tol=1e-6)
+                    and tx['response_time'] >= tx['request_time']):
+                return True
+        except (ValueError, TypeError, KeyError, IndexError):
+            continue
+    return False
+
+
+def offsets_verified(row, endpoints):
+    if row['case'] == 'zero':
+        # The startup guard can reject the first actual invalid motor read
+        # before accessing the remaining genuine endpoints.
+        return any(entry['role'] == 'MOTOR' and offset_read(entry, 0.0) for entry in endpoints)
+    if row['case'] == 'small':
+        motor = [entry for entry in endpoints if entry['role'] in ('MOTOR', 'EXTRUDER')]
+        return all(offset_read(entry, .15 if entry['role'] == 'MOTOR' else .06) for entry in motor)
+    return True
+
+
 def verified(row, receipt):
     if not row.get('genuine'):
         return True
@@ -46,7 +77,8 @@ def verified(row, receipt):
         actual = {(entry['bus'], entry['role'], entry['address']): entry['sha256']
                   for entry in endpoints}
         return (receipt['modeled_responders'] == [] and len(actual) == len(endpoints)
-                and actual == expected and all(transaction_verified(entry) for entry in endpoints))
+                and actual == expected and all(transaction_verified(entry) for entry in endpoints)
+                and offsets_verified(row, endpoints))
     except (ValueError, TypeError, KeyError):
         return False
 

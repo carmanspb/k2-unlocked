@@ -1,4 +1,5 @@
 import json
+import struct
 import tempfile
 import unittest
 from contextlib import chdir
@@ -66,3 +67,26 @@ class ControllerEvidence(unittest.TestCase):
         result['stock_controllers'] = self.evidence(self.row)
         dest.write_text(json.dumps(result))
         self.assertTrue(report.summarize_row(self.row, self.directory)[0])
+
+    def test_small_zero_require_actual_calibration_reads(self):
+        def offset_record(entry, value):
+            address = entry['address']
+            return dict(scope='guest', request=frame(address, bytes.fromhex('00060219')),
+                        response=frame(address, bytes.fromhex('0006') + struct.pack('<f', value)),
+                        request_time=2, response_time=3)
+        receipt = self.evidence(self.row)
+        small, zero = dict(self.row, case='small'), dict(self.row, case='zero')
+        self.assertFalse(controller_evidence.verified(small, receipt))
+        self.assertFalse(controller_evidence.verified(zero, receipt))
+        for entry in receipt['endpoints']:
+            if entry['role'] in ('MOTOR', 'EXTRUDER'):
+                value = .15 if entry['role'] == 'MOTOR' else .06
+                entry['transactions'] = [offset_record(entry, value)]
+        self.assertTrue(controller_evidence.verified(small, receipt))
+        self.assertFalse(controller_evidence.verified(zero, receipt))
+        motor = receipt['endpoints'][0]
+        motor['transactions'] = [offset_record(motor, 0)]
+        self.assertFalse(controller_evidence.verified(small, receipt))
+        self.assertTrue(controller_evidence.verified(zero, receipt))
+        motor['transactions'][0]['scope'] = 'preflight'
+        self.assertFalse(controller_evidence.verified(zero, receipt))
