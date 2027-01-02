@@ -66,6 +66,36 @@ class FaultReport(unittest.TestCase):
         proof['status'] = 1
         self.assertIn('unique verified original lease recovery', self.verify(case, result, actor, extra))
 
+    def test_standby_continuation_requires_matched_receipt_and_health(self):
+        case = 'standby-mdly'
+        request = 'f78404000c0b95'
+        reply = 'f7840b000c0000000000000000fb'
+        next_tx = 'f70103ff0a5c'
+        original = dict(request=request, request_time=1.0, injected_time=1.002,
+                        original_matches=[[1.001, reply]], stimulus_count=2,
+                        stimulus_span_s=.1, next_tx=next_tx)
+        fresh = dict(request_time=2.0, reply_time=2.001, reply=reply, next_tx=next_tx)
+        receipt = faults.standby_token(dict(original=original, fresh_protection=fresh))
+        actor = [dict(event='receiver-verified', **original,
+                      fresh_protection=fresh, standby_ack=receipt)]
+        counters = {key: 1 for key in faults.STANDBY_COUNTERS}
+        before = dict(printer='ready', connected=True, motor_ready=True, printing=False,
+                      print_state='complete', instance=1, generation=1, counters=counters)
+        after = dict(before, counters=dict(counters, ipc_requests=3, completions=3))
+        result = dict(case=case, outcome='complete', standby_before=before,
+                      standby_after=after, standby_ack=receipt, state=after)
+        prints = 'K2 STEP production complete\n' * 2
+        self.assertFalse(self.verify(case, result, actor, prints))
+        self.assertIn('actual completed print count', self.verify(case, result, actor))
+        self.assertIn('verified standby pulse and fresh protection without replay',
+                      self.verify(case, dict(result, standby_ack='b' * 64), actor, prints))
+        changed = dict(after, counters=dict(after['counters'], read_fenced=2))
+        self.assertIn('same healthy standby generation with advancing completions',
+                      self.verify(case, dict(result, standby_after=changed), actor, prints))
+        actor[0]['fresh_protection'] = {}
+        self.assertIn('verified standby pulse and fresh protection without replay',
+                      self.verify(case, result, actor, prints))
+
     def test_emergency_commands_and_responses_are_distinct_mcus(self):
         main = dict(event='mcu-emergency-verified', mcu='mcu', commands=1,
                     shutdown_responses=1, dictionary_sha256='a' * 64, single_identify=True,

@@ -162,6 +162,38 @@ def verify_original_recovery(kind, output, result, receiver, missing):
             missing.append('original response and recovery refer to same wire operation')
 
 
+def verify_standby_continuation(result, receiver, missing):
+    if len(receiver) != 1:
+        return
+    record = receiver[0]
+    keys = ('request', 'request_time', 'injected_time', 'original_matches',
+            'stimulus_count', 'stimulus_span_s', 'next_tx')
+    try:
+        original = {key: record[key] for key in keys}
+        fresh = record['fresh_protection']
+        request = bytes.fromhex(original['request'])
+        when, reply = original['original_matches'][0]
+        valid = (len(original['original_matches']) == 1
+                 and bus_faults.motor_request(request, request[1])
+                 and when <= original['injected_time']
+                 and bus_faults.healthy_motor_reply(bytes.fromhex(reply), request[1])
+                 and original['stimulus_count'] >= 2 and original['stimulus_span_s'] >= .05
+                 and original['next_tx'] not in (None, original['request'])
+                 and fresh['request_time'] > original['injected_time'] + original['stimulus_span_s']
+                 and fresh['reply_time'] >= fresh['request_time']
+                 and bus_faults.healthy_motor_reply(bytes.fromhex(fresh['reply']), request[1])
+                 and fresh['next_tx'] not in (None, original['request']))
+        proof = dict(original=original, fresh_protection=fresh)
+        token = bus_faults.standby_token(proof)
+        if not valid or record['standby_ack'] != token or result.get('standby_ack') != token:
+            raise ValueError('Missing matched receiver confirmation')
+    except (ValueError, TypeError, KeyError, IndexError):
+        missing.append('verified standby pulse and fresh protection without replay')
+    if not bus_faults.standby_continued(result.get('standby_before', {}),
+                                       result.get('standby_after', {})):
+        missing.append('same healthy standby generation with advancing completions')
+
+
 def verify_completed_fault(fault, kind, phase, output, result, receiver, missing):
     state = result.get('state', {})
     if kind == 'restart':
@@ -170,6 +202,8 @@ def verify_completed_fault(fault, kind, phase, output, result, receiver, missing
                 or restarted.get('instance') == before.get('instance')
                 or 'K2 STEP explicit paired service restart' not in output):
             missing.append('fresh verified daemon instance after explicit standby restart')
+    elif fault == 'standby-mdly':
+        verify_standby_continuation(result, receiver, missing)
     else:
         verify_original_recovery(kind, output, result, receiver, missing)
     if state.get('printer') != 'ready' or not state.get('connected'):

@@ -197,13 +197,15 @@ def wait_for_job(procs, row, fault_driver=None):
     raise TimeoutError('No completion marker before timeout')
 
 
-def start_fault_guest(stack, command):
+def start_fault_guest(stack, command, driver):
     # QEMU RS-485 debug writes stderr, while the guest console writes stdout.
     # Keep the two original byte streams distinct so neither can break JSON
     # receipts or persistent daemon records in the other.
     console = stack.enter_context(open('serial.log', 'wb'))
     wire = stack.enter_context(open('wire.log', 'wb'))
-    proc = subprocess.Popen(command, stdout=console, stderr=wire, stdin=subprocess.DEVNULL)
+    stdin = subprocess.PIPE if driver.case == 'standby-mdly' else subprocess.DEVNULL
+    proc = subprocess.Popen(command, stdout=console, stderr=wire, stdin=stdin)
+    driver.console_input = proc.stdin
     stack.callback(run.stop, proc)
     return proc
 
@@ -257,7 +259,7 @@ def launch(row):
                 attach_fault_driver(stack, cmd, firmware, fault_driver)
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
-        procs['serial'] = (start_fault_guest(stack, cmd) if fault_driver else
+        procs['serial'] = (start_fault_guest(stack, cmd, fault_driver) if fault_driver else
                            run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL))
         if fault_driver:
             wait_for_job(procs, row, fault_driver)

@@ -85,7 +85,8 @@ no production service exposes a fault injection API.
 | Test | Disturbance and required outcome |
 | --- | --- |
 | `startup-cfs-delay` | Corrupt one candidate, delay its genuine stock CFS response, verify readiness and complete the print. |
-| `standby-crc`, `standby-mdly` | Disturb a periodic motor read after a completed print; recover the original response and complete a second print. |
+| `standby-crc` | Disturb a periodic motor read after a completed print; recover the original response and complete a second print. |
+| `standby-mdly` | Offer finite unrelated chatter after a completed print. Verify the original reply without replay, a fresh clean protection query, unchanged healthy connection and advancing completions before a second full print. This is standby service continuation, not a required extended-hold recovery. |
 | `active-crc`, `active-chatter` | Disturb an active periodic motor read; verify the original response and finish the same print. The chatter case also checks the optional side-reader outcome. |
 | `active-storm` | Sustain representative unknown/corrupt frames across an admitted motor read; require protective shutdown without unverified continuation. |
 | `tool-change-cfs-delay` | Delay a genuine CFS state response during an actual tool change; complete the original operation and the print. |

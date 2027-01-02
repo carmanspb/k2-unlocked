@@ -40,6 +40,29 @@ class BusFaults(unittest.TestCase):
         self.assertFalse(faults.correlated_window(output, next_request, bad))
         self.assertFalse(faults.correlated_window(output, request, faults.BAD))
 
+    def test_standby_pulse_requires_first_fresh_protection(self):
+        request = frame('f78404000c0b')
+        original = frame('f7840b000c0000000000000000')
+        other = frame('f78104000c0b')
+        pulse = (f'rs485 1.000 > {request.hex()}\n'
+                 f'rs485 1.001 < {original.hex()}\n'
+                 f'rs485 1.002 < {faults.MDLY.hex()}\n'
+                 f'rs485 1.070 < {faults.MDLY.hex()}\n'
+                 f'rs485 1.080 > {other.hex()}\n')
+        fresh = (f'rs485 2.000 > {request.hex()}\n'
+                 f'rs485 2.001 < {original.hex()}\n'
+                 f'rs485 2.002 > {other.hex()}\n')
+        def proof(data):
+            return faults.standby_pulse_proof(data, request, faults.MDLY, 0)
+        self.assertFalse(proof(pulse))
+        verified = proof(pulse + fresh)
+        self.assertEqual(verified['fresh_protection']['request_time'], 2.0)
+        self.assertFalse(proof(pulse + fresh.replace(original.hex(), faults.BAD.hex()) + fresh))
+        self.assertFalse(proof(pulse + fresh.replace(other.hex(), request.hex())))
+        self.assertFalse(proof(pulse + fresh.replace('2.002 >', '2.002 <')))
+        self.assertFalse(proof(pulse.replace(other.hex(), request.hex()) + fresh))
+        self.assertFalse(proof(pulse + fresh + f'rs485 2.003 < {faults.MDLY.hex()}\n'))
+
     def test_wire_offset_excludes_prior_identical_injection(self):
         request = frame('f78404000c0b')
         original = frame('f7840b000c0000000000000000')

@@ -1,4 +1,5 @@
 """Nightly-only receiver fault stimuli for the existing frozen Scribbler boards."""
+import hashlib
 import json
 import re
 import select
@@ -163,6 +164,68 @@ def sustained_stimulus(output, injected, minimum_offset):
     return dict(count=len(times), span_s=times[-1] - times[0] if times else 0)
 
 
+def fresh_protection(output, request, after):
+    """The first relevant post-pulse query must itself close cleanly."""
+    frames = wire_observations(output)
+    for index, (_, when, side, frame) in enumerate(frames):
+        if when <= after or side != '>' or frame != request:
+            continue
+        following = next((i for i in range(index + 1, len(frames))
+                          if frames[i][2] == '>'), None)
+        if following is None:
+            return {}
+        replies = frames[index + 1:following]
+        if (len(replies) != 1 or not healthy_motor_reply(replies[0][3], request[1])
+                or frames[following][3] == request):
+            return {}
+        return dict(request_time=when, reply_time=replies[0][1],
+                    reply=replies[0][3].hex(), next_tx=frames[following][3].hex())
+    return {}
+
+
+def standby_pulse_proof(wire, request, injected, offset):
+    window = correlated_window(wire, request, injected, offset)
+    if not window or window['next_tx'] in (None, window['request']):
+        return {}
+    matches = window['original_matches']
+    if (len(matches) != 1 or matches[0][0] > window['injected_time']
+            or not healthy_motor_reply(bytes.fromhex(matches[0][1]), request[1])
+            or window['stimulus_count'] < 2 or window['stimulus_span_s'] < .05):
+        return {}
+    pulse = sustained_stimulus(wire, injected, offset)
+    if pulse['count'] != window['stimulus_count']:
+        return {}  # no remaining pulse bytes outside the original lease
+    last = window['injected_time'] + window['stimulus_span_s']
+    fresh = fresh_protection(wire, request, last)
+    if not fresh:
+        return {}
+    return dict(original=window, fresh_protection=fresh)
+
+
+def standby_token(proof):
+    return hashlib.sha256(json.dumps(proof, sort_keys=True).encode()).hexdigest()
+
+
+STANDBY_ACK = 'K2_TEST_STANDBY_MDLY '
+STANDBY_COUNTERS = ('ipc_requests', 'completions', 'admitted_timeouts',
+                    'read_fenced', 'read_ambiguous', 'ipc_errors')
+
+
+def standby_continued(before, after):
+    if not all(x.get('printer') == 'ready' and x.get('connected')
+               and x.get('motor_ready') and x.get('print_state') == 'complete'
+               and not x.get('printing') for x in (before, after)):
+        return False
+    if not all(before.get(k) is not None and before[k] == after.get(k)
+               for k in ('instance', 'generation')):
+        return False
+    old, new = before.get('counters', {}), after.get('counters', {})
+    if not all(type(x.get(k)) is int for x in (old, new) for k in STANDBY_COUNTERS):
+        return False
+    return (all(new[k] > old[k] for k in STANDBY_COUNTERS[:2])
+            and all(new[k] == old[k] for k in STANDBY_COUNTERS[2:]))
+
+
 def fields(line):
     return dict(re.findall(r'([A-Za-z0-9_]+)=([^ ]+)', line))
 
@@ -253,6 +316,10 @@ class Driver:
         self.marker_seen = False
         self.serial_offset = 0
         self.serial_tail = b''
+        self.console_input = None
+        self.standby_ack = None
+        self.pulse_ended = False
+        self.wire_size = 0
 
     def record(self, event, **fields):
         self.events.append(dict(event=event, host_mono_ns=time.monotonic_ns(), **fields))
@@ -362,6 +429,23 @@ class Driver:
             return MDLY, .2
         return (BAD + bytes(56) + UNKNOWN) * 2, 3.0
 
+
+    def maybe_standby_ack(self):
+        if self.case != 'standby-mdly' or not self.pulse_ended or self.standby_ack:
+            return
+        path = Path('wire.log')
+        size = path.stat().st_size
+        if size == self.wire_size or self.console_input is None:
+            return
+        self.wire_size = size
+        proof = standby_pulse_proof(path.read_bytes().decode('latin1'),
+                                    self.request, self.injected, self.wire_offset)
+        if proof:
+            self.standby_ack = standby_token(proof)
+            self.console_input.write((STANDBY_ACK + self.standby_ack + '\n').encode())
+            self.console_input.flush()
+            self.record('standby-pulse-verified', token=self.standby_ack, **proof)
+
     def far_peer(self, client):
         parser = Frames()
         address = motor_address(self.row)
@@ -374,10 +458,12 @@ class Driver:
             if until and now >= until:
                 self.record('burst-end', bytes=offered)
                 until = 0
+                self.pulse_ended = True
             elif until and now >= next_send:
                 client.sendall(burst)
                 offered += len(burst)
                 next_send = now + len(burst) / OFFER_BYTES_PER_SEC
+            self.maybe_standby_ack()
             ready, _, _ = select.select([client], [], [], .002 if until else .05)
             if not ready:
                 continue
@@ -465,6 +551,13 @@ class Driver:
         self.record('gpio-wire-verified', request=self.request.hex(), wire_offset=self.wire_offset)
 
     def verify_wire(self, wire):
+        if self.case == 'standby-mdly':
+            proof = standby_pulse_proof(wire, self.request, self.injected, self.wire_offset)
+            if not proof or not self.standby_ack or standby_token(proof) != self.standby_ack:
+                raise RuntimeError('No verified completed standby pulse and fresh protection')
+            self.record('receiver-verified', **proof['original'],
+                        fresh_protection=proof['fresh_protection'], standby_ack=self.standby_ack)
+            return
         window = correlated_window(wire, self.request, self.injected, self.wire_offset)
         if not window:
             raise RuntimeError('Fault was not received under its original wire request')

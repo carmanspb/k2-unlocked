@@ -1,6 +1,8 @@
 """Exercise real Klipper and the packaged Hardware Bus under nightly-only stimuli."""
 import json
 import os
+import re
+import select
 import signal
 import sys
 import time
@@ -190,7 +192,44 @@ def recover_wire(fault, kind, phase, expected, before, address, units):
     emit(fault, expected, recovery=proof, state=state(), rfid_outputs=rfid_outputs)
 
 
+def standby_snapshot():
+    current = state()
+    bus = bus_status()
+    current['counters'] = {key: bus[key] for key in faults.STANDBY_COUNTERS}
+    return current
+
+
+def wait_standby_receipt():
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        current = state()
+        require(current['printer'] == 'ready' and current['motor_ready']
+                and current['connected'], 'Standby pulse interrupted service')
+        if select.select([sys.stdin], [], [], .15)[0]:
+            line = sys.stdin.readline().strip()
+            token = line.removeprefix(faults.STANDBY_ACK)
+            require(line.startswith(faults.STANDBY_ACK)
+                    and re.fullmatch('[0-9a-f]{64}', token), 'Invalid standby receipt')
+            return token
+    raise TimeoutError('No receiver-verified fresh standby protection query')
+
+
+def standby_chatter(fault, units):
+    before = standby_snapshot()
+    arm(fault)
+    token = wait_standby_receipt()
+    after = standby_snapshot()
+    require(faults.standby_continued(before, after), 'Standby service did not continue cleanly')
+    start_print(units)
+    e.finish_print()
+    emit(fault, 'complete', standby_before=before, standby_after=after,
+         standby_ack=token, state=state())
+
+
 def wire_fault(fault, kind, phase, expected, address, units):
+    if fault == 'standby-mdly':
+        standby_chatter(fault, units)
+        return
     if phase == 'change':
         e.wait_for('production tool change', lambda s: e.same_file(s)
                    and (s['box']['operation'] or {}).get('kind') == 'change'
