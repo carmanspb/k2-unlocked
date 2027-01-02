@@ -389,7 +389,7 @@ def summarize_row(row, directory):
     if row.get('genuine'):
         emulator = result.get('scribbler_revision', '')
         expected = os.environ.get('SCRIBBLER_SHA')
-        valid = valid and bool(re.fullmatch('[0-9a-f]{40}', emulator)) and (
+        valid = valid and isinstance(emulator, str) and bool(re.fullmatch('[0-9a-f]{40}', emulator)) and (
             not expected or emulator == expected)
     if row.get('fault'):
         fault_result = result.get('fault_result') or {}
