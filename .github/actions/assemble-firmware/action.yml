@@ -77,3 +77,21 @@ runs:
         python3 -B .ram-updater/platform/update/verify-firmware-updater.py \
           release-assets/updater.cpio.gz "release-assets/k2-unlocked-v$RELEASE_VERSION.zip"
         echo 'Verified updater handoff, K2 Plus and K2 Pro device trees, RAM dependencies and firmware binding.' >> "$GITHUB_STEP_SUMMARY"
+    - name: Verify settings migration from the offered firmware on this release channel
+      shell: bash
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        tar -tf work-release/rootfs.tar > work-release/rootfs-paths.txt
+        if grep -E '^(\./)?usr/sbin/k2-hardware-bus$' work-release/rootfs-paths.txt >/dev/null; then
+          sudo apt-get install -y qemu-user
+          python3 -B packaging/tests/firmware_transition.py --published-source \
+            --candidate "release-assets/k2-unlocked-v$RELEASE_VERSION.zip" \
+            --updater release-assets/updater.cpio.gz --platform .ram-updater \
+            --emulator "$(command -v qemu-arm)" | tee work-release/firmware-transition.jsonl
+          echo 'Verified real packaged settings migration on both model profiles and source slots. Partition writes, boot selection and kexec are not emulated by this check.' >> "$GITHUB_STEP_SUMMARY"
+          cat work-release/firmware-transition.jsonl >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo 'Hardware Bus transition regression does not apply to this firmware.' >> "$GITHUB_STEP_SUMMARY"
+        fi
