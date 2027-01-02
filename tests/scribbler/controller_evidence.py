@@ -179,6 +179,7 @@ def verified(row, receipt):
         return (receipt['modeled_responders'] == []
                 and receipt.get('nozzle_external') is True
                 and receipt.get('shared_clock_aligned') is True
+                and receipt.get('wire_timing_qualified') is True
                 and motion_verified(row, receipt, endpoints)
                 and len(actual) == len(endpoints)
                 and actual == expected and all(transaction_verified(entry) for entry in endpoints)
@@ -207,6 +208,7 @@ def compact(receipt):
                 shared_clock_aligned=receipt['shared_clock_aligned'],
                 chronological_step_timeline=receipt['chronological_step_timeline'],
                 main_step_external=receipt['main_step_external'],
+                wire_timing_qualified=receipt.get('wire_timing_qualified', False),
                 motion_qualified=receipt.get('motion_qualified', False))
 
 

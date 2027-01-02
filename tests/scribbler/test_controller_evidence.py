@@ -58,7 +58,8 @@ class ControllerEvidence(unittest.TestCase):
                     encoder_forward=9, encoder_reverse=1, timer_rising=10, timer_falling=10,
                     encoder_source_ns=5000, encoder_angle=1315, snapshot_deferrals=0)
         return dict(modeled_responders=[], endpoints=records, nozzle_external=True,
-                    main_step_external=True, shared_clock_aligned=True, chronological_step_timeline=True, motion_qualified=True)
+                    main_step_external=True, shared_clock_aligned=True, chronological_step_timeline=True,
+                    wire_timing_qualified=True, motion_qualified=True)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
         receipt = self.evidence(self.row)
@@ -67,6 +68,10 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, motion_qualified=False)))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, nozzle_external=False)))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, shared_clock_aligned=False)))
+        self.assertFalse(controller_evidence.verified(self.row, dict(receipt, wire_timing_qualified=False)))
+        missing_wire_timing = dict(receipt)
+        del missing_wire_timing['wire_timing_qualified']
+        self.assertFalse(controller_evidence.verified(self.row, missing_wire_timing))
         unpaced = self.evidence(self.row)
         unpaced['endpoints'][0]['icount'] = 'shift=5,align=off,sleep=off'
         self.assertFalse(controller_evidence.verified(self.row, unpaced))
