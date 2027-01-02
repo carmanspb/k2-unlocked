@@ -265,6 +265,18 @@ def diagnostic_ref(event, revision, pr_number):
     return revision
 
 
+def available_history(now, run_id):
+    problem = None
+    try:
+        attempted, qualified, problem = history(os.environ['GITHUB_REPOSITORY'], now, run_id)
+    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
+        # No unverified record may suppress a run. Keep diagnostics free of
+        # command output or secrets.
+        attempted = qualified = None
+        problem = type(error).__name__
+    return attempted, qualified, problem
+
+
 def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
     from profiles import matrix
     candidate = json.loads(Path(candidate_file).read_text())
@@ -279,14 +291,7 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
     event = os.environ['GITHUB_EVENT_NAME']
     emulator = diagnostic_ref(event, os.environ.get('SCRIBBLER_CANDIDATE',''), os.environ.get('SCRIBBLER_PR',''))
     diagnostic = bool(emulator)
-    problem = None
-    try:
-        attempted, qualified, problem = history(os.environ['GITHUB_REPOSITORY'], now, run_id)
-    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
-        # No unverified record may suppress a run. Keep diagnostics free of
-        # command output or secrets.
-        attempted = qualified = None
-        problem = type(error).__name__
+    attempted, qualified, problem = available_history(now, run_id)
     force = 'workflow_dispatch' if attempt > 1 else event
     run, reason = decide(force, current, attempted, qualified, now, problem)
     if diagnostic:
@@ -305,6 +310,17 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
                   last_attempt=attempted['timestamp'] if attempted else None,
                   last_qualified=qualified['timestamp'] if qualified else None,
                   history_problem=problem)
+    publish_selection(record, attempted, qualified, now)
+
+
+def publish_selection(record, attempted, qualified, now):
+    run = record['status'] == 'attempted'
+    diagnostic, emulator = record['diagnostic'], record['diagnostic_emulator']
+    run_id, attempt = record['run_id'], record['run_attempt']
+    current, reason, problem = record['fingerprint'], record['reason'], record['history_problem']
+    provenance = record['provenance']
+    candidate_id, artifact_id, assembly_sha = (provenance[k] for k in ('candidate','candidate_artifact','assembly_commit'))
+    native, policy, revision = (provenance['sources'][k] for k in (BUS,POLICY,KLIPPER))
     artifact = f"genuine-nightly-{'diagnostic-attempt' if diagnostic else 'attempt' if run else 'decision'}-{run_id}-{attempt}"
     Path('nightly-record.json').write_text(json.dumps(record, indent=2) + '\n')
     current_qualified = bool(qualified and qualified['fingerprint'] == current
@@ -324,6 +340,25 @@ def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
         if not run and not current_qualified:
             print('**Not qualified:** the latest selected inputs lack current successful '
                   'qualification. A skipped workflow does not mark success.', file=summary)
+
+
+def verify_calibration_verdicts(rows, verdicts):
+    # Each adaptive verdict must bind the very same measured producer
+    # artifact. A valid count or a green case label is not sufficient.
+    partition = nightly_groups.job_partition(rows)
+    for name in ('plus','pro'):
+        producer = verdicts[partition[name+'_producer']['id']].get('measured_mesh', {})
+        digests = ('fingerprint','serial_sha256','profile_sha256')
+        if (producer.get('role') != 'producer' or producer.get('proofs') != []
+                or any(not DIGEST.fullmatch(producer.get(key,'')) for key in digests)):
+            raise ValueError(f'Missing exact {name} measured calibration producer evidence')
+        for row in partition[name+'_faults']:
+            adaptive = verdicts[row['id']].get('measured_mesh', {})
+            count = 2 if row['fault'] in ('standby-crc','standby-mdly') else 1
+            if (adaptive.get('role') != 'adaptive' or any(adaptive.get(key) != producer[key] for key in digests)
+                    or len(adaptive.get('proofs',[])) != count
+                    or not all(measured_mesh.valid_adaptive_proof(proof) for proof in adaptive['proofs'])):
+                raise ValueError(f'Missing or mismatched measured adaptive proof: {row["id"]}')
 
 
 def complete_proof(record, reports):
@@ -358,22 +393,7 @@ def complete_proof(record, reports):
         daemons.add(daemon)
     if len(revisions) != 1 or len(archives) != 1 or len(daemons) != 1:
         raise ValueError('Full-nightly verdicts mix emulator, assembly or native daemon inputs')
-    # Each adaptive verdict must bind the very same measured producer
-    # artifact. A valid count or a green case label is not sufficient.
-    partition = nightly_groups.job_partition(rows)
-    for name in ('plus','pro'):
-        producer = verdicts[partition[name+'_producer']['id']].get('measured_mesh', {})
-        digests = ('fingerprint','serial_sha256','profile_sha256')
-        if (producer.get('role') != 'producer' or producer.get('proofs') != []
-                or any(not DIGEST.fullmatch(producer.get(key,'')) for key in digests)):
-            raise ValueError(f'Missing exact {name} measured calibration producer evidence')
-        for row in partition[name+'_faults']:
-            adaptive = verdicts[row['id']].get('measured_mesh', {})
-            count = 2 if row['fault'] in ('standby-crc','standby-mdly') else 1
-            if (adaptive.get('role') != 'adaptive' or any(adaptive.get(key) != producer[key] for key in digests)
-                    or len(adaptive.get('proofs',[])) != count
-                    or not all(measured_mesh.valid_adaptive_proof(proof) for proof in adaptive['proofs'])):
-                raise ValueError(f'Missing or mismatched measured adaptive proof: {row["id"]}')
+    verify_calibration_verdicts(rows, verdicts)
     gaps = nightly_coverage.required_gaps(rows)
     if gaps:
         raise ValueError('Required historical coverage incomplete: ' + ', '.join(item['id'] for item in gaps))

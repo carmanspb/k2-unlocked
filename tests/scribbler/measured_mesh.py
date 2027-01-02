@@ -119,6 +119,11 @@ def parse_logged_profile(output):
     if len(reference) != 1:
         raise ValueError('Missing unique zero reference')
     reference = tuple(map(float, reference[0]))
+    profile = parse_saved_profile(after)
+    return verify_logged_grid(before, profile, reference)
+
+
+def parse_saved_profile(after):
     if 'save_config: set [bed_mesh default] version = 1' not in after:
         raise ValueError('Missing profile version')
     section = after.split('Bed Mesh state has been saved to profile [default]', 1)
@@ -137,6 +142,11 @@ def parse_logged_profile(output):
         params[key] = int(params[key])
     profile = {'points': points, 'mesh_params': params}
     profile_text(profile)  # strict profile shape and finite numbers
+    return profile
+
+
+def verify_logged_grid(before, profile, reference):
+    params, points = profile['mesh_params'], profile['points']
     nx, ny = params['x_count'], params['y_count']
     probes = re.findall(r'probe: at ([-.\d]+),([-.\d]+) bed will contact at z=([-.\d]+)', before)[-nx*ny:]
     generated = re.findall(r'^\s*\d+\s*\|\s*\([-.\d]+, [-.\d]+\)\s*\|\s*\(([-.\d]+), ([-.\d]+)\)', before, re.M)

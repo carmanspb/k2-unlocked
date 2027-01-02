@@ -97,9 +97,31 @@ def selectors(mapping):
 
 
 def passed_ids(log):
-    # unittest -v prints method (fully.qualified.ID) ... ok. A skipped
-    # method or a bare suite-level OK does not satisfy an exact selector.
-    return set(re.findall(r'^test_\w+ \(([\w.]+)\) \.\.\. ok\s*$', log, re.M))
+    # unittest -v can interleave expected logging between its test header and
+    # terminal status. Recognize only exact per-test completion, never a bare
+    # suite-level OK, a skipped test, or an ambiguous duplicate test ID.
+    header = re.compile(r'^test_\w+ \(([\w.]+)\) \.\.\. (.*)$')
+    results, seen, pending = set(), set(), None
+    for line in log.splitlines():
+        match = header.match(line)
+        if match:
+            name, status = match.groups()
+            pending = None if name in seen else name
+            if name in seen:
+                results.discard(name)
+            seen.add(name)
+        elif pending:
+            status = line.strip()
+        else:
+            continue
+        if status == 'ok' and pending:
+            results.add(pending)
+            pending = None
+        elif status in ('FAIL', 'ERROR', 'expected failure', 'unexpected success') or status.startswith('skipped'):
+            pending = None
+        elif status.startswith('Ran ') or status.startswith('----'):
+            pending = None
+    return results
 
 
 def require_tests(log, mapping):

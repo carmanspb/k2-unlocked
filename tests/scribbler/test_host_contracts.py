@@ -6,6 +6,9 @@ class HostContractTest(unittest.TestCase):
     def test_exact_verdict_requires_selected_test_pass(self):
         mapping={'case': ('test_a.Tests.test_good',)}
         self.assertEqual(h.require_tests('test_good (test_a.Tests.test_good) ... ok\n',mapping),['test_a.Tests.test_good'])
+        self.assertEqual(h.require_tests('test_good (test_a.Tests.test_good) ... WARNING:root:expected\nTraceback...\nok\n',mapping),['test_a.Tests.test_good'])
+        with self.assertRaises(ValueError):
+            h.require_tests('test_good (test_a.Tests.test_good) ... ok\ntest_good (test_a.Tests.test_good) ... FAIL\n', mapping)
         for log in ('OK\n','test_good (test_a.Tests.test_good) ... skipped\n','test_other (test_a.Tests.test_other) ... ok\n'):
             with self.assertRaises(ValueError):
                 h.require_tests(log,mapping)
