@@ -251,7 +251,12 @@ def start_guest_components(stack, row, firmware, driver, helper):
                                          qemu_rv32=Path('qemu-rv32').resolve(),
                                          motor_image=images['MOTOR'], belt_image=images.get('BELT'),
                                          rfid_image=images['RFID'], command=cmd)
-    procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
+    try:
+        procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
+    except Exception:
+        if controllers:
+            record_controller_receipt(controllers)
+        raise
     if controllers:
         procs.update(controllers.procs)
     if host:
@@ -262,6 +267,10 @@ def start_guest_components(stack, row, firmware, driver, helper):
     if driver:
         attach_fault_driver(stack, cmd, firmware, driver, controllers)
     return procs, cmd, controllers
+
+
+def record_controller_receipt(controllers):
+    Path(controller_evidence.RECEIPT).write_text(json.dumps(controllers.receipt()))
 
 
 def launch(row):
@@ -300,7 +309,7 @@ def launch(row):
             wait_for_job(procs, row, fault_driver)
         finally:
             if controllers:
-                Path(controller_evidence.RECEIPT).write_text(json.dumps(controllers.receipt()))
+                record_controller_receipt(controllers)
 
 
 if __name__ == '__main__':
