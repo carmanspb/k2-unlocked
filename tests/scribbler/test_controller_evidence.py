@@ -34,12 +34,14 @@ class ControllerEvidence(unittest.TestCase):
                                 request=request, response=response,
                                 request_time=1.0, response_time=1.1, process_alive=True,
                                 origin='guest', transactions=[]))
-        return dict(modeled_responders=[], endpoints=records)
+        return dict(modeled_responders=[], endpoints=records, nozzle_external=True, motion_qualified=True)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
         receipt = self.evidence(self.row)
         self.assertTrue(controller_evidence.verified(self.row, receipt))
         self.assertFalse(controller_evidence.verified(self.row, {}))
+        self.assertFalse(controller_evidence.verified(self.row, dict(receipt, motion_qualified=False)))
+        self.assertFalse(controller_evidence.verified(self.row, dict(receipt, nozzle_external=False)))
         self.assertFalse(controller_evidence.verified(
             self.row, dict(receipt, modeled_responders=['motor'])))
         self.assertFalse(controller_evidence.verified(

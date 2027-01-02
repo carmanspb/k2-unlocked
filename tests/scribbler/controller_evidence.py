@@ -80,7 +80,10 @@ def verified(row, receipt):
         expected = expected_endpoints(row)
         actual = {(entry['bus'], entry['role'], entry['address']): entry['sha256']
                   for entry in endpoints}
-        return (receipt['modeled_responders'] == [] and len(actual) == len(endpoints)
+        return (receipt['modeled_responders'] == []
+                and receipt.get('nozzle_external') is True
+                and (row['case'] == 'zero' or receipt.get('motion_qualified') is True)
+                and len(actual) == len(endpoints)
                 and actual == expected and all(transaction_verified(entry) for entry in endpoints)
                 and all(row['case'] == 'zero' or entry['role'] not in ('MOTOR', 'EXTRUDER')
                         or entry.get('origin') == 'guest' for entry in endpoints)
@@ -100,7 +103,9 @@ def compact(receipt):
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
                                     if tx.get('request', '')[8:14] == '060219']
         entries.append(selected)
-    return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries)
+    return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries,
+                nozzle_external=receipt['nozzle_external'],
+                motion_qualified=receipt.get('motion_qualified', False))
 
 
 def read(row):
