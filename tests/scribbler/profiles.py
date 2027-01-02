@@ -61,9 +61,10 @@ def fault_matrix(model, engine):
 
 
 def alternate_motor_controls(rows):
-    # The frozen 023 profiles remain unchanged. Exercise the separate stock
-    # 022 binary with one representative full CFS print per printer model.
-    return [dict(row, genuine=True, motor_variant='022', id=row['id'] + '-motor-022')
+    # Retain the verified 023 main axes. The older 022 application has
+    # separate genuine nozzle/extruder evidence, not an all-022 topology.
+    # Exercise one representative mixed full CFS print per printer model.
+    return [dict(row, genuine=True, extruder_variant='022', id=row['id'] + '-extruder-022')
             for row in rows if row['case'] == 'cfs' and row['box'] == 'G32-153'
             and (row['main'] == 'PLUS' or (row['main'], row['nozzle']) == ('PRO32', 'HEAD50'))]
 
@@ -142,11 +143,12 @@ def lifecycle_scenario(row):
 def controller_inputs(row):
     if not row.get('genuine'):
         return {}
-    variant = row.get('motor_variant', '023')
-    if variant not in ('022', '023'):
-        raise ValueError('Unsupported stock motor variant')
-    motor = 'MOTOR_022' if variant == '022' else 'MOTOR'
-    inputs = {'MOTOR': motor, 'RFID': 'RFID'}
+    variant = row.get('extruder_variant', '023')
+    if 'motor_variant' in row or variant not in ('022', '023'):
+        raise ValueError('Unsupported stock motor topology')
+    inputs = {'MOTOR': 'MOTOR', 'RFID': 'RFID'}
+    if variant == '022':
+        inputs['EXTRUDER'] = 'MOTOR_022'
     if row['model'] == 'K2Plus':
         inputs['BELT'] = 'BELT'
     return inputs

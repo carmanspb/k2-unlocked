@@ -200,14 +200,14 @@ jobs:
           PRO50: ${{ matrix.main == 'PRO50' && secrets.K2_MCU_PRO50 || '' }}
           HEAD30: ${{ matrix.nozzle == 'HEAD30' && secrets.K2_MCU_HEAD30 || '' }}
           HEAD50: ${{ matrix.nozzle == 'HEAD50' && secrets.K2_MCU_HEAD50 || '' }}
-          MOTOR_1: ${{ matrix.genuine && matrix.motor_variant != '022' && secrets.K2_MOTOR_1 || '' }}
-          MOTOR_2: ${{ matrix.genuine && matrix.motor_variant != '022' && secrets.K2_MOTOR_2 || '' }}
-          MOTOR_3: ${{ matrix.genuine && matrix.motor_variant != '022' && secrets.K2_MOTOR_3 || '' }}
-          MOTOR_4: ${{ matrix.genuine && matrix.motor_variant != '022' && secrets.K2_MOTOR_4 || '' }}
-          MOTOR_022_1: ${{ matrix.genuine && matrix.motor_variant == '022' && secrets.K2_MOTOR_022_1 || '' }}
-          MOTOR_022_2: ${{ matrix.genuine && matrix.motor_variant == '022' && secrets.K2_MOTOR_022_2 || '' }}
-          MOTOR_022_3: ${{ matrix.genuine && matrix.motor_variant == '022' && secrets.K2_MOTOR_022_3 || '' }}
-          MOTOR_022_4: ${{ matrix.genuine && matrix.motor_variant == '022' && secrets.K2_MOTOR_022_4 || '' }}
+          MOTOR_1: ${{ matrix.genuine && secrets.K2_MOTOR_1 || '' }}
+          MOTOR_2: ${{ matrix.genuine && secrets.K2_MOTOR_2 || '' }}
+          MOTOR_3: ${{ matrix.genuine && secrets.K2_MOTOR_3 || '' }}
+          MOTOR_4: ${{ matrix.genuine && secrets.K2_MOTOR_4 || '' }}
+          MOTOR_022_1: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_1 || '' }}
+          MOTOR_022_2: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_2 || '' }}
+          MOTOR_022_3: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_3 || '' }}
+          MOTOR_022_4: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_4 || '' }}
           BELT: ${{ matrix.genuine && matrix.model == 'K2Plus' && secrets.K2_BELT || '' }}
           RFID: ${{ matrix.genuine && secrets.K2_RFID || '' }}
           CFS_1: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_1 || matrix.box == 'G32-153' && secrets.K2_CFS_153_1 || '' }}

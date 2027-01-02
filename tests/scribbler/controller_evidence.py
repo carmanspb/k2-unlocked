@@ -16,7 +16,7 @@ def expected_endpoints(row):
     count = 4 if row['model'] == 'K2Plus' else 2
     endpoints = {('main', 'MOTOR', address): profiles.CONTROLLERS[inputs['MOTOR']][1]
                  for address in range(0x81, 0x81 + count)}
-    endpoints['nozzle', 'EXTRUDER', 0x81] = profiles.CONTROLLERS[inputs['MOTOR']][1]
+    endpoints['nozzle', 'EXTRUDER', 0x81] = profiles.CONTROLLERS[inputs.get('EXTRUDER', inputs['MOTOR'])][1]
     endpoints['main', 'RFID', 0x11] = profiles.CONTROLLERS[inputs['RFID']][1]
     if 'BELT' in inputs:
         endpoints.update({('main', 'BELT', address): profiles.CONTROLLERS[inputs['BELT']][1]
@@ -40,7 +40,9 @@ def transaction_verified(record):
                 and request[4] == {'MOTOR': 0x0c, 'EXTRUDER': 0x0c,
                                    'BELT': 0x00, 'RFID': 0x14}[record['role']]
                 and record['icount'] == {'MOTOR': 'shift=5,align=on,sleep=on',
-                                          'EXTRUDER': 'shift=5,align=on,sleep=on',
+                                          'EXTRUDER': ('shift=3,align=on,sleep=on'
+                                                       if record['sha256'] == profiles.CONTROLLERS['MOTOR_022'][1]
+                                                       else 'shift=5,align=on,sleep=on'),
                                           'BELT': 'shift=6,align=on,sleep=on',
                                           'RFID': 'shift=4,align=on,sleep=on'}[record['role']]
                 and type(record['stock_clock_slot']) is int

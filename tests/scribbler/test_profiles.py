@@ -82,14 +82,17 @@ class Profiles(unittest.TestCase):
     def test_genuine_controller_inputs_fail_closed(self):
         plus = dict(self.plus, genuine=True)
         pro = dict(plus, model='K2Pro')
-        alternate = dict(plus, motor_variant='022')
+        alternate = dict(plus, extruder_variant='022')
         self.assertEqual(profiles.controller_inputs(plus),
                          {'MOTOR': 'MOTOR', 'BELT': 'BELT', 'RFID': 'RFID'})
         self.assertEqual(profiles.controller_inputs(pro), {'MOTOR': 'MOTOR', 'RFID': 'RFID'})
-        self.assertEqual(profiles.controller_inputs(alternate)['MOTOR'], 'MOTOR_022')
+        self.assertEqual(profiles.controller_inputs(alternate)['MOTOR'], 'MOTOR')
+        self.assertEqual(profiles.controller_inputs(alternate)['EXTRUDER'], 'MOTOR_022')
         self.assertFalse(profiles.controller_inputs(self.plus))
-        with self.assertRaisesRegex(ValueError, 'Unsupported stock motor variant'):
-            profiles.controller_inputs(dict(plus, motor_variant='unknown'))
+        with self.assertRaisesRegex(ValueError, 'Unsupported stock motor topology'):
+            profiles.controller_inputs(dict(plus, extruder_variant='unknown'))
+        with self.assertRaisesRegex(ValueError, 'Unsupported stock motor topology'):
+            profiles.controller_inputs(dict(plus, motor_variant='022'))
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(ValueError, 'Missing or mismatched stock MOTOR'):
                 profiles.controller_images(plus)
@@ -109,12 +112,16 @@ class Profiles(unittest.TestCase):
                 env[key] = encoded
         with patch.object(profiles, 'CONTROLLERS', inputs), patch.dict(os.environ, env, clear=True):
             for row, key in ((dict(self.plus, genuine=True), 'MOTOR'),
-                             (dict(self.plus, genuine=True, motor_variant='022'), 'MOTOR_022')):
+                             (dict(self.plus, genuine=True, extruder_variant='022'), 'MOTOR_022')):
                 images = profiles.controller_images(row)
-                self.assertEqual(images['MOTOR'].read_bytes(), data[key])
+                self.assertEqual(images['MOTOR'].read_bytes(), data['MOTOR'])
+                if key == 'MOTOR_022':
+                    self.assertEqual(images['EXTRUDER'].read_bytes(), data[key])
+                else:
+                    self.assertNotIn('EXTRUDER', images)
                 self.assertEqual(images['BELT'].read_bytes(), data['BELT'])
                 self.assertEqual(images['RFID'].read_bytes(), data['RFID'])
-            images['MOTOR'].write_bytes(data['MOTOR'])
+            images['EXTRUDER'].write_bytes(data['MOTOR'])
             with self.assertRaisesRegex(ValueError, 'Mismatched stock MOTOR_022'):
                 profiles.controller_images(row)
 
@@ -300,7 +307,7 @@ class ReleaseAndNightly(unittest.TestCase):
         faults = [row for row in rows if row.get('fault')]
         self.assertEqual(len({r['id'] for r in ordinary}), 22)
         self.assertTrue(all(row['genuine'] for row in rows))
-        alternate = [row for row in ordinary if row.get('motor_variant') == '022']
+        alternate = [row for row in ordinary if row.get('extruder_variant') == '022']
         self.assertEqual(len(alternate), 2)
         self.assertEqual({row['model'] for row in alternate}, {'K2Plus', 'K2Pro'})
         self.assertEqual({row['case'] for row in alternate}, {'cfs'})

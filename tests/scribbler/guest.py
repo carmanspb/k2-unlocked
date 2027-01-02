@@ -251,11 +251,13 @@ def start_guest_components(stack, row, firmware, driver, helper):
         cmd = guest(model, profiles.PANELS[model], case)
         if helper:
             images = profiles.controller_images(row)
+            extra = ({'extruder_motor_image': images['EXTRUDER']}
+                     if 'EXTRUDER' in images else {})
             controllers = helper.connect(stack, run.start, model=model, case=case,
                                          qemu_rv32=Path('qemu-rv32').resolve(),
                                          motor_image=images['MOTOR'], belt_image=images.get('BELT'),
                                          rfid_image=images['RFID'], command=cmd, motion=True,
-                                         shared_clock=True, timed_step=True, timed_wire=True)
+                                         shared_clock=True, timed_step=True, timed_wire=True, **extra)
     try:
         procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
         if controllers:

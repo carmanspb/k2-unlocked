@@ -418,7 +418,7 @@ def summarize_row(row, directory):
     elif row.get('lifecycle'):
         test += ' · ' + scenario(row)
     if row.get('genuine'):
-        test += ' · stock motor ' + row.get('motor_variant', '023')
+        test += ' · stock main 023 / E ' + row.get('extruder_variant', '023')
     line = (f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
             f"{test} | {status} | {last} | {detail} |")
     return valid, count_label, line, version, bus

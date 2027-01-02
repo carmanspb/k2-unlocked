@@ -37,7 +37,8 @@ class ControllerEvidence(unittest.TestCase):
             request = frame(address, bytes([0xff if role == 'RFID' else 0, fn, 0x0b]))
             payload = {'BELT': bytes.fromhex('01020304'), 'RFID': b'010' + bytes(24)}.get(role, bytes(8))
             response = frame(address, bytes([0, fn]) + payload)
-            shift = {'MOTOR': 5, 'EXTRUDER': 5, 'BELT': 6, 'RFID': 4}[role]
+            shift = {'MOTOR': 5, 'EXTRUDER': 3 if digest == profiles.CONTROLLERS['MOTOR_022'][1] else 5,
+                     'BELT': 6, 'RFID': 4}[role]
             records.append(dict(bus=bus, role=role, address=address,
                                 icount=f'shift={shift},align=on,sleep=on', sha256=digest,
                                 stock_clock_slot=controller_evidence.expected_clock_slot(dict(role=role, address=address)),
@@ -138,6 +139,13 @@ class ControllerEvidence(unittest.TestCase):
             self.row, dict(receipt, endpoints=receipt['endpoints'][:-1])))
         self.assertFalse(controller_evidence.verified(
             self.row, dict(receipt, endpoints=receipt['endpoints'] + receipt['endpoints'][:1])))
+        self.assertFalse(controller_evidence.verified(dict(self.row, extruder_variant='022'), receipt))
+        mixed = dict(self.row, extruder_variant='022')
+        alternate = self.evidence(mixed)
+        self.assertTrue(controller_evidence.verified(mixed, alternate))
+        e = next(entry for entry in alternate['endpoints'] if entry['role'] == 'EXTRUDER')
+        e['icount'] = 'shift=5,align=on,sleep=on'
+        self.assertFalse(controller_evidence.verified(mixed, alternate))
         self.assertFalse(controller_evidence.verified(dict(self.row, motor_variant='022'), receipt))
         receipt['endpoints'][0]['response'] = frame(0x81, bytes.fromhex('000c0100000000000000'))
         self.assertFalse(controller_evidence.verified(self.row, receipt))
