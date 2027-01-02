@@ -121,6 +121,36 @@ def startup_link_reclaim(model, units):
     raise TimeoutError('Fourth unit did not reclaim the original UID and readiness')
 
 
+def startup_topology_ready(case, units, state, last_phase):
+    require(not state['toolhead']['homed_axes'], 'Expected cold startup')
+    # Older candidates expose only driver_ready and data_ready.
+    box = state['box']
+    if case in ('solo', 'cfs') and 'cfs_ready' in box:
+        phase = box.get('startup_phase')
+        if phase != last_phase:
+            print('K2 CFS startup', phase, flush=True)
+            last_phase = phase
+        require(phase != 'error', box.get('startup_error') or 'CFS initialization failed')
+        if box['cfs_ready'] is not True:
+            return False, last_phase
+    if case == 'solo':
+        if not state['box']['driver_ready']:
+            return False, last_phase
+        require(not any(unit['online'] for unit in state['box']['boxes']),
+                'Unexpected CFS in external-spool topology')
+        print('K2 STEP no CFS cold discovery')
+    if case == 'cfs':
+        if not state['box']['data_ready']:
+            return False, last_phase
+        if units:
+            online = sum(unit['online'] for unit in state['box']['boxes'])
+            if online < units:
+                return False, last_phase
+            require(online == units, 'Unexpected detected CFS topology')
+            print('K2 TOPOLOGY ' + json.dumps(topology.discover(units, state['box'])))
+    return True, last_phase
+
+
 def startup(case, units=0, multicfs=None):
     last_phase = None
     check_admission = case == 'cfs' and units > 1 and Path('/genuine-controller').is_file()
@@ -160,32 +190,9 @@ def startup(case, units=0, multicfs=None):
         elif not state['motor_control']['motor_ready']:
             terminal_motor_failure()
         elif state['motor_control']['motor_ready']:
-            require(not state['toolhead']['homed_axes'], 'Expected cold startup')
-            # Older candidates expose only driver_ready and data_ready.
-            box = state['box']
-            if case in ('solo', 'cfs') and 'cfs_ready' in box:
-                phase = box.get('startup_phase')
-                if phase != last_phase:
-                    print('K2 CFS startup', phase, flush=True)
-                    last_phase = phase
-                require(phase != 'error', box.get('startup_error') or 'CFS initialization failed')
-                if box['cfs_ready'] is not True:
-                    continue
-            if case == 'solo':
-                if not state['box']['driver_ready']:
-                    continue
-                require(not any(unit['online'] for unit in state['box']['boxes']),
-                        'Unexpected CFS in external-spool topology')
-                print('K2 STEP no CFS cold discovery')
-            if case == 'cfs':
-                if not state['box']['data_ready']:
-                    continue
-                if units:
-                    online = sum(unit['online'] for unit in state['box']['boxes'])
-                    if online < units:
-                        continue
-                    require(online == units, 'Unexpected detected CFS topology')
-                    print('K2 TOPOLOGY ' + json.dumps(topology.discover(units, state['box'])))
+            ready, last_phase = startup_topology_ready(case, units, state, last_phase)
+            if not ready:
+                continue
             if check_admission:
                 require(admission_checked, 'No observed multi-unit initializing admission window')
             print('K2 STEP motors ready')
@@ -628,69 +635,59 @@ def source_refill(model, units, destination):
     finish_source_refill(destination, old, target, hotend, initial_mapping, edit)
 
 
-def exercise(model, case, scenario='standard', units=0):
-    units = int(units)
-    startup(case, units, scenario if scenario.startswith('multicfs-') else None)
-    if case in ('zero', 'small'):
-        return
-    cfs = case == 'cfs'
-    fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
-    destination = Path('gcodes') / FILE
-    if scenario == refill_case.SCENARIO:
-        source_refill(model, units, destination)
-        return
-    if scenario == 'adaptive-diagnostic':
-        require(cfs and Path('/genuine-controller').is_file() and Path('/adaptive-mesh').is_file(),
-                'Local adaptive diagnostic requires genuine measured calibration')
-        destination.write_text(smoke.print_file(True, adaptive=True))
-        before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh']
-        start(True, units, calibrate=True)
-        active = wait_active()
-        verify_print_ready(active)
-        result = rpc('objects/query', objects={'bed_mesh': None, 'configfile':['settings']})['status']
-        proof = measured_mesh.verify_adaptive(result['bed_mesh'], result['configfile']['settings']['bed_mesh'],
-                                              [140,140], [172,152], before['profiles']['default'])
-        print(measured_mesh.ADAPTIVE_MARKER + json.dumps(proof, sort_keys=True), flush=True)
-        finish_print()
-        return
+def adaptive_diagnostic_print(cfs, units, destination):
+    require(cfs and Path('/genuine-controller').is_file() and Path('/adaptive-mesh').is_file(),
+            'Local adaptive diagnostic requires genuine measured calibration')
+    destination.write_text(smoke.print_file(True, adaptive=True))
+    before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh']
+    start(True, units, calibrate=True)
+    active = wait_active()
+    verify_print_ready(active)
+    result = rpc('objects/query', objects={'bed_mesh': None, 'configfile':['settings']})['status']
+    proof = measured_mesh.verify_adaptive(result['bed_mesh'], result['configfile']['settings']['bed_mesh'],
+                                          [140,140], [172,152], before['profiles']['default'])
+    print(measured_mesh.ADAPTIVE_MARKER + json.dumps(proof, sort_keys=True), flush=True)
+    finish_print()
+    return
+
+
+def standard_or_multicfs_print(cfs, units, scenario):
+    # Genuine cold full-grid rows can supply calibration to later clean
+    # fault boots. Capture actual guest status, not the world geometry.
+    measured = scenario == 'standard' and Path('/genuine-controller').is_file()
+    before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh'] if measured else None
+    start(cfs, units)
+    active = wait_active()
+    verify_print_ready(active, full=True)
+    if measured:
+        result = rpc('objects/query', objects={'bed_mesh': None, 'configfile': ['settings']})['status']
+        profile = measured_mesh.capture(before, result['bed_mesh'], result['configfile']['settings']['bed_mesh'])
+        print(measured_mesh.MARKER + json.dumps(profile, sort_keys=True), flush=True)
     if scenario == 'smoke':
-        destination.write_text(smoke.print_file(cfs))
-    else:
-        shutil.copyfile(fixture, destination)
-    if scenario in ('standard', 'smoke', 'multicfs-second-print', 'multicfs-startup-link-reclaim'):
-        # Genuine cold full-grid rows can supply calibration to later clean
-        # fault boots. Capture actual guest status, not the world geometry.
-        measured = scenario == 'standard' and Path('/genuine-controller').is_file()
-        before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh'] if measured else None
-        start(cfs, units)
-        active = wait_active()
-        verify_print_ready(active, full=True)
-        if measured:
-            result = rpc('objects/query', objects={'bed_mesh': None, 'configfile': ['settings']})['status']
-            profile = measured_mesh.capture(before, result['bed_mesh'], result['configfile']['settings']['bed_mesh'])
-            print(measured_mesh.MARKER + json.dumps(profile, sort_keys=True), flush=True)
-        if scenario == 'smoke':
-            require(active['bed_mesh']['probed_matrix'] == smoke.points(),
-                    'Expected the saved default mesh')
-            print('K2 STEP saved mesh reused')
+        require(active['bed_mesh']['probed_matrix'] == smoke.points(),
+                'Expected the saved default mesh')
+        print('K2 STEP saved mesh reused')
+    finish_print()
+    if scenario == 'multicfs-second-print':
+        # First print uses the historical three physical units. The
+        # second maps tools to logical slots 4 and 5 (unit two A/B).
+        selected = {0: 4, 1: 5}
+        before = topology.discover(units, snapshot()['box'])
+        historical = topology.discover(units, snapshot()['box'], selected=selected)
+        require(before['addresses'] == historical['addresses'],
+                'CFS identity changed before second print')
+        start(True, units, selected=selected)
+        verify_print_ready(wait_active())
         finish_print()
-        if scenario == 'multicfs-second-print':
-            # First print uses the historical three physical units. The
-            # second maps tools to logical slots 4 and 5 (unit two A/B).
-            selected = {0: 4, 1: 5}
-            before = topology.discover(units, snapshot()['box'])
-            historical = topology.discover(units, snapshot()['box'], selected=selected)
-            require(before['addresses'] == historical['addresses'],
-                    'CFS identity changed before second print')
-            start(True, units, selected=selected)
-            verify_print_ready(wait_active())
-            finish_print()
-            after = topology.discover(units, snapshot()['box'], selected=selected)
-            require(after == historical, 'CFS identity changed during second print')
-            print(MULTICFS_MARKER + json.dumps(dict(case='second-print', units=units,
-                  first=before, second=historical, completed=2,
-                  scope='stock-traffic-no-forced-overflow'), sort_keys=True), flush=True)
-        return
+        after = topology.discover(units, snapshot()['box'], selected=selected)
+        require(after == historical, 'CFS identity changed during second print')
+        print(MULTICFS_MARKER + json.dumps(dict(case='second-print', units=units,
+              first=before, second=historical, completed=2,
+              scope='stock-traffic-no-forced-overflow'), sort_keys=True), flush=True)
+    return
+
+
+def lifecycle_print(cfs, model, units, scenario):
     cancel_during_warmup(cfs, units)
     start(cfs, units)
     warmup()
@@ -731,6 +728,30 @@ def exercise(model, case, scenario='standard', units=0):
         resume(paused)
     finish_print()
 
+
+
+def exercise(model, case, scenario='standard', units=0):
+    units = int(units)
+    startup(case, units, scenario if scenario.startswith('multicfs-') else None)
+    if case in ('zero', 'small'):
+        return
+    cfs = case == 'cfs'
+    fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
+    destination = Path('gcodes') / FILE
+    if scenario == refill_case.SCENARIO:
+        source_refill(model, units, destination)
+        return
+    if scenario == 'adaptive-diagnostic':
+        adaptive_diagnostic_print(cfs, units, destination)
+        return
+    if scenario == 'smoke':
+        destination.write_text(smoke.print_file(cfs))
+    else:
+        shutil.copyfile(fixture, destination)
+    if scenario in ('standard', 'smoke', 'multicfs-second-print', 'multicfs-startup-link-reclaim'):
+        standard_or_multicfs_print(cfs, units, scenario)
+        return
+    lifecycle_print(cfs, model, units, scenario)
 
 if __name__ == '__main__':
     try:

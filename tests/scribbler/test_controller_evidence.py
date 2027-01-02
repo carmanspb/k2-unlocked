@@ -116,6 +116,9 @@ class ControllerEvidence(unittest.TestCase):
         missing_wire_timing = dict(receipt)
         del missing_wire_timing['wire_timing_qualified']
         self.assertFalse(controller_evidence.verified(self.row, missing_wire_timing))
+
+    def test_clock_and_motion_integrity(self):
+        receipt = self.evidence(self.row)
         unpaced = self.evidence(self.row)
         unpaced['endpoints'][0]['icount'] = 'shift=5,align=off,sleep=off'
         self.assertFalse(controller_evidence.verified(self.row, unpaced))
@@ -145,6 +148,9 @@ class ControllerEvidence(unittest.TestCase):
         dropped = self.evidence(self.row)
         dropped['endpoints'][0]['motion_evidence']['timer_rising'] -= 1
         self.assertFalse(controller_evidence.verified(self.row, dropped))
+
+    def test_calibration_variants_and_endpoint_integrity(self):
+        receipt = self.evidence(self.row)
         rounded = self.evidence(self.row)
         rounded['endpoints'][0]['transactions'][1] = self.calibration(
             rounded['endpoints'][0], 0x19, struct.unpack('<f', bytes.fromhex('2f337340'))[0])

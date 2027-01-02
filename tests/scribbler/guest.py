@@ -300,6 +300,24 @@ def record_controller_receipt(controllers):
     Path(controller_evidence.RECEIPT).write_text(json.dumps(receipt))
 
 
+def guest_calibration(row, helper):
+    calibration = None
+    if helper and (row.get('refill') or row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'))):
+        receipt_path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
+        if not receipt_path:
+            raise ValueError('Missing genuine fault calibration receipt')
+        receipt_path = Path(receipt_path)
+        receipt = json.loads(receipt_path.read_text())
+        selected = measured_mesh.workspace_inputs(row, profiles.unit_count(row))
+        if receipt.get('observer_equivalence'):
+            if not row.get('adaptive_diagnostic') or os.environ.get('SCRIBBLER_STOCK_TRACKING_OBSERVER') != '81':
+                raise ValueError('Observer-derived calibration is restricted to the local observed diagnostic')
+            measured_mesh.verify_observer_lineage(receipt, selected, receipt_path,
+                os.environ.get('SCRIBBLER_MEASURED_MESH_OBSERVER_AUDIT_SHA'))
+        calibration = measured_mesh.verified_profile(receipt, selected, (receipt_path.parent/'serial.log').read_bytes())
+    return calibration
+
+
 def launch(row):
     wall_budget.seconds(row)
     if row.get('refill'):
@@ -324,20 +342,7 @@ def launch(row):
     if host:
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
-        calibration = None
-        if helper and (row.get('refill') or row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'))):
-            receipt_path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
-            if not receipt_path:
-                raise ValueError('Missing genuine fault calibration receipt')
-            receipt_path = Path(receipt_path)
-            receipt = json.loads(receipt_path.read_text())
-            selected = measured_mesh.workspace_inputs(row, profiles.unit_count(row))
-            if receipt.get('observer_equivalence'):
-                if not row.get('adaptive_diagnostic') or os.environ.get('SCRIBBLER_STOCK_TRACKING_OBSERVER') != '81':
-                    raise ValueError('Observer-derived calibration is restricted to the local observed diagnostic')
-                measured_mesh.verify_observer_lineage(receipt, selected, receipt_path,
-                    os.environ.get('SCRIBBLER_MEASURED_MESH_OBSERVER_AUDIT_SHA'))
-            calibration = measured_mesh.verified_profile(receipt, selected, (receipt_path.parent/'serial.log').read_bytes())
+        calibration = guest_calibration(row, helper)
         initramfs(model, case, profiles.scenario(row), profiles.unit_count(row), row.get('fault'),
                   genuine=bool(helper), calibration=calibration)
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))

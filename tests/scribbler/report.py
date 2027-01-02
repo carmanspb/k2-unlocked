@@ -127,6 +127,20 @@ def valid_trace(row, record, trace, multicfs=None):
         return False
 
 
+def verify_early_admission(row, output, missing):
+    if row.get('genuine') and unit_count(row) > 1:
+        records = re.findall(r'^K2 CFS EARLY ADMISSION (.+)$', output, re.M)
+        try:
+            proof = json.loads(records[0]) if len(records) == 1 else {}
+            units = unit_count(row)
+            valid = proof == dict(units=units, online=list(range(1, units+1)), phase='initializing',
+                                  rejected=True, no_job=True, operation_unchanged=True)
+        except ValueError:
+            valid = False
+        if not valid:
+            missing.append('genuine multi-unit initializing admission rejection')
+
+
 def verify(row, output, version):
     required = ["Loaded MCU 'mcu'", "Loaded MCU 'nozzle_mcu'"]
     if row['engine'] == 'guest':
@@ -168,17 +182,7 @@ def verify(row, output, version):
     missing = [marker for marker in required if marker not in output]
     if unit_count(row) and not topology_record(row, output):
         missing.append('valid cold CFS topology evidence')
-    if row.get('genuine') and unit_count(row) > 1:
-        records = re.findall(r'^K2 CFS EARLY ADMISSION (.+)$', output, re.M)
-        try:
-            proof = json.loads(records[0]) if len(records) == 1 else {}
-            units = unit_count(row)
-            valid = proof == dict(units=units, online=list(range(1, units+1)), phase='initializing',
-                                  rejected=True, no_job=True, operation_unchanged=True)
-        except ValueError:
-            valid = False
-        if not valid:
-            missing.append('genuine multi-unit initializing admission rejection')
+    verify_early_admission(row, output, missing)
     if row['engine'] == 'guest' and 'Kernel panic' in output:
         missing.append('kernel panic')
     return missing
@@ -512,6 +516,40 @@ def measured_receipt_record(row, output):
         return {}
 
 
+def record_hardware_bus(row, output, missing):
+    hardware_bus = {}
+    if row['engine'] == 'guest' and (Path('root') / CLIENT).is_file():
+        bus_log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
+        Path('hardware-bus.log').write_text(bus_log)
+        hardware_bus = hardware_bus_record(output, bus_log)
+        if not hardware_bus:
+            missing.append('packaged Hardware Bus readiness and persistent log')
+        else:
+            with (Path('root') / BUS).open('rb') as binary:
+                hardware_bus['sha256'] = hashlib.file_digest(binary, 'sha256').hexdigest()
+    return hardware_bus
+
+
+def record_scenario_details(row, output, missing):
+    trace = box.evidence() if row['box'] else {}
+    discovered = topology_record(row, output)
+    multicfs = multicfs_receipt(row, output, read(Path('actions.log')))
+    if row.get('multicfs') and not multicfs:
+        missing.append('exact genuine multi-CFS scenario and control evidence')
+    refill = {}
+    if row.get('refill'):
+        wire = Path('wire.log')
+        refill = refill_case.receipt(output, read(Path('refill-actor.log')),
+                                     wire.read_bytes().decode('latin1') if wire.is_file() else '',
+                                     commands=read(Path('commands.log')),
+                                     descriptor=read(Path('unit1')), boards=read(Path('boards')))
+        if not refill or not Path('boards').is_file():
+            missing.append('genuine source-refill physical overlap, stock UART and production metadata/purge evidence')
+    if not valid_trace(row, discovered, trace, multicfs):
+        missing.append('expected physical toolhead transitions for discovered CFS mapping')
+    return trace, discovered, multicfs, refill
+
+
 def record(row):
     output = read(Path('serial.log'))
     if row['engine'] == 'host':
@@ -530,33 +568,9 @@ def record(row):
         missing, fault_result = verify_fault(row, output, version, actor)
     else:
         missing = verify(row, output, version)
-    hardware_bus = {}
-    if row['engine'] == 'guest' and (Path('root') / CLIENT).is_file():
-        bus_log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
-        Path('hardware-bus.log').write_text(bus_log)
-        hardware_bus = hardware_bus_record(output, bus_log)
-        if not hardware_bus:
-            missing.append('packaged Hardware Bus readiness and persistent log')
-        else:
-            with (Path('root') / BUS).open('rb') as binary:
-                hardware_bus['sha256'] = hashlib.file_digest(binary, 'sha256').hexdigest()
+    hardware_bus = record_hardware_bus(row, output, missing)
     steps = re.findall(r'^K2 STEP (.+)$', output, re.M)
-    trace = box.evidence() if row['box'] else {}
-    discovered = topology_record(row, output)
-    multicfs = multicfs_receipt(row, output, read(Path('actions.log')))
-    if row.get('multicfs') and not multicfs:
-        missing.append('exact genuine multi-CFS scenario and control evidence')
-    refill = {}
-    if row.get('refill'):
-        wire = Path('wire.log')
-        refill = refill_case.receipt(output, read(Path('refill-actor.log')),
-                                     wire.read_bytes().decode('latin1') if wire.is_file() else '',
-                                     commands=read(Path('commands.log')),
-                                     descriptor=read(Path('unit1')), boards=read(Path('boards')))
-        if not refill or not Path('boards').is_file():
-            missing.append('genuine source-refill physical overlap, stock UART and production metadata/purge evidence')
-    if not valid_trace(row, discovered, trace, multicfs):
-        missing.append('expected physical toolhead transitions for discovered CFS mapping')
+    trace, discovered, multicfs, refill = record_scenario_details(row, output, missing)
     emulator = read(Path('scribbler-revision.txt')).strip()
     if row.get('genuine') and not re.fullmatch('[0-9a-f]{40}', emulator):
         missing.append('exact Scribbler source revision')
@@ -587,9 +601,23 @@ def record(row):
         raise SystemExit(f"Failed after {steps}, missing evidence {missing}")
 
 
-def summarize_row(row, directory):
+def row_test_label(row):
     labels = {'solo': 'External spool', 'small': 'Small offset accepted',
               'zero': 'Zero offset rejected', 'cfs': 'Simulated CFS'}
+    test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
+    if row.get('fault'):
+        test += ' · ' + row['fault']
+    elif row.get('smoke'):
+        test += ' · short print with saved mesh'
+    elif row.get('lifecycle') or row.get('multicfs') or row.get('refill'):
+        test += ' · ' + scenario(row)
+    test += ' · ' + emulation_mode(row)
+    if row.get('genuine'):
+        test += ' · stock main 023 / E ' + row.get('extruder_variant', '023')
+    return test
+
+
+def summarize_row(row, directory):
     try:
         result = json.loads(read(directory / (row['id'] + '.json')) or '{}')
     except json.JSONDecodeError:
@@ -630,16 +658,7 @@ def summarize_row(row, directory):
     if not valid and result.get('missing'):
         last += ' · Missing ' + ', '.join(result['missing'][:3])
     model = row['model'].replace('K2', 'K2 ')
-    test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
-    if row.get('fault'):
-        test += ' · ' + row['fault']
-    elif row.get('smoke'):
-        test += ' · short print with saved mesh'
-    elif row.get('lifecycle') or row.get('multicfs') or row.get('refill'):
-        test += ' · ' + scenario(row)
-    test += ' · ' + emulation_mode(row)
-    if row.get('genuine'):
-        test += ' · stock main 023 / E ' + row.get('extruder_variant', '023')
+    test = row_test_label(row)
     line = (f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
             f"{test} | {status} | {last} | {detail} |")
     return valid, count_label, line, version, bus
@@ -661,6 +680,21 @@ def summary_header(success, counts, versions_seen, nightly):
                     'unconfirmed cutter movement in the affected rows.', ''])
     return top
 
+
+
+def append_historical_coverage(rows, lines):
+    if all(row.get('genuine') for row in rows):
+        coverage = nightly_coverage.coverage(rows)
+        lines.extend(['', '## Historical coverage obligations', '',
+                      '| ID | Planned genuine rows | Exact host contract tests (separate lane) | Required remaining evidence |', '|---|---|---|---|'])
+        for item in coverage:
+            names = ', '.join(item['rows']) or 'No executable row yet'
+            host = ', '.join(item['host_tests']) or 'None'
+            lines.append(f"| {item['id']} | {names} | {host} | {item['missing'] or 'Planned; see individual verdicts'} |")
+        if nightly_coverage.required_gaps(rows):
+            lines.append('**Full historical coverage is incomplete; a passing subset is not qualification.**')
+            return False
+    return True
 
 
 def summarize(rows, directory):
@@ -707,17 +741,7 @@ def summarize(rows, directory):
     for bus in sorted(buses_seen):
         lines.append('')
         lines.extend(f'- Hardware Bus {key} `{value}`' for key, value in bus)
-    if all(row.get('genuine') for row in rows):
-        coverage = nightly_coverage.coverage(rows)
-        lines.extend(['', '## Historical coverage obligations', '',
-                      '| ID | Planned genuine rows | Exact host contract tests (separate lane) | Required remaining evidence |', '|---|---|---|---|'])
-        for item in coverage:
-            names = ', '.join(item['rows']) or 'No executable row yet'
-            host = ', '.join(item['host_tests']) or 'None'
-            lines.append(f"| {item['id']} | {names} | {host} | {item['missing'] or 'Planned; see individual verdicts'} |")
-        if nightly_coverage.required_gaps(rows):
-            passed = False
-            lines.append('**Full historical coverage is incomplete; a passing subset is not qualification.**')
+    passed = append_historical_coverage(rows, lines) and passed
     success = passed and len(versions_seen) == 1 and len(buses_seen) <= 1
     top = summary_header(success, counts, versions_seen, nightly)
     return '\n'.join(top + lines), success

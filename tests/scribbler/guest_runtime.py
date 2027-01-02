@@ -194,6 +194,32 @@ def watch_exercise(daemon, klippy, exercise, kind):
     return exercise.returncode
 
 
+def startup_owner_status(rpc, require):
+    status = rpc('objects/query', objects={
+        'motor_control': None, 'box': None, 'serial_485 serial485': None,
+        'virtual_sdcard': None})['status']
+    bus = status['serial_485 serial485']
+    before = dict(motor_ready=status['motor_control']['motor_ready'],
+                  startup=status['box'].get('startup_phase'),
+                  printing=status['virtual_sdcard']['is_active'],
+                  connected=bus['connected'], generation=bus['client_generation'])
+    require(before['motor_ready'] is False and before['startup'] == 'discovering'
+            and before['printing'] is False and before['connected'] is True
+            and before['generation'] > 0, 'Not a connected pre-ready startup owner')
+    return before
+
+
+def verify_owner_socket_closed():
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as endpoint:
+        endpoint.settimeout(1)
+        try:
+            endpoint.connect(str(RUNTIME / 'control.sock'))
+        except (ConnectionRefusedError, FileNotFoundError):
+            pass
+        else:
+            raise RuntimeError('Stale owner left accepting native socket')
+
+
 def startup_owner_loss(daemon, klippy, fault):
     """Kill only the real principal after host confirms its held A2 lease."""
     from run import rpc, require
@@ -207,17 +233,7 @@ def startup_owner_loss(daemon, klippy, fault):
         token = line.removeprefix(bus_faults.OWNER_LOSS_ACK)
         require(line.startswith(bus_faults.OWNER_LOSS_ACK)
                 and re.fullmatch('[0-9a-f]{64}', token), 'Invalid startup receiver ACK')
-        status = rpc('objects/query', objects={
-            'motor_control': None, 'box': None, 'serial_485 serial485': None,
-            'virtual_sdcard': None})['status']
-        bus = status['serial_485 serial485']
-        before = dict(motor_ready=status['motor_control']['motor_ready'],
-                      startup=status['box'].get('startup_phase'),
-                      printing=status['virtual_sdcard']['is_active'],
-                      connected=bus['connected'], generation=bus['client_generation'])
-        require(before['motor_ready'] is False and before['startup'] == 'discovering'
-                and before['printing'] is False and before['connected'] is True
-                and before['generation'] > 0, 'Not a connected pre-ready startup owner')
+        before = startup_owner_status(rpc, require)
         require(daemon.poll() is None and klippy.poll() is None,
                 'Owner or daemon was already lost')
         require(b'klippy.py' in (Path('/proc') / str(klippy.pid) / 'cmdline').read_bytes(),
@@ -229,14 +245,7 @@ def startup_owner_loss(daemon, klippy, fault):
         daemon_exit = daemon.wait(timeout=5)
         require(owner_exit == -signal.SIGKILL and daemon_exit > 0,
                 'Unquiesced owner loss did not independently terminate native daemon')
-        with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as endpoint:
-            endpoint.settimeout(1)
-            try:
-                endpoint.connect(str(RUNTIME / 'control.sock'))
-            except (ConnectionRefusedError, FileNotFoundError):
-                pass
-            else:
-                raise RuntimeError('Stale owner left accepting native socket')
+        verify_owner_socket_closed()
         terminal = bus_faults.startup_owner_terminal(LOG.read_text(errors='replace'))
         require(bool(terminal), 'Native terminal reason is not loss of original A2 owner')
         result = dict(case=fault, outcome='owner-revoked', before=before,
