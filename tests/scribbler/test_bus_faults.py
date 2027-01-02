@@ -107,6 +107,33 @@ class BusFaults(unittest.TestCase):
         self.assertFalse(faults.recovery(summary + detail.replace('first_match_us=5', 'first_match_us=15')
                                          + complete, 132, 12, 2))
 
+    def test_startup_owner_loss_requires_exact_a2_and_zero_later_tx(self):
+        request = frame('f7010300a2')
+        reply = frame('f7011100a2010043465341000000000000000a')
+        other = frame('f78104000c0b')
+        wire = f'rs485 1.000 > {request.hex()}\n'
+        offset = len(wire)
+        proof = faults.startup_owner_loss_window(wire, request, reply, offset)
+        self.assertEqual(proof['receiver_replies'], [])
+        self.assertEqual(proof['subsequent_tx'], [])
+        self.assertEqual(len(faults.startup_owner_loss_token(proof)), 64)
+        self.assertFalse(faults.startup_owner_loss_window('', request, reply, offset))
+        self.assertFalse(faults.startup_owner_loss_window(wire, request, faults.damaged(reply), offset))
+        self.assertFalse(faults.startup_owner_loss_window(wire, request, request, offset))
+        self.assertFalse(faults.startup_owner_loss_window(wire, request, reply, 0))
+        self.assertFalse(faults.startup_owner_loss_window(wire + wire, request, reply, offset))
+        early_probe = wire + f'rs485 1.100 > {other.hex()}\n'
+        selected = early_probe + 'rs485 2.000 > f7010300a2da\n'
+        # Historical stock CFS answers the second address scan after A0.
+        observed = bytes.fromhex('f7011100a2010043465341000000000000000ac9')
+        self.assertTrue(faults.startup_a2_pair(request, observed))
+        later = faults.startup_owner_loss_window(selected, request, observed, len(selected))
+        self.assertEqual(later['request_time'], 2.0)
+        self.assertFalse(faults.startup_owner_loss_window(
+            wire + f'rs485 1.001 < {reply.hex()}\n', request, reply, offset))
+        self.assertFalse(faults.startup_owner_loss_window(
+            wire + f'rs485 1.001 > {other.hex()}\n', request, reply, offset))
+
     def test_genuine_motor_proxy_checks_wire_count_and_no_replay(self):
         request = frame('f78404000c0b')
         response = frame('f7840b000c0000000000000000')

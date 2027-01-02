@@ -23,6 +23,45 @@ class FaultReport(unittest.TestCase):
         return report.verify_fault(row, self.output(case, result) + '\n' + extra,
                                    {'kernel_release': '6.18-test'}, actor)[0]
 
+    def test_startup_owner_loss_demands_exact_pre_ready_held_response(self):
+        case = 'startup-owner-loss'
+        body = bytes.fromhex('f7010300a2')
+        request = body + bytes([faults.crc(body[2:])])
+        body = bytes.fromhex('f7011100a2010043465341000000000000000a')
+        response = body + bytes([faults.crc(body[2:])])
+        wire = f'rs485 1.000 > {request.hex()}\n'
+        proof = faults.startup_owner_loss_window(wire, request, response, len(wire))
+        token = faults.startup_owner_loss_token(proof)
+        log = 'k2-bus event=transport_fault epoch=2 job=3 address=1 fn=162 reason=6\n'
+        result = dict(case=case, outcome='owner-revoked',
+                      before=dict(motor_ready=False, printing=False, connected=True,
+                                  startup='discovering', generation=1),
+                      owner_pid=19, owner_exit=-9, daemon_exit=1, socket_closed=True,
+                      elapsed_s=.1, terminal=faults.startup_owner_terminal(log), token=token)
+        from profiles import CFS
+        row = dict(model='K2Plus', fault=case, genuine=True, box='G32-153')
+        actor = [dict(event='stock-cfs-response-held', host_mono_ns=1, endpoint='box1',
+                      sha256=CFS['G32-153'][1], request=request.hex(), response=response.hex()),
+                 dict(event='startup-receiver-ack', host_mono_ns=2, token=token, **proof),
+                 dict(event='startup-receiver-final', host_mono_ns=3, token=token, **proof)]
+        output = self.output(case, result).replace('K2 STEP motors ready\n', '').replace(
+            'K2 STEP production homed and meshed\n', '').replace('K2 STEP saved mesh reused\n', '')
+        output += '\nK2 FAULT STARTUP BEFORE ' + json.dumps(result['before'])
+        output += '\nK2 BUS LOG\n' + log + 'K2 LOG\n'
+        def verify(out, records):
+            return report.verify_fault(row, out, {'kernel_release':'6.18-test'}, records)
+        missing, verified = verify(output, actor)
+        self.assertFalse(missing)
+        self.assertTrue(report.startup_result_verified(row, verified, verified['startup_scope']))
+        self.assertTrue(verify(output, actor[:-1])[0])
+        self.assertTrue(verify(output + 'K2 STEP motors ready\n', actor)[0])
+        self.assertTrue(verify(output.replace('reason=6', 'reason=4'), actor)[0])
+        self.assertTrue(verify(output.replace('"socket_closed": true', '"socket_closed": false'), actor)[0])
+        self.assertTrue(verify(output, [dict(actor[0], sha256='0'*64), *actor[1:]])[0])
+        self.assertTrue(verify(output, [*actor[:2], dict(actor[2], subsequent_tx=['bad'])])[0])
+        self.assertFalse(report.valid_trace(row, {}, dict(slots=[1], strokes=0, feed_timeouts=0)))
+        self.assertTrue(report.valid_trace(row, {}, dict(slots=[0], strokes=0, feed_timeouts=0)))
+
     def test_standby_crash_requires_actual_signal_and_revocation(self):
         case = 'standby-daemon-crash'
         result = {'case': case, 'outcome': 'shutdown',

@@ -317,7 +317,7 @@ class ReleaseAndNightly(unittest.TestCase):
         self.assertTrue(all(not row.get('genuine') for row in regular_faults))
         self.assertEqual(faults, profiles.fault_matrix('all', 'guest', genuine=True))
         self.assertEqual({row['id'] for row in faults} - {row['id'] for row in regular_faults},
-                         {row['id'] for row in faults if row['fault'].startswith('active-motor-')})
+                         {row['id'] for row in faults if row['fault'].startswith('active-motor-') or row['fault'] == 'startup-owner-loss'})
         self.assertEqual(len(rows), len({r['id'] for r in rows}))
         self.assertTrue(all(profiles.unit_count(row) == 1 for row in faults))
         self.assertEqual({'K2Plus', 'K2Pro'}, {row['model'] for row in faults})
@@ -331,7 +331,7 @@ class ReleaseAndNightly(unittest.TestCase):
             self.assertTrue(all(profiles.emulation_mode(r) == profiles.PROTOCOL_MODEL for r in modeled))
             self.assertTrue(all(not profiles.controller_inputs(r) for r in modeled))
         rows = profiles.planned_matrix('all', 'guest', 'nightly', 'a' * 40, profiles.GENUINE_STOCK)
-        self.assertEqual(len(rows), 44)
+        self.assertEqual(len(rows), 45)
         self.assertTrue(all(profiles.emulation_mode(r) == profiles.GENUINE_STOCK for r in rows))
         for engine, suite, revision, mode in (
                 ('guest', 'nightly', '', profiles.PROTOCOL_MODEL),

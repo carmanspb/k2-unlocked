@@ -162,7 +162,8 @@ class FullQualification(unittest.TestCase):
         rows = profiles.matrix('all', 'guest', 'nightly')
         record = dict(suite='nightly', model='all', row_count=len(rows),
                       row_ids=[r['id'] for r in rows])
-        with TemporaryDirectory() as name, patch('controller_evidence.verified', return_value=True):
+        with (TemporaryDirectory() as name, patch('controller_evidence.verified', return_value=True),
+                patch('report.startup_result_verified', return_value=True)):
             folder = Path(name)
             for row in rows:
                 from nightly_groups import PRODUCERS, NO_MESH_FAULTS
@@ -177,12 +178,14 @@ class FullQualification(unittest.TestCase):
                                 proofs=[] if producer else [marker]*count)
                 (folder / (row['id'] + '.json')).write_text(json.dumps(
                     dict(row, passed=True, emulation_mode=gate.MODE, scribbler_revision='a' * 40,
-                         measured_mesh=mesh, versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64})))
+                         measured_mesh=mesh, versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64},
+                         trace=dict(slots=[0], strokes=0, feed_timeouts=0),
+                         stock_controllers=dict(scope='startup-identity-no-motion-only'))))
             with self.assertRaisesRegex(ValueError, 'historical coverage incomplete'):
                 gate.complete_proof(record, folder)
             with patch('nightly_coverage.required_gaps', return_value=[]):
                 self.assertEqual(gate.complete_proof(record, folder),
-                                 dict(validated_rows=44, scribbler_revision='a' * 40,
+                                 dict(validated_rows=45, scribbler_revision='a' * 40,
                                       candidate_zip_sha256='a' * 64, hardware_bus_sha256='b' * 64))
             last = folder / (rows[-1]['id'] + '.json')
             previous = json.loads(last.read_text())

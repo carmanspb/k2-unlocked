@@ -55,7 +55,7 @@ def fault_matrix(model, engine, genuine=False):
         else:
             continue
         for name in names:
-            if not genuine and CASES[name][0] in MOTOR_FAULTS:
+            if not genuine and CASES[name][0] in (*MOTOR_FAULTS, 'owner-loss'):
                 continue  # These scenarios require an actual emitted stock response.
             selected = dict(row, fault=name, id=row['id'] + '-' + name)
             rows.append(dict(selected, genuine=True) if genuine else selected)

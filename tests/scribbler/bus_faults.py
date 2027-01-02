@@ -13,6 +13,7 @@ from pathlib import Path
 # scenarios use controlled external wire/GPIO stimuli. The motor response
 # suppression, duplicate and late actors require a genuine emitted response.
 CASES = {
+    'startup-owner-loss': ('owner-loss', 'startup', 'owner-revoked'),
     'startup-cfs-delay': ('proxy', 'startup', 'complete'),
     'standby-crc': ('trailing-crc', 'standby', 'complete'),
     'standby-mdly': ('chatter', 'standby', 'complete'),
@@ -64,6 +65,7 @@ MARKER = 'K2 FAULT ARM '
 MOTOR_FAULTS = ('motor-timeout', 'motor-duplicate', 'motor-late')
 MOTOR_LATE_MARKER = 'K2 FAULT MOTOR EXPIRED'
 MOTOR_LATE_ACK = 'K2_TEST_MOTOR_LATE_VERIFIED'
+OWNER_LOSS_ACK = 'K2_TEST_STARTUP_OWNER_LOSS_VERIFIED '
 OFFER_BYTES_PER_SEC = 8000  # conservative host offer; guest receiver rate is separate
 STORM_ADDRESS = 0x81  # same original periodic-protection key on both selected profiles
 MDLY = bytes.fromhex('f722040000015f')
@@ -162,6 +164,60 @@ def correlated_window(output, request, injected, minimum_offset=0):
                     original_matches=good, stimulus_count=len(stimuli), stimulus_span_s=span,
                     next_tx=frames[following][3].hex() if following < len(frames) else None)
     return {}
+
+
+def startup_a2_pair(request, response):
+    return (bool(request) and bool(response) and valid(request) and valid(response)
+            and request[1:5] == bytes((1, 3, 0, 0xa2))
+            and response[1] == request[1] and response[3] == 0
+            and response[4] == request[4] and len(response) == 20
+            and response[5] == 1 and response[6] == 0 and any(response[7:-1]))
+
+
+def startup_owner_loss_window(wire, request, response, offset):
+    """Receiver proof for a held genuine CFS A2 response before owner loss.
+
+    The response must be separately captured from the existing stock CFS
+    endpoint; it must never be injected into the guest receiver. No later
+    transmitter frame is acceptable, even if its key is different.
+    """
+    if not startup_a2_pair(request, response):
+        return {}
+    frames = wire_observations(wire)
+    prior = [i for i, (position, _, side, data) in enumerate(frames)
+             if position < offset and side == '>' and data == request]
+    if not prior:
+        return {}
+    # A fresh stock CFS may not answer the first address scan. Bind the
+    # held endpoint response to the most recent A2, not earlier probes.
+    start = prior[-1]
+    if any(side == '>' or (side == '<' and valid(data)
+                           and data[1] == request[1] and data[4] == request[4])
+           for _, _, side, data in frames[start + 1:]):
+        return {}
+    return dict(request=request.hex(), response=response.hex(),
+                request_time=frames[start][1], request_offset=frames[start][0],
+                held_offset=offset, receiver_replies=[], subsequent_tx=[])
+
+
+def startup_owner_loss_token(proof):
+    """Bind a guest kill permission to the exact held-response observation."""
+    return hashlib.sha256(json.dumps(proof, sort_keys=True).encode()).hexdigest()
+
+
+def startup_owner_terminal(log):
+    """Require the native owner-lost reason on the original A2 lease."""
+    matches = [fields(line) for line in log.splitlines()
+               if 'event=transport_fault ' in line]
+    proofs = [item for item in matches
+              if item.get('reason') == '6' and item.get('address') == '1'
+              and item.get('fn') == '162' and item.get('job', '0').isdigit()
+              and int(item['job']) > 0 and item.get('epoch', '0').isdigit()
+              and int(item['epoch']) > 0]
+    if len(proofs) != 1:
+        return {}
+    item = proofs[0]
+    return {key: item[key] for key in ('epoch', 'job', 'address', 'fn', 'reason')}
 
 
 def motor_proxy_window(wire, request, response, offset, kind):
@@ -377,6 +433,8 @@ class Driver:
         self.motor_socket = None
         self.motor_late_sent = False
         self.motor_late_ack = False
+        self.owner_loss_ack = None
+        self.held_cfs_reply = None
 
     def record(self, event, **fields):
         self.events.append(dict(event=event, host_mono_ns=time.monotonic_ns(), **fields))
@@ -417,7 +475,7 @@ class Driver:
                     raise ValueError('Missing exact genuine motor serial channel')
                 command[command.index(old)] = f'socket,id={identity},path=fault-peer'
                 target = self.motor_proxy
-            elif self.kind == 'proxy':
+            elif self.kind in ('proxy', 'owner-loss'):
                 for index, argument in enumerate(command):
                     if argument == 'socket,id=box1,path=box1':
                         command[index] = 'socket,id=box1,path=fault-peer'
@@ -560,12 +618,25 @@ class Driver:
         unit.sendall(chunk)
         for frame in requests.feed(chunk):
             if (not self.sent and self.armed() and valid(frame)
-                    and frame[1] == 1 and frame[4] == 0x0a):
+                    and frame[1] == 1
+                    and frame[4] == (0xa2 if self.kind == 'owner-loss' else 0x0a)):
                 self.request = frame
 
     def proxy_response(self, client, responses, chunk):
         for frame in responses.feed(chunk):
-            if (not self.sent and self.request and valid(frame)
+            if (self.kind == 'owner-loss' and self.request and valid(frame)
+                    and frame[1] == 1 and frame[4] == 0xa2):
+                if self.held_cfs_reply:
+                    raise RuntimeError('Unexpected second A2 stock response')
+                from profiles import CFS
+                firmware, expected_sha = CFS[self.row['box']]
+                sha = hashlib.sha256((Path('firmware') / firmware).read_bytes()).hexdigest()
+                if sha != expected_sha:
+                    raise RuntimeError('Held reply endpoint firmware mismatch')
+                self.held_cfs_reply = frame
+                self.record('stock-cfs-response-held', endpoint='box1',
+                            sha256=sha, request=self.request.hex(), response=frame.hex())
+            elif (self.kind == 'proxy' and not self.sent and self.request and valid(frame)
                     and frame[1] == 1 and frame[4] == 0x0a):
                 # Corrupt candidate followed by the real original
                 # response after a finite injected delay.
@@ -580,6 +651,20 @@ class Driver:
             else:
                 client.sendall(frame)
 
+    def maybe_owner_loss_ack(self):
+        if not self.held_cfs_reply or self.owner_loss_ack or self.console_input is None:
+            return
+        wire = Path('wire.log').read_bytes().decode('latin1')
+        self.wire_offset = len(wire)
+        proof = startup_owner_loss_window(wire, self.request, self.held_cfs_reply, self.wire_offset)
+        if not proof:
+            return
+        self.owner_loss_ack = startup_owner_loss_token(proof)
+        self.record('startup-receiver-ack', token=self.owner_loss_ack, **proof)
+        self.console_input.write((OWNER_LOSS_ACK + self.owner_loss_ack + '\n').encode())
+        self.console_input.flush()
+        self.sent = True
+
     def proxy(self, client):
         # Only the real CFS socket is proxied. All unselected traffic is
         # passed without adding a synthetic response or changing firmware.
@@ -588,7 +673,9 @@ class Driver:
             unit.connect('box1')
             requests, responses = Frames(), Frames()
             while not self.stop.is_set():
-                ready, _, _ = select.select([client, unit], [], [], .05)
+                if self.kind == 'owner-loss':
+                    self.maybe_owner_loss_ack()
+                ready, _, _ = select.select([client, unit], [], [], .005 if self.kind == 'owner-loss' else .05)
                 for sender in ready:
                     chunk = sender.recv(4096)
                     if not chunk:
@@ -720,6 +807,12 @@ class Driver:
                     if not proof or (self.kind == 'motor-late' and not self.motor_late_ack):
                         raise RuntimeError('Missing receiver evidence for genuine motor stimulus')
                     self.record('motor-receiver-verified', **proof)
+                elif self.kind == 'owner-loss':
+                    proof = startup_owner_loss_window(wire, self.request, self.held_cfs_reply,
+                                                      self.wire_offset)
+                    if not proof or startup_owner_loss_token(proof) != self.owner_loss_ack:
+                        raise RuntimeError('Held startup A2 lacks fail-closed receiver evidence')
+                    self.record('startup-receiver-final', token=self.owner_loss_ack, **proof)
                 elif self.kind == 'gpio':
                     self.verify_gpio(wire)
                 else:

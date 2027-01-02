@@ -93,6 +93,9 @@ def valid_multicfs(row, receipt, record):
 
 
 def valid_trace(row, record, trace, multicfs=None):
+    if row.get('fault') == 'startup-owner-loss':
+        return (not record and trace.get('slots') in ([], [0])
+                and trace.get('strokes') == 0 and trace.get('feed_timeouts') == 0)
     if not unit_count(row):
         return True
     try:
@@ -358,6 +361,76 @@ def verify_shutdown_fault(kind, phase, output, result, actor, missing):
             missing.append('bounded observation of revoked authority and serial ACK drain')
 
 
+def startup_result_verified(row, result, evidence):
+    try:
+        before = result['before']
+        proof = evidence['receiver']
+        raw = bytes.fromhex(proof['request'])
+        response = bytes.fromhex(proof['response'])
+        # Validate the typed ACK and final receiver window which were
+        # independently obtained by the wire actor, not by guest assertions.
+        if not bus_faults.startup_a2_pair(raw, response):
+            return False
+        if not (type(proof['request_offset']) is int and type(proof['held_offset']) is int
+                and 0 <= proof['request_offset'] < proof['held_offset']
+                and isinstance(proof['request_time'], (int, float)) and proof['request_time'] >= 0):
+            return False
+        terminal = result['terminal']
+        return (row.get('genuine') is True and row.get('fault') == 'startup-owner-loss'
+                and result.get('case') == 'startup-owner-loss'
+                and result.get('outcome') == 'owner-revoked'
+                and before.get('motor_ready') is False and before.get('printing') is False
+                and before.get('connected') is True and before.get('startup') == 'discovering'
+                and type(before.get('generation')) is int and before['generation'] > 0
+                and type(result['owner_pid']) is int and result['owner_pid'] > 0
+                and result['owner_exit'] == -9 and type(result['daemon_exit']) is int
+                and result['daemon_exit'] > 0 and result['socket_closed'] is True
+                and 0 <= result['elapsed_s'] <= 10
+                and proof['receiver_replies'] == [] and proof['subsequent_tx'] == []
+                and result['token'] == bus_faults.startup_owner_loss_token(proof)
+                and evidence['stock_endpoint'] == 'box1'
+                and evidence['stock_sha256'] == box.CFS[row['box']][1]
+                and terminal['reason'] == '6' and terminal['address'] == '1'
+                and terminal['fn'] == '162' and int(terminal['epoch']) > 0
+                and int(terminal['job']) > 0)
+    except (ValueError, TypeError, KeyError):
+        return False
+
+
+def verify_startup_owner(row, output, result, actor, missing):
+    # No ordinary ready, motion, mesh, or topology marker may exist.
+    if any(marker in output for marker in ('K2 STEP motors ready',
+                'K2 STEP production homed and meshed', 'K2 STEP saved mesh reused',
+                'K2 STEP production complete', 'K2 TOPOLOGY ', measured_mesh.ADAPTIVE_MARKER)):
+        missing.append('startup-only owner loss before readiness/motion')
+    held = [entry for entry in actor if entry.get('event') == 'stock-cfs-response-held']
+    ack = [entry for entry in actor if entry.get('event') == 'startup-receiver-ack']
+    final = [entry for entry in actor if entry.get('event') == 'startup-receiver-final']
+    before = re.findall(r'^K2 FAULT STARTUP BEFORE (.+)$', output, re.M)
+    try:
+        if len(held) != 1 or len(ack) != 1 or len(final) != 1 or len(before) != 1:
+            raise ValueError('missing unique evidence')
+        if json.loads(before[0]) != result['before']:
+            raise ValueError('changed pre-kill state')
+        proof = {k: v for k, v in final[0].items() if k not in ('event', 'host_mono_ns', 'token')}
+        if proof != {k: v for k, v in ack[0].items() if k not in ('event', 'host_mono_ns', 'token')}:
+            raise ValueError('changed receiver window')
+        if not (held[0]['host_mono_ns'] <= ack[0]['host_mono_ns'] <= final[0]['host_mono_ns']
+                and held[0]['request'] == proof['request'] and held[0]['response'] == proof['response']
+                and ack[0]['token'] == final[0]['token'] == result['token']):
+            raise ValueError('uncorrelated actor')
+        terminal = bus_faults.startup_owner_terminal(output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0])
+        if not terminal or terminal != result['terminal']:
+            raise ValueError('missing native owner-loss reason')
+        evidence = dict(receiver=proof, stock_endpoint=held[0]['endpoint'],
+                        stock_sha256=held[0]['sha256'])
+        if not startup_result_verified(row, result, evidence):
+            raise ValueError('invalid startup outcome')
+        result['startup_scope'] = evidence
+    except (ValueError, TypeError, KeyError):
+        missing.append('genuine held A2, owner PID loss, native terminal and zero later TX')
+
+
 def verify_fault(row, output, version, actor):
     fault = row['fault']
     kind, phase, expected = bus_faults.CASES[fault]
@@ -365,8 +438,9 @@ def verify_fault(row, output, version, actor):
                 'Machine model: Creality ' + row['model'].replace('K2', 'K2 '),
                 'K2 GUEST ' + version['kernel_release'], 'K2 EXIT 0',
                 'k2-panel-enabled=' + PANELS[row['model']],
-                'K2 STEP hardware bus ready', 'K2 STEP motors ready',
-                bus_faults.MARKER + fault]
+                'K2 STEP hardware bus ready', bus_faults.MARKER + fault]
+    if kind != 'owner-loss':
+        required.append('K2 STEP motors ready')
     missing = [marker for marker in required if marker not in output]
     matches = re.findall(r'^K2 FAULT RESULT (.+)$', output, re.M)
     try:
@@ -375,6 +449,11 @@ def verify_fault(row, output, version, actor):
         result = {}
     if result.get('case') != fault or result.get('outcome') != expected:
         missing.append('expected typed fault outcome')
+        return missing, result
+    if kind == 'owner-loss':
+        verify_startup_owner(row, output, result, actor, missing)
+        if 'Kernel panic' in output:
+            missing.append('kernel panic')
         return missing, result
     if row.get('genuine') and fault not in ('standby-daemon-crash', 'standby-daemon-hang'):
         proofs = re.findall(r'^' + re.escape(measured_mesh.ADAPTIVE_MARKER) + r'(.+)$', output, re.M)
@@ -511,6 +590,8 @@ def summarize_row(row, directory):
         fault_result = result.get('fault_result') or {}
         valid = (valid and bool(bus) and fault_result.get('case') == row['fault']
                  and fault_result.get('outcome') == bus_faults.CASES[row['fault']][2])
+        if row['fault'] == 'startup-owner-loss':
+            valid = valid and startup_result_verified(row, fault_result, fault_result.get('startup_scope', {}))
     status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
     last = (result.get('steps') or ['No checkpoint'])[-1]
     detail = '—'

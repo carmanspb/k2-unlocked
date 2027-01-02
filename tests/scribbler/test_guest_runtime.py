@@ -1,5 +1,7 @@
 """Verify packaged Hardware Bus staging and actual readiness semantics."""
 import os
+import io
+import sys
 from pathlib import Path
 import socket
 import subprocess
@@ -70,6 +72,42 @@ class GuestRuntimeTest(unittest.TestCase):
         self.assertEqual(report.hardware_bus_record(ready, '[kernel] something\n'), {})
         self.assertEqual(report.hardware_bus_record('', log), {})
         self.assertEqual(report.hardware_bus_record(ready, log), dict(build='a' * 40, abi=4))
+
+    def test_startup_owner_loss_only_kills_after_valid_receiver_ack(self):
+        daemon, klippy = Mock(), Mock()
+        daemon.poll.return_value = klippy.poll.return_value = None
+        daemon.wait.return_value = 1
+        klippy.wait.return_value = -9
+        klippy.pid = 123
+        fake_run = Mock()
+        fake_run.require.side_effect = lambda condition, reason: (
+            None if condition else self.fail(reason))
+        fake_run.rpc.return_value = dict(status={
+            'motor_control': dict(motor_ready=False),
+            'box': dict(startup_phase='discovering'),
+            'serial_485 serial485': dict(connected=True, client_generation=1),
+            'virtual_sdcard': dict(is_active=False)})
+        endpoint = Mock()
+        endpoint.__enter__ = Mock(return_value=endpoint)
+        endpoint.__exit__ = Mock(return_value=False)
+        endpoint.connect.side_effect = ConnectionRefusedError
+        native_log = 'k2-bus event=transport_fault epoch=2 job=3 address=1 fn=162 reason=6\n'
+        from bus_faults import OWNER_LOSS_ACK
+        with (patch.dict(sys.modules, run=fake_run),
+              patch.object(runtime.select, 'select', return_value=([1], [], [])),
+              patch.object(runtime.sys, 'stdin', io.StringIO(OWNER_LOSS_ACK + 'x'*64 + '\n'))):
+            with self.assertRaisesRegex(AssertionError, 'Invalid startup receiver ACK'):
+                runtime.startup_owner_loss(daemon, klippy, 'startup-owner-loss')
+            klippy.kill.assert_not_called()
+        with (patch.dict(sys.modules, run=fake_run),
+              patch.object(runtime.select, 'select', return_value=([1], [], [])),
+              patch.object(runtime.sys, 'stdin', io.StringIO(OWNER_LOSS_ACK + 'a'*64 + '\n')),
+              patch.object(Path, 'read_bytes', return_value=b'klippy.py'),
+              patch.object(Path, 'read_text', return_value=native_log),
+              patch.object(runtime.socket, 'socket', return_value=endpoint)):
+            self.assertEqual(runtime.startup_owner_loss(daemon, klippy, 'startup-owner-loss'), 0)
+            klippy.kill.assert_called_once()
+            daemon.kill.assert_not_called()
 
     def test_readiness_requires_pipe_and_live_socket(self):
         with tempfile.TemporaryDirectory() as name, socket.socket(socket.AF_UNIX) as endpoint:

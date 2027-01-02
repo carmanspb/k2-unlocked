@@ -70,6 +70,26 @@ class ControllerEvidence(unittest.TestCase):
                     wire_timing_qualified=True, wire_timing_scope=controller_evidence.WIRE_TIMING_SCOPE,
                     motion_qualified=True)
 
+    def test_startup_scope_never_qualifies_ordinary_motion(self):
+        row = dict(self.row, fault='startup-owner-loss')
+        receipt = self.evidence(row)
+        for item in receipt['endpoints']:
+            item.pop('request', None)
+            item.pop('response', None)
+            item['transaction_count'] = 0
+            if item['role'] in ('MOTOR', 'EXTRUDER'):
+                item['motion_evidence'] = dict(enabled_forward=0, enabled_reverse=0)
+        receipt['motion_qualified'] = False
+        receipt['wire_timing_qualified'] = False
+        self.assertTrue(controller_evidence.verified(row, receipt))
+        self.assertTrue(controller_evidence.verified(row, controller_evidence.compact_startup(receipt)))
+        self.assertFalse(controller_evidence.verified(self.row, receipt))
+        receipt['endpoints'][0]['motion_evidence']['enabled_forward'] = 1
+        self.assertFalse(controller_evidence.verified(row, receipt))
+        receipt['endpoints'][0]['motion_evidence']['enabled_forward'] = 0
+        receipt['endpoints'][0]['sha256'] = '0'*64
+        self.assertFalse(controller_evidence.verified(row, receipt))
+
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
         receipt = self.evidence(self.row)
         self.assertTrue(controller_evidence.verified(self.row, receipt))

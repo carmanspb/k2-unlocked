@@ -38,7 +38,7 @@ def initramfs(model, case, scenario, units, fault=None, genuine=False, calibrati
             if calibration:
                 Path('root/saved-mesh.cfg').write_text(calibration)
                 Path('root/adaptive-mesh').touch()
-            elif fault not in ('standby-daemon-crash', 'standby-daemon-hang'):
+            elif fault not in ('standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'):
                 raise ValueError('Genuine print case requires an exact measured calibration profile')
         else:
             Path('root/saved-mesh.cfg').write_text(smoke.profile(model))
@@ -222,7 +222,7 @@ def start_fault_guest(stack, command, driver):
     # receipts or persistent daemon records in the other.
     console = stack.enter_context(open('serial.log', 'wb'))
     wire = stack.enter_context(open('wire.log', 'wb'))
-    stdin = (subprocess.PIPE if driver.case in ('standby-mdly', 'active-motor-late')
+    stdin = (subprocess.PIPE if driver.case in ('standby-mdly', 'active-motor-late', 'startup-owner-loss')
              else subprocess.DEVNULL)
     proc = subprocess.Popen(command, stdout=console, stderr=wire, stdin=stdin)
     driver.console_input = proc.stdin
@@ -319,7 +319,7 @@ def launch(row):
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
         calibration = None
-        if helper and (row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang'))):
+        if helper and (row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'))):
             receipt_path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
             if not receipt_path:
                 raise ValueError('Missing genuine fault calibration receipt')

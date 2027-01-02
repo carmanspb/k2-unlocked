@@ -58,7 +58,7 @@ OBLIGATIONS = (
     Obligation('BUS18', 'Multiple adapters and unsupported protocol rejection',
                (), 'genuine CFS2 full-path topology and exact unsupported request control'),
     Obligation('BUS19', 'Startup owner loss or revoked strap generation',
-               (), 'owner loss during genuine discovery; no readiness or unsafe TX'),
+               ('startup-owner-loss',), 'revoked strap generation distinct from startup-owner-loss; remains unqualified'),
     Obligation('BUS20', 'Bounded parser/queue and independent watchdog',
                ('active-storm',), 'actual IPC queue bound and watchdog under mixed load'),
     Obligation('BUS21', 'Mixed-version activation, exclusive UART owner, rollback',

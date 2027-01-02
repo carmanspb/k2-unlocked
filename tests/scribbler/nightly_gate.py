@@ -364,6 +364,7 @@ def verify_calibration_verdicts(rows, verdicts):
 def complete_proof(record, reports):
     from profiles import matrix
     from controller_evidence import verified
+    from report import startup_result_verified, valid_trace
     rows = matrix('all', 'guest', 'nightly')
     expected = {row['id']: row for row in rows}
     if (record.get('suite') != 'nightly' or record.get('model') != 'all'
@@ -381,6 +382,12 @@ def complete_proof(record, reports):
                 or any(verdict.get(k) != v for k, v in row.items())
                 or not verified(row, verdict.get('stock_controllers') or {})):
             raise ValueError(f'Unqualified genuine nightly row: {key}')
+        if row.get('fault') == 'startup-owner-loss':
+            result = verdict.get('fault_result') or {}
+            if ((verdict.get('stock_controllers') or {}).get('scope') != 'startup-identity-no-motion-only'
+                    or not valid_trace(row, verdict.get('topology') or {}, verdict.get('trace') or {})
+                    or not startup_result_verified(row, result, result.get('startup_scope') or {})):
+                raise ValueError(f'Unqualified startup owner-loss scope: {key}')
         revision = verdict.get('scribbler_revision', '')
         if not SHA.fullmatch(revision):
             raise ValueError(f'Missing exact emulator revision: {key}')

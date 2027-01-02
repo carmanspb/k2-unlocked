@@ -3,6 +3,10 @@ import grp
 import json
 import os
 import pwd
+import re
+import signal
+import socket
+import time
 import select
 import shlex
 import stat
@@ -190,6 +194,60 @@ def watch_exercise(daemon, klippy, exercise, kind):
     return exercise.returncode
 
 
+def startup_owner_loss(daemon, klippy, fault):
+    """Kill only the real principal after host confirms its held A2 lease."""
+    from run import rpc, require
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        require(daemon.poll() is None and klippy.poll() is None,
+                'Unexpected process loss before verified startup stimulus')
+        if not select.select([sys.stdin], [], [], .02)[0]:
+            continue
+        line = sys.stdin.readline().strip()
+        token = line.removeprefix(bus_faults.OWNER_LOSS_ACK)
+        require(line.startswith(bus_faults.OWNER_LOSS_ACK)
+                and re.fullmatch('[0-9a-f]{64}', token), 'Invalid startup receiver ACK')
+        status = rpc('objects/query', objects={
+            'motor_control': None, 'box': None, 'serial_485 serial485': None,
+            'virtual_sdcard': None})['status']
+        bus = status['serial_485 serial485']
+        before = dict(motor_ready=status['motor_control']['motor_ready'],
+                      startup=status['box'].get('startup_phase'),
+                      printing=status['virtual_sdcard']['is_active'],
+                      connected=bus['connected'], generation=bus['client_generation'])
+        require(before['motor_ready'] is False and before['startup'] == 'discovering'
+                and before['printing'] is False and before['connected'] is True
+                and before['generation'] > 0, 'Not a connected pre-ready startup owner')
+        require(daemon.poll() is None and klippy.poll() is None,
+                'Owner or daemon was already lost')
+        require(b'klippy.py' in (Path('/proc') / str(klippy.pid) / 'cmdline').read_bytes(),
+                'Unexpected owner PID')
+        print('K2 FAULT STARTUP BEFORE ' + json.dumps(before, sort_keys=True), flush=True)
+        started = time.monotonic()
+        klippy.kill()
+        owner_exit = klippy.wait(timeout=5)
+        daemon_exit = daemon.wait(timeout=5)
+        require(owner_exit == -signal.SIGKILL and daemon_exit > 0,
+                'Unquiesced owner loss did not independently terminate native daemon')
+        with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as endpoint:
+            endpoint.settimeout(1)
+            try:
+                endpoint.connect(str(RUNTIME / 'control.sock'))
+            except (ConnectionRefusedError, FileNotFoundError):
+                pass
+            else:
+                raise RuntimeError('Stale owner left accepting native socket')
+        terminal = bus_faults.startup_owner_terminal(LOG.read_text(errors='replace'))
+        require(bool(terminal), 'Native terminal reason is not loss of original A2 owner')
+        result = dict(case=fault, outcome='owner-revoked', before=before,
+                      owner_pid=klippy.pid, owner_exit=owner_exit,
+                      daemon_exit=daemon_exit, socket_closed=True, token=token,
+                      terminal=terminal, elapsed_s=time.monotonic()-started)
+        print('K2 FAULT RESULT ' + json.dumps(result, sort_keys=True), flush=True)
+        return 0
+    raise TimeoutError('No host-verified held startup A2 response')
+
+
 def run(args):
     if not native_pair(Path('/')):
         raise ValueError('Expected packaged Hardware Bus')
@@ -200,6 +258,8 @@ def run(args):
     daemon = klippy = exercise = None
     try:
         daemon, klippy = launch_pair(identity, fault)
+        if kind == 'owner-loss':
+            return startup_owner_loss(daemon, klippy, fault)
         command = [sys.executable, '-u', '/tools/probe/exercise.py', *args]
         if fault:
             command[2] = '/tools/probe/fault_exercise.py'

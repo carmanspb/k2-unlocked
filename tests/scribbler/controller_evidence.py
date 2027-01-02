@@ -212,9 +212,51 @@ def wire_timing_verified(receipt, endpoints):
                     if entry['bus'] == 'main' and entry['role'] == 'MOTOR'))
 
 
+def startup_verified(row, receipt):
+    """Identity/no-motion only for the deliberately pre-ready terminal case."""
+    try:
+        endpoints = receipt['endpoints']
+        actual = {(entry['bus'], entry['role'], entry['address']): entry['sha256']
+                  for entry in endpoints}
+        return (row.get('genuine') is True and row.get('fault') == 'startup-owner-loss'
+                and receipt['modeled_responders'] == []
+                and receipt.get('nozzle_external') is True
+                and receipt.get('shared_clock_aligned') is True
+                and receipt.get('main_step_external') is True
+                and receipt.get('chronological_step_timeline') is True
+                and len(actual) == len(endpoints) and actual == expected_endpoints(row)
+                and all(entry['process_alive'] is True and not entry['errors']
+                        and entry['invalid_guest_frames'] == 0
+                        and entry['stock_clock_slot'] == expected_clock_slot(entry)
+                        for entry in endpoints)
+                and all(entry['motion_evidence']['enabled_forward'] == 0
+                        and entry['motion_evidence']['enabled_reverse'] == 0
+                        for entry in endpoints if entry['role'] in ('MOTOR', 'EXTRUDER')))
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def compact_startup(receipt):
+    # Other endpoints are present with exact identity, not qualified as
+    # executing their ordinary transactions/printing in this early-stop row.
+    endpoints = [{key: entry[key] for key in
+                  ('bus', 'role', 'address', 'sha256', 'process_alive', 'errors',
+                   'invalid_guest_frames', 'stock_clock_slot')}
+                 | {'motion_evidence': entry.get('motion_evidence', {})}
+                 for entry in receipt['endpoints']]
+    return dict(scope='startup-identity-no-motion-only', endpoints=endpoints,
+                modeled_responders=receipt['modeled_responders'],
+                nozzle_external=receipt['nozzle_external'],
+                shared_clock_aligned=receipt['shared_clock_aligned'],
+                main_step_external=receipt['main_step_external'],
+                chronological_step_timeline=receipt['chronological_step_timeline'])
+
+
 def verified(row, receipt):
     if not row.get('genuine'):
         return True
+    if row.get('fault') == 'startup-owner-loss':
+        return startup_verified(row, receipt)
     try:
         endpoints = receipt['endpoints']
         expected = expected_endpoints(row)
@@ -269,6 +311,9 @@ def read(row):
         printer = json.loads(Path('printer.json').read_text())
         if any(chip.get('behind') for chip in printer['mcus']):
             return {}
-        return compact(receipt) if verified(row, receipt) else {}
+        if not verified(row, receipt):
+            return {}
+        return (compact_startup(receipt) if row.get('fault') == 'startup-owner-loss'
+                else compact(receipt))
     except (OSError, ValueError, KeyError, TypeError):
         return {}

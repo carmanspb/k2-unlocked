@@ -63,7 +63,7 @@ PRODUCERS = {
     'plus': 'guest-PLUS-HEAD30-cfs-G32-153',
     'pro': 'guest-PRO32-HEAD50-cfs-G32-153',
 }
-NO_MESH_FAULTS = {'standby-daemon-crash', 'standby-daemon-hang'}
+NO_MESH_FAULTS = {'standby-daemon-crash', 'standby-daemon-hang', 'startup-owner-loss'}
 
 
 def job_partition(rows):

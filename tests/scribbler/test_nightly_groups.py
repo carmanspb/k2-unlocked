@@ -9,7 +9,7 @@ class GroupProposalTest(unittest.TestCase):
         rows = matrix('all','guest','nightly')
         groups = proposed_groups(rows)
         cases = [case for g in groups for case in g['cases']]
-        self.assertEqual(len(groups),39)
+        self.assertEqual(len(groups),40)
         self.assertEqual(len(cases),len(set(cases)))
         self.assertEqual(set(cases), {r['id'] for r in rows})
         terminal = {r['id'] for r in rows if r.get('fault') and CASES[r['fault']][2] != 'complete'}
@@ -31,7 +31,7 @@ class GroupProposalTest(unittest.TestCase):
         from nightly_groups import job_partition
         rows = matrix('all','guest','nightly')
         groups = job_partition(rows)
-        self.assertEqual((len(groups['ordinary']),len(groups['plus_faults']),len(groups['pro_faults'])),(24,15,3))
+        self.assertEqual((len(groups['ordinary']),len(groups['plus_faults']),len(groups['pro_faults'])),(25,15,3))
         all_rows = [groups['plus_producer'], groups['pro_producer']] + groups['ordinary'] + groups['plus_faults'] + groups['pro_faults']
         self.assertEqual(sorted(r['id'] for r in all_rows),sorted(r['id'] for r in rows))
         self.assertTrue(all(r['main']=='PLUS' for r in groups['plus_faults']))
