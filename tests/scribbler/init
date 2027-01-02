@@ -17,9 +17,13 @@ cd "$data"
 if [ "$(cat /scenario)" = smoke ]; then
     cat /saved-mesh.cfg >> config/printer.cfg
 fi
-"$python" /usr/lib/k2-unlocked/klipper/klippy/klippy.py config/printer.cfg -I input -a api -l klippy.log &
 status=0
-"$python" -u /tools/probe/exercise.py "$(cat /model)" "$(cat /case)" "$(cat /scenario)" "$(cat /units)" || status=$?
+if [ -f /usr/lib/k2-unlocked/klipper/klippy/extras/k2_hardware_bus_client.py ]; then
+    "$python" -u /tools/probe/guest_runtime.py "$(cat /model)" "$(cat /case)" "$(cat /scenario)" "$(cat /units)" || status=$?
+else
+    "$python" /usr/lib/k2-unlocked/klipper/klippy/klippy.py config/printer.cfg -I input -a api -l klippy.log &
+    "$python" -u /tools/probe/exercise.py "$(cat /model)" "$(cat /case)" "$(cat /scenario)" "$(cat /units)" || status=$?
+fi
 echo "K2 LOG"
 cat klippy.log || status=1
 echo "K2 EXIT $status"

@@ -16,6 +16,7 @@ import profiles
 import smoke
 import box
 import controls
+from guest_runtime import selected_native_pair
 from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
 
 FORK = Path('fork').resolve()
@@ -188,6 +189,9 @@ def wait_for_job(procs, row):
 def launch(row):
     host = row['engine'] == 'host'
     model, case = row['model'], row['case']
+    native = selected_native_pair(Path('root'), Path('upper/lib/apk/db/installed'))
+    if native and host:
+        raise ValueError('Packaged ARM Hardware Bus requires the ARM guest')
     firmware = profiles.images(row)
     run.require(not Path('world').exists(), 'Use a fresh working directory')
     manifest = json.loads(Path('manifest.json').read_text())
