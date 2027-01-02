@@ -168,6 +168,48 @@ def motion_verified(row, receipt, endpoints):
     return True
 
 
+WIRE_TIMING_SCOPE = "source-observed virtual T113 to main stock motor UART; no electrical collision fidelity"
+
+
+def uart_timeline_verified(entry):
+    # The source common clock and receiver progress are on the same absolute
+    # shared axis. The source epoch is signed (QEMU can have a negative offset).
+    evidence = entry.get('uart_timeline', {})
+    nonnegative = ('source_origin_ns', 'horizon_ns', 'receiver_origin_ns',
+                   'receiver_progress_ns', 'source_last_ns', 'published', 'consumed',
+                   'published_bytes', 'delivered_bytes', 'mirrored_bytes', 'idle_events',
+                   'overlaps', 'waits', 'max_wait_host_ns', 'late_events',
+                   'overflow_events', 'mirror_errors')
+    if (evidence.get('abi') != 0x57555201
+            or any(type(evidence.get(key)) is not int or evidence[key] != value
+                   for key, value in (('active', 1), ('ready', 1), ('relative', 0)))
+            or type(evidence.get('source_epoch_ns')) is not int
+            or any(type(evidence.get(key)) is not int or evidence[key] < 0
+                   for key in nonnegative)):
+        return False
+    published = evidence['published']
+    size = evidence['published_bytes']
+    return (published > 0 and published == evidence['consumed']
+            and published <= size <= 258 * published
+            and size == evidence['delivered_bytes'] == evidence['mirrored_bytes']
+            and 0 < evidence['source_origin_ns'] <= evidence['source_last_ns']
+            <= evidence['receiver_progress_ns'] <= evidence['horizon_ns']
+            and 0 < evidence['idle_events'] <= published
+            and evidence['overlaps'] < published
+            and not any(evidence[key] for key in
+                        ('late_events', 'overflow_events', 'mirror_errors')))
+
+
+def wire_timing_verified(receipt, endpoints):
+    # This timing evidence covers T113 source fanout to main motor UARTs only.
+    # Genuine nozzle, belt and RFID participation are separately proven by
+    # their actual independent wire/firmware receipts; no collision claim.
+    return (receipt.get('wire_timing_qualified') is True
+            and receipt.get('wire_timing_scope') == WIRE_TIMING_SCOPE
+            and all(uart_timeline_verified(entry) for entry in endpoints
+                    if entry['bus'] == 'main' and entry['role'] == 'MOTOR'))
+
+
 def verified(row, receipt):
     if not row.get('genuine'):
         return True
@@ -179,7 +221,7 @@ def verified(row, receipt):
         return (receipt['modeled_responders'] == []
                 and receipt.get('nozzle_external') is True
                 and receipt.get('shared_clock_aligned') is True
-                and receipt.get('wire_timing_qualified') is True
+                and wire_timing_verified(receipt, endpoints)
                 and motion_verified(row, receipt, endpoints)
                 and len(actual) == len(endpoints)
                 and actual == expected and all(transaction_verified(entry) for entry in endpoints)
@@ -200,6 +242,8 @@ def compact(receipt):
                     'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
         selected['motion_evidence'] = entry.get('motion_evidence', {})
         selected['step_timeline'] = entry.get('step_timeline', {})
+        if entry['bus'] == 'main' and entry['role'] == 'MOTOR':
+            selected['uart_timeline'] = entry.get('uart_timeline', {})
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
                                     if tx.get('request', '')[8:14] in ('060209', '060219')]
         entries.append(selected)
@@ -209,6 +253,7 @@ def compact(receipt):
                 chronological_step_timeline=receipt['chronological_step_timeline'],
                 main_step_external=receipt['main_step_external'],
                 wire_timing_qualified=receipt.get('wire_timing_qualified', False),
+                wire_timing_scope=receipt.get('wire_timing_scope'),
                 motion_qualified=receipt.get('motion_qualified', False))
 
 

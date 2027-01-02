@@ -255,7 +255,7 @@ def start_guest_components(stack, row, firmware, driver, helper):
                                          qemu_rv32=Path('qemu-rv32').resolve(),
                                          motor_image=images['MOTOR'], belt_image=images.get('BELT'),
                                          rfid_image=images['RFID'], command=cmd, motion=True,
-                                         shared_clock=True, timed_step=True)
+                                         shared_clock=True, timed_step=True, timed_wire=True)
     try:
         procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
         if controllers:

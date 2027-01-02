@@ -45,6 +45,13 @@ class ControllerEvidence(unittest.TestCase):
                                 request_time=1.0, response_time=1.1, process_alive=True,
                                 origin='guest', transactions=[], transaction_count=1, errors=[], invalid_guest_frames=0))
         for entry in records:
+            if entry['bus'] == 'main' and entry['role'] == 'MOTOR':
+                entry['uart_timeline'] = dict(abi=0x57555201, active=1, ready=1, relative=0,
+                    source_origin_ns=100000, source_epoch_ns=-90000, horizon_ns=120000,
+                    receiver_origin_ns=10000, receiver_progress_ns=119000, source_last_ns=118000,
+                    published=3, consumed=3, published_bytes=23, delivered_bytes=23,
+                    mirrored_bytes=23, idle_events=3, overlaps=0, waits=1,
+                    max_wait_host_ns=500, late_events=0, overflow_events=0, mirror_errors=0)
             if entry['role'] in ('MOTOR', 'EXTRUDER'):
                 entry['transactions'] = [self.calibration(entry, 0x09, 282.4),
                                          self.calibration(entry, 0x19, 3.8)]
@@ -59,7 +66,8 @@ class ControllerEvidence(unittest.TestCase):
                     encoder_source_ns=5000, encoder_angle=1315, snapshot_deferrals=0)
         return dict(modeled_responders=[], endpoints=records, nozzle_external=True,
                     main_step_external=True, shared_clock_aligned=True, chronological_step_timeline=True,
-                    wire_timing_qualified=True, motion_qualified=True)
+                    wire_timing_qualified=True, wire_timing_scope=controller_evidence.WIRE_TIMING_SCOPE,
+                    motion_qualified=True)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
         receipt = self.evidence(self.row)
@@ -69,6 +77,21 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, nozzle_external=False)))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, shared_clock_aligned=False)))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, wire_timing_qualified=False)))
+        self.assertFalse(controller_evidence.verified(
+            self.row, dict(receipt, wire_timing_scope='all electrical collisions')))
+        for key, bad in (('abi', 0x57555200), ('ready', 0), ('relative', 1),
+                         ('published', 4), ('consumed', 2), ('delivered_bytes', 22),
+                         ('mirrored_bytes', 22), ('published_bytes', 0),
+                         ('source_origin_ns', 0), ('source_last_ns', 119001),
+                         ('receiver_progress_ns', 120001), ('idle_events', 0),
+                         ('overlaps', 3), ('late_events', 1), ('overflow_events', 1),
+                         ('mirror_errors', 1)):
+            bad_uart = self.evidence(self.row)
+            bad_uart['endpoints'][0]['uart_timeline'][key] = bad
+            self.assertFalse(controller_evidence.verified(self.row, bad_uart), key)
+        absent_uart = self.evidence(self.row)
+        del absent_uart['endpoints'][0]['uart_timeline']
+        self.assertFalse(controller_evidence.verified(self.row, absent_uart))
         missing_wire_timing = dict(receipt)
         del missing_wire_timing['wire_timing_qualified']
         self.assertFalse(controller_evidence.verified(self.row, missing_wire_timing))
