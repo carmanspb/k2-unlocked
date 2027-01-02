@@ -55,7 +55,8 @@ NATIVE = {
 KLIPPER = {
     'BUS09': ('test_cfs_readiness.StartupTests.test_two_units_delayed_preload_blocks_until_stable',
               'test_cfs_readiness.StartupTests.test_fourth_unit_fault_holds_startup_and_can_recover',
-              'test_cfs_readiness.StartupTests.test_persistent_conflict_requires_user_attention'),
+              'test_cfs_readiness.StartupTests.test_persistent_conflict_requires_user_attention',
+              'test_cfs_readiness.StartupTests.test_preloading_rejects_filament_operations'),
     'BUS13': ('test_motor_control.HostTests.test_invalid_periodic_protection_cannot_be_ignored',),
     'BUS14': ('test_motor_control.HostTests.test_verified_unexpected_kinematic_fault_still_shuts_down',
               'test_motor_control.HostTests.test_runtime_extruder_fault_pauses_and_verifies_clear'),
@@ -63,7 +64,12 @@ KLIPPER = {
     'RFID02': ('test_external_rfid_reader.ExternalRfidReaderTests.test_startup_barrier_all_cfs_counts_and_motor_order',),
     'RFID03': ('test_external_rfid_reader.ExternalRfidReaderTests.test_busy_cfs_scan_rearms_once_without_applying_stale_record',),
     'RFID05': ('test_cfs_pipeline.CFSPipelineTests.test_box_runout_retains_verified_tail_ownership',
-               'test_cfs_pipeline.CFSPipelineTests.test_runout_matches_consumed_source_across_refill_and_live_edits'),
+               'test_cfs_pipeline.CFSPipelineTests.test_runout_matches_consumed_source_across_refill_and_live_edits',
+               'test_cfs_pipeline.CFSPipelineTests.test_auto_refill_uses_same_old_tail_cooperation',
+               'test_cfs_pipeline.CFSPipelineTests.test_refill_during_empty_tail_feed_stops_old_mode',
+               'test_cfs_api.CFSAPITests.test_paused_api_source_selection_keeps_existing_operation_guards',
+               'test_cfs_api.CFSAPINativeFeedTests.test_refilled_source_profile_save_does_not_wait_for_tail_flush',
+               'test_cfs_api.CFSAPINativeFeedTests.test_refilled_source_manual_cas_supersedes_deferred_rfid'),
     'RCV03': ('test_serial_485.NativeTransportTests.test_explicit_timeout_no_retry_and_key_quarantine',),
 }
 
