@@ -66,6 +66,7 @@ jobs:
       candidate: ${{ needs.select.outputs.candidate }}
       nightly: ${{ needs.select.outputs.revision }}
       suite: nightly
+      emulation-mode: genuine-stock
     secrets: inherit
 
   mark-success:

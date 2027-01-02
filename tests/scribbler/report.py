@@ -9,7 +9,7 @@ from pathlib import Path
 import box
 import bus_faults
 import controller_evidence
-from profiles import IMAGES, PANELS, scenario, unit_count
+from profiles import IMAGES, PANELS, scenario, unit_count, emulation_mode
 import topology
 from guest_runtime import BUS, CLIENT
 
@@ -362,7 +362,7 @@ def record(row):
     images = [IMAGES[row[key]] for key in ('main', 'nozzle')]
     if row['box']:
         images.append(box.CFS[row['box']])
-    result = dict(row, topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
+    result = dict(row, emulation_mode=emulation_mode(row), topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
                   hardware_bus=hardware_bus, fault_result=fault_result, stock_controllers=controllers,
                   scribbler_revision=emulator,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
@@ -384,6 +384,7 @@ def summarize_row(row, directory):
     trace = result.get('trace') or {}
     valid = (result.get('passed') is True and set(version) == VERSIONS
              and all(result.get(k) == v for k, v in row.items())
+             and result.get('emulation_mode') == emulation_mode(row)
              and valid_trace(row, result.get('topology') or {}, trace)
              and controller_evidence.verified(row, result.get('stock_controllers') or {}))
     if row.get('genuine'):
@@ -417,6 +418,7 @@ def summarize_row(row, directory):
         test += ' · short print with saved mesh'
     elif row.get('lifecycle'):
         test += ' · ' + scenario(row)
+    test += ' · ' + emulation_mode(row)
     if row.get('genuine'):
         test += ' · stock main 023 / E ' + row.get('extruder_variant', '023')
     line = (f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
@@ -446,15 +448,17 @@ def summarize(rows, directory):
     counts = {'Passed': 0, 'With warnings': 0, 'Failed': 0, 'Missing': 0}
     nightly = os.environ.get('NIGHTLY')
     emulator = os.environ.get('SCRIBBLER_SHA')
+    modes = {emulation_mode(row) for row in rows}
     lines = ['## Hardware combinations', '',
+             'Emulation mode: **' + ', '.join(sorted(modes)) + '**.', '',
              f'Klipper source `{nightly}` with the candidate native helper and dependencies. Package versions below describe the baseline.' if nightly else
              'Each row uses the candidate’s Klipper and original main and nozzle applications.',
              'Guest CFS rows run the listed CFS application. Host CFS rows simulate the box.',
              ('Genuine rows require stock motor, belt (where fitted) and side RFID controller wire receipts. '
               'The physical plant and sensors remain modeled; a tool change does not verify physical cutting.'
               if all(row.get('genuine') for row in rows) else
-              'Motion, motor controller replies and sensors are modeled in non-genuine rows. '
-              'Genuine rows require independent stock controller receipts. A tool change does not verify physical cutting.'),
+              'Protocol-model rows use modeled motor, belt and side RFID replies and virtual sensors. '
+              'They are not genuine-controller qualification. A tool change does not verify physical cutting.'),
              '', '| Model | Engine | Main | Nozzle | Test | Result | Last checkpoint | Toolhead / feed timeouts / strokes |',
              '|---|---|---|---|---|---|---|---|']
     passed = True

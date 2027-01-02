@@ -8,7 +8,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from bus_faults import CASES
+from bus_faults import CASES, MOTOR_FAULTS
 
 # The first part of a filename identifies the board. The second is its firmware.
 IMAGES = {
@@ -41,7 +41,7 @@ MODELS = {
 PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_800'}
 
 
-def fault_matrix(model, engine):
+def fault_matrix(model, engine, genuine=False):
     if engine != 'guest':
         raise ValueError('Hardware Bus fault tests require an ARM guest')
     rows = []
@@ -54,7 +54,11 @@ def fault_matrix(model, engine):
             names = ('active-crc', 'active-storm', 'active-daemon-crash')
         else:
             continue
-        rows.extend(dict(row, fault=name, genuine=True, id=row['id'] + '-' + name) for name in names)
+        for name in names:
+            if not genuine and CASES[name][0] in MOTOR_FAULTS:
+                continue  # These scenarios require an actual emitted stock response.
+            selected = dict(row, fault=name, id=row['id'] + '-' + name)
+            rows.append(dict(selected, genuine=True) if genuine else selected)
     if not rows:
         raise ValueError('No matching fault profiles')
     return rows
@@ -69,6 +73,37 @@ def alternate_motor_controls(rows):
             and (row['main'] == 'PLUS' or (row['main'], row['nozzle']) == ('PRO32', 'HEAD50'))]
 
 
+PROTOCOL_MODEL = 'protocol-model'
+GENUINE_STOCK = 'genuine-stock'
+
+
+def emulation_mode(row):
+    return GENUINE_STOCK if row.get('genuine') is True else PROTOCOL_MODEL
+
+
+def planned_matrix(model, engine, suite, nightly_revision, mode):
+    # Genuine controller execution is a deliberate nightly configuration,
+    # not an implicit consequence of selecting a regular fault suite.
+    if mode not in (PROTOCOL_MODEL, GENUINE_STOCK):
+        raise ValueError('Unsupported emulation mode')
+    genuine = mode == GENUINE_STOCK
+    if genuine != (suite == 'nightly') or genuine != bool(nightly_revision):
+        raise ValueError('Genuine stock mode requires the explicit nightly suite and source revision')
+    if genuine and (engine != 'guest' or len(nightly_revision) != 40
+                    or any(c not in '0123456789abcdef' for c in nightly_revision)):
+        raise ValueError('Genuine stock mode requires an ARM guest and exact nightly revision')
+    rows = matrix(model, engine, suite)
+    if not rows or any(emulation_mode(row) != mode for row in rows):
+        raise ValueError('Mixed or unexpected emulation mode in matrix')
+    return rows
+
+
+def verify_row_mode(row):
+    mode = os.environ.get('SCRIBBLER_EMULATION_MODE')
+    if mode is not None and mode != emulation_mode(row):
+        raise ValueError('Selected row does not match required emulation mode')
+
+
 def matrix(model, engine, suite):
     if suite == 'bus-faults':
         return fault_matrix(model, engine)
@@ -79,7 +114,7 @@ def matrix(model, engine, suite):
         if suite == 'nightly':
             ordinary = matrix(model, engine, 'lifecycle') + rows
             return ([dict(row, genuine=True) for row in ordinary] + alternate_motor_controls(rows)
-                    + matrix(model, engine, 'bus-faults'))
+                    + fault_matrix(model, engine, genuine=True))
         return [dict(row, smoke=True) if row['case'] in ('solo', 'cfs') else row
                 for row in rows]
     if suite == 'lifecycle':
@@ -177,7 +212,9 @@ def controller_images(row):
 
 
 def images(row):
-    suite = 'nightly' if row.get('genuine') else 'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all'
+    verify_row_mode(row)
+    suite = ('nightly' if row.get('genuine') else 'bus-faults' if row.get('fault') else
+             'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all')
     if row not in matrix(row['model'], row['engine'], suite):
         raise ValueError('Unsupported profile or MCU family')
     files = []
@@ -232,6 +269,8 @@ if __name__ == '__main__':
     if sys.argv[1] == 'matrix':
         rows = matrix(*sys.argv[2:])
         print(json.dumps(rows))
+    elif sys.argv[1] == 'plan':
+        print(json.dumps(planned_matrix(*sys.argv[2:])))
     elif sys.argv[1] in ('unpack', 'package'):
         unpack(sys.argv[2], sys.argv[1] == 'package')
     elif sys.argv[1] == 'images':

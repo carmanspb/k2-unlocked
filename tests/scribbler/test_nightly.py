@@ -68,3 +68,25 @@ esac
     def test_missing_baseline_version_never_marks_success(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self.select('schedule', 1, platform=None)
+
+
+class EmulationWorkflowSeparation(unittest.TestCase):
+    def test_regular_mode_and_nightly_fanout(self):
+        root = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+        workflow = (root / 'scribbler-klipper.yml').read_text()
+        nightly = (root / 'nightly-klipper.yml').read_text()
+        release = (root / 'assemble-candidate.yml').read_text()
+        self.assertIn('emulation-mode: {type: string, default: protocol-model}', workflow)
+        self.assertIn('emulation-mode: genuine-stock', nightly)
+        self.assertIn('emulation-mode: protocol-model', release)
+        self.assertIn('profiles.py plan "$MODEL" "$ENGINE" "$SUITE" "$NIGHTLY" "$MODE"', workflow)
+        self.assertIn('SCRIBBLER_EMULATION_MODE: ${{ needs.plan.outputs.mode }}', workflow)
+        self.assertIn('fail-fast: false', workflow)
+        self.assertIn("needs.plan.outputs.genuine == 'true' && fromJSON(needs.plan.outputs.row-count)", workflow)
+        self.assertIn("(inputs.package-only || inputs.engine == 'host') && 5 || 17", workflow)
+        self.assertIn("'scribbler-genuine-nightly' || 'scribbler-integration'", workflow)
+        self.assertIn('needs: [plan, build]', workflow)
+        self.assertIn('needs: [plan, build, test]', workflow)
+        self.assertIn("if: needs.plan.outputs.genuine == 'true'", workflow)
+        self.assertIn("matrix.genuine && secrets.K2_MOTOR_1", workflow)
+        self.assertIn("name: ${{ matrix.genuine && format('evidence-genuine-stock-{0}'", workflow)

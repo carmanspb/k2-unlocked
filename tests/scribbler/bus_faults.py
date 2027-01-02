@@ -1,4 +1,4 @@
-"""Nightly-only receiver fault stimuli for the existing frozen Scribbler boards."""
+"""Receiver fault stimuli for the existing frozen Scribbler boards."""
 import hashlib
 import json
 import re
@@ -9,8 +9,9 @@ import time
 from pathlib import Path
 
 
-# No firmware changes. The nightly gate requires actual stock controller
-# applications, and the actors apply controlled external wire/GPIO stimuli.
+# No firmware changes. Regular model scenarios and genuine nightly
+# scenarios use controlled external wire/GPIO stimuli. The motor response
+# suppression, duplicate and late actors require a genuine emitted response.
 CASES = {
     'startup-cfs-delay': ('proxy', 'startup', 'complete'),
     'standby-crc': ('trailing-crc', 'standby', 'complete'),

@@ -255,6 +255,7 @@ jobs:
     uses: ./.github/workflows/scribbler-klipper.yml
     with:
       package-only: ${{ needs.version.outputs.full-firmware != 'true' }}
+      emulation-mode: protocol-model
       suite: ${{ needs.version.outputs.full-firmware == 'true' && 'smoke' || 'smoke-solo' }}
       candidate: ${{ format('{0}', github.run_id) }}
     secrets:

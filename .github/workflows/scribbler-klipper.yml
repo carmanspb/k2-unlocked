@@ -1,9 +1,10 @@
 name: Test Klipper with Creality MCU firmware in Scribbler
-run-name: Scribbler ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
+run-name: Scribbler ${{ inputs.emulation-mode || 'protocol-model' }} · ${{ inputs.engine }} · ${{ inputs.model }} · candidate ${{ inputs.candidate }}
 on:
   workflow_call:
     inputs:
       nightly: {type: string, default: ''}
+      emulation-mode: {type: string, default: protocol-model}
       package-only: {type: boolean, default: false}
       candidate: {type: string, required: true}
       model: {type: string, default: all}
@@ -71,7 +72,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scribbler-integration
+  group: ${{ inputs.emulation-mode == 'genuine-stock' && 'scribbler-genuine-nightly' || 'scribbler-integration' }}
   cancel-in-progress: false
 
 jobs:
@@ -82,6 +83,8 @@ jobs:
       rows: ${{ steps.plan.outputs.rows }}
       scribbler-ref: ${{ steps.plan.outputs.scribbler-ref }}
       genuine: ${{ steps.plan.outputs.genuine }}
+      mode: ${{ steps.plan.outputs.mode }}
+      row-count: ${{ steps.plan.outputs.row-count }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -111,15 +114,15 @@ jobs:
           ENGINE: ${{ inputs.engine }}
           SUITE: ${{ inputs.suite }}
           NIGHTLY: ${{ inputs.nightly }}
+          MODE: ${{ inputs.emulation-mode || 'protocol-model' }}
         run: |
           python3 -B -m unittest discover -s tests/scribbler
-          if [[ -n "$NIGHTLY" ]]; then
-            [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SUITE" == nightly && "$ENGINE" == guest ]]
-          fi
+          rows=$(python3 tests/scribbler/profiles.py plan "$MODEL" "$ENGINE" "$SUITE" "$NIGHTLY" "$MODE")
           ref=$(python3 tests/scribbler/source.py candidate-run.json candidate-identity/release-identity.json "$NIGHTLY")
           echo "scribbler-ref=$ref" >> "$GITHUB_OUTPUT"
-          rows=$(python3 tests/scribbler/profiles.py matrix "$MODEL" "$ENGINE" "$SUITE")
           echo "rows=$rows" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "row-count=$(jq length <<< "$rows")" >> "$GITHUB_OUTPUT"
           genuine=$(jq -r 'any(.[]; .genuine == true)' <<< "$rows")
           echo "genuine=$genuine" >> "$GITHUB_OUTPUT"
 
@@ -184,11 +187,14 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: ${{ (inputs.package-only || inputs.engine == 'host') && 5 || 17 }}
+      # Genuine nightly fanout is the entire planned matrix; GitHub allocates
+      # the account's available runner capacity. Regular caps stay unchanged.
+      max-parallel: ${{ needs.plan.outputs.genuine == 'true' && fromJSON(needs.plan.outputs.row-count) || ((inputs.package-only || inputs.engine == 'host') && 5 || 17) }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.rows) }}
     env:
       ROW: ${{ toJSON(matrix) }}
+      SCRIBBLER_EMULATION_MODE: ${{ needs.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -288,14 +294,14 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: verdict-${{ matrix.id }}
+          name: ${{ matrix.genuine && format('verdict-genuine-stock-{0}', matrix.id) || format('verdict-{0}', matrix.id) }}
           retention-days: 7
           if-no-files-found: error
           path: work/${{ matrix.id }}.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: evidence-${{ matrix.id }}
+          name: ${{ matrix.genuine && format('evidence-genuine-stock-{0}', matrix.id) || format('evidence-{0}', matrix.id) }}
           retention-days: 7
           if-no-files-found: error
           path: |
@@ -329,7 +335,7 @@ jobs:
           ROWS: ${{ needs.plan.outputs.rows }}
           SCRIBBLER_SHA: ${{ needs.build.outputs.scribbler-sha }}
           NIGHTLY: ${{ inputs.nightly }}
-          REPORT_TITLE: ${{ inputs.nightly && 'Nightly Klipper source validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
+          REPORT_TITLE: ${{ inputs.nightly && 'Nightly genuine stock Klipper validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
         run: python3 tests/scribbler/report.py summarize
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

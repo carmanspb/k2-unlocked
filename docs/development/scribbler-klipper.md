@@ -5,6 +5,23 @@ Use this guide to check a firmware candidate before testing a printer. The
 Linux guest in RAM. It doesn't install firmware, change slots, contact a
 printer, or start the touchscreen, Moonraker, or web interfaces.
 
+## Emulation modes
+
+The workflow has two distinct configurations. Both run the original main
+and nozzle applications; the ARM guest also runs the selected original CFS
+application. Neither configuration claims physical validation.
+
+| Mode | Entry point | Motor, belt and side RFID controllers |
+| --- | --- | --- |
+| `protocol-model` | Regular component/release validation and manual case tests | Fast protocol models, no additional controller firmware inputs |
+| `genuine-stock` | Midnight overnight workflow or its manual repeat | Original controller application binaries and verified virtual wire receipts |
+
+The overnight caller explicitly selects `genuine-stock`, an exact Klipper
+revision, and the `nightly` suite. Any missing application or incompatible
+emulator fails the selected row. Regular tests do not use the additional
+controller secrets, build the RV32 application emulator, or fall back from
+an attempted genuine test.
+
 ## Release gate
 
 After a selected full firmware candidate and its provenance are available on `develop`,
@@ -34,12 +51,13 @@ CFS units in the other; the remaining eight direct CFS rows use one unit.
 Two additional Plus jobs check motor calibration. Full guest validation queues
 the four-unit and two-unit CFS scenarios first, followed by the
 remaining CFS tests, external spool tests and calibration controls.
-Each job gets its own runner. Only one integration suite runs at a time,
-with up to 17 concurrent guest jobs or five package-only or host jobs,
-subject to runner availability.
+Each regular job gets its own runner. Regular suites run one at a time
+within their own concurrency group, with up to 17 concurrent guest jobs
+or five package-only or host jobs, subject to runner availability.
 
-The emulator archive includes QEMU, the ARM startup stub and both host
-bus helpers. The cache key covers the runner architecture, Ubuntu version,
+The regular emulator archive includes ARM QEMU, the ARM startup stub and
+both host bus helpers. The genuine nightly archive additionally includes
+RV32 QEMU; each configuration has a separate cache key. The cache key covers the runner architecture, Ubuntu version,
 build script, the resolved Scribbler `main` commit, and `solo.c`. All firmware
 validation and overnight runs use the latest reviewed Scribbler `main`, regardless
 of the K2 Unlocked release channel. Each job
@@ -72,9 +90,20 @@ to modeled protocol replies if an input, controller, or qualifying
 virtual plant is unavailable.
 
 The full prints, motor controls, and interruption checks run separately
-from release validation. The fixture's motor 023 application covers all
-ordinary and fault rows; two representative CFS print rows additionally
-exercise motor 022, one per printer model.
+from release validation. The 42 nightly rows share one integrated emulator
+build and fan out independently across all available standard runners.
+The workflow does not intentionally cap the nightly matrix below its
+planned row count or stop remaining cases when one fails. GitHub schedules
+jobs according to the repository's available runner capacity. The nightly
+suite has its own concurrency group; regular validation does not wait
+for that suite to finish.
+
+The verified 023 application runs on the main motors in all nightly rows.
+Two representative CFS print rows also use the distinct 022 extruder
+application, one per printer model. Those mixed rows do not qualify an
+all-022 main-motor topology. The full cold print measures the normal bed
+mesh; it does not use the release smoke test's saved mesh.
+
 
 | Printer and filament | Additional checks |
 | --- | --- |
@@ -90,8 +119,10 @@ readback, not a canned reply.
 ### Hardware Bus fault cases
 
 The overnight guest suite adds selected fault cases to the existing one-CFS
-smoke print. The `bus-faults` suite runs only those cases. The normal release
-suite is unchanged. Fault stimuli run in the test process or guest only;
+smoke print. The manual `bus-faults` suite runs the 17 protocol-model
+fault rows without additional controller firmware. The three cases that
+alter an actual stock motor response (timeout, duplicate, late) run only
+in genuine nightly mode. Neither changes the normal release suite. Fault stimuli run in the test process or guest only;
 no production service exposes a fault injection API.
 
 | Test | Disturbance and required outcome |
@@ -125,7 +156,11 @@ raw serial bytes. Raw captures stay in the test workspace; only the receipt
 is published. Sending an injection alone does not
 prove that the receiver saw it. Genuine nightly rows fail if the
 independent controller receipts lack the expected firmware, endpoint,
-CRC-valid request and reply, or qualified virtual motion. The actual
+CRC-valid request and reply, source-timed T113-to-main-motor UART
+evidence, or qualified virtual motion. Timing receipts include actual
+source/delivered/mirrored bytes and receive-idle boundaries. The source
+model records overlapping transmissions; this is not electrical
+collision qualification. The actual
 motor application supplies the response for timeout, duplicate and late
 tests. The test actor only alters delivery of that response.
 
@@ -145,11 +180,15 @@ lease or daemon crash. The report lists remaining gaps separately.
 | `host` | Candidate Klipper Python source on the runner with a native C helper and virtual serial paths | The same test without the ARM Linux guest, to help isolate regressions |
 
 Both engines start separate Scribbler processes with `-kernel` for the original
-main and nozzle **application binaries**. These tests don't run the Creality
-bootloader or flash an MCU. Motors, belt electronics, sensors, heaters and
-filament motion use behavioral models. The guest runs original CFS applications
-with Scribbler’s replacement loader. The host uses a simulated box. The tests can't establish physical
-clearances, stall protection, heater safety, or mesh accuracy.
+main and nozzle **application binaries**. These tests don't run the original
+controller bootloaders or flash an MCU. In regular protocol-model mode, the
+motor, belt and side RFID replies are modeled. Genuine nightly mode executes
+the original controller applications under test. Sensors, heaters, geometry,
+motor loads and filament motion remain virtual in both modes. The ARM guest
+runs original CFS applications with Scribbler's replacement loader; the host
+uses a simulated box. The tests can't establish physical clearances, electrical
+collision behavior, stall protection, heater safety, or mesh accuracy.
+
 
 The independent Platform kernel workflow covers the broader panel and radio
 matrix. This workflow uses one panel per model and groups printers with the

@@ -162,13 +162,18 @@ class ControllerEvidence(unittest.TestCase):
 
     def test_aggregate_rechecks_genuine_evidence(self):
         version = {key: 'test' for key in report.VERSIONS}
-        result = dict(self.row, passed=True, versions=version, scribbler_revision='a' * 40)
+        result = dict(self.row, passed=True, versions=version, scribbler_revision='a' * 40,
+                      emulation_mode=profiles.GENUINE_STOCK)
         dest = self.directory / (self.row['id'] + '.json')
         dest.write_text(json.dumps(result))
         self.assertFalse(report.summarize_row(self.row, self.directory)[0])
         result['stock_controllers'] = self.evidence(self.row)
         dest.write_text(json.dumps(result))
         self.assertTrue(report.summarize_row(self.row, self.directory)[0])
+        result['emulation_mode'] = profiles.PROTOCOL_MODEL
+        dest.write_text(json.dumps(result))
+        self.assertFalse(report.summarize_row(self.row, self.directory)[0])
+        result['emulation_mode'] = profiles.GENUINE_STOCK
         result['scribbler_revision'] = ''
         dest.write_text(json.dumps(result))
         self.assertFalse(report.summarize_row(self.row, self.directory)[0])

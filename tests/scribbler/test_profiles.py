@@ -179,7 +179,7 @@ class Profiles(unittest.TestCase):
         self.assertIn('120_G50', text)
         self.assertIn('Missing', text)
         for row in rows:
-            result = dict(row, versions=self.version, passed=True)
+            result = dict(row, versions=self.version, passed=True, emulation_mode=profiles.PROTOCOL_MODEL)
             Path(row['id'] + '.json').write_text(json.dumps(result))
         text, passed = report.summarize(rows, self.directory)
         self.assertTrue(passed)
@@ -191,7 +191,7 @@ class Profiles(unittest.TestCase):
 
     def test_preload_is_not_a_change(self):
         row = profiles.matrix('K2Plus', 'guest', 'cfs')[0]
-        result = dict(row, versions=self.version, passed=True,
+        result = dict(row, versions=self.version, passed=True, emulation_mode=profiles.PROTOCOL_MODEL,
                       topology=topology.evidence(1, {'1': topology.unit_uid(0)}))
         path = Path(row['id'] + '.json')
         for slots, expected in [([0, 1], False), (report.CFS_TRACE, True)]:
@@ -312,13 +312,40 @@ class ReleaseAndNightly(unittest.TestCase):
         self.assertEqual({row['model'] for row in alternate}, {'K2Plus', 'K2Pro'})
         self.assertEqual({row['case'] for row in alternate}, {'cfs'})
         self.assertNotIn('smoke', {profiles.scenario(r) for r in ordinary})
-        self.assertEqual(faults, profiles.matrix('all', 'guest', 'bus-faults'))
+        regular_faults = profiles.matrix('all', 'guest', 'bus-faults')
+        self.assertEqual(len(regular_faults), 17)
+        self.assertTrue(all(not row.get('genuine') for row in regular_faults))
+        self.assertEqual(faults, profiles.fault_matrix('all', 'guest', genuine=True))
+        self.assertEqual({row['id'] for row in faults} - {row['id'] for row in regular_faults},
+                         {row['id'] for row in faults if row['fault'].startswith('active-motor-')})
         self.assertEqual(len(rows), len({r['id'] for r in rows}))
         self.assertTrue(all(profiles.unit_count(row) == 1 for row in faults))
         self.assertEqual({'K2Plus', 'K2Pro'}, {row['model'] for row in faults})
         for suite in ('all', 'lifecycle'):
             for row in profiles.matrix('all', 'guest', suite):
                 self.assertIn(dict(row, genuine=True), rows)
+
+    def test_mode_plans_are_explicit_and_fail_closed(self):
+        for suite in ('solo', 'cfs', 'all', 'smoke', 'smoke-solo', 'bus-faults'):
+            modeled = profiles.planned_matrix('all', 'guest', suite, '', profiles.PROTOCOL_MODEL)
+            self.assertTrue(all(profiles.emulation_mode(r) == profiles.PROTOCOL_MODEL for r in modeled))
+            self.assertTrue(all(not profiles.controller_inputs(r) for r in modeled))
+        rows = profiles.planned_matrix('all', 'guest', 'nightly', 'a' * 40, profiles.GENUINE_STOCK)
+        self.assertEqual(len(rows), 42)
+        self.assertTrue(all(profiles.emulation_mode(r) == profiles.GENUINE_STOCK for r in rows))
+        for engine, suite, revision, mode in (
+                ('guest', 'nightly', '', profiles.PROTOCOL_MODEL),
+                ('guest', 'nightly', '', profiles.GENUINE_STOCK),
+                ('guest', 'nightly', 'a' * 40, profiles.PROTOCOL_MODEL),
+                ('guest', 'smoke', 'a' * 40, profiles.GENUINE_STOCK),
+                ('guest', 'bus-faults', 'a' * 40, profiles.GENUINE_STOCK),
+                ('guest', 'nightly', 'bad', profiles.GENUINE_STOCK),
+                ('host', 'nightly', 'a' * 40, profiles.GENUINE_STOCK)):
+            with self.subTest(suite=suite, mode=mode), self.assertRaises(ValueError):
+                profiles.planned_matrix('all', engine, suite, revision, mode)
+        with patch.dict(os.environ, {'SCRIBBLER_EMULATION_MODE': profiles.GENUINE_STOCK}):
+            with self.assertRaisesRegex(ValueError, 'required emulation mode'):
+                profiles.verify_row_mode(dict(rows[0], genuine=False))
 
     def test_host_cannot_claim_saved_mesh_coverage(self):
         with self.assertRaises(ValueError):
