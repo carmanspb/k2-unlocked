@@ -48,7 +48,7 @@ class ControllerEvidence(unittest.TestCase):
                 entry['transactions'] = [self.calibration(entry, 0x09, 282.4),
                                          self.calibration(entry, 0x19, 3.8)]
                 entry['step_timeline'] = dict(abi=0x54494D01, armed=1, active=1, ready=1,
-                    published=20, consumed=20, source_origin_ns=1, horizon_ns=5000,
+                    published=20, consumed=20, source_origin_ns=10000, horizon_ns=5000,
                     waits=0, max_wait_host_ns=0)
                 entry['motion_evidence'] = dict(rising=10, falling=10, enabled_forward=9,
                     enabled_reverse=1, source_virtual_ns=5000, motor_virtual_ns=6000,

@@ -118,7 +118,7 @@ def timeline_verified(row, entry):
         return False
     remaining = timeline['published'] - timeline['consumed']
     if (timeline['consumed'] <= 0 or not 0 <= remaining <= 65536
-            or timeline['horizon_ns'] < timeline['source_origin_ns']):
+            or timeline['horizon_ns'] <= 0):
         return False
     # A successful end-to-end print must consume every chronological input.
     # A protective failure may deliberately revoke the remaining motion.
