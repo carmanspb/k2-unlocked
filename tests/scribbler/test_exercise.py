@@ -124,6 +124,26 @@ class WebhooksTimeout(unittest.TestCase):
 
 
 class Checkpoints(unittest.TestCase):
+    def test_genuine_heater_telemetry_reuses_actual_snapshot(self):
+        observed = state(active=True)
+        observed['display_status'] = {'activity': {'phase': 'heating_nozzle', 'message': 'Temperature'}}
+        observed['extruder'] = {'target': 140., 'temperature': 139.1, 'power': .26}
+        observed['heater_bed'] = {'target': 50., 'temperature': 49.8, 'power': .08}
+        with patch.object(exercise.Path, 'is_file', return_value=True), \
+                patch.object(exercise, 'snapshot', return_value=observed) as sample, \
+                patch.object(exercise, 'rpc') as rpc, \
+                patch('builtins.print') as output:
+            result = exercise.wait_for('temperature', lambda s: True)
+        self.assertIs(result, observed)
+        self.assertEqual(sample.call_count, 1)
+        rpc.assert_not_called()
+        report = next(c.args[0] for c in output.call_args_list
+                      if c.args[0].startswith('K2 THERMAL '))
+        thermal = json.loads(report.removeprefix('K2 THERMAL '))
+        self.assertEqual(thermal['extruder'], observed['extruder'])
+        self.assertEqual(thermal['bed'], observed['heater_bed'])
+        self.assertEqual(thermal['phase'], 'heating_nozzle')
+
     def test_poll_observes_phase_and_finishes_at_checkpoint(self):
         first = state(active=True)
         first['display_status'] = {'activity': {'phase': 'homing'}}

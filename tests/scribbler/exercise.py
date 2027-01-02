@@ -168,16 +168,36 @@ def snapshot():
     return state
 
 
+def thermal_report(state, guest_time):
+    # Reuse the existing objects/query snapshot. No new RPC, G-code or
+    # controller operation; report the guest's measured value, actual target
+    # and commanded PWM rather than inferring them from a UI phase.
+    activity = state.get('display_status', {}).get('activity') or {}
+    return dict(guest_monotonic=guest_time, phase=activity.get('phase'),
+                activity_message=activity.get('message'),
+                extruder={k: state['extruder'].get(k) for k in ('temperature', 'target', 'power')},
+                bed={k: state['heater_bed'].get(k) for k in ('temperature', 'target', 'power')})
+
+
 def wait_for(label, predicate, timeout=1200):
     deadline = time.monotonic() + timeout
     previous = None
+    last_thermal = None
+    genuine = Path('/genuine-controller').is_file()
     while time.monotonic() < deadline:
         state = snapshot()
         current = (state['print_stats']['state'], phase(state),
                    state['print_stats']['info']['current_layer'])
-        if previous != current:
+        changed = previous != current
+        if changed:
             print('K2 STATE', label, *current, flush=True)
             previous = current
+        if genuine and current[1] in ('heating_nozzle', 'cooling_nozzle',
+                                      'cooling_nozzle_to_probe', 'waiting_for_nozzle'):
+            now = time.monotonic()
+            if changed or last_thermal is None or now - last_thermal >= 5:
+                print('K2 THERMAL ' + json.dumps(thermal_report(state, now)), flush=True)
+                last_thermal = now
         if predicate(state):
             return state
         print_state = state['print_stats']['state']
