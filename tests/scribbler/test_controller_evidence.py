@@ -29,11 +29,12 @@ class ControllerEvidence(unittest.TestCase):
         for (bus, role, address), digest in expected.items():
             fn = {'MOTOR': 0x0c, 'EXTRUDER': 0x0c, 'BELT': 0x00, 'RFID': 0x14}[role]
             request = frame(address, bytes([0xff if role == 'RFID' else 0, fn, 0x0b]))
-            response = frame(address, bytes([0, fn]) + bytes(8))
+            payload = {'BELT': bytes.fromhex('01020304'), 'RFID': b'010' + bytes(24)}.get(role, bytes(8))
+            response = frame(address, bytes([0, fn]) + payload)
             records.append(dict(bus=bus, role=role, address=address, sha256=digest,
                                 request=request, response=response,
                                 request_time=1.0, response_time=1.1, process_alive=True,
-                                origin='guest', transactions=[]))
+                                origin='guest', transactions=[], transaction_count=1, errors=[], invalid_guest_frames=0))
         return dict(modeled_responders=[], endpoints=records, nozzle_external=True, motion_qualified=True)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):

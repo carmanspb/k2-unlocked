@@ -34,6 +34,10 @@ def transaction_verified(record):
                 and request[4] == {'MOTOR': 0x0c, 'EXTRUDER': 0x0c,
                                    'BELT': 0x00, 'RFID': 0x14}[record['role']]
                 and record['process_alive'] is True
+                and not record['errors'] and record['transaction_count'] > 0
+                and not record['invalid_guest_frames']
+                and (record['role'] != 'BELT' or response[5:-1] == bytes.fromhex('01020304'))
+                and (record['role'] != 'RFID' or response[5:-1] == b'010' + bytes(24))
                 and record.get('origin') in ('guest', 'preflight')
                 and record['response_time'] >= record['request_time']
                 and (record['role'] not in ('MOTOR', 'EXTRUDER')
@@ -98,8 +102,8 @@ def compact(receipt):
     entries = []
     for entry in receipt.get('endpoints', []):
         selected = {key: entry[key] for key in ('bus', 'role', 'address', 'sha256',
-                    'process_alive', 'request', 'response', 'origin',
-                    'request_time', 'response_time')}
+                    'process_alive', 'request', 'response', 'origin', 'errors',
+                    'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
                                     if tx.get('request', '')[8:14] == '060219']
         entries.append(selected)
