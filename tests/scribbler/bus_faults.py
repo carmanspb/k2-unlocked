@@ -18,6 +18,9 @@ CASES = {
     'active-crc': ('trailing-crc', 'active', 'complete'),
     'active-chatter': ('chatter', 'active', 'complete'),
     'active-storm': ('storm', 'active', 'shutdown'),
+    'active-motor-timeout': ('motor-timeout', 'active', 'shutdown'),
+    'active-motor-duplicate': ('motor-duplicate', 'active', 'shutdown'),
+    'active-motor-late': ('motor-late', 'active', 'shutdown'),
     'tool-change-cfs-delay': ('proxy', 'change', 'complete'),
     'tool-change-protection': ('gpio', 'active', 'shutdown'),
     'tool-change-jam': ('jam', 'active', 'paused'),
@@ -31,14 +34,13 @@ CASES = {
 # Explicit qualification gaps, not passes. Wire suppression and register
 # faults need verified actual controller and transport seams.
 GAPS = (
-    'True motor-response timeout and actual motor-register fault: '
-    'requires a verified suppression or physical-fault seam on the stock motor endpoint.',
+    'Actual motor-register fault requires a verified physical fault seam on stock firmware; '
+    'wire timeout is a separate genuine response-suppression scenario.',
     'Automatic verified re-establishment after an expired standby wire lease '
     'or actual daemon loss: current disconnect policy is fail-stop; '
     'a clean paired restart is distinct from automatic reconnect.',
-    'Exact late or duplicate same-key response under real stock motor load: '
-    'finite CRC and unrelated frames are exercised; duplicate response ambiguity '
-    'is not represented as recoverable without unique original proof.',
+    'Late same-key response after re-admission is distinct from post-expiry protective stop; '
+    'the late/duplicate scenarios require that no unsafe replay occurs.',
     'Electrical feeder containment after motor protection shutdown '
     'and touchscreen display behavior are not observed by this direct-MCU harness.',
 )
@@ -58,6 +60,9 @@ def jam_recovery(state):
 
 
 MARKER = 'K2 FAULT ARM '
+MOTOR_FAULTS = ('motor-timeout', 'motor-duplicate', 'motor-late')
+MOTOR_LATE_MARKER = 'K2 FAULT MOTOR EXPIRED'
+MOTOR_LATE_ACK = 'K2_TEST_MOTOR_LATE_VERIFIED'
 OFFER_BYTES_PER_SEC = 8000  # conservative host offer; guest receiver rate is separate
 STORM_ADDRESS = 0x81  # same original periodic-protection key on both selected profiles
 MDLY = bytes.fromhex('f722040000015f')
@@ -156,6 +161,53 @@ def correlated_window(output, request, injected, minimum_offset=0):
                     original_matches=good, stimulus_count=len(stimuli), stimulus_span_s=span,
                     next_tx=frames[following][3].hex() if following < len(frames) else None)
     return {}
+
+
+def motor_proxy_window(wire, request, response, offset, kind):
+    if not request or not response or not healthy_motor_reply(response, request[1]):
+        return {}
+    frames = wire_observations(wire)
+    previous = [i for i, (position, _, direction, frame) in enumerate(frames)
+                if position <= offset and direction == '>' and frame == request]
+    if not previous:
+        return {}
+    start = previous[-1]
+    # A second same-key TX would be replay, never evidence of a safe recovery.
+    subsequent = frames[start + 1:]
+    if any(side == '>' and frame == request for _, _, side, frame in subsequent):
+        return {}
+    replies = [(when, frame.hex()) for _, when, side, frame in subsequent
+               if side == '<' and valid(frame) and frame[1] == request[1]
+               and frame[4] == request[4]]
+    copies = {'motor-timeout': 0, 'motor-duplicate': 2, 'motor-late': 1}[kind]
+    if len(replies) != copies or any(data != response.hex() for _, data in replies):
+        return {}
+    return dict(request=request.hex(), response=response.hex(), action=kind,
+                request_time=frames[start][1], receiver_replies=replies)
+
+
+def motor_terminal(log, address, kind, require_owner_loss=False):
+    rows = [fields(line) for line in log.splitlines() if line.startswith('k2-bus ')]
+    expected = ('2', '4') if kind == 'motor-duplicate' else ('1', '3')
+    proofs = []
+    for lease in rows:
+        if (lease.get('event'), lease.get('address'), lease.get('fn'),
+                lease.get('outcome'), lease.get('tx_verified'), lease.get('disposition')) != (
+                'lease_detail', str(address), '12', expected[0], '1', 'terminal'):
+            continue
+        if kind == 'motor-duplicate' and int(lease.get('duplicate', 0)) < 1:
+            continue
+        if kind != 'motor-duplicate' and lease.get('first_match_us') != '-1':
+            continue
+        epoch, job = lease['epoch'], lease['job']
+        completion = any(row.get('event') == 'request_completion' and row.get('epoch') == epoch
+                         and row.get('job') == job and row.get('status') == expected[1] for row in rows)
+        loss = any(row.get('event') == 'transport_fault' and row.get('epoch') == epoch
+                   and row.get('reason') == '6' for row in rows)
+        if completion and (loss or not require_owner_loss):
+            proofs.append(dict(epoch=epoch, job=job, status=int(expected[1]),
+                               transport_reason=6 if loss else None))
+    return proofs[0] if len(proofs) == 1 else None
 
 
 def sustained_stimulus(output, injected, minimum_offset):
@@ -320,6 +372,10 @@ class Driver:
         self.standby_ack = None
         self.pulse_ended = False
         self.wire_size = 0
+        self.actual_motor_reply = None
+        self.motor_socket = None
+        self.motor_late_sent = False
+        self.motor_late_ack = False
 
     def record(self, event, **fields):
         self.events.append(dict(event=event, host_mono_ns=time.monotonic_ns(), **fields))
@@ -340,7 +396,7 @@ class Driver:
         self.serial_tail = data[-len(marker):]
         return self.marker_seen
 
-    def attach(self, stack, command):
+    def attach(self, stack, command, controllers=None):
         if self.kind in ('crash', 'hang', 'restart'):
             return
         if self.kind == 'jam':
@@ -351,7 +407,16 @@ class Driver:
             listener.listen(1)
             listener.settimeout(120)
             stack.callback(listener.close)
-            if self.kind == 'proxy':
+            if self.kind in MOTOR_FAULTS:
+                if controllers is None:
+                    raise ValueError('Motor wire faults require a genuine controller endpoint')
+                identity, self.motor_socket = controllers.main_motor_link(motor_address(self.row))
+                old = f'socket,id={identity},path={self.motor_socket}'
+                if command.count(old) != 1:
+                    raise ValueError('Missing exact genuine motor serial channel')
+                command[command.index(old)] = f'socket,id={identity},path=fault-peer'
+                target = self.motor_proxy
+            elif self.kind == 'proxy':
                 for index, argument in enumerate(command):
                     if argument == 'socket,id=box1,path=box1':
                         command[index] = 'socket,id=box1,path=fault-peer'
@@ -532,6 +597,63 @@ class Driver:
                     else:
                         self.proxy_response(client, responses, chunk)
 
+    def motor_response(self, client, frame):
+        address = motor_address(self.row)
+        if not (self.request and not self.sent and healthy_motor_reply(frame, address)):
+            client.sendall(frame)
+            return
+        from mcu_wire import capture_offsets
+        self.mcu_offsets = capture_offsets()
+        self.actual_motor_reply = frame
+        self.wire_offset = Path('wire.log').stat().st_size
+        self.sent = True
+        self.record('motor-endpoint-response', request=self.request.hex(),
+                    response=frame.hex(), action=self.kind, wire_offset=self.wire_offset)
+        if self.kind == 'motor-duplicate':
+            client.sendall(frame * 2)
+
+    def maybe_release_late(self, client):
+        if self.kind != 'motor-late' or not self.sent or self.motor_late_ack:
+            return
+        if not self.motor_late_sent:
+            if MOTOR_LATE_MARKER not in Path('serial.log').read_text(errors='replace'):
+                return
+            self.motor_late_sent = True
+            self.record('late-after-expiry', response=self.actual_motor_reply.hex())
+            client.sendall(self.actual_motor_reply)
+        elif self.console_input is not None:
+            wire = Path('wire.log').read_text(errors='replace')
+            proof = motor_proxy_window(wire, self.request, self.actual_motor_reply,
+                                       self.wire_offset, self.kind)
+            if proof:
+                self.console_input.write((MOTOR_LATE_ACK + '\n').encode())
+                self.console_input.flush()
+                self.motor_late_ack = True
+
+    def motor_proxy(self, client):
+        # Direct byte forwarding to the actual controller. Modify only its
+        # first armed protection response; never manufacture a healthy reply.
+        address = motor_address(self.row)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as unit:
+            unit.settimeout(1)
+            unit.connect(self.motor_socket)
+            requests, responses = Frames(), Frames()
+            while not self.stop.is_set():
+                self.maybe_release_late(client)
+                ready, _, _ = select.select([client, unit], [], [], .025)
+                for sender in ready:
+                    chunk = sender.recv(4096)
+                    if not chunk:
+                        return
+                    if sender is client:
+                        unit.sendall(chunk)
+                        for frame in requests.feed(chunk):
+                            if not self.sent and self.armed() and motor_request(frame, address):
+                                self.request = frame
+                    else:
+                        for frame in responses.feed(chunk):
+                            self.motor_response(client, frame)
+
     def verify_gpio(self, wire):
         frames = wire_observations(wire)
         # The far peer saw the original request before triggering GPIO.
@@ -591,7 +713,13 @@ class Driver:
                 # Separate simulator stderr from guest console; use byte offsets
                 # to tie a stimulus to the original wire window, not console order.
                 wire = Path('wire.log').read_bytes().decode('latin1')
-                if self.kind == 'gpio':
+                if self.kind in MOTOR_FAULTS:
+                    proof = motor_proxy_window(wire, self.request, self.actual_motor_reply,
+                                               self.wire_offset, self.kind)
+                    if not proof or (self.kind == 'motor-late' and not self.motor_late_ack):
+                        raise RuntimeError('Missing receiver evidence for genuine motor stimulus')
+                    self.record('motor-receiver-verified', **proof)
+                elif self.kind == 'gpio':
                     self.verify_gpio(wire)
                 else:
                     self.verify_wire(wire)

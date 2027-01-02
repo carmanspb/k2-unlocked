@@ -210,18 +210,19 @@ def start_fault_guest(stack, command, driver):
     # receipts or persistent daemon records in the other.
     console = stack.enter_context(open('serial.log', 'wb'))
     wire = stack.enter_context(open('wire.log', 'wb'))
-    stdin = subprocess.PIPE if driver.case == 'standby-mdly' else subprocess.DEVNULL
+    stdin = (subprocess.PIPE if driver.case in ('standby-mdly', 'active-motor-late')
+             else subprocess.DEVNULL)
     proc = subprocess.Popen(command, stdout=console, stderr=wire, stdin=stdin)
     driver.console_input = proc.stdin
     stack.callback(run.stop, proc)
     return proc
 
 
-def attach_fault_driver(stack, cmd, firmware, driver):
+def attach_fault_driver(stack, cmd, firmware, driver, controllers=None):
     if driver.capture_mcu:
         for index in range(len(firmware)):
             mcu_wire.capture_serial(cmd, index, server=False)
-    driver.attach(stack, cmd)
+    driver.attach(stack, cmd, controllers)
 
 
 def controller_helper(row):
@@ -259,7 +260,7 @@ def start_guest_components(stack, row, firmware, driver, helper):
         procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row),
                                  fault_control=bool(driver and driver.kind == 'jam')))
     if driver:
-        attach_fault_driver(stack, cmd, firmware, driver)
+        attach_fault_driver(stack, cmd, firmware, driver, controllers)
     return procs, cmd, controllers
 
 

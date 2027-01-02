@@ -156,10 +156,14 @@ def launch_pair(identity, fault=None):
 def expected_daemon_loss(kind, daemon):
     if kind in ('crash', 'hang'):
         return True
-    if kind not in ('storm', 'gpio') or not LOG.is_file():
+    if kind not in ('storm', 'gpio', *bus_faults.MOTOR_FAULTS) or not LOG.is_file():
         return False
-    parser = bus_faults.storm_fault if kind == 'storm' else bus_faults.gpio_fault
-    proof = parser(LOG.read_text(errors='replace'), require_owner_loss=True)
+    log = LOG.read_text(errors='replace')
+    if kind in bus_faults.MOTOR_FAULTS:
+        proof = bus_faults.motor_terminal(log, 0x84, kind, require_owner_loss=True)
+    else:
+        parser = bus_faults.storm_fault if kind == 'storm' else bus_faults.gpio_fault
+        proof = parser(log, require_owner_loss=True)
     if not proof:
         return False
     print('K2 FAULT NATIVE TERMINAL ' + json.dumps(dict(proof, kind=kind,

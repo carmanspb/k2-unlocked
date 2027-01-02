@@ -135,6 +135,9 @@ def verify_stimulus(fault, kind, phase, output, result, actor, missing):
             missing.append('observed modeled physical intervention')
         if kind == 'gpio' and not any(item.get('event') == 'gpio-wire-verified' for item in actor):
             missing.append('GPIO original CFS lease without overlapping motor verification')
+    elif kind in bus_faults.MOTOR_FAULTS:
+        if not motor_stimulus_verified(kind, actor):
+            missing.append('genuine motor endpoint and receiver-corroborated stimulus')
     else:
         receiver = [item for item in actor if item.get('event') == 'receiver-verified']
         if len(receiver) != 1 or not receiver[0].get('request'):
@@ -144,6 +147,28 @@ def verify_stimulus(fault, kind, phase, output, result, actor, missing):
             if continued.get('count', 0) < 2 or continued.get('span_s', 0) < .05:
                 missing.append('receiver-certified sustained storm after early rejection')
     return receiver
+
+
+def motor_stimulus_verified(kind, actor):
+    endpoint = [item for item in actor if item.get('event') == 'motor-endpoint-response']
+    receiver = [item for item in actor if item.get('event') == 'motor-receiver-verified']
+    if len(endpoint) != 1 or len(receiver) != 1:
+        return False
+    try:
+        observed, verified = endpoint[0], receiver[0]
+        request, response = (bytes.fromhex(observed[k]) for k in ('request', 'response'))
+        copies = {'motor-timeout': 0, 'motor-duplicate': 2, 'motor-late': 1}[kind]
+        late = [record for record in actor if record.get('event') == 'late-after-expiry']
+        return (bus_faults.motor_request(request, 0x84) and
+                bus_faults.healthy_motor_reply(response, 0x84)
+                and all(verified[k] == observed[k] for k in ('request', 'response', 'action'))
+                and observed['action'] == kind and len(verified['receiver_replies']) == copies
+                and all(data == response.hex() and when >= verified['request_time']
+                        for when, data in verified['receiver_replies'])
+                and (kind != 'motor-late' or (len(late) == 1 and late[0]['response'] == observed['response']
+                     and observed['host_mono_ns'] < late[0]['host_mono_ns'] < verified['host_mono_ns'])))
+    except (ValueError, TypeError, KeyError):
+        return False
 
 
 def verify_original_recovery(kind, output, result, receiver, missing):
@@ -238,7 +263,9 @@ def verify_shutdown_fault(kind, phase, output, result, actor, missing):
     if state.get('printer') != 'shutdown' or state.get('motor_ready') or state.get('printing'):
         missing.append('protective shutdown revoked motion/print authority')
     cause = {'crash': 'motor bus disconnected', 'hang': 'motor bus disconnected',
-             'storm': 'unverified protection', 'gpio': 'lease_conflict'}[kind]
+             'storm': 'unverified protection', 'gpio': 'lease_conflict'}.get(kind)
+    if kind in bus_faults.MOTOR_FAULTS:
+        cause = 'unverified protection'
     if cause not in str(result.get('reason') or '').lower():
         missing.append('typed actionable shutdown cause')
     if kind in ('storm', 'gpio'):
@@ -246,8 +273,14 @@ def verify_shutdown_fault(kind, phase, output, result, actor, missing):
         parser = bus_faults.storm_fault if kind == 'storm' else bus_faults.gpio_fault
         if not parser(log):
             missing.append('attributable native protective fault')
+    if kind in bus_faults.MOTOR_FAULTS:
+        log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
+        if not bus_faults.motor_terminal(log, 0x84, kind):
+            missing.append('typed native motor lease timeout/ambiguity')
+        if kind == 'motor-late' and not result.get('late_verified'):
+            missing.append('late genuine reply cannot restore revoked authority')
     if phase != 'standby':
-        if not verify_mcu_emergency(actor, require_injection_scope=kind in ('storm', 'gpio')):
+        if not verify_mcu_emergency(actor, require_injection_scope=kind in ('storm', 'gpio', *bus_faults.MOTOR_FAULTS)):
             missing.append('actual command and shutdown response from each standard MCU')
         observed = result.get('shutdown_observation_s')
         if type(observed) not in (int, float) or not 0 <= observed <= 5:

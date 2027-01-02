@@ -235,9 +235,22 @@ def wire_fault(fault, kind, phase, expected, address, units):
                    and (s['box']['operation'] or {}).get('kind') == 'change'
                    and (s['box']['operation'] or {}).get('state') == 'running')
     before = len(log_text())
-    baseline = mcu_snapshot() if kind in ('storm', 'gpio') else None
+    baseline = mcu_snapshot() if kind in ('storm', 'gpio', *faults.MOTOR_FAULTS) else None
     arm(fault)
-    if kind == 'storm':
+    if kind in faults.MOTOR_FAULTS:
+        proof = wait_shutdown('unverified protection', baseline)
+        if kind == 'motor-late':
+            print(faults.MOTOR_LATE_MARKER, flush=True)
+            if not select.select([sys.stdin], [], [], 180)[0]:
+                raise TimeoutError('Missing late response receiver verification')
+            require(sys.stdin.readline().strip() == faults.MOTOR_LATE_ACK,
+                    'Missing late response receiver verification')
+            observed = state()
+            require(observed['printer'] == 'shutdown' and not observed['motor_ready']
+                    and not observed['printing'], 'Late reply changed revoked authority')
+            proof['late_verified'] = True
+        emit(fault, 'shutdown', **proof)
+    elif kind == 'storm':
         emit(fault, 'shutdown', **wait_shutdown('unverified protection', baseline))
     elif kind == 'gpio':
         emit(fault, 'shutdown', **wait_shutdown('lease_conflict', baseline))

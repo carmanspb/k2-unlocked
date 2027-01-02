@@ -105,3 +105,34 @@ class BusFaults(unittest.TestCase):
         self.assertFalse(faults.recovery(summary + detail + complete, 129, 12, 2))
         self.assertFalse(faults.recovery(summary + detail.replace('first_match_us=5', 'first_match_us=15')
                                          + complete, 132, 12, 2))
+
+    def test_genuine_motor_proxy_checks_wire_count_and_no_replay(self):
+        request = frame('f78404000c0b')
+        response = frame('f7840b000c0000000000000000')
+        wrong = frame('f7840b000c0100000000000000')
+        wire = f'rs485 1.000 > {request.hex()}\n'
+        reply = f'rs485 1.001 < {response.hex()}\n'
+        self.assertTrue(faults.motor_proxy_window(wire, request, response, len(wire), 'motor-timeout'))
+        self.assertFalse(faults.motor_proxy_window(wire + reply, request, response,
+                                                   len(wire), 'motor-timeout'))
+        self.assertTrue(faults.motor_proxy_window(wire + reply * 2, request, response,
+                                                  len(wire), 'motor-duplicate'))
+        self.assertFalse(faults.motor_proxy_window(wire + reply * 2 + wire, request,
+                                                   response, len(wire), 'motor-duplicate'))
+        self.assertFalse(faults.motor_proxy_window(wire + reply, request, response,
+                                                   len(wire), 'motor-duplicate'))
+        self.assertFalse(faults.motor_proxy_window(wire + reply.replace(response.hex(), wrong.hex()),
+                                                   request, response, len(wire), 'motor-late'))
+
+    def test_motor_terminal_requires_native_typed_lease_and_ack(self):
+        base = ('k2-bus event=lease_detail epoch=1 job=2 address=132 fn=12 '
+                'outcome=1 tx_verified=1 disposition=terminal first_match_us=-1 duplicate=0\n'
+                'k2-bus event=request_completion epoch=1 job=2 status=3\n')
+        self.assertTrue(faults.motor_terminal(base, 132, 'motor-timeout'))
+        self.assertFalse(faults.motor_terminal(base.replace('status=3', 'status=0'),
+                                               132, 'motor-timeout'))
+        self.assertFalse(faults.motor_terminal(base, 132, 'motor-duplicate'))
+        duplicate = base.replace('outcome=1', 'outcome=2').replace('status=3', 'status=4')
+        self.assertFalse(faults.motor_terminal(duplicate, 132, 'motor-duplicate'))
+        self.assertTrue(faults.motor_terminal(duplicate.replace('duplicate=0', 'duplicate=1'),
+                                              132, 'motor-duplicate'))
