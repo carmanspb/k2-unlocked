@@ -20,6 +20,7 @@ import controls
 import bus_faults
 import controller_evidence
 import mcu_wire
+import wall_budget
 from guest_runtime import selected_native_pair
 from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
 
@@ -171,9 +172,8 @@ def host_control(stack, procs, model, case):
 
 def wait_for_job(procs, row, fault_driver=None):
     host, case = row['engine'] == 'host', row['case']
-    seconds = 3600 if case == 'cfs' or row.get('lifecycle') else 2400
-    if case in ('small', 'zero'):
-        seconds = 900
+    seconds = wall_budget.seconds(row)
+    print(f'K2 harness host wall budget {seconds}s', flush=True)
     deadline = time.monotonic() + seconds
     previous = None
     actions = controls.Actions(row)
@@ -290,6 +290,7 @@ def record_controller_receipt(controllers):
 
 
 def launch(row):
+    wall_budget.seconds(row)
     host = row['engine'] == 'host'
     model, case = row['model'], row['case']
     helper = controller_helper(row)
