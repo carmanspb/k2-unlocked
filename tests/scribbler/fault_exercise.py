@@ -173,8 +173,8 @@ def daemon_loss(fault, kind, phase, daemon_pid):
 def recover_wire(fault, kind, phase, expected, before, address, units):
     mode = {'trailing-crc': 2, 'chatter': 4, 'proxy': 1}[kind]
     if fault == 'active-chatter':
-        # Actual optional side-reader command; its device is not present
-        # in the modeled fixture, so only nonfatal admission is expected.
+        # Actual optional side-reader command. The genuine side-reader
+        # identity is verified independently; no tag is fitted in this fixture.
         with e.Webhooks() as client:
             ids = client.send(('gcode/script', {'script': 'RFID_READER_READ'}))
             proof = verify_recovery(before, address, 0x0c, mode, phase)

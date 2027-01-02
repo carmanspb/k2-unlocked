@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 
 
-# No firmware changes. Motor responses are the existing modeled device;
-# CFS responses come from the unchanged application in the actual unit guest.
+# No firmware changes. The nightly gate requires actual stock controller
+# applications, and the actors apply controlled external wire/GPIO stimuli.
 CASES = {
     'startup-cfs-delay': ('proxy', 'startup', 'complete'),
     'standby-crc': ('trailing-crc', 'standby', 'complete'),
@@ -28,11 +28,11 @@ CASES = {
     'active-daemon-hang': ('hang', 'active', 'shutdown'),
 }
 
-# Explicit qualification gaps, not passes. A synthetic motor responder
-# cannot suppress an internal reply or generate its own register fault.
+# Explicit qualification gaps, not passes. Wire suppression and register
+# faults need verified actual controller and transport seams.
 GAPS = (
     'True motor-response timeout and actual motor-register fault: '
-    'requires an existing faithful suppression seam or stock motor firmware model.',
+    'requires a verified suppression or physical-fault seam on the stock motor endpoint.',
     'Automatic verified re-establishment after an expired standby wire lease '
     'or actual daemon loss: current disconnect policy is fail-stop; '
     'a clean paired restart is distinct from automatic reconnect.',
