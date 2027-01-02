@@ -1,4 +1,5 @@
 """Boot one assembled K2 candidate on a temporary T113."""
+import importlib.util
 import json
 import os
 import pty
@@ -17,6 +18,7 @@ import smoke
 import box
 import controls
 import bus_faults
+import controller_evidence
 import mcu_wire
 from guest_runtime import selected_native_pair
 from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
@@ -64,7 +66,7 @@ def guest(model, panel, case):
     return command
 
 
-def boards(model, case, firmware):
+def boards(model, case, firmware, genuine=False):
     inputs = FORK / 'host/core/src'
     if model == 'K2Plus':
         printer = profile.printer_profile()
@@ -86,11 +88,14 @@ def boards(model, case, firmware):
         drives = offset(drives, 0 if case == 'zero' else .15)
         head = printer['mcus'][1]
         head['behind'] = offset(head['behind'], .06)
+    if genuine:
+        drives = ''  # Explicit empty description disables built-in responders.
+        printer['mcus'][1].pop('behind', None)
     Path('boards').write_text(drives)
     Path('printer.json').write_text(json.dumps(printer))
 
 
-def chips(stack, firmware, host, capture_mcu=False):
+def chips(stack, firmware, host, capture_mcu=False, controllers=None):
     procs = {}
     for i, name in enumerate(firmware):
         machine = f'printer-boards,desc=printer.json,world=world,chip={i},line-rate=on'
@@ -99,6 +104,8 @@ def chips(stack, firmware, host, capture_mcu=False):
                '-serial', 'pty' if host else f'unix:uart{i},server=on,wait=off']
         if i == 0:
             cmd += ['-qmp', 'unix:qmp,server=on,wait=off']
+        if controllers and i == 1:
+            controllers.connect_extruder(stack, run.start, cmd)
         if capture_mcu:
             mcu_wire.capture_serial(cmd, i, server=True)
         key = f'chip{i}'
@@ -217,12 +224,52 @@ def attach_fault_driver(stack, cmd, firmware, driver):
     driver.attach(stack, cmd)
 
 
+def controller_helper(row):
+    if not row.get('genuine'):
+        return None
+    helper = FORK / 'tools/k2-wch/stock_controllers.py'
+    if not helper.is_file() or not os.access('qemu-rv32', os.X_OK):
+        raise RuntimeError('Genuine controller emulator unavailable; no model fallback')
+    spec = importlib.util.spec_from_file_location('stock_controllers', helper)
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(helper.parent))
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def start_guest_components(stack, row, firmware, driver, helper):
+    host = row['engine'] == 'host'
+    model, case = row['model'], row['case']
+    controllers = None
+    if not host:
+        cmd = guest(model, profiles.PANELS[model], case)
+        if helper:
+            images = profiles.controller_images(row)
+            controllers = helper.connect(stack, run.start, model=model, case=case,
+                                         qemu_rv32=Path('qemu-rv32').resolve(),
+                                         motor_image=images['MOTOR'], belt_image=images.get('BELT'),
+                                         rfid_image=images['RFID'], command=cmd)
+    procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
+    if controllers:
+        procs.update(controllers.procs)
+    if host:
+        return procs, host_control(stack, procs, model, case) + [profiles.scenario(row)], None
+    if row['box']:
+        procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row),
+                                 fault_control=bool(driver and driver.kind == 'jam')))
+    if driver:
+        attach_fault_driver(stack, cmd, firmware, driver)
+    return procs, cmd, controllers
+
+
 def launch(row):
     host = row['engine'] == 'host'
     model, case = row['model'], row['case']
+    helper = controller_helper(row)
     native = selected_native_pair(Path('root'), Path('upper/lib/apk/db/installed'))
-    if row.get('fault') and not native:
-        raise ValueError('Fault cases require the selected native Hardware Bus pair')
+    if (row.get('fault') or helper) and not native:
+        raise ValueError('Nightly genuine and fault cases require the selected native Hardware Bus pair')
     if native and host:
         raise ValueError('Packaged ARM Hardware Bus requires the ARM guest')
     firmware = profiles.images(row)
@@ -230,7 +277,7 @@ def launch(row):
     manifest = json.loads(Path('manifest.json').read_text())
     run.require({'K2Plus': 'k2-plus', 'K2Pro': 'k2-pro'}[model] in manifest['models'],
                 'Selected firmware excludes this printer')
-    boards(model, case, firmware)
+    boards(model, case, firmware, genuine=bool(helper))
     os.environ.update(SCRIBBLER_BUSY_SLOW='1', SCRIBBLER_PROBE_SLOW='1', SCRIBBLER_SLOW='1',
                       SCRIBBLER_LAG_SLOW='1' if host else '20')
     if host:
@@ -243,28 +290,16 @@ def launch(row):
     if fault_driver and fault_driver.kind not in ('crash', 'hang', 'restart'):
         os.environ['SCRIBBLER_RS485_DEBUG'] = '1'
     with ExitStack() as stack:
-        procs = (chips(stack, firmware, host, capture_mcu=True)
-                 if fault_driver and fault_driver.capture_mcu else chips(stack, firmware, host))
-        if host:
-            cmd = host_control(stack, procs, model, case) + [profiles.scenario(row)]
-        else:
-            cmd = guest(model, profiles.PANELS[model], case)
-            if row['box']:
-                if fault_driver and fault_driver.kind == 'jam':
-                    procs.update(box.connect(stack, run.start, row['box'], cmd,
-                                             profiles.unit_count(row), fault_control=True))
-                else:
-                    procs.update(box.connect(stack, run.start, row['box'], cmd, profiles.unit_count(row)))
-            if fault_driver:
-                attach_fault_driver(stack, cmd, firmware, fault_driver)
+        procs, cmd, controllers = start_guest_components(stack, row, firmware, fault_driver, helper)
         with open('commands.log', 'a') as stream:
             print(*cmd, file=stream)
         procs['serial'] = (start_fault_guest(stack, cmd, fault_driver) if fault_driver else
                            run.start(stack, 'serial', cmd, stdin=subprocess.DEVNULL))
-        if fault_driver:
+        try:
             wait_for_job(procs, row, fault_driver)
-        else:
-            wait_for_job(procs, row)
+        finally:
+            if controllers:
+                Path(controller_evidence.RECEIPT).write_text(json.dumps(controllers.receipt()))
 
 
 if __name__ == '__main__':

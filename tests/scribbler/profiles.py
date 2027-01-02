@@ -24,6 +24,15 @@ CFS = {
     'G32-153': ('cfs0_050_G32-cfs0_000_153.bin', '5b076563f474da1e8741ee88a9b019c2dcb1b7de6c1c651f201f1be61c345dea'),
 }
 
+# F008 (Plus) and F012 (Pro) stock 1.1.8.9 applications are byte-identical.
+# Never store these proprietary firmware images in the source or build archive.
+CONTROLLERS = {
+    'MOTOR': ('mot0_023_C30-mot2_002_081.bin', '92ff31301827406519ccad899125aa7895eeaefef240713b5543011bb7675826'),
+    'MOTOR_022': ('mot0_022_C30-mot2_002_081.bin', '67b364a627c1609727a8add8237ed8e602326997af1866b34f88c7412198b3f7'),
+    'RFID': ('rfd0_010_G21-rfd0_000_010.bin', '23eeaa282f70afebfe1a1f88d990276e324fad0c4fdc29fe082c6a6809dd43ca'),
+    'BELT': ('bet0_023_C03-bet0_000_001.bin', 'a4c03fe286f4da04e8fd31bf50c33717d7bcec6487bc17b050ee17e556075d40'),
+}
+
 # The Pro pairings are test candidates. They do not establish shipped combinations.
 MODELS = {
     'K2Plus': [('PLUS', 'HEAD30')],
@@ -45,10 +54,18 @@ def fault_matrix(model, engine):
             names = ('active-crc', 'active-storm', 'active-daemon-crash')
         else:
             continue
-        rows.extend(dict(row, fault=name, id=row['id'] + '-' + name) for name in names)
+        rows.extend(dict(row, fault=name, genuine=True, id=row['id'] + '-' + name) for name in names)
     if not rows:
         raise ValueError('No matching fault profiles')
     return rows
+
+
+def alternate_motor_controls(rows):
+    # The frozen 023 profiles remain unchanged. Exercise the separate stock
+    # 022 binary with one representative full CFS print per printer model.
+    return [dict(row, genuine=True, motor_variant='022', id=row['id'] + '-motor-022')
+            for row in rows if row['case'] == 'cfs' and row['box'] == 'G32-153'
+            and (row['main'] == 'PLUS' or (row['main'], row['nozzle']) == ('PRO32', 'HEAD50'))]
 
 
 def matrix(model, engine, suite):
@@ -59,7 +76,9 @@ def matrix(model, engine, suite):
             raise ValueError('Release and nightly tests require an ARM guest')
         rows = matrix(model, engine, 'solo' if suite == 'smoke-solo' else 'all')
         if suite == 'nightly':
-            return matrix(model, engine, 'lifecycle') + rows + matrix(model, engine, 'bus-faults')
+            ordinary = matrix(model, engine, 'lifecycle') + rows
+            return ([dict(row, genuine=True) for row in ordinary] + alternate_motor_controls(rows)
+                    + matrix(model, engine, 'bus-faults'))
         return [dict(row, smoke=True) if row['case'] in ('solo', 'cfs') else row
                 for row in rows]
     if suite == 'lifecycle':
@@ -120,8 +139,43 @@ def lifecycle_scenario(row):
     return 'standard'
 
 
+def controller_inputs(row):
+    if not row.get('genuine'):
+        return {}
+    variant = row.get('motor_variant', '023')
+    if variant not in ('022', '023'):
+        raise ValueError('Unsupported stock motor variant')
+    motor = 'MOTOR_022' if variant == '022' else 'MOTOR'
+    inputs = {'MOTOR': motor, 'RFID': 'RFID'}
+    if row['model'] == 'K2Plus':
+        inputs['BELT'] = 'BELT'
+    return inputs
+
+
+def controller_images(row):
+    images = {}
+    for role, key in controller_inputs(row).items():
+        name, digest = CONTROLLERS[key]
+        encoded = (''.join(os.environ.get(f'{key}_{i}', '') for i in range(1, 5))
+                   if key.startswith('MOTOR') else os.environ.get(key, ''))
+        path = Path('firmware') / name
+        if not path.exists():
+            path.parent.mkdir(exist_ok=True)
+            try:
+                data = base64.b64decode(encoded, validate=True)
+            except ValueError as exc:
+                raise ValueError(f'Invalid stock {key} firmware encoding') from exc
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f'Missing or mismatched stock {key} firmware')
+            path.write_bytes(data)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f'Mismatched stock {key} firmware')
+        images[role] = path
+    return images
+
+
 def images(row):
-    suite = 'bus-faults' if row.get('fault') else 'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all'
+    suite = 'nightly' if row.get('genuine') else 'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all'
     if row not in matrix(row['model'], row['engine'], suite):
         raise ValueError('Unsupported profile or MCU family')
     files = []
@@ -145,6 +199,7 @@ def images(row):
             path.write_bytes(data)
         elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f'Mismatched {name}')
+    controller_images(row)
     return files
 
 

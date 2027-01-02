@@ -1,0 +1,68 @@
+import json
+import tempfile
+import unittest
+from contextlib import chdir
+from pathlib import Path
+
+import bus_faults
+import controller_evidence
+import profiles
+import report
+
+
+def frame(address, body):
+    packet = bytes([0xf7, address, len(body) + 1]) + body
+    return (packet + bytes([bus_faults.crc(packet[2:])])).hex()
+
+
+class ControllerEvidence(unittest.TestCase):
+    def setUp(self):
+        self.row = dict(profiles.matrix('K2Plus', 'guest', 'solo')[0], genuine=True)
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(chdir(self.directory))
+
+    def evidence(self, row):
+        # Synthetic data only tests the validator, not the firmware qualification.
+        expected = controller_evidence.expected_endpoints(row)
+        records = []
+        for (bus, role, address), digest in expected.items():
+            request = frame(address, bytes.fromhex('000c0b'))
+            response = frame(address, bytes.fromhex('000c0000000000000000'))
+            records.append(dict(bus=bus, role=role, address=address, sha256=digest,
+                                request=request, response=response,
+                                request_time=1.0, response_time=1.1))
+        return dict(modeled_responders=[], endpoints=records)
+
+    def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
+        receipt = self.evidence(self.row)
+        self.assertTrue(controller_evidence.verified(self.row, receipt))
+        self.assertFalse(controller_evidence.verified(self.row, {}))
+        self.assertFalse(controller_evidence.verified(
+            self.row, dict(receipt, modeled_responders=['motor'])))
+        self.assertFalse(controller_evidence.verified(
+            self.row, dict(receipt, endpoints=receipt['endpoints'][:-1])))
+        self.assertFalse(controller_evidence.verified(
+            self.row, dict(receipt, endpoints=receipt['endpoints'] + receipt['endpoints'][:1])))
+        self.assertFalse(controller_evidence.verified(dict(self.row, motor_variant='022'), receipt))
+        receipt['endpoints'][0]['response'] = frame(0x81, bytes.fromhex('000c0100000000000000'))
+        self.assertFalse(controller_evidence.verified(self.row, receipt))
+
+    def test_receipt_without_empty_model_file_rejected(self):
+        receipt = self.evidence(self.row)
+        Path(controller_evidence.RECEIPT).write_text(json.dumps(receipt))
+        self.assertFalse(controller_evidence.read(self.row))
+        Path('boards').write_text('drive 81\n')
+        self.assertFalse(controller_evidence.read(self.row))
+        Path('boards').write_text('')
+        Path('printer.json').write_text(json.dumps({'mcus': [{'behind': ''}]}))
+        self.assertEqual(controller_evidence.read(self.row), receipt)
+
+    def test_aggregate_rechecks_genuine_evidence(self):
+        version = {key: 'test' for key in report.VERSIONS}
+        result = dict(self.row, passed=True, versions=version)
+        dest = self.directory / (self.row['id'] + '.json')
+        dest.write_text(json.dumps(result))
+        self.assertFalse(report.summarize_row(self.row, self.directory)[0])
+        result['stock_controllers'] = self.evidence(self.row)
+        dest.write_text(json.dumps(result))
+        self.assertTrue(report.summarize_row(self.row, self.directory)[0])

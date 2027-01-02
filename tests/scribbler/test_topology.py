@@ -74,3 +74,12 @@ class Topology(unittest.TestCase):
             self.assertIn(f'store=store{index + 1}', machine)
             self.assertIn('link=world.cfs', machine)
             self.assertIn(topology.unit_uid(index), Path(f'unit{index + 1}').read_text())
+
+    def test_cfs_preserves_genuine_controller_links_and_fault_peer_seam(self):
+        self.enterContext(chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        with ExitStack() as stack, patch.object(Path, 'is_socket', return_value=True):
+            printer = ['./qemu', '-M', 'creality-t113,rs485-unit=motor:rfid,screen=480x800']
+            box.connect(stack, MagicMock(), 'G32-153', printer)
+            self.assertIn('rs485-unit=motor:rfid:box1,cfs-link=world.cfs,cfs=cfs', printer[2])
+            self.assertTrue(printer[2].endswith(',screen=480x800'))
+            self.assertEqual(printer[2].count('rs485-unit='), 1)

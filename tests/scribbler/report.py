@@ -8,6 +8,7 @@ from pathlib import Path
 
 import box
 import bus_faults
+import controller_evidence
 from profiles import IMAGES, PANELS, scenario, unit_count
 import topology
 from guest_runtime import BUS, CLIENT
@@ -318,12 +319,15 @@ def record(row):
     discovered = topology_record(row, output)
     if not valid_trace(row, discovered, trace):
         missing.append('expected physical toolhead transitions for discovered CFS mapping')
+    controllers = controller_evidence.read(row)
+    if row.get('genuine') and not controllers:
+        missing.append('verified independent stock controller wire evidence without model fallback')
     passed = not missing and os.environ.get('OUTCOME') == 'success'
     images = [IMAGES[row[key]] for key in ('main', 'nozzle')]
     if row['box']:
         images.append(box.CFS[row['box']])
     result = dict(row, topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
-                  hardware_bus=hardware_bus, fault_result=fault_result,
+                  hardware_bus=hardware_bus, fault_result=fault_result, stock_controllers=controllers,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
                   images=images)
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
@@ -343,7 +347,8 @@ def summarize_row(row, directory):
     trace = result.get('trace') or {}
     valid = (result.get('passed') is True and set(version) == VERSIONS
              and all(result.get(k) == v for k, v in row.items())
-             and valid_trace(row, result.get('topology') or {}, trace))
+             and valid_trace(row, result.get('topology') or {}, trace)
+             and controller_evidence.verified(row, result.get('stock_controllers') or {}))
     if row.get('fault'):
         fault_result = result.get('fault_result') or {}
         valid = (valid and bool(bus) and fault_result.get('case') == row['fault']
@@ -370,6 +375,8 @@ def summarize_row(row, directory):
         test += ' · short print with saved mesh'
     elif row.get('lifecycle'):
         test += ' · ' + scenario(row)
+    if row.get('genuine'):
+        test += ' · stock motor ' + row.get('motor_variant', '023')
     line = (f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
             f"{test} | {status} | {last} | {detail} |")
     return valid, count_label, line, version, bus
@@ -400,7 +407,11 @@ def summarize(rows, directory):
              f'Klipper source `{nightly}` with the candidate native helper and dependencies. Package versions below describe the baseline.' if nightly else
              'Each row uses the candidate’s Klipper and original main and nozzle applications.',
              'Guest CFS rows run the listed CFS application. Host CFS rows simulate the box.',
-             'Motion, motor controller replies and sensors are modeled; main, nozzle and guest CFS applications run stock firmware. A tool change does not verify physical cutting.',
+             ('Genuine rows require stock motor, belt (where fitted) and side RFID controller wire receipts. '
+              'The physical plant and sensors remain modeled; a tool change does not verify physical cutting.'
+              if all(row.get('genuine') for row in rows) else
+              'Motion, motor controller replies and sensors are modeled in non-genuine rows. '
+              'Genuine rows require independent stock controller receipts. A tool change does not verify physical cutting.'),
              '', '| Model | Engine | Main | Nozzle | Test | Result | Last checkpoint | Toolhead / feed timeouts / strokes |',
              '|---|---|---|---|---|---|---|---|']
     passed = True

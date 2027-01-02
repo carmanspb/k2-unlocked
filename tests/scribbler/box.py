@@ -49,7 +49,14 @@ def connect(stack, start, key, command, count=1, fault_control=False):
             time.sleep(.05)
         else:
             raise RuntimeError(f'{sock} direct serial socket unavailable')
-    command[2] += ',rs485-unit=' + ':'.join(sockets) + ',cfs-link=world.cfs,cfs=cfs'
+    if ',rs485-unit=' in command[2]:
+        # Genuine stock controllers already own this bus; preserve their links.
+        machine, units = command[2].split(',rs485-unit=', 1)
+        ids, separator, rest = units.partition(',')
+        command[2] = (machine + ',rs485-unit=' + ids + ':' + ':'.join(sockets)
+                      + ',cfs-link=world.cfs,cfs=cfs' + separator + rest)
+    else:
+        command[2] += ',rs485-unit=' + ':'.join(sockets) + ',cfs-link=world.cfs,cfs=cfs'
     for sock in sockets:
         command.extend(['-chardev', f'socket,id={sock},path={sock}'])
     return procs

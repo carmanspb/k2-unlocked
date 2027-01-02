@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -77,6 +78,45 @@ class Profiles(unittest.TestCase):
         with patch.dict(os.environ, {'PLUS': 'QUJD'}):
             with self.assertRaisesRegex(ValueError, 'mismatched'):
                 profiles.images(self.plus)
+
+    def test_genuine_controller_inputs_fail_closed(self):
+        plus = dict(self.plus, genuine=True)
+        pro = dict(plus, model='K2Pro')
+        alternate = dict(plus, motor_variant='022')
+        self.assertEqual(profiles.controller_inputs(plus),
+                         {'MOTOR': 'MOTOR', 'BELT': 'BELT', 'RFID': 'RFID'})
+        self.assertEqual(profiles.controller_inputs(pro), {'MOTOR': 'MOTOR', 'RFID': 'RFID'})
+        self.assertEqual(profiles.controller_inputs(alternate)['MOTOR'], 'MOTOR_022')
+        self.assertFalse(profiles.controller_inputs(self.plus))
+        with self.assertRaisesRegex(ValueError, 'Unsupported stock motor variant'):
+            profiles.controller_inputs(dict(plus, motor_variant='unknown'))
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, 'Missing or mismatched stock MOTOR'):
+                profiles.controller_images(plus)
+
+    def test_genuine_controller_input_digests_and_selected_variant(self):
+        data = {key: key.encode() * 20 for key in profiles.CONTROLLERS}
+        inputs = {key: (key + '.bin', hashlib.sha256(raw).hexdigest())
+                  for key, raw in data.items()}
+        env = {}
+        for key, raw in data.items():
+            encoded = base64.b64encode(raw).decode()
+            if key.startswith('MOTOR'):
+                env.update({f'{key}_{i + 1}': encoded[i * 16:(i + 1) * 16]
+                            for i in range(3)})
+                env[key + '_4'] = encoded[48:]
+            else:
+                env[key] = encoded
+        with patch.object(profiles, 'CONTROLLERS', inputs), patch.dict(os.environ, env, clear=True):
+            for row, key in ((dict(self.plus, genuine=True), 'MOTOR'),
+                             (dict(self.plus, genuine=True, motor_variant='022'), 'MOTOR_022')):
+                images = profiles.controller_images(row)
+                self.assertEqual(images['MOTOR'].read_bytes(), data[key])
+                self.assertEqual(images['BELT'].read_bytes(), data['BELT'])
+                self.assertEqual(images['RFID'].read_bytes(), data['RFID'])
+            images['MOTOR'].write_bytes(data['MOTOR'])
+            with self.assertRaisesRegex(ValueError, 'Mismatched stock MOTOR_022'):
+                profiles.controller_images(row)
 
     def test_candidate_checks_both_layers(self):
         path = Path('k2-unlocked-vtest.zip')
@@ -258,7 +298,12 @@ class ReleaseAndNightly(unittest.TestCase):
         rows = profiles.matrix('all', 'guest', 'nightly')
         ordinary = [row for row in rows if not row.get('fault')]
         faults = [row for row in rows if row.get('fault')]
-        self.assertEqual(len({r['id'] for r in ordinary}), 20)
+        self.assertEqual(len({r['id'] for r in ordinary}), 22)
+        self.assertTrue(all(row['genuine'] for row in rows))
+        alternate = [row for row in ordinary if row.get('motor_variant') == '022']
+        self.assertEqual(len(alternate), 2)
+        self.assertEqual({row['model'] for row in alternate}, {'K2Plus', 'K2Pro'})
+        self.assertEqual({row['case'] for row in alternate}, {'cfs'})
         self.assertNotIn('smoke', {profiles.scenario(r) for r in ordinary})
         self.assertEqual(faults, profiles.matrix('all', 'guest', 'bus-faults'))
         self.assertEqual(len(rows), len({r['id'] for r in rows}))
@@ -266,7 +311,7 @@ class ReleaseAndNightly(unittest.TestCase):
         self.assertEqual({'K2Plus', 'K2Pro'}, {row['model'] for row in faults})
         for suite in ('all', 'lifecycle'):
             for row in profiles.matrix('all', 'guest', suite):
-                self.assertIn(row, rows)
+                self.assertIn(dict(row, genuine=True), rows)
 
     def test_host_cannot_claim_saved_mesh_coverage(self):
         with self.assertRaises(ValueError):
