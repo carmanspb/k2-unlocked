@@ -352,6 +352,9 @@ def record(row):
     discovered = topology_record(row, output)
     if not valid_trace(row, discovered, trace):
         missing.append('expected physical toolhead transitions for discovered CFS mapping')
+    emulator = read(Path('scribbler-revision.txt')).strip()
+    if row.get('genuine') and not re.fullmatch('[0-9a-f]{40}', emulator):
+        missing.append('exact Scribbler source revision')
     controllers = controller_evidence.read(row)
     if row.get('genuine') and not controllers:
         missing.append('verified independent stock controller wire evidence without model fallback')
@@ -361,6 +364,7 @@ def record(row):
         images.append(box.CFS[row['box']])
     result = dict(row, topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
                   hardware_bus=hardware_bus, fault_result=fault_result, stock_controllers=controllers,
+                  scribbler_revision=emulator,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
                   images=images)
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
@@ -382,6 +386,11 @@ def summarize_row(row, directory):
              and all(result.get(k) == v for k, v in row.items())
              and valid_trace(row, result.get('topology') or {}, trace)
              and controller_evidence.verified(row, result.get('stock_controllers') or {}))
+    if row.get('genuine'):
+        emulator = result.get('scribbler_revision', '')
+        expected = os.environ.get('SCRIBBLER_SHA')
+        valid = valid and bool(re.fullmatch('[0-9a-f]{40}', emulator)) and (
+            not expected or emulator == expected)
     if row.get('fault'):
         fault_result = result.get('fault_result') or {}
         valid = (valid and bool(bus) and fault_result.get('case') == row['fault']
@@ -436,6 +445,7 @@ def summary_header(success, counts, versions_seen, nightly):
 def summarize(rows, directory):
     counts = {'Passed': 0, 'With warnings': 0, 'Failed': 0, 'Missing': 0}
     nightly = os.environ.get('NIGHTLY')
+    emulator = os.environ.get('SCRIBBLER_SHA')
     lines = ['## Hardware combinations', '',
              f'Klipper source `{nightly}` with the candidate native helper and dependencies. Package versions below describe the baseline.' if nightly else
              'Each row uses the candidate’s Klipper and original main and nozzle applications.',
@@ -459,6 +469,8 @@ def summarize(rows, directory):
         passed &= valid
         counts[count_label] += 1
         lines.append(line)
+    if emulator:
+        lines += ['', f'Scribbler source `{emulator}`']
     if any(row.get('fault') for row in rows):
         lines += ['', '## Pending Hardware Bus coverage (not counted as passes)', '']
         lines.extend('- ' + gap for gap in bus_faults.GAPS)

@@ -327,6 +327,7 @@ jobs:
         if: always()
         env:
           ROWS: ${{ needs.plan.outputs.rows }}
+          SCRIBBLER_SHA: ${{ needs.build.outputs.scribbler-sha }}
           NIGHTLY: ${{ inputs.nightly }}
           REPORT_TITLE: ${{ inputs.nightly && 'Nightly Klipper source validation' || inputs.package-only && 'Klipper package validation' || inputs.engine == 'host' && 'Host Klipper validation' || 'Firmware guest validation' }}
         run: python3 tests/scribbler/report.py summarize

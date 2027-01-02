@@ -64,13 +64,16 @@ class ControllerEvidence(unittest.TestCase):
 
     def test_aggregate_rechecks_genuine_evidence(self):
         version = {key: 'test' for key in report.VERSIONS}
-        result = dict(self.row, passed=True, versions=version)
+        result = dict(self.row, passed=True, versions=version, scribbler_revision='a' * 40)
         dest = self.directory / (self.row['id'] + '.json')
         dest.write_text(json.dumps(result))
         self.assertFalse(report.summarize_row(self.row, self.directory)[0])
         result['stock_controllers'] = self.evidence(self.row)
         dest.write_text(json.dumps(result))
         self.assertTrue(report.summarize_row(self.row, self.directory)[0])
+        result['scribbler_revision'] = ''
+        dest.write_text(json.dumps(result))
+        self.assertFalse(report.summarize_row(self.row, self.directory)[0])
 
     def test_small_zero_require_actual_calibration_reads(self):
         def offset_record(entry, value):
