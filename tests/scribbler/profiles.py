@@ -158,6 +158,8 @@ def unit_count(row):
 
 
 def scenario(row):
+    if row.get('adaptive_diagnostic'):
+        return 'adaptive-diagnostic'
     if row.get('smoke'):
         return 'smoke'
     return lifecycle_scenario(row) if row.get('lifecycle') else 'standard'
@@ -215,7 +217,15 @@ def images(row):
     verify_row_mode(row)
     suite = ('nightly' if row.get('genuine') else 'bus-faults' if row.get('fault') else
              'smoke' if row.get('smoke') else 'lifecycle' if row.get('lifecycle') else 'all')
-    if row not in matrix(row['model'], row['engine'], suite):
+    selected = row
+    if row.get('adaptive_diagnostic'):
+        if (os.environ.get('SCRIBBLER_LOCAL_ADAPTIVE_DIAGNOSTIC') != '1'
+                or row['id'] != 'guest-PLUS-HEAD30-cfs-G32-153-adaptive-diagnostic'
+                or row.get('genuine') is not True or row.get('fault')):
+            raise ValueError('Adaptive diagnostic is a local genuine Plus control only')
+        selected = dict(row, id=row['id'].removesuffix('-adaptive-diagnostic'))
+        del selected['adaptive_diagnostic']
+    if selected not in matrix(row['model'], row['engine'], suite):
         raise ValueError('Unsupported profile or MCU family')
     files = []
     for key in (row['main'], row['nozzle']):

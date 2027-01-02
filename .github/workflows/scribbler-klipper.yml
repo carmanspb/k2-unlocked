@@ -87,6 +87,11 @@ jobs:
       genuine: ${{ steps.plan.outputs.genuine }}
       mode: ${{ steps.plan.outputs.mode }}
       row-count: ${{ steps.plan.outputs.row-count }}
+      ordinary: ${{ steps.plan.outputs.ordinary }}
+      plus-producer: ${{ steps.plan.outputs.plus_producer }}
+      pro-producer: ${{ steps.plan.outputs.pro_producer }}
+      plus-faults: ${{ steps.plan.outputs.plus_faults }}
+      pro-faults: ${{ steps.plan.outputs.pro_faults }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -140,6 +145,10 @@ jobs:
           echo "row-count=$(jq length <<< "$rows")" >> "$GITHUB_OUTPUT"
           genuine=$(jq -r 'any(.[]; .genuine == true)' <<< "$rows")
           echo "genuine=$genuine" >> "$GITHUB_OUTPUT"
+          partition=$(python3 tests/scribbler/nightly_groups.py <<< "$rows")
+          for key in ordinary plus_producer pro_producer plus_faults pro_faults; do
+            echo "$key=$(jq -c --arg key "$key" '.[$key]' <<< "$partition")" >> "$GITHUB_OUTPUT"
+          done
 
   build:
     needs: plan
@@ -197,14 +206,13 @@ jobs:
 
   test:
     needs: [plan, build]
+    if: needs.plan.outputs.genuine != 'true'
     name: ${{ matrix.id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      # Genuine nightly fanout is the entire planned matrix; GitHub allocates
-      # the account's available runner capacity. Regular caps stay unchanged.
-      max-parallel: ${{ needs.plan.outputs.genuine == 'true' && fromJSON(needs.plan.outputs.row-count) || ((inputs.package-only || inputs.engine == 'host') && 5 || 17) }}
+      max-parallel: ${{ (inputs.package-only || inputs.engine == 'host') && 5 || 17 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.rows) }}
     env:
@@ -221,16 +229,6 @@ jobs:
           PRO50: ${{ matrix.main == 'PRO50' && secrets.K2_MCU_PRO50 || '' }}
           HEAD30: ${{ matrix.nozzle == 'HEAD30' && secrets.K2_MCU_HEAD30 || '' }}
           HEAD50: ${{ matrix.nozzle == 'HEAD50' && secrets.K2_MCU_HEAD50 || '' }}
-          MOTOR_1: ${{ matrix.genuine && secrets.K2_MOTOR_1 || '' }}
-          MOTOR_2: ${{ matrix.genuine && secrets.K2_MOTOR_2 || '' }}
-          MOTOR_3: ${{ matrix.genuine && secrets.K2_MOTOR_3 || '' }}
-          MOTOR_4: ${{ matrix.genuine && secrets.K2_MOTOR_4 || '' }}
-          MOTOR_022_1: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_1 || '' }}
-          MOTOR_022_2: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_2 || '' }}
-          MOTOR_022_3: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_3 || '' }}
-          MOTOR_022_4: ${{ matrix.genuine && matrix.extruder_variant == '022' && secrets.K2_MOTOR_022_4 || '' }}
-          BELT: ${{ matrix.genuine && matrix.model == 'K2Plus' && secrets.K2_BELT || '' }}
-          RFID: ${{ matrix.genuine && secrets.K2_RFID || '' }}
           CFS_1: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_1 || matrix.box == 'G32-153' && secrets.K2_CFS_153_1 || '' }}
           CFS_2: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_2 || matrix.box == 'G32-153' && secrets.K2_CFS_153_2 || '' }}
           CFS_3: ${{ matrix.box == 'G30-150' && secrets.K2_CFS_150_3 || matrix.box == 'G32-153' && secrets.K2_CFS_153_3 || '' }}
@@ -248,8 +246,7 @@ jobs:
           path: work
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: ${{ !inputs.candidate-artifact-id && (inputs.package-only && 'klipper-guest' || 'firmware-candidate') || '' }}
-          artifact-ids: ${{ inputs.candidate-artifact-id }}
+          name: ${{ inputs.package-only && 'klipper-guest' || 'firmware-candidate' }}
           run-id: ${{ inputs.candidate }}
           github-token: ${{ github.token }}
           path: candidate
@@ -264,10 +261,6 @@ jobs:
           [[ "$(cat scribbler-revision.txt)" == "$SCRIBBLER_SHA" && "$SCRIBBLER_SHA" =~ ^[0-9a-f]{40}$ ]]
           test -s stub && test -x bus && test -x solo || exit 1
           ./qemu --version
-          if [[ "${{ matrix.genuine }}" == true ]]; then
-            test -x qemu-rv32
-            ./qemu-rv32 --version
-          fi
           python3 ../tests/scribbler/profiles.py ${{ inputs.package-only && 'package' || 'unpack' }} ../candidate
           bash ../tests/scribbler/prepare.sh
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -310,14 +303,14 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: ${{ matrix.genuine && format('verdict-genuine-stock-{0}', matrix.id) || format('verdict-{0}', matrix.id) }}
+          name: verdict-${{ matrix.id }}
           retention-days: 7
           if-no-files-found: error
           path: work/${{ matrix.id }}.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: ${{ matrix.genuine && format('evidence-genuine-stock-{0}', matrix.id) || format('evidence-{0}', matrix.id) }}
+          name: evidence-${{ matrix.id }}
           retention-days: 7
           if-no-files-found: error
           path: |
@@ -331,8 +324,84 @@ jobs:
             work/scribbler-revision.txt
             work/boards
 
+  genuine-ordinary:
+    needs: [plan, build]
+    if: needs.plan.outputs.genuine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.ordinary) }}
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ toJSON(matrix) }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+    secrets: inherit
+
+  genuine-plus-calibration:
+    needs: [plan, build]
+    if: needs.plan.outputs.genuine == 'true'
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ needs.plan.outputs.plus-producer }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-producer: true
+    secrets: inherit
+
+  genuine-plus-faults:
+    needs: [plan, build, genuine-plus-calibration]
+    if: always() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.plan.outputs.genuine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plus-faults) }}
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ toJSON(matrix) }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-artifact: ${{ format('calibration-{0}', fromJSON(needs.plan.outputs.plus-producer).id) }}
+    secrets: inherit
+
+  genuine-pro-calibration:
+    needs: [plan, build]
+    if: needs.plan.outputs.genuine == 'true'
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ needs.plan.outputs.pro-producer }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-producer: true
+    secrets: inherit
+
+  genuine-pro-faults:
+    needs: [plan, build, genuine-pro-calibration]
+    if: always() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.plan.outputs.genuine == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.pro-faults) }}
+    uses: ./.github/workflows/scribbler-genuine-case.yml
+    with:
+      row: ${{ toJSON(matrix) }}
+      candidate: ${{ inputs.candidate }}
+      candidate-artifact-id: ${{ inputs.candidate-artifact-id }}
+      scribbler-sha: ${{ needs.build.outputs.scribbler-sha }}
+      nightly: ${{ inputs.nightly }}
+      calibration-artifact: ${{ format('calibration-{0}', fromJSON(needs.plan.outputs.pro-producer).id) }}
+    secrets: inherit
+
   summary:
-    needs: [plan, build, test]
+    needs: [plan, build, test, genuine-ordinary, genuine-plus-calibration, genuine-pro-calibration, genuine-plus-faults, genuine-pro-faults]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

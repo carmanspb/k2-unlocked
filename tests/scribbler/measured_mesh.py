@@ -192,6 +192,7 @@ def workspace_inputs(row, units, work=Path('.')):
             'printer_geometry': sha(work/'printer.json'), 'boards': sha(work/'boards'),
             'firmware_tree': tree_sha(work/'firmware'),
             'config_tree': tree_sha(work/'root/etc/k2-unlocked/defaults/klipper'),
+            'klipper_tree': tree_sha(work/'root/usr/lib/k2-unlocked/klipper/klippy'),
             'print_fixture': sha(work/f'root/tools/probe/fixtures/{model}-{row["case"]}.gcode')}
 
 
@@ -224,3 +225,74 @@ def valid_adaptive_proof(proof):
             and all(isinstance(pair, list) and len(pair) == 2 and all(map(finite, pair)) for pair in bounds)
             and all(lo <= target_lo < target_hi <= hi for lo, target_lo, target_hi, hi in
                     zip(bounds[0], (140, 140), (172, 152), bounds[1])))
+
+
+def verify_observer_lineage(receipt, expected, receipt_path, approved_audit_sha):
+    """Authorize only a locally reviewed exact observer-derived calibration.
+
+    The caller provides the already approved audit digest, not a generic
+    bypass. No hosted producer generates or consumes this kind of receipt.
+    """
+    path = Path(receipt_path).parent
+    lineage = receipt.get('observer_equivalence', {})
+    audit_path = path/'audit.json'
+    original_path = path/'original-measured-mesh-receipt.json'
+    if (not approved_audit_sha or approved_audit_sha != lineage.get('audit_sha256')
+            or sha(audit_path) != approved_audit_sha
+            or sha(original_path) != lineage.get('original_receipt_sha256')
+            or sha(path/'audited-source.patch') != lineage.get('source_patch_sha256')):
+        raise ValueError('Observer calibration requires its exact approved audit and original evidence')
+    original = json.loads(original_path.read_text())
+    audit = json.loads(audit_path.read_text())
+    prior = original['inputs']
+    if (original.get('fingerprint') != lineage.get('original_fingerprint')
+            or set(prior) != set(expected)
+            or audit.get('changed_paths') != ['qemu/hw/riscv/wch_qingke_app.c', 'tools/k2-wch/stock_controllers.py']
+            or audit.get('from_source') != prior['emulator_source']
+            or audit.get('to_source') != expected['emulator_source']
+            or audit.get('source_patch_sha256') != lineage['source_patch_sha256']
+            or audit.get('original_receipt_sha256') != lineage['original_receipt_sha256']
+            or audit.get('original_serial_sha256') != original['serial_sha256']
+            or receipt.get('calibration_origin') != prior['emulator_source']
+            or receipt.get('serial_sha256') != original['serial_sha256']
+            or receipt.get('profile') != original['profile']):
+        raise ValueError('Observer calibration lineage does not match its source')
+    changed = {key: {'old': prior[key], 'new': expected[key]} for key in prior if prior[key] != expected[key]}
+    unchanged = {key: prior[key] for key in prior if prior[key] == expected[key]}
+    if (set(changed) != {'emulator_source', 'rv32', 'helper'}
+            or changed != audit.get('changed_inputs') or unchanged != audit.get('unchanged_inputs')):
+        raise ValueError('Observer audit cannot change any calibration or plant input')
+    verified_profile(original, prior, (path/'serial.log').read_bytes())
+
+
+def record_calibration(row, work=Path('.')):
+    """Export only completed contact measurement, independent of print result."""
+    import controller_evidence as ce
+    import profiles
+    serial = (work/'serial.log').read_bytes()
+    output = serial.decode(errors='replace')
+    if 'K2 STEP hardware bus ready' not in output or 'K2 STEP motors ready' not in output:
+        raise ValueError('Missing real packaged bus and motor readiness')
+    receipt = json.loads((work/ce.RECEIPT).read_text())
+    endpoints = receipt['endpoints']
+    expected = ce.expected_endpoints(row)
+    actual = {(entry['bus'], entry['role'], entry['address']): entry['sha256'] for entry in endpoints}
+    if (len(endpoints) != len(expected) or actual != expected or receipt.get('modeled_responders') != []
+            or receipt.get('nozzle_external') is not True or not ce.wire_timing_verified(receipt,endpoints)
+            or not ce.offsets_verified(row,endpoints) or any(entry.get('errors') for entry in endpoints)):
+        raise ValueError('Calibration requires actual selected controller topology and clean wire evidence')
+    inputs = workspace_inputs(row, profiles.unit_count(row), work)
+    record = {'schema': 1, 'scope': 'measured-contact-mesh-only', 'print_qualification': 'separate-verdict', 'inputs': inputs,
+              'fingerprint': fingerprint(inputs), 'serial_sha256': hashlib.sha256(serial).hexdigest(),
+              **parse_logged_profile(output)}
+    # No print result is inferred from the calibration artifact.
+    (work/'measured-mesh-receipt.json').write_text(json.dumps(record, sort_keys=True, indent=2)+'\n')
+    return record
+
+
+if __name__ == '__main__':
+    import os
+    import sys
+    if sys.argv[1:] != ['record']:
+        raise SystemExit('Expected measured_mesh.py record')
+    record_calibration(json.loads(os.environ['ROW']))

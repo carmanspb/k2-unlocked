@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - id: pick
         env:
-          HARNESS: ${{ hashFiles('tests/scribbler/**', '!tests/scribbler/**/*.md', '!tests/scribbler/test_*.py', '.github/workflows/scribbler-klipper.yml', '.github/workflows/nightly-klipper.yml') }}
+          HARNESS: ${{ hashFiles('tests/scribbler/**', '!tests/scribbler/**/*.md', '!tests/scribbler/test_*.py', '.github/workflows/scribbler-klipper.yml', '.github/workflows/nightly-klipper.yml', '.github/workflows/scribbler-genuine-case.yml') }}
           GH_TOKEN: ${{ github.token }}
         run: |
           revision=$(gh api 'repos/carmanspb/k2-unlocked-klipper/commits?sha=develop&path=klippy&per_page=1' --jq '.[0].sha')

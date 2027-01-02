@@ -23,8 +23,8 @@ class WallBudget(unittest.TestCase):
             for wrong in (dict(row, genuine=False), dict(row, engine='host')):
                 with self.assertRaisesRegex(ValueError, 'requires a genuine ARM guest'):
                     wall_budget.seconds(wrong)
-        for value in ('3600', '14400'):
+        for value in ('3600', '14400', '19200', '19800'):
             self.assertEqual(wall_budget.seconds(row, value), int(value))
-        for value in ('0', '3599', '14401', '1000000', '-1', '1.5', ' 3600', '', '１２００'):
+        for value in ('0', '3599', '19801', '1000000', '-1', '1.5', ' 3600', '', '１２００'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 wall_budget.seconds(row, value)

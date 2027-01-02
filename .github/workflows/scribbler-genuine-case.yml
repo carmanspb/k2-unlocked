@@ -1,0 +1,169 @@
+name: Genuine Scribbler nightly case
+on:
+  workflow_call:
+    inputs:
+      row: {type: string, required: true}
+      candidate: {type: string, required: true}
+      candidate-artifact-id: {type: string, required: true}
+      scribbler-sha: {type: string, required: true}
+      nightly: {type: string, required: true}
+      calibration-producer: {type: boolean, default: false}
+      calibration-artifact: {type: string, default: ''}
+permissions:
+  actions: read
+  contents: read
+jobs:
+  case:
+    name: ${{ fromJSON(inputs.row).id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      ROW: ${{ inputs.row }}
+      SCRIBBLER_EMULATION_MODE: genuine-stock
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Require a genuine ARM guest and immutable inputs
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          ARTIFACT: ${{ inputs.candidate-artifact-id }}
+          NIGHTLY: ${{ inputs.nightly }}
+          SCRIBBLER: ${{ inputs.scribbler-sha }}
+        run: |
+          jq -e '.genuine == true and .engine == "guest"' <<< "$ROW"
+          [[ "$CANDIDATE" =~ ^[0-9]+$ && "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$NIGHTLY" =~ ^[0-9a-f]{40}$ && "$SCRIBBLER" =~ ^[0-9a-f]{40}$ ]]
+      - name: Verify the selected Creality applications
+        env:
+          PLUS: ${{ fromJSON(inputs.row).main == 'PLUS' && secrets.K2_MCU_PLUS || '' }}
+          PRO32: ${{ fromJSON(inputs.row).main == 'PRO32' && secrets.K2_MCU_PRO32 || '' }}
+          PRO50: ${{ fromJSON(inputs.row).main == 'PRO50' && secrets.K2_MCU_PRO50 || '' }}
+          HEAD30: ${{ fromJSON(inputs.row).nozzle == 'HEAD30' && secrets.K2_MCU_HEAD30 || '' }}
+          HEAD50: ${{ fromJSON(inputs.row).nozzle == 'HEAD50' && secrets.K2_MCU_HEAD50 || '' }}
+          MOTOR_1: ${{ fromJSON(inputs.row).genuine && secrets.K2_MOTOR_1 || '' }}
+          MOTOR_2: ${{ fromJSON(inputs.row).genuine && secrets.K2_MOTOR_2 || '' }}
+          MOTOR_3: ${{ fromJSON(inputs.row).genuine && secrets.K2_MOTOR_3 || '' }}
+          MOTOR_4: ${{ fromJSON(inputs.row).genuine && secrets.K2_MOTOR_4 || '' }}
+          MOTOR_022_1: ${{ fromJSON(inputs.row).genuine && fromJSON(inputs.row).extruder_variant == '022' && secrets.K2_MOTOR_022_1 || '' }}
+          MOTOR_022_2: ${{ fromJSON(inputs.row).genuine && fromJSON(inputs.row).extruder_variant == '022' && secrets.K2_MOTOR_022_2 || '' }}
+          MOTOR_022_3: ${{ fromJSON(inputs.row).genuine && fromJSON(inputs.row).extruder_variant == '022' && secrets.K2_MOTOR_022_3 || '' }}
+          MOTOR_022_4: ${{ fromJSON(inputs.row).genuine && fromJSON(inputs.row).extruder_variant == '022' && secrets.K2_MOTOR_022_4 || '' }}
+          BELT: ${{ fromJSON(inputs.row).genuine && fromJSON(inputs.row).model == 'K2Plus' && secrets.K2_BELT || '' }}
+          RFID: ${{ fromJSON(inputs.row).genuine && secrets.K2_RFID || '' }}
+          CFS_1: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_1 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_1 || '' }}
+          CFS_2: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_2 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_2 || '' }}
+          CFS_3: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_3 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_3 || '' }}
+          CFS_4: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_4 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_4 || '' }}
+          CFS_5: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_5 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_5 || '' }}
+          CFS_6: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_6 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_6 || '' }}
+          CFS_7: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_7 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_7 || '' }}
+          CFS_8: ${{ fromJSON(inputs.row).box == 'G30-150' && secrets.K2_CFS_150_8 || fromJSON(inputs.row).box == 'G32-153' && secrets.K2_CFS_153_8 || '' }}
+        run: |
+          mkdir -p work && cd work
+          python3 ../tests/scribbler/profiles.py images
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: scribbler-arm
+          path: work
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ inputs.candidate-artifact-id }}
+          run-id: ${{ inputs.candidate }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Prepare the ARM root and verify both slot files
+        working-directory: work
+        env:
+          SCRIBBLER_SHA: ${{ inputs.scribbler-sha }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cpio device-tree-compiler e2fsprogs squashfs-tools python3-venv libfdt1 libpixman-1-0
+          tar xzf emulator.tgz
+          [[ "$(cat scribbler-revision.txt)" == "$SCRIBBLER_SHA" && "$SCRIBBLER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test -s stub && test -x bus && test -x solo || exit 1
+          ./qemu --version
+          if [[ "${{ fromJSON(inputs.row).genuine }}" == true ]]; then
+            test -x qemu-rv32
+            ./qemu-rv32 --version
+          fi
+          python3 ../tests/scribbler/profiles.py unpack ../candidate
+          bash ../tests/scribbler/prepare.sh
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: inputs.nightly
+        with:
+          repository: carmanspb/k2-unlocked-klipper
+          ref: ${{ inputs.nightly }}
+          path: nightly
+          persist-credentials: false
+          sparse-checkout: klippy
+      - name: Load the nightly Klipper source into the temporary guest
+        if: inputs.nightly
+        run: |
+          target=work/root/usr/lib/k2-unlocked/klipper/klippy
+          test -f "$target/chelper/c_helper.so"
+          # A Python overlay must not silently mix incompatible native sources.
+          diff -qr --exclude=c_helper.so --exclude=__pycache__ --exclude='*.pyc' nightly/klippy/chelper "$target/chelper"
+          python3 tests/scribbler/source.py abi "$target" nightly/klippy
+          rsync -a --delete --exclude=c_helper.so --exclude=.version nightly/klippy/ "$target/"
+          touch "$target/chelper/c_helper.so"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: inputs.calibration-artifact != ''
+        with:
+          name: ${{ inputs.calibration-artifact }}
+          path: work/calibration
+      - name: Execute direct MCU tests
+        id: exercise
+        timeout-minutes: 340
+        working-directory: work
+        env:
+          # 320m inside the 340m step: actual firmware preflight and cleanup need margin.
+          SCRIBBLER_GENUINE_WALL_SECONDS: '19200'
+          SCRIBBLER_MEASURED_MESH_RECEIPT: ${{ inputs.calibration-artifact != '' && 'calibration/measured-mesh-receipt.json' || '' }}
+        run: python3 ../tests/scribbler/guest.py
+      - name: Record independently measured contact mesh
+        id: calibration
+        if: always() && inputs.calibration-producer
+        working-directory: work
+        run: python3 ../tests/scribbler/measured_mesh.py record
+      - name: Record the last checkpoint and validate the evidence
+        if: always()
+        env:
+          SCRIBBLER_MEASURED_MESH_RECEIPT: ${{ inputs.calibration-artifact != '' && 'calibration/measured-mesh-receipt.json' || '' }}
+          OUTCOME: ${{ steps.exercise.outcome }}
+        run: |
+          mkdir -p work && cd work
+          python3 ../tests/scribbler/report.py record
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && inputs.calibration-producer && steps.calibration.outcome == 'success'
+        with:
+          name: calibration-${{ fromJSON(inputs.row).id }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            work/measured-mesh-receipt.json
+            work/serial.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: ${{ fromJSON(inputs.row).genuine && format('verdict-genuine-stock-{0}', fromJSON(inputs.row).id) || format('verdict-{0}', fromJSON(inputs.row).id) }}
+          retention-days: 7
+          if-no-files-found: error
+          path: work/${{ fromJSON(inputs.row).id }}.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: ${{ fromJSON(inputs.row).genuine && format('evidence-genuine-stock-{0}', fromJSON(inputs.row).id) || format('evidence-{0}', fromJSON(inputs.row).id) }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            work/*.log
+            work/toolhead.tsv
+            work/last.json
+            work/printer.json
+            work/manifest.json
+            work/fault-actor.json
+            work/stock-controllers.json
+            work/scribbler-revision.txt
+            work/boards
+

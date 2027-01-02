@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import nightly_coverage
+import nightly_groups
+import measured_mesh
 
 MODE = 'genuine-stock'
 WEEK = timedelta(days=7)
@@ -313,8 +315,10 @@ def complete_proof(record, reports):
     if set(files) != set(expected):
         raise ValueError('Missing or unexpected full-nightly verdicts')
     revisions, archives, daemons = set(), set(), set()
+    verdicts = {}
     for key, row in expected.items():
         verdict = json.loads(files[key].read_text())
+        verdicts[key] = verdict
         if (verdict.get('passed') is not True or verdict.get('emulation_mode') != MODE
                 or any(verdict.get(k) != v for k, v in row.items())
                 or not verified(row, verdict.get('stock_controllers') or {})):
@@ -331,6 +335,22 @@ def complete_proof(record, reports):
         daemons.add(daemon)
     if len(revisions) != 1 or len(archives) != 1 or len(daemons) != 1:
         raise ValueError('Full-nightly verdicts mix emulator, assembly or native daemon inputs')
+    # Each adaptive verdict must bind the very same measured producer
+    # artifact. A valid count or a green case label is not sufficient.
+    partition = nightly_groups.job_partition(rows)
+    for name in ('plus','pro'):
+        producer = verdicts[partition[name+'_producer']['id']].get('measured_mesh', {})
+        digests = ('fingerprint','serial_sha256','profile_sha256')
+        if (producer.get('role') != 'producer' or producer.get('proofs') != []
+                or any(not DIGEST.fullmatch(producer.get(key,'')) for key in digests)):
+            raise ValueError(f'Missing exact {name} measured calibration producer evidence')
+        for row in partition[name+'_faults']:
+            adaptive = verdicts[row['id']].get('measured_mesh', {})
+            count = 2 if row['fault'] in ('standby-crc','standby-mdly') else 1
+            if (adaptive.get('role') != 'adaptive' or any(adaptive.get(key) != producer[key] for key in digests)
+                    or len(adaptive.get('proofs',[])) != count
+                    or not all(measured_mesh.valid_adaptive_proof(proof) for proof in adaptive['proofs'])):
+                raise ValueError(f'Missing or mismatched measured adaptive proof: {row["id"]}')
     gaps = nightly_coverage.required_gaps(rows)
     if gaps:
         raise ValueError('Required historical coverage incomplete: ' + ', '.join(item['id'] for item in gaps))

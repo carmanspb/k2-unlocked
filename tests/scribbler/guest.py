@@ -33,7 +33,7 @@ import run
 
 
 def initramfs(model, case, scenario, units, fault=None, genuine=False, calibration=None):
-    if scenario == 'smoke':
+    if scenario in ('smoke', 'adaptive-diagnostic'):
         if genuine:
             if calibration:
                 Path('root/saved-mesh.cfg').write_text(calibration)
@@ -319,13 +319,18 @@ def launch(row):
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
         calibration = None
-        if helper and row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang'):
+        if helper and (row.get('adaptive_diagnostic') or (row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang'))):
             receipt_path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
             if not receipt_path:
                 raise ValueError('Missing genuine fault calibration receipt')
             receipt_path = Path(receipt_path)
             receipt = json.loads(receipt_path.read_text())
             selected = measured_mesh.workspace_inputs(row, profiles.unit_count(row))
+            if receipt.get('observer_equivalence'):
+                if not row.get('adaptive_diagnostic') or os.environ.get('SCRIBBLER_STOCK_TRACKING_OBSERVER') != '81':
+                    raise ValueError('Observer-derived calibration is restricted to the local observed diagnostic')
+                measured_mesh.verify_observer_lineage(receipt, selected, receipt_path,
+                    os.environ.get('SCRIBBLER_MEASURED_MESH_OBSERVER_AUDIT_SHA'))
             calibration = measured_mesh.verified_profile(receipt, selected, (receipt_path.parent/'serial.log').read_bytes())
         initramfs(model, case, profiles.scenario(row), profiles.unit_count(row), row.get('fault'),
                   genuine=bool(helper), calibration=calibration)

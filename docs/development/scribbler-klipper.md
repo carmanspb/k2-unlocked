@@ -124,19 +124,41 @@ to modeled protocol replies if an input, controller, or qualifying
 virtual plant is unavailable.
 
 The full prints, motor controls, and interruption checks run separately
-from release validation. The 42 nightly rows share one integrated emulator
-build and fan out independently across all available standard runners.
-The workflow does not intentionally cap the nightly matrix below its
-planned row count or stop remaining cases when one fails. GitHub schedules
-jobs according to the repository's available runner capacity. The nightly
-suite has its own concurrency group; regular validation does not wait
-for that suite to finish.
+from release validation. The 42 existing nightly case rows share one
+integrated emulator build. After the build, 22 independent rows and two
+full-print calibration producers run in parallel. The 15 Plus and three
+Pro adaptive fault rows wait only for their matching producer. A producer
+that measures a valid mesh but fails during a later print phase can supply
+its calibration artifact; its print verdict still fails. A missing or invalid
+profile fails its dependent case rather than substituting a saved synthetic
+mesh. Nonprinting standby daemon-loss cases require no calibration.
+
+The nightly jobs have no artificial parallel cap and do not stop remaining
+cases after a failure. GitHub schedules jobs according to available standard
+runner capacity. Genuine jobs use a 320-minute guest wall budget, a 340-minute
+exercise step, and a 350-minute job limit. Regular validation retains its
+63-minute exercise and 75-minute job limits and separate concurrency group.
 
 The verified 023 application runs on the main motors in all nightly rows.
 Two representative CFS print rows also use the distinct 022 extruder
 application, one per printer model. Those mixed rows do not qualify an
 all-022 main-motor topology. The full cold print measures the normal bed
-mesh; it does not use the release smoke test's saved mesh.
+mesh; it does not use the release smoke test's saved mesh. Fault prints
+use the existing short CFS print geometry and production adaptive probing.
+The calibration artifact includes the actual measured default profile,
+exact selected input fingerprints, and captured serial evidence. The verifier
+matches every one of the 121 contact coordinates to the stored matrix and
+rejects mismatched source, firmware, config, or geometry. Each fresh fault
+guest requests `CALIBRATE=1` with its actual first-layer bounds, then verifies
+that the smaller measured grid covers those bounds without replacing the
+default profile.
+
+A shared-boot grouping is a separate optimization. The candidate groups
+retain all 42 independent case verdicts while reducing setup episodes from
+42 to 37. They are not enabled until each case has a distinct receiver
+window, a verified fresh authority boundary, and no pending actor or lease.
+Terminal faults retain fresh guest state. Packing fresh boots in one runner
+requires measured duration and does not replace parallel group scheduling.
 
 
 | Printer and filament | Additional checks |
@@ -205,6 +227,34 @@ motor-register fault is distinct from suppressing an actual reply and
 requires its own verified physical-fault input. A successful paired
 service restart is distinct from automatic recovery after an expired
 lease or daemon crash. The report lists remaining gaps separately.
+
+The [historical coverage registry](../../tests/scribbler/nightly_coverage.py)
+tracks 22 Hardware Bus, seven RFID, 12 recovery, feeder, and thermal
+obligations. The full qualification gate rejects a passing subset when
+required emulation evidence is missing. In particular:
+
+- [#292](https://github.com/carmanspb/k2-unlocked/issues/292) and
+  [#293](https://github.com/carmanspb/k2-unlocked/issues/293): representative
+  injected bus storm and actual protected stop differ from the stock Y-belt
+  controller generating a storm during a second print with three G32/153
+  CFS units and slots 4 to 5. The latter requires its own virtual physical
+  condition and actual stock response evidence.
+- [#313](https://github.com/carmanspb/k2-unlocked/issues/313): malformed or
+  missing protection queries are separate from a fault register asserted by
+  actual motor firmware. The latter requires the real encoder/stall path.
+- [Klipper #181](https://github.com/carmanspb/k2-unlocked-klipper/pull/181):
+  the two- and four-unit genuine baseline rows observe rejection of a real
+  print start while discovered CFS units are initializing, without loading
+  a job or changing the operation. Forced late preloading and fourth-unit
+  failure require separate actual virtual inlet and feeder conditions.
+- [#299](https://github.com/carmanspb/k2-unlocked/issues/299): the old tail and
+  new inlet must coexist in a virtual physical path with distinct ownership.
+  A single-filament-path model does not establish this scenario.
+
+The virtual plant and sensors remain a model; physical electrical collision,
+mechanical cutting and containment, and touchscreen behavior require separate
+qualification. Cartographer requires its own USB scanner firmware and probe
+model; the existing Eddy model is not a substitute.
 
 ## Choose what to run
 

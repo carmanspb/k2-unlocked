@@ -424,6 +424,20 @@ def exercise(model, case, scenario='standard', units=0):
     cfs = case == 'cfs'
     fixture = Path(__file__).with_name('fixtures') / f'{model}-{case}.gcode'
     destination = Path('gcodes') / FILE
+    if scenario == 'adaptive-diagnostic':
+        require(cfs and Path('/genuine-controller').is_file() and Path('/adaptive-mesh').is_file(),
+                'Local adaptive diagnostic requires genuine measured calibration')
+        destination.write_text(smoke.print_file(True, adaptive=True))
+        before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh']
+        start(True, units, calibrate=True)
+        active = wait_active()
+        verify_print_ready(active)
+        result = rpc('objects/query', objects={'bed_mesh': None, 'configfile':['settings']})['status']
+        proof = measured_mesh.verify_adaptive(result['bed_mesh'], result['configfile']['settings']['bed_mesh'],
+                                              [140,140], [172,152], before['profiles']['default'])
+        print(measured_mesh.ADAPTIVE_MARKER + json.dumps(proof, sort_keys=True), flush=True)
+        finish_print()
+        return
     if scenario == 'smoke':
         destination.write_text(smoke.print_file(cfs))
     else:

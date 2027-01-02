@@ -2,11 +2,11 @@
 import os
 
 
-# Explicit local override only. Hosted workflows retain the existing 63-minute
-# exercise step and 75-minute job budgets until measured qualification warrants
-# a separate CI decision. The caller must allow preparation/cleanup separately.
+# Explicit genuine-only override for measured slow firmware emulation.
+# Regular release retains the original budgets. Hosted genuine steps reserve
+# preparation/cleanup margin within the six-hour runner limit.
 GENUINE_WALL_ENV = 'SCRIBBLER_GENUINE_WALL_SECONDS'
-MAX_GENUINE_SECONDS = 4 * 60 * 60
+MAX_GENUINE_SECONDS = 19800
 
 
 def seconds(row, override=None):

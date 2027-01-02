@@ -165,9 +165,19 @@ class FullQualification(unittest.TestCase):
         with TemporaryDirectory() as name, patch('controller_evidence.verified', return_value=True):
             folder = Path(name)
             for row in rows:
+                from nightly_groups import PRODUCERS, NO_MESH_FAULTS
+                mesh = {}
+                if row['id'] in PRODUCERS.values() or (row.get('fault') and row['fault'] not in NO_MESH_FAULTS):
+                    producer = row['id'] in PRODUCERS.values()
+                    marker = dict(bounds=[[135,135],[177,157]],counts=[4,4])
+                    count = 2 if row.get('fault') in ('standby-crc','standby-mdly') else 1
+                    digest = 'c' if row['main']=='PLUS' else 'd'
+                    mesh = dict(role='producer' if producer else 'adaptive', fingerprint=digest*64,
+                                serial_sha256=digest*64,profile_sha256=digest*64,
+                                proofs=[] if producer else [marker]*count)
                 (folder / (row['id'] + '.json')).write_text(json.dumps(
                     dict(row, passed=True, emulation_mode=gate.MODE, scribbler_revision='a' * 40,
-                         versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64})))
+                         measured_mesh=mesh, versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64})))
             with self.assertRaisesRegex(ValueError, 'historical coverage incomplete'):
                 gate.complete_proof(record, folder)
             with patch('nightly_coverage.required_gaps', return_value=[]):

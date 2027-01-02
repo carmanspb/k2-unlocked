@@ -11,6 +11,7 @@ import bus_faults
 import controller_evidence
 import measured_mesh
 import nightly_coverage
+import nightly_groups
 from profiles import IMAGES, PANELS, scenario, unit_count, emulation_mode
 import topology
 from guest_runtime import BUS, CLIENT
@@ -87,6 +88,13 @@ def verify(row, output, version):
         selected = scenario(row)
         if selected == 'smoke':
             checkpoints.append('saved mesh reused')
+        elif selected == 'adaptive-diagnostic':
+            proofs = re.findall(r'^' + re.escape(measured_mesh.ADAPTIVE_MARKER) + r'(.+)$', output, re.M)
+            try:
+                if len(proofs) != 1 or not measured_mesh.valid_adaptive_proof(json.loads(proofs[0])):
+                    checkpoints.append('valid measured adaptive diagnostic proof missing')
+            except ValueError:
+                checkpoints.append('valid measured adaptive diagnostic proof missing')
         elif selected != 'standard':
             checkpoints += ['repeat production warmup cancel', 'preparing guards',
                             'same file restarted', 'active guards', 'paused guards',
@@ -343,6 +351,30 @@ def verify_fault(row, output, version, actor):
     return missing, result
 
 
+def measured_receipt_record(row, output):
+    """Return scoped mesh provenance, not just a print's green verdict."""
+    if not row.get('genuine'):
+        return {}
+    path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
+    producer = row['id'] in nightly_groups.PRODUCERS.values()
+    if producer:
+        path = 'measured-mesh-receipt.json'
+    if not path:
+        return {}
+    try:
+        receipt = json.loads(Path(path).read_text())
+        if receipt['scope'] != 'measured-contact-mesh-only' or receipt['probe_count'] != 121:
+            return {}
+        proofs = [json.loads(raw) for raw in re.findall(r'^' + re.escape(measured_mesh.ADAPTIVE_MARKER) + r'(.+)$', output, re.M)]
+        if any(not measured_mesh.valid_adaptive_proof(proof) for proof in proofs):
+            return {}
+        return dict(fingerprint=receipt['fingerprint'], serial_sha256=receipt['serial_sha256'],
+                    profile_sha256=hashlib.sha256(measured_mesh.profile_text(receipt['profile']).encode()).hexdigest(),
+                    role='producer' if producer else 'adaptive', proofs=proofs)
+    except (OSError, TypeError, ValueError, KeyError):
+        return {}
+
+
 def record(row):
     output = read(Path('serial.log'))
     if row['engine'] == 'host':
@@ -382,12 +414,17 @@ def record(row):
     controllers = controller_evidence.read(row)
     if row.get('genuine') and not controllers:
         missing.append('verified independent stock controller wire evidence without model fallback')
+    mesh = measured_receipt_record(row, output)
+    if row.get('genuine') and (row['id'] in nightly_groups.PRODUCERS.values() or
+            (row.get('fault') and row['fault'] not in nightly_groups.NO_MESH_FAULTS) or row.get('adaptive_diagnostic')):
+        if not mesh:
+            missing.append('verified measured calibration provenance')
     passed = not missing and os.environ.get('OUTCOME') == 'success'
     images = [IMAGES[row[key]] for key in ('main', 'nozzle')]
     if row['box']:
         images.append(box.CFS[row['box']])
     result = dict(row, emulation_mode=emulation_mode(row), topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
-                  hardware_bus=hardware_bus, fault_result=fault_result, stock_controllers=controllers,
+                  hardware_bus=hardware_bus, fault_result=fault_result, stock_controllers=controllers, measured_mesh=mesh,
                   scribbler_revision=emulator,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
                   images=images)

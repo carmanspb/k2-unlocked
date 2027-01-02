@@ -1,4 +1,7 @@
 import copy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 import measured_mesh as mesh
 
@@ -64,3 +67,24 @@ class MeasuredMeshTest(unittest.TestCase):
                     '\n'.join(lines).replace(contact[-1],contact[-1].replace('0.01','0.21'))):
             with self.assertRaises(ValueError):
                 mesh.parse_logged_profile(bad)
+
+    def test_observer_lineage_rejects_unapproved_audit_and_other_fixture(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt_path = root/'measured-mesh-receipt.json'
+            original_path = root/'original-measured-mesh-receipt.json'
+            original_path.write_text('{}')
+            (root/'audit.json').write_text('{}')
+            (root/'audited-source.patch').write_text('patch')
+            lineage = dict(audit_sha256=mesh.sha(root/'audit.json'),
+                           original_receipt_sha256=mesh.sha(original_path),
+                           source_patch_sha256=mesh.sha(root/'audited-source.patch'))
+            with self.assertRaisesRegex(ValueError, 'exact approved audit'):
+                mesh.verify_observer_lineage(dict(observer_equivalence=lineage),{},receipt_path,'wrong')
+            original_path.write_text(json.dumps({'inputs':{'emulator_source':'a','rv32':'b','helper':'c','geometry':'g'},
+                                                   'fingerprint':'old'}))
+            lineage['original_receipt_sha256'] = mesh.sha(original_path)
+            lineage['original_fingerprint'] = 'old'
+            with self.assertRaises(ValueError):
+                mesh.verify_observer_lineage(dict(observer_equivalence=lineage),
+                    {'emulator_source':'d','rv32':'e','helper':'f','geometry':'changed'},receipt_path,lineage['audit_sha256'])
