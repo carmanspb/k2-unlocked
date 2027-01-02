@@ -86,6 +86,30 @@ def offsets_verified(row, endpoints):
                for entry in motors)
 
 
+def consumed_motion_verified(row, evidence):
+    keys = ('encoder_forward', 'encoder_reverse', 'timer_rising', 'timer_falling',
+            'encoder_source_ns', 'encoder_angle', 'snapshot_deferrals')
+    if any(type(evidence.get(key)) is not int or evidence[key] < 0 for key in keys):
+        return False
+    pairs = (('encoder_forward', 'enabled_forward'), ('encoder_reverse', 'enabled_reverse'),
+             ('timer_rising', 'rising'), ('timer_falling', 'falling'))
+    if (any(evidence[consumed] > evidence[source] for consumed, source in pairs)
+            or evidence['encoder_source_ns'] > evidence['source_virtual_ns']
+            or not evidence['encoder_forward'] + evidence['encoder_reverse']):
+        return False
+    # Match the explicit ideal virtual plant's signed modulo/truncation.
+    net = evidence['encoder_forward'] - evidence['encoder_reverse']
+    turns = net % 3200 if net >= 0 else -(abs(net) % 3200)
+    angle = (1234 + int(turns * 32768 / 3200)) & 0x7fff
+    if evidence['encoder_angle'] != angle:
+        return False
+    # A completed print must consume the complete source motion. Protective
+    # faults may cancel the tail safely; do not require unsafe catch-up.
+    expected = bus_faults.CASES[row['fault']][2] if row.get('fault') else 'complete'
+    return expected != 'complete' or all(evidence[consumed] == evidence[source]
+                                          for consumed, source in pairs)
+
+
 def motion_verified(row, receipt, endpoints):
     if not receipt.get('main_step_external'):
         return False
@@ -108,7 +132,8 @@ def motion_verified(row, receipt, endpoints):
         if (evidence['enabled_forward'] + evidence['enabled_reverse'] <= 0
                 or evidence['rising'] < evidence['enabled_forward'] + evidence['enabled_reverse']
                 or any(evidence[key] <= 0 for key in ('falling', 'source_virtual_ns',
-                        'motor_virtual_ns', 'encoder_reads', 'encoder_changes', 'timer_reads'))):
+                        'motor_virtual_ns', 'encoder_reads', 'encoder_changes', 'timer_reads'))
+                or not consumed_motion_verified(row, evidence)):
             return False
     return True
 

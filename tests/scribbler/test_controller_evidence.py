@@ -49,7 +49,9 @@ class ControllerEvidence(unittest.TestCase):
                                          self.calibration(entry, 0x19, 3.8)]
                 entry['motion_evidence'] = dict(rising=10, falling=10, enabled_forward=9,
                     enabled_reverse=1, source_virtual_ns=5000, motor_virtual_ns=6000,
-                    encoder_reads=4, encoder_changes=3, timer_reads=3)
+                    encoder_reads=4, encoder_changes=3, timer_reads=3,
+                    encoder_forward=9, encoder_reverse=1, timer_rising=10, timer_falling=10,
+                    encoder_source_ns=5000, encoder_angle=1315, snapshot_deferrals=0)
         return dict(modeled_responders=[], endpoints=records, nozzle_external=True,
                     main_step_external=True, shared_clock_aligned=True, motion_qualified=True)
 
@@ -67,6 +69,12 @@ class ControllerEvidence(unittest.TestCase):
         no_steps = self.evidence(self.row)
         no_steps['endpoints'][0]['motion_evidence']['encoder_changes'] = 0
         self.assertFalse(controller_evidence.verified(self.row, no_steps))
+        wrong_angle = self.evidence(self.row)
+        wrong_angle['endpoints'][0]['motion_evidence']['encoder_angle'] += 1
+        self.assertFalse(controller_evidence.verified(self.row, wrong_angle))
+        dropped = self.evidence(self.row)
+        dropped['endpoints'][0]['motion_evidence']['timer_rising'] -= 1
+        self.assertFalse(controller_evidence.verified(self.row, dropped))
         rounded = self.evidence(self.row)
         rounded['endpoints'][0]['transactions'][1] = self.calibration(
             rounded['endpoints'][0], 0x19, struct.unpack('<f', bytes.fromhex('2f337340'))[0])
