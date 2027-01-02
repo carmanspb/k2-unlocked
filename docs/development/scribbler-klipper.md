@@ -68,8 +68,42 @@ job stops early. Assembly requires the entire matrix to succeed.
 ## Overnight full prints and interruptions
 
 [Test firmware and Hardware Bus overnight](../../.github/workflows/nightly-klipper.yml)
-runs every night at midnight in the `America/Detroit` time zone, including
-when the inputs are unchanged. **Run workflow** starts a manual repeat.
+checks every night at midnight in the `America/Detroit` time zone. A full
+genuine matrix runs when the effective Hardware Bus source signature changes,
+or when the weekly qualification is due. **Run workflow** always starts a
+full manual run, including when testing new Creality applications, emulator
+changes or scenarios. Ordinary config, platform, UI and unrelated Klipper
+changes use regular validation instead.
+
+The source signature uses Git blob identities at the exact source revisions
+selected by the assembly or Klipper overlay, not package version strings or
+the latest generic commit. It includes:
+
+- The Hardware Bus daemon's native `src/` tree and Makefile, its runtime
+  transport/client source and protocol integration patches.
+- The selected bus-specific OpenRC service and readiness/recovery policy
+  files, not the other Platform Services components.
+- Klipper's `k2_hardware_bus*` client, `serial_485.py`, motor control
+  and register map, CFS address/protocol/lifecycle and direct API/authority
+  paths, external RFID transport, and the homing/Z-align files that directly
+  acquire or query motor protection. Generic G-code parsing, print-watch,
+  unrelated UI, config and documentation are excluded.
+
+The [gate](../../tests/scribbler/nightly_gate.py) lists these paths explicitly.
+A source error cannot be interpreted as unchanged. If a new direct bus
+integration module is introduced outside the named groups, update the
+gate as part of that integration.
+
+The last successful full run remains qualified for seven days when its
+effective signature is unchanged and no later attempt failed. A failed
+or partial attempt never refreshes this timestamp. The same failed signature
+does not launch every night: the next automatic full attempt is due after
+seven days, or immediately after a relevant change. Use manual dispatch to
+retry sooner. An overdue or unqualified skip is reported as such, not as a
+successful qualification. The workflow records selection decisions, attempts
+and complete results separately; only a successful result with all planned
+genuine per-row receipts counts toward the weekly qualification.
+
 The summary identifies the exact selected inputs:
 
 - The latest change to `klippy/` on Klipper's `develop` branch.
