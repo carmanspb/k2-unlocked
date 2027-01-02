@@ -32,24 +32,28 @@ MODELS = {
 PANELS = {'K2Plus': 'gc9503cv_ue_480_800', 'K2Pro': 'st7701_9bit_mipi_tjc_480_800'}
 
 
+def fault_matrix(model, engine):
+    if engine != 'guest':
+        raise ValueError('Hardware Bus fault tests require an ARM guest')
+    rows = []
+    for row in matrix(model, engine, 'smoke'):
+        if row['case'] != 'cfs' or unit_count(row) != 1:
+            continue
+        if row['main'] == 'PLUS' and row['box'] == 'G32-153':
+            names = CASES
+        elif (row['main'], row['nozzle'], row['box']) == ('PRO32', 'HEAD50', 'G32-153'):
+            names = ('active-crc', 'active-storm', 'active-daemon-crash')
+        else:
+            continue
+        rows.extend(dict(row, fault=name, id=row['id'] + '-' + name) for name in names)
+    if not rows:
+        raise ValueError('No matching fault profiles')
+    return rows
+
+
 def matrix(model, engine, suite):
     if suite == 'bus-faults':
-        if engine != 'guest':
-            raise ValueError('Hardware Bus fault tests require an ARM guest')
-        rows = []
-        for row in matrix(model, engine, 'smoke'):
-            if row['case'] != 'cfs' or unit_count(row) != 1:
-                continue
-            if row['main'] == 'PLUS' and row['box'] == 'G32-153':
-                names = CASES
-            elif (row['main'], row['nozzle'], row['box']) == ('PRO32', 'HEAD50', 'G32-153'):
-                names = ('active-crc', 'active-storm', 'active-daemon-crash')
-            else:
-                continue
-            rows.extend(dict(row, fault=name, id=row['id'] + '-' + name) for name in names)
-        if not rows:
-            raise ValueError('No matching fault profiles')
-        return rows
+        return fault_matrix(model, engine)
     if suite in ('smoke', 'smoke-solo', 'nightly'):
         if engine != 'guest':
             raise ValueError('Release and nightly tests require an ARM guest')

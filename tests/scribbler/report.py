@@ -120,26 +120,11 @@ def emergency_mcus(output):
             if re.search(r'^Sent .*\bemergency_stop\b', section, re.M)}
 
 
-def verify_fault(row, output, version, actor):
-    kind, phase, expected = bus_faults.CASES[row['fault']]
-    required = ["Loaded MCU 'mcu'", "Loaded MCU 'nozzle_mcu'",
-                'Machine model: Creality ' + row['model'].replace('K2', 'K2 '),
-                'K2 GUEST ' + version['kernel_release'], 'K2 EXIT 0',
-                'k2-panel-enabled=' + PANELS[row['model']],
-                'K2 STEP hardware bus ready', 'K2 STEP motors ready',
-                bus_faults.MARKER + row['fault']]
-    missing = [marker for marker in required if marker not in output]
-    matches = re.findall(r'^K2 FAULT RESULT (.+)$', output, re.M)
-    try:
-        result = json.loads(matches[0]) if len(matches) == 1 else {}
-    except ValueError:
-        result = {}
-    if result.get('case') != row['fault'] or result.get('outcome') != expected:
-        missing.append('expected typed fault outcome')
-        return missing, result
-    before, state = result.get('before', {}), result.get('state', {})
+def verify_stimulus(fault, kind, phase, output, result, actor, missing):
+    before = result.get('before', {})
+    receiver = []
     if phase in ('active', 'change'):
-        pre_arm = output.partition(bus_faults.MARKER + row['fault'])[0]
+        pre_arm = output.partition(bus_faults.MARKER + fault)[0]
         if any(marker not in pre_arm for marker in
                ('K2 STEP production homed and meshed', 'K2 STEP saved mesh reused')):
             missing.append('verified actual print preparation before fault')
@@ -159,50 +144,87 @@ def verify_fault(row, output, version, actor):
         receiver = [item for item in actor if item.get('event') == 'receiver-verified']
         if len(receiver) != 1 or not receiver[0].get('request'):
             missing.append('receiver-certified injection inside original lease')
+    return receiver
+
+
+def verify_original_recovery(kind, output, result, receiver, missing):
+    proof = result.get('recovery', {})
+    mode = {'trailing-crc': 2, 'chatter': 4, 'proxy': 1}[kind]
+    log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
+    actual = bus_faults.recovery(log, proof.get('address'), proof.get('function'), mode)
+    if proof.get('status') != 0 or actual != proof:
+        missing.append('unique verified original lease recovery')
+    elif len(receiver) == 1:
+        try:
+            request = bytes.fromhex(receiver[0]['request'])
+            if ((request[1], request[4]) != (proof['address'], proof['function'])
+                    or len(receiver[0]['original_matches']) != 1):
+                raise ValueError('Unrelated request')
+        except (ValueError, TypeError, KeyError, IndexError):
+            missing.append('original response and recovery refer to same wire operation')
+
+
+def verify_completed_fault(fault, kind, phase, output, result, receiver, missing):
+    state = result.get('state', {})
+    if kind == 'restart':
+        before, restarted = result.get('before', {}), result.get('after_restart', {})
+        if (not restarted.get('connected') or not restarted.get('motor_ready')
+                or restarted.get('instance') == before.get('instance')
+                or 'K2 STEP explicit paired service restart' not in output):
+            missing.append('fresh verified daemon instance after explicit standby restart')
+    else:
+        verify_original_recovery(kind, output, result, receiver, missing)
+    if state.get('printer') != 'ready' or not state.get('connected'):
+        missing.append('printer and Hardware Bus readiness')
+    if not state.get('motor_ready') or state.get('print_state') != 'complete':
+        missing.append('same print completed after recovery')
+    prints = 2 if phase == 'standby' and kind != 'restart' else 1
+    if output.count('K2 STEP production complete') != prints:
+        missing.append('actual completed print count')
+    if any(marker not in output for marker in
+           ('K2 STEP production homed and meshed', 'K2 STEP saved mesh reused')):
+        missing.append('production print preparation evidence')
+    if fault == 'active-chatter' and not any(
+            'Side RFID reader:' in line for line in result.get('rfid_outputs', [])):
+        missing.append('explicit optional RFID outcome')
+
+
+def verify_shutdown_fault(kind, phase, output, result, missing):
+    state = result.get('state', {})
+    if state.get('printer') != 'shutdown' or state.get('motor_ready') or state.get('printing'):
+        missing.append('protective shutdown revoked motion/print authority')
+    cause = {'crash': 'motor bus disconnected', 'hang': 'motor bus disconnected',
+             'storm': 'unverified protection', 'gpio': 'lease_conflict'}[kind]
+    if cause not in str(result.get('reason') or '').lower():
+        missing.append('typed actionable shutdown cause')
+    if phase != 'standby' and not {'mcu', 'nozzle_mcu'} <= emergency_mcus(output):
+        missing.append('independent standard MCU emergency commands')
+
+
+def verify_fault(row, output, version, actor):
+    fault = row['fault']
+    kind, phase, expected = bus_faults.CASES[fault]
+    required = ["Loaded MCU 'mcu'", "Loaded MCU 'nozzle_mcu'",
+                'Machine model: Creality ' + row['model'].replace('K2', 'K2 '),
+                'K2 GUEST ' + version['kernel_release'], 'K2 EXIT 0',
+                'k2-panel-enabled=' + PANELS[row['model']],
+                'K2 STEP hardware bus ready', 'K2 STEP motors ready',
+                bus_faults.MARKER + fault]
+    missing = [marker for marker in required if marker not in output]
+    matches = re.findall(r'^K2 FAULT RESULT (.+)$', output, re.M)
+    try:
+        result = json.loads(matches[0]) if len(matches) == 1 else {}
+    except ValueError:
+        result = {}
+    if result.get('case') != fault or result.get('outcome') != expected:
+        missing.append('expected typed fault outcome')
+        return missing, result
+    receiver = verify_stimulus(fault, kind, phase, output, result, actor, missing)
+    state = result.get('state', {})
     if expected == 'complete':
-        if kind == 'restart':
-            restarted = result.get('after_restart', {})
-            if (not restarted.get('connected') or not restarted.get('motor_ready')
-                    or restarted.get('instance') == before.get('instance')
-                    or 'K2 STEP explicit paired service restart' not in output):
-                missing.append('fresh verified daemon instance after explicit standby restart')
-        else:
-            proof = result.get('recovery', {})
-            mode = {'trailing-crc': 2, 'chatter': 4, 'proxy': 1}[kind]
-            log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
-            actual = bus_faults.recovery(log, proof.get('address'), proof.get('function'), mode)
-            if proof.get('status') != 0 or actual != proof:
-                missing.append('unique verified original lease recovery')
-            elif len(receiver) == 1:
-                try:
-                    request = bytes.fromhex(receiver[0]['request'])
-                    if ((request[1], request[4]) != (proof['address'], proof['function'])
-                            or len(receiver[0]['original_matches']) != 1):
-                        raise ValueError('Unrelated request')
-                except (ValueError, TypeError, KeyError, IndexError):
-                    missing.append('original response and recovery refer to same wire operation')
-        if state.get('printer') != 'ready' or not state.get('connected'):
-            missing.append('printer and Hardware Bus readiness')
-        if not state.get('motor_ready') or state.get('print_state') != 'complete':
-            missing.append('same print completed after recovery')
-        prints = 2 if phase == 'standby' and kind != 'restart' else 1
-        if output.count('K2 STEP production complete') != prints:
-            missing.append('actual completed print count')
-        if any(marker not in output for marker in
-               ('K2 STEP production homed and meshed', 'K2 STEP saved mesh reused')):
-            missing.append('production print preparation evidence')
-        if row['fault'] == 'active-chatter' and not any(
-                'Side RFID reader:' in line for line in result.get('rfid_outputs', [])):
-            missing.append('explicit optional RFID outcome')
+        verify_completed_fault(fault, kind, phase, output, result, receiver, missing)
     elif expected == 'shutdown':
-        if state.get('printer') != 'shutdown' or state.get('motor_ready') or state.get('printing'):
-            missing.append('protective shutdown revoked motion/print authority')
-        cause = {'crash': 'motor bus disconnected', 'hang': 'motor bus disconnected',
-                 'storm': 'unverified protection', 'gpio': 'lease_conflict'}[kind]
-        if cause not in str(result.get('reason') or '').lower():
-            missing.append('typed actionable shutdown cause')
-        if phase != 'standby' and not {'mcu', 'nozzle_mcu'} <= emergency_mcus(output):
-            missing.append('independent standard MCU emergency commands')
+        verify_shutdown_fault(kind, phase, output, result, missing)
     elif (state.get('printer') != 'ready' or not state.get('motor_ready')
           or not state.get('paused') or not bus_faults.jam_recovery(state)):
         missing.append('actionable filament pause without unrelated shutdown')
@@ -257,10 +279,70 @@ def record(row):
         raise SystemExit(f"Failed after {steps}, missing evidence {missing}")
 
 
-def summarize(rows, directory):
-    counts = {'Passed': 0, 'With warnings': 0, 'Failed': 0, 'Missing': 0}
+def summarize_row(row, directory):
     labels = {'solo': 'External spool', 'small': 'Small offset accepted',
               'zero': 'Zero offset rejected', 'cfs': 'Simulated CFS'}
+    try:
+        result = json.loads(read(directory / (row['id'] + '.json')) or '{}')
+    except json.JSONDecodeError:
+        result = {'missing': ['Invalid job report']}
+    version = result.get('versions', {})
+    bus = result.get('hardware_bus') or {}
+    trace = result.get('trace') or {}
+    valid = (result.get('passed') is True and set(version) == VERSIONS
+             and all(result.get(k) == v for k, v in row.items())
+             and valid_trace(row, result.get('topology') or {}, trace))
+    if row.get('fault'):
+        fault_result = result.get('fault_result') or {}
+        valid = (valid and bool(bus) and fault_result.get('case') == row['fault']
+                 and fault_result.get('outcome') == bus_faults.CASES[row['fault']][2])
+    status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
+    last = (result.get('steps') or ['No checkpoint'])[-1]
+    detail = '—'
+    if trace:
+        slots = ' → '.join('empty' if n == 0 else f'{(n-1)//4+1}{chr(65+(n-1)%4)}'
+                           for n in trace['slots'])
+        detail = f"{slots} / {trace['feed_timeouts']} / {trace['strokes']}"
+        if valid and not row.get('fault') and (trace['feed_timeouts'] != 0 or not trace['strokes']):
+            status = '🟡 Passed with caveats'
+    main, nozzle = (IMAGES[row[key]][0][:-4].split('_', 1)[1].replace('-mcu0_', '/').replace('-noz0_', '/')
+                    for key in ('main', 'nozzle'))
+    count_label = {'🟢': 'Passed', '🟡': 'With warnings', '🔴': 'Failed', '⚪': 'Missing'}[status[0]]
+    if not valid and result.get('missing'):
+        last += ' · Missing ' + ', '.join(result['missing'][:3])
+    model = row['model'].replace('K2', 'K2 ')
+    test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
+    if row.get('fault'):
+        test += ' · ' + row['fault']
+    elif row.get('smoke'):
+        test += ' · short print with saved mesh'
+    elif row.get('lifecycle'):
+        test += ' · ' + scenario(row)
+    line = (f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
+            f"{test} | {status} | {last} | {detail} |")
+    return valid, count_label, line, version, bus
+
+
+def summary_header(success, counts, versions_seen, nightly):
+    verdict = 'Needs attention' if not success else (
+        'Passed with warnings' if counts['With warnings'] else 'Passed')
+    title = os.environ.get('REPORT_TITLE', 'Klipper validation')
+    top = [f'# {title} — {verdict}', '',
+           ' · '.join(f'**{label}** {count}' for label, count in counts.items()), '']
+    if len(versions_seen) == 1:
+        v = dict(next(iter(versions_seen)))
+        if set(v) == VERSIONS:
+            top.extend([f"Firmware `{v['firmware_version']}` · Kernel `{v['kernel_release']}` · "
+                        f"{'Baseline Klipper' if nightly else 'Klipper'} `{v['klipper']}` · Configuration `{v['config']}`", ''])
+    if counts['With warnings']:
+        top.extend(['The print completed the requested checks. Review feed timeouts and '
+                    'unconfirmed cutter movement in the affected rows.', ''])
+    return top
+
+
+
+def summarize(rows, directory):
+    counts = {'Passed': 0, 'With warnings': 0, 'Failed': 0, 'Missing': 0}
     nightly = os.environ.get('NIGHTLY')
     lines = ['## Hardware combinations', '',
              f'Klipper source `{nightly}` with the candidate native helper and dependencies. Package versions below describe the baseline.' if nightly else
@@ -273,49 +355,14 @@ def summarize(rows, directory):
     versions_seen = set()
     buses_seen = set()
     for row in rows:
-        try:
-            result = json.loads(read(directory / (row['id'] + '.json')) or '{}')
-        except json.JSONDecodeError:
-            result = {'missing': ['Invalid job report']}
-        version = result.get('versions', {})
+        valid, count_label, line, version, bus = summarize_row(row, directory)
         if version:
             versions_seen.add(tuple(sorted(version.items())))
-        bus = result.get('hardware_bus') or {}
         if bus:
             buses_seen.add(tuple(sorted(bus.items())))
-        trace = result.get('trace') or {}
-        valid = (result.get('passed') is True and set(version) == VERSIONS
-                 and all(result.get(k) == v for k, v in row.items())
-                 and valid_trace(row, result.get('topology') or {}, trace))
-        if row.get('fault'):
-            fault_result = result.get('fault_result') or {}
-            valid = (valid and bool(bus) and fault_result.get('case') == row['fault']
-                     and fault_result.get('outcome') == bus_faults.CASES[row['fault']][2])
-        status = '🟢 Passed' if valid else ('🔴 Failed' if result else '⚪ Missing')
         passed &= valid
-        last = (result.get('steps') or ['No checkpoint'])[-1]
-        detail = '—'
-        if trace:
-            slots = ' → '.join('empty' if n == 0 else f'{(n-1)//4+1}{chr(65+(n-1)%4)}'
-                               for n in trace['slots'])
-            detail = f"{slots} / {trace['feed_timeouts']} / {trace['strokes']}"
-            if valid and not row.get('fault') and (trace['feed_timeouts'] != 0 or not trace['strokes']):
-                status = '🟡 Passed with caveats'
-        main, nozzle = (IMAGES[row[key]][0][:-4].split('_', 1)[1].replace('-mcu0_', '/').replace('-noz0_', '/')
-                        for key in ('main', 'nozzle'))
-        counts[{'🟢': 'Passed', '🟡': 'With warnings', '🔴': 'Failed', '⚪': 'Missing'}[status[0]]] += 1
-        if not valid and result.get('missing'):
-            last += ' · Missing ' + ', '.join(result['missing'][:3])
-        model = row['model'].replace('K2', 'K2 ')
-        test = f'CFS {row["box"]} ×{unit_count(row)}' if row['box'] else labels[row['case']]
-        if row.get('fault'):
-            test += ' · ' + row['fault']
-        elif row.get('smoke'):
-            test += ' · short print with saved mesh'
-        elif row.get('lifecycle'):
-            test += ' · ' + scenario(row)
-        lines.append(f"| {model} | {row['engine']} | `{main}` | `{nozzle}` | "
-                     f"{test} | {status} | {last} | {detail} |")
+        counts[count_label] += 1
+        lines.append(line)
     if any(row.get('fault') for row in rows):
         lines += ['', '## Pending Hardware Bus coverage (not counted as passes)', '']
         lines.extend('- ' + gap for gap in bus_faults.GAPS)
@@ -330,21 +377,8 @@ def summarize(rows, directory):
         lines.append('')
         lines.extend(f'- Hardware Bus {key} `{value}`' for key, value in bus)
     success = passed and len(versions_seen) == 1 and len(buses_seen) <= 1
-    verdict = 'Needs attention' if not success else (
-        'Passed with warnings' if counts['With warnings'] else 'Passed')
-    title = os.environ.get('REPORT_TITLE', 'Klipper validation')
-    top = [f'# {title} — {verdict}', '',
-           ' · '.join(f'**{label}** {count}' for label, count in counts.items()), '']
-    if len(versions_seen) == 1:
-        v = dict(next(iter(versions_seen)))
-        if set(v) == VERSIONS:
-            top.extend([f"Firmware `{v['firmware_version']}` · Kernel `{v['kernel_release']}` · "
-                        f"{'Baseline Klipper' if nightly else 'Klipper'} `{v['klipper']}` · Configuration `{v['config']}`", ''])
-    if counts['With warnings']:
-        top.extend(['The print completed the requested checks. Review feed timeouts and '
-                    'unconfirmed cutter movement in the affected rows.', ''])
+    top = summary_header(success, counts, versions_seen, nightly)
     return '\n'.join(top + lines), success
-
 
 if __name__ == '__main__':
     if sys.argv[1] == 'record':

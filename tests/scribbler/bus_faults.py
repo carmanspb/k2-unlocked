@@ -282,6 +282,32 @@ class Driver:
             self.error = repr(exc)
             self.record('error', reason=self.error)
 
+    def select_stimulus(self, frame, address):
+        if self.sent or not self.armed():
+            return None
+        if self.kind == 'gpio':
+            # Genuine stage-one CFS unload request; no shared motor TX.
+            if valid(frame) and frame[1:7] == bytes.fromhex('0105ff110101'):
+                self.request = frame
+                from controls import qmp_control
+                qmp_control('qmp', 'fault0=kind=stop_pressed,part=1,for_ms=2000,seed=1,id=1')
+                self.sent = True
+                self.record('qmp-ack', action='modeled-protection-pin', request=frame.hex())
+            return None
+        if motor_request(frame, address):
+            self.request = frame
+            if self.kind != 'storm':
+                return None
+        elif not (self.request and healthy_motor_reply(frame, address)):
+            return None
+        elif self.kind == 'storm':
+            return None
+        if self.kind == 'trailing-crc':
+            return damaged(frame), 0
+        if self.kind == 'chatter':
+            return MDLY * 8, .2
+        return (BAD + bytes(56) + UNKNOWN) * 2, 3.0
+
     def far_peer(self, client):
         parser = Frames()
         address = motor_address(self.row)
@@ -305,31 +331,10 @@ class Driver:
             if not chunk:
                 return
             for frame in parser.feed(chunk):
-                if self.sent or not self.armed():
+                selected = self.select_stimulus(frame, address)
+                if selected is None:
                     continue
-                if self.kind == 'gpio':
-                    # Genuine stage-one CFS unload request; no shared motor TX.
-                    if (valid(frame) and frame[1:7] == bytes.fromhex('0105ff110101')):
-                        self.request = frame
-                        from controls import qmp_control
-                        qmp_control('qmp', 'fault0=kind=stop_pressed,part=1,for_ms=2000,seed=1,id=1')
-                        self.sent = True
-                        self.record('qmp-ack', action='modeled-protection-pin', request=frame.hex())
-                    continue
-                if motor_request(frame, address):
-                    self.request = frame
-                    if self.kind != 'storm':
-                        continue
-                elif not (self.request and healthy_motor_reply(frame, address)):
-                    continue
-                elif self.kind == 'storm':
-                    continue
-                if self.kind == 'trailing-crc':
-                    burst, duration = damaged(frame), 0
-                elif self.kind == 'chatter':
-                    burst, duration = MDLY * 8, .2
-                else:
-                    burst, duration = (BAD + bytes(56) + UNKNOWN) * 2, 3.0
+                burst, duration = selected
                 self.injected = burst[:7] if self.kind != 'trailing-crc' else burst
                 client.sendall(burst)
                 self.record('injected', request=self.request.hex(),
@@ -340,6 +345,29 @@ class Driver:
                 if duration:
                     until = now + duration
                     next_send = now + offered / OFFER_BYTES_PER_SEC
+
+    def proxy_request(self, unit, requests, chunk):
+        unit.sendall(chunk)
+        for frame in requests.feed(chunk):
+            if (not self.sent and self.armed() and valid(frame)
+                    and frame[1] == 1 and frame[4] == 0x0a):
+                self.request = frame
+
+    def proxy_response(self, client, responses, chunk):
+        for frame in responses.feed(chunk):
+            if (not self.sent and self.request and valid(frame)
+                    and frame[1] == 1 and frame[4] == 0x0a):
+                # Corrupt candidate followed by the real original
+                # response after a finite injected delay.
+                self.injected = damaged(frame)
+                client.sendall(self.injected)
+                time.sleep(.025)
+                client.sendall(frame)
+                self.sent = True
+                self.record('injected', request=self.request.hex(),
+                            stimulus=self.injected.hex(), delay_ms=25)
+            else:
+                client.sendall(frame)
 
     def proxy(self, client):
         # Only the real CFS socket is proxied. All unselected traffic is
@@ -355,26 +383,9 @@ class Driver:
                     if not chunk:
                         return
                     if sender is client:
-                        unit.sendall(chunk)
-                        for frame in requests.feed(chunk):
-                            if (not self.sent and self.armed() and valid(frame)
-                                    and frame[1] == 1 and frame[4] == 0x0a):
-                                self.request = frame
+                        self.proxy_request(unit, requests, chunk)
                     else:
-                        for frame in responses.feed(chunk):
-                            if (not self.sent and self.request and valid(frame)
-                                    and frame[1] == 1 and frame[4] == 0x0a):
-                                # Corrupt candidate followed by the real original
-                                # response after a finite injected delay.
-                                self.injected = damaged(frame)
-                                client.sendall(self.injected)
-                                time.sleep(.025)
-                                client.sendall(frame)
-                                self.sent = True
-                                self.record('injected', request=self.request.hex(),
-                                            stimulus=self.injected.hex(), delay_ms=25)
-                            else:
-                                client.sendall(frame)
+                        self.proxy_response(client, responses, chunk)
 
     def verify(self, output):
         if self.kind in ('crash', 'hang', 'restart'):

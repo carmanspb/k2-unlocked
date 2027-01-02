@@ -107,71 +107,69 @@ def wait_filament_pause():
     raise TimeoutError('Missing CFS filament pause')
 
 
-def exercise(model, case, scenario, units, fault, daemon_pid, stage=None):
-    units = int(units)
-    daemon_pid = int(daemon_pid)
-    kind, phase, expected = faults.CASES[fault]
-    require(case == 'cfs' and scenario == 'smoke' and units == 1,
-            'Fault cases require the reviewed one-CFS smoke fixture')
-    before = 0 if phase == 'startup' else None
-    e.startup(case, units)
-    address = 0x84 if model == 'K2Plus' else 0x81
-
-    if kind == 'restart':
-        checkpoint = Path('/tmp/nightly-standby-before.json')
-        current = state()
-        require(current['connected'] and current['motor_ready'] and not current['printing'],
-                'Service restart is not at verified standby')
-        if stage is None:
-            arm(fault)
-            checkpoint.write_text(json.dumps(current))
-            return
-        require(stage == 'after-restart', 'Unknown service restart stage')
-        prior = json.loads(checkpoint.read_text())
-        require(current['instance'] != prior['instance'], 'New daemon instance not established')
-        start_print(units)
-        e.finish_print()
-        emit(fault, 'complete', before=prior, after_restart=current, state=state())
-        return
-
-    if phase == 'startup':
-        proof = verify_recovery(before, 1, 0x0a, 1, phase)
-        start_print(units)
-        e.finish_print()
-        emit(fault, 'complete', recovery=proof, state=state())
-        return
-
-    # Standby wire disturbances are tested after a real completed print.
-    # Standby service loss is tested before motion to isolate safe-state policy.
-    if phase != 'standby' or kind not in ('crash', 'hang'):
-        start_print(units)
-    if phase == 'standby' and kind not in ('crash', 'hang'):
-        e.finish_print()
-
-    if kind in ('crash', 'hang'):
-        prior = state()
-        require(prior['connected'] and prior['motor_ready'], 'Service was not healthy')
-        require(prior['printing'] == (phase == 'active'), 'Wrong service fault phase')
+def restart_case(fault, units, stage):
+    checkpoint = Path('/tmp/nightly-standby-before.json')
+    current = state()
+    require(current['connected'] and current['motor_ready'] and not current['printing'],
+            'Service restart is not at verified standby')
+    if stage is None:
         arm(fault)
-        sig = signal.SIGKILL if kind == 'crash' else signal.SIGSTOP
-        os.kill(daemon_pid, sig)
-        print('K2 FAULT SIGNAL ' + sig.name, flush=True)
-        # True loss is fail-stop in the current client, including standby.
-        proof = wait_shutdown('Motor bus disconnected')
-        if kind == 'hang':
-            # Dispose of the frozen process after observing loss; never resume
-            # old wire work or claim automatic service recovery.
-            os.kill(daemon_pid, signal.SIGKILL)
-        emit(fault, 'shutdown', before=prior, **proof)
+        checkpoint.write_text(json.dumps(current))
         return
+    require(stage == 'after-restart', 'Unknown service restart stage')
+    prior = json.loads(checkpoint.read_text())
+    require(current['instance'] != prior['instance'], 'New daemon instance not established')
+    start_print(units)
+    e.finish_print()
+    emit(fault, 'complete', before=prior, after_restart=current, state=state())
 
+
+def daemon_loss(fault, kind, phase, daemon_pid):
+    prior = state()
+    require(prior['connected'] and prior['motor_ready'], 'Service was not healthy')
+    require(prior['printing'] == (phase == 'active'), 'Wrong service fault phase')
+    arm(fault)
+    sig = signal.SIGKILL if kind == 'crash' else signal.SIGSTOP
+    os.kill(daemon_pid, sig)
+    print('K2 FAULT SIGNAL ' + sig.name, flush=True)
+    # True loss is fail-stop in the current client, including standby.
+    proof = wait_shutdown('Motor bus disconnected')
+    if kind == 'hang':
+        # Dispose of the frozen process after observing loss; never resume
+        # old wire work or claim automatic service recovery.
+        os.kill(daemon_pid, signal.SIGKILL)
+    emit(fault, 'shutdown', before=prior, **proof)
+
+
+def recover_wire(fault, kind, phase, expected, before, address, units):
+    mode = {'trailing-crc': 2, 'chatter': 4, 'proxy': 1}[kind]
+    if fault == 'active-chatter':
+        # Actual optional side-reader command; its device is not present
+        # in the modeled fixture, so only nonfatal admission is expected.
+        with e.Webhooks() as client:
+            ids = client.send(('gcode/script', {'script': 'RFID_READER_READ'}))
+            proof = verify_recovery(before, address, 0x0c, mode, phase)
+            client.expect(ids)
+            rfid_outputs = client.outputs
+            require(any('Side RFID reader:' in line for line in rfid_outputs),
+                    'Optional RFID attempt produced no explicit outcome')
+    else:
+        proof = verify_recovery(before, 1 if kind == 'proxy' else address,
+                                0x0a if kind == 'proxy' else 0x0c, mode, phase)
+        rfid_outputs = []
+    if phase == 'standby':
+        start_print(units)
+    e.finish_print()
+    emit(fault, expected, recovery=proof, state=state(), rfid_outputs=rfid_outputs)
+
+
+def wire_fault(fault, kind, phase, expected, address, units):
     if phase == 'change':
         e.wait_for('production tool change', lambda s: e.same_file(s)
                    and (s['box']['operation'] or {}).get('kind') == 'change'
                    and (s['box']['operation'] or {}).get('state') == 'running')
     before = len(log_text())
     arm(fault)
-
     if kind == 'storm':
         emit(fault, 'shutdown', **wait_shutdown('unverified protection'))
     elif kind == 'gpio':
@@ -179,26 +177,36 @@ def exercise(model, case, scenario, units, fault, daemon_pid, stage=None):
     elif kind == 'jam':
         emit(fault, 'paused', state=wait_filament_pause())
     else:
-        mode = {'trailing-crc': 2, 'chatter': 4, 'proxy': 1}[kind]
-        if fault == 'active-chatter':
-            # Actual optional side-reader command; its device is not present
-            # in the modeled fixture, so only nonfatal admission is expected.
-            with e.Webhooks() as client:
-                ids = client.send(('gcode/script', {'script': 'RFID_READER_READ'}))
-                proof = verify_recovery(before, address, 0x0c, mode, phase)
-                client.expect(ids)
-                rfid_outputs = client.outputs
-                require(any('Side RFID reader:' in line for line in rfid_outputs),
-                        'Optional RFID attempt produced no explicit outcome')
-        else:
-            proof = verify_recovery(before, 1 if kind == 'proxy' else address,
-                                    0x0a if kind == 'proxy' else 0x0c, mode, phase)
-            rfid_outputs = []
-        if phase == 'standby':
-            start_print(units)
+        recover_wire(fault, kind, phase, expected, before, address, units)
+
+
+def exercise(model, case, scenario, units, fault, daemon_pid, stage=None):
+    units = int(units)
+    daemon_pid = int(daemon_pid)
+    kind, phase, expected = faults.CASES[fault]
+    require(case == 'cfs' and scenario == 'smoke' and units == 1,
+            'Fault cases require the reviewed one-CFS smoke fixture')
+    e.startup(case, units)
+    address = 0x84 if model == 'K2Plus' else 0x81
+    if kind == 'restart':
+        restart_case(fault, units, stage)
+        return
+    if phase == 'startup':
+        proof = verify_recovery(0, 1, 0x0a, 1, phase)
+        start_print(units)
         e.finish_print()
-        emit(fault, expected, recovery=proof, state=state(),
-             rfid_outputs=rfid_outputs)
+        emit(fault, 'complete', recovery=proof, state=state())
+        return
+    # Standby wire disturbances are tested after a real completed print.
+    # Standby service loss is tested before motion to isolate safe-state policy.
+    if phase != 'standby' or kind not in ('crash', 'hang'):
+        start_print(units)
+    if phase == 'standby' and kind not in ('crash', 'hang'):
+        e.finish_print()
+    if kind in ('crash', 'hang'):
+        daemon_loss(fault, kind, phase, daemon_pid)
+    else:
+        wire_fault(fault, kind, phase, expected, address, units)
 
 
 if __name__ == '__main__':
