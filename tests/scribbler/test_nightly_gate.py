@@ -168,9 +168,12 @@ class FullQualification(unittest.TestCase):
                 (folder / (row['id'] + '.json')).write_text(json.dumps(
                     dict(row, passed=True, emulation_mode=gate.MODE, scribbler_revision='a' * 40,
                          versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64})))
-            self.assertEqual(gate.complete_proof(record, folder),
-                             dict(validated_rows=42, scribbler_revision='a' * 40,
-                                  candidate_zip_sha256='a' * 64, hardware_bus_sha256='b' * 64))
+            with self.assertRaisesRegex(ValueError, 'historical coverage incomplete'):
+                gate.complete_proof(record, folder)
+            with patch('nightly_coverage.required_gaps', return_value=[]):
+                self.assertEqual(gate.complete_proof(record, folder),
+                                 dict(validated_rows=42, scribbler_revision='a' * 40,
+                                      candidate_zip_sha256='a' * 64, hardware_bus_sha256='b' * 64))
             last = folder / (rows[-1]['id'] + '.json')
             previous = json.loads(last.read_text())
             for change in (dict(passed=False), dict(emulation_mode='protocol-model'),

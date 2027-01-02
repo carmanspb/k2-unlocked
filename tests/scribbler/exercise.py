@@ -11,6 +11,7 @@ from pathlib import Path
 from run import command, require, rpc, sample
 import topology
 import smoke
+import measured_mesh
 
 FILE = 'real-print.gcode'
 BED_PHASES = {'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'}
@@ -35,8 +36,38 @@ def terminal_motor_failure(log=None):
         raise RuntimeError('Genuine motor startup failed: ' + steps[-1])
 
 
+READINESS_MARKER = 'K2 CFS EARLY ADMISSION '
+
+
+def verify_initializing_admission(model, units, before):
+    """Try the real print start while discovered multi-unit preload is pending."""
+    box = before['box']
+    require(box['topology_ready'] and not box['cfs_ready'] and box['startup_phase'] == 'initializing',
+            'Expected discovered but unready CFS topology')
+    online = [unit['address'] for unit in box['boxes'] if unit['online']]
+    require(online == list(range(1, units+1)), 'Expected actual discovered CFS units')
+    require(not before['virtual_sdcard']['is_active'] and not before['virtual_sdcard']['file_path'],
+            'Startup admission control did not begin idle')
+    fixture = Path(__file__).with_name('fixtures') / f'{model}-cfs.gcode'
+    shutil.copyfile(fixture, Path('gcodes') / FILE)
+    with Webhooks() as client:
+        ids = client.send(('gcode/script', {'script': start_command(True, before, units)}))
+        replies = client.wait(ids)
+        require(len(replies) == 1 and 'error' in replies[0] and
+                'CFS is initializing' in str(replies[0]['error']),
+                'Premature print admission was not specifically rejected')
+    after = snapshot()
+    require(not after['virtual_sdcard']['is_active'] and not after['virtual_sdcard']['file_path']
+            and after['box'].get('operation') == before['box'].get('operation'),
+            'Rejected startup command changed active job or operation')
+    print(READINESS_MARKER + json.dumps(dict(units=units, online=online, phase='initializing',
+          rejected=True, no_job=True, operation_unchanged=True), sort_keys=True), flush=True)
+
+
 def startup(case, units=0):
     last_phase = None
+    check_admission = case == 'cfs' and units > 1 and Path('/genuine-controller').is_file()
+    admission_checked = False
     for _ in range(240):
         time.sleep(.5)
         if not Path('api').exists():
@@ -50,6 +81,12 @@ def startup(case, units=0):
             continue
         require(info['state'] == 'ready', info['state_message'])
         state = sample({})
+        if check_admission and not admission_checked:
+            box = state['box']
+            if (box.get('startup_phase') == 'initializing' and box.get('topology_ready')
+                    and sum(unit['online'] for unit in box['boxes']) == units):
+                verify_initializing_admission(Path('/model').read_text().strip(), units, state)
+                admission_checked = True
         if case == 'zero':
             require(not state['motor_control']['motor_ready'], 'Zero calibration accepted')
             log = Path('klippy.log').read_text(errors='replace')
@@ -87,6 +124,8 @@ def startup(case, units=0):
                         continue
                     require(online == units, 'Unexpected detected CFS topology')
                     print('K2 TOPOLOGY ' + json.dumps(topology.discover(units, state['box'])))
+            if check_admission:
+                require(admission_checked, 'No observed multi-unit initializing admission window')
             print('K2 STEP motors ready')
             return
     raise TimeoutError(f'MCU, motor or CFS startup incomplete (last CFS phase: {last_phase})')
@@ -233,14 +272,14 @@ def start_command(cfs, state, units=0):
     return f'BOX_PRINT_START FILENAME="{FILE}" MAP={mapping}'
 
 
-def start(cfs, units=0):
+def start(cfs, units=0, calibrate=False):
     command(f'BOX_PRINT_INFO FILENAME="{FILE}"')
     state = snapshot()
     info = state['box']['print_info']
     expected = {0, 1} if cfs else {0}
     require({tool['tool'] for tool in info['tools']} == expected,
             'Slicer metadata does not identify the fixture tools')
-    command(start_command(cfs, state, units))
+    command(start_command(cfs, state, units) + (' CALIBRATE=1' if calibrate else ''))
 
 
 def warmup():
@@ -390,9 +429,17 @@ def exercise(model, case, scenario='standard', units=0):
     else:
         shutil.copyfile(fixture, destination)
     if scenario in ('standard', 'smoke'):
+        # Genuine cold full-grid rows can supply calibration to later clean
+        # fault boots. Capture actual guest status, not the world geometry.
+        measured = scenario == 'standard' and Path('/genuine-controller').is_file()
+        before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh'] if measured else None
         start(cfs, units)
         active = wait_active()
         verify_print_ready(active, full=True)
+        if measured:
+            result = rpc('objects/query', objects={'bed_mesh': None, 'configfile': ['settings']})['status']
+            profile = measured_mesh.capture(before, result['bed_mesh'], result['configfile']['settings']['bed_mesh'])
+            print(measured_mesh.MARKER + json.dumps(profile, sort_keys=True), flush=True)
         if scenario == 'smoke':
             require(active['bed_mesh']['probed_matrix'] == smoke.points(),
                     'Expected the saved default mesh')

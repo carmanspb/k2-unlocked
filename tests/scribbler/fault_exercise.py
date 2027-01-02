@@ -10,6 +10,7 @@ from pathlib import Path
 
 import bus_faults as faults
 import exercise as e
+import measured_mesh
 from run import require, rpc
 from guest_runtime import LOG
 
@@ -52,12 +53,20 @@ def emit(case, outcome, **details):
 
 
 def start_print(units):
-    (Path('gcodes') / e.FILE).write_text(e.smoke.print_file(True))
-    e.start(True, units)
+    adaptive = Path('/adaptive-mesh').is_file()
+    (Path('gcodes') / e.FILE).write_text(e.smoke.print_file(True, adaptive=adaptive))
+    before = rpc('objects/query', objects={'bed_mesh': None})['status']['bed_mesh'] if adaptive else None
+    e.start(True, units, calibrate=adaptive)
     active = e.wait_active()
-    e.verify_print_ready(active, full=True)
-    require(active['bed_mesh']['probed_matrix'] == e.smoke.points(), 'Saved mesh changed')
-    print('K2 STEP saved mesh reused')
+    e.verify_print_ready(active, full=not adaptive)
+    if adaptive:
+        result = rpc('objects/query', objects={'bed_mesh': None, 'configfile': ['settings']})['status']
+        proof = measured_mesh.verify_adaptive(result['bed_mesh'], result['configfile']['settings']['bed_mesh'],
+                                              [140,140], [172,152], before['profiles']['default'])
+        print(measured_mesh.ADAPTIVE_MARKER + json.dumps(proof, sort_keys=True), flush=True)
+    else:
+        require(active['bed_mesh']['probed_matrix'] == e.smoke.points(), 'Saved mesh changed')
+        print('K2 STEP saved mesh reused')
     return active
 
 

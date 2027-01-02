@@ -21,6 +21,7 @@ import bus_faults
 import controller_evidence
 import mcu_wire
 import wall_budget
+import measured_mesh
 from guest_runtime import selected_native_pair
 from ramroot import MAX_RAM_WORKSPACE, compress_initramfs
 
@@ -31,9 +32,16 @@ import profile
 import run
 
 
-def initramfs(model, case, scenario, units, fault=None, genuine=False):
+def initramfs(model, case, scenario, units, fault=None, genuine=False, calibration=None):
     if scenario == 'smoke':
-        Path('root/saved-mesh.cfg').write_text(smoke.profile(model))
+        if genuine:
+            if calibration:
+                Path('root/saved-mesh.cfg').write_text(calibration)
+                Path('root/adaptive-mesh').touch()
+            elif fault not in ('standby-daemon-crash', 'standby-daemon-hang'):
+                raise ValueError('Genuine print case requires an exact measured calibration profile')
+        else:
+            Path('root/saved-mesh.cfg').write_text(smoke.profile(model))
     Path('root/model').write_text(model)
     Path('root/case').write_text(case)
     Path('root/scenario').write_text(scenario)
@@ -310,8 +318,17 @@ def launch(row):
     if host:
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
+        calibration = None
+        if helper and row.get('fault') and row['fault'] not in ('standby-daemon-crash', 'standby-daemon-hang'):
+            receipt_path = os.environ.get('SCRIBBLER_MEASURED_MESH_RECEIPT')
+            if not receipt_path:
+                raise ValueError('Missing genuine fault calibration receipt')
+            receipt_path = Path(receipt_path)
+            receipt = json.loads(receipt_path.read_text())
+            selected = measured_mesh.workspace_inputs(row, profiles.unit_count(row))
+            calibration = measured_mesh.verified_profile(receipt, selected, (receipt_path.parent/'serial.log').read_bytes())
         initramfs(model, case, profiles.scenario(row), profiles.unit_count(row), row.get('fault'),
-                  genuine=bool(helper))
+                  genuine=bool(helper), calibration=calibration)
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))
         os.environ['SCRIBBLER_CLOCK_FILE'] = str(Path('clock').resolve())
     fault_driver = bus_faults.Driver(row) if row.get('fault') else None

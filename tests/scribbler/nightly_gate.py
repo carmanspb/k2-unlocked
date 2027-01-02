@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import nightly_coverage
 
 MODE = 'genuine-stock'
 WEEK = timedelta(days=7)
@@ -330,6 +331,9 @@ def complete_proof(record, reports):
         daemons.add(daemon)
     if len(revisions) != 1 or len(archives) != 1 or len(daemons) != 1:
         raise ValueError('Full-nightly verdicts mix emulator, assembly or native daemon inputs')
+    gaps = nightly_coverage.required_gaps(rows)
+    if gaps:
+        raise ValueError('Required historical coverage incomplete: ' + ', '.join(item['id'] for item in gaps))
     return dict(validated_rows=len(rows), scribbler_revision=revisions.pop(),
                 candidate_zip_sha256=archives.pop(), hardware_bus_sha256=daemons.pop())
 

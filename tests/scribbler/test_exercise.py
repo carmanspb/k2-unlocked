@@ -277,3 +277,31 @@ class ReleasePrint(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'saved default mesh'):
                     exercise.exercise(model, 'solo', 'smoke')
                 finish.assert_called_once()
+
+
+class InitializingAdmission(unittest.TestCase):
+    def setUp(self):
+        self.before = {'box': {'topology_ready': True, 'cfs_ready': False, 'startup_phase': 'initializing',
+                               'boxes': [{'address': i, 'online': True} for i in (1, 2)],
+                               'operation': None},
+                       'virtual_sdcard': {'is_active': False, 'file_path': None}}
+        self.api = MagicMock()
+        self.api.__enter__.return_value = self.api
+        self.enterContext(patch.object(exercise, 'Webhooks', return_value=self.api))
+        self.enterContext(patch.object(exercise.shutil, 'copyfile'))
+        self.snapshot = self.enterContext(patch.object(exercise, 'snapshot', return_value=self.before))
+
+    def test_real_command_specific_rejection_and_no_job(self):
+        self.api.wait.return_value = [{'error': {'message': 'CFS is initializing. Please wait.'}}]
+        exercise.verify_initializing_admission('K2Pro', 2, self.before)
+        self.assertIn('MAP=0:0,1:5', self.api.send.call_args.args[0][1]['script'])
+
+    def test_acceptance_or_unrelated_error_fails(self):
+        for reply in ({'result': {}}, {'error': {'message': 'Printer not ready'}}):
+            self.api.wait.return_value = [reply]
+            with self.assertRaisesRegex(AssertionError, 'specifically rejected'):
+                exercise.verify_initializing_admission('K2Pro', 2, self.before)
+        self.api.wait.return_value = [{'error': {'message': 'CFS is initializing. Please wait.'}}]
+        self.snapshot.return_value = dict(self.before, virtual_sdcard={'is_active': True, 'file_path': 'real-print.gcode'})
+        with self.assertRaisesRegex(AssertionError, 'changed active job'):
+            exercise.verify_initializing_admission('K2Pro', 2, self.before)

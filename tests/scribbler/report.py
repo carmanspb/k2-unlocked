@@ -9,6 +9,8 @@ from pathlib import Path
 import box
 import bus_faults
 import controller_evidence
+import measured_mesh
+import nightly_coverage
 from profiles import IMAGES, PANELS, scenario, unit_count, emulation_mode
 import topology
 from guest_runtime import BUS, CLIENT
@@ -100,6 +102,17 @@ def verify(row, output, version):
     missing = [marker for marker in required if marker not in output]
     if unit_count(row) and not topology_record(row, output):
         missing.append('valid cold CFS topology evidence')
+    if row.get('genuine') and unit_count(row) > 1:
+        records = re.findall(r'^K2 CFS EARLY ADMISSION (.+)$', output, re.M)
+        try:
+            proof = json.loads(records[0]) if len(records) == 1 else {}
+            units = unit_count(row)
+            valid = proof == dict(units=units, online=list(range(1, units+1)), phase='initializing',
+                                  rejected=True, no_job=True, operation_unchanged=True)
+        except ValueError:
+            valid = False
+        if not valid:
+            missing.append('genuine multi-unit initializing admission rejection')
     if row['engine'] == 'guest' and 'Kernel panic' in output:
         missing.append('kernel panic')
     return missing
@@ -220,7 +233,7 @@ def verify_standby_continuation(result, receiver, missing):
         missing.append('same healthy standby generation with advancing completions')
 
 
-def verify_completed_fault(fault, kind, phase, output, result, receiver, missing):
+def verify_completed_fault(fault, kind, phase, output, result, receiver, missing, genuine=False):
     state = result.get('state', {})
     if kind == 'restart':
         before, restarted = result.get('before', {}), result.get('after_restart', {})
@@ -239,8 +252,9 @@ def verify_completed_fault(fault, kind, phase, output, result, receiver, missing
     prints = 2 if phase == 'standby' and kind != 'restart' else 1
     if output.count('K2 STEP production complete') != prints:
         missing.append('actual completed print count')
+    mesh_marker = measured_mesh.ADAPTIVE_MARKER if genuine else 'K2 STEP saved mesh reused'
     if any(marker not in output for marker in
-           ('K2 STEP production homed and meshed', 'K2 STEP saved mesh reused')):
+           ('K2 STEP production homed and meshed', mesh_marker)):
         missing.append('production print preparation evidence')
     if fault == 'active-chatter' and not any(
             'Side RFID reader:' in line for line in result.get('rfid_outputs', [])):
@@ -305,10 +319,20 @@ def verify_fault(row, output, version, actor):
     if result.get('case') != fault or result.get('outcome') != expected:
         missing.append('expected typed fault outcome')
         return missing, result
+    if row.get('genuine') and fault not in ('standby-daemon-crash', 'standby-daemon-hang'):
+        proofs = re.findall(r'^' + re.escape(measured_mesh.ADAPTIVE_MARKER) + r'(.+)$', output, re.M)
+        expected_meshes = 2 if phase == 'standby' and kind != 'restart' else 1
+        try:
+            valid_meshes = len(proofs) == expected_meshes and all(
+                measured_mesh.valid_adaptive_proof(json.loads(proof)) for proof in proofs)
+        except (ValueError, TypeError):
+            valid_meshes = False
+        if not valid_meshes:
+            missing.append('actual measured adaptive footprint mesh evidence')
     receiver = verify_stimulus(fault, kind, phase, output, result, actor, missing)
     state = result.get('state', {})
     if expected == 'complete':
-        verify_completed_fault(fault, kind, phase, output, result, receiver, missing)
+        verify_completed_fault(fault, kind, phase, output, result, receiver, missing, genuine=bool(row.get('genuine')))
     elif expected == 'shutdown':
         verify_shutdown_fault(kind, phase, output, result, actor, missing)
     elif (state.get('printer') != 'ready' or not state.get('motor_ready')
@@ -488,6 +512,16 @@ def summarize(rows, directory):
     for bus in sorted(buses_seen):
         lines.append('')
         lines.extend(f'- Hardware Bus {key} `{value}`' for key, value in bus)
+    if all(row.get('genuine') for row in rows):
+        coverage = nightly_coverage.coverage(rows)
+        lines.extend(['', '## Historical coverage obligations', '',
+                      '| ID | Planned row IDs | Required remaining evidence |', '|---|---|---|'])
+        for item in coverage:
+            names = ', '.join(item['rows']) or 'No executable row yet'
+            lines.append(f"| {item['id']} | {names} | {item['missing'] or 'Planned; see individual verdicts'} |")
+        if nightly_coverage.required_gaps(rows):
+            passed = False
+            lines.append('**Full historical coverage is incomplete; a passing subset is not qualification.**')
     success = passed and len(versions_seen) == 1 and len(buses_seen) <= 1
     top = summary_header(success, counts, versions_seen, nightly)
     return '\n'.join(top + lines), success
