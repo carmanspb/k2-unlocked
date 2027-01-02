@@ -30,7 +30,11 @@ def transaction_verified(record):
         address = record['address']
         return (bus_faults.valid(request) and bus_faults.valid(response)
                 and request[1] == response[1] == address
-                and request[3:5] == response[3:5]
+                and request[4] == response[4] and response[3] == 0
+                and request[4] == {'MOTOR': 0x0c, 'EXTRUDER': 0x0c,
+                                   'BELT': 0x00, 'RFID': 0x14}[record['role']]
+                and record['process_alive'] is True
+                and record.get('origin') in ('guest', 'preflight')
                 and record['response_time'] >= record['request_time']
                 and (record['role'] not in ('MOTOR', 'EXTRUDER')
                      or (bus_faults.motor_request(request, address)
@@ -44,7 +48,7 @@ def offset_read(entry, expected):
     for tx in entry.get('transactions', []):
         try:
             request, response = (bytes.fromhex(tx[key]) for key in ('request', 'response'))
-            if (tx.get('scope') == 'guest' and bus_faults.valid(request) and bus_faults.valid(response)
+            if (tx.get('origin') == 'guest' and bus_faults.valid(request) and bus_faults.valid(response)
                     and request[1] == response[1] == entry['address']
                     and request[3:-1] == b'\x00\x06\x02\x19'
                     and response[3:5] == b'\x00\x06' and len(response) == 10
@@ -78,9 +82,25 @@ def verified(row, receipt):
                   for entry in endpoints}
         return (receipt['modeled_responders'] == [] and len(actual) == len(endpoints)
                 and actual == expected and all(transaction_verified(entry) for entry in endpoints)
+                and all(row['case'] == 'zero' or entry['role'] not in ('MOTOR', 'EXTRUDER')
+                        or entry.get('origin') == 'guest' for entry in endpoints)
                 and offsets_verified(row, endpoints))
     except (ValueError, TypeError, KeyError):
         return False
+
+
+def compact(receipt):
+    # The job-local evidence keeps the full helper receipt. The cross-job
+    # verdict preserves only proof needed to independently revalidate PASS.
+    entries = []
+    for entry in receipt.get('endpoints', []):
+        selected = {key: entry[key] for key in ('bus', 'role', 'address', 'sha256',
+                    'process_alive', 'request', 'response', 'origin',
+                    'request_time', 'response_time')}
+        selected['transactions'] = [tx for tx in entry.get('transactions', [])
+                                    if tx.get('request', '')[8:14] == '060219']
+        entries.append(selected)
+    return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries)
 
 
 def read(row):
@@ -93,6 +113,6 @@ def read(row):
         printer = json.loads(Path('printer.json').read_text())
         if any(chip.get('behind') for chip in printer['mcus']):
             return {}
-        return receipt if verified(row, receipt) else {}
+        return compact(receipt) if verified(row, receipt) else {}
     except (OSError, ValueError, KeyError, TypeError):
         return {}

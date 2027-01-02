@@ -27,11 +27,13 @@ class ControllerEvidence(unittest.TestCase):
         expected = controller_evidence.expected_endpoints(row)
         records = []
         for (bus, role, address), digest in expected.items():
-            request = frame(address, bytes.fromhex('000c0b'))
-            response = frame(address, bytes.fromhex('000c0000000000000000'))
+            fn = {'MOTOR': 0x0c, 'EXTRUDER': 0x0c, 'BELT': 0x00, 'RFID': 0x14}[role]
+            request = frame(address, bytes([0xff if role == 'RFID' else 0, fn, 0x0b]))
+            response = frame(address, bytes([0, fn]) + bytes(8))
             records.append(dict(bus=bus, role=role, address=address, sha256=digest,
                                 request=request, response=response,
-                                request_time=1.0, response_time=1.1))
+                                request_time=1.0, response_time=1.1, process_alive=True,
+                                origin='guest', transactions=[]))
         return dict(modeled_responders=[], endpoints=records)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
@@ -71,7 +73,7 @@ class ControllerEvidence(unittest.TestCase):
     def test_small_zero_require_actual_calibration_reads(self):
         def offset_record(entry, value):
             address = entry['address']
-            return dict(scope='guest', request=frame(address, bytes.fromhex('00060219')),
+            return dict(origin='guest', request=frame(address, bytes.fromhex('00060219')),
                         response=frame(address, bytes.fromhex('0006') + struct.pack('<f', value)),
                         request_time=2, response_time=3)
         receipt = self.evidence(self.row)
@@ -88,5 +90,5 @@ class ControllerEvidence(unittest.TestCase):
         motor['transactions'] = [offset_record(motor, 0)]
         self.assertFalse(controller_evidence.verified(small, receipt))
         self.assertTrue(controller_evidence.verified(zero, receipt))
-        motor['transactions'][0]['scope'] = 'preflight'
+        motor['transactions'][0]['origin'] = 'preflight'
         self.assertFalse(controller_evidence.verified(zero, receipt))
