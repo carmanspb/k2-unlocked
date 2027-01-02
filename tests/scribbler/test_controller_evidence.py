@@ -35,7 +35,13 @@ class ControllerEvidence(unittest.TestCase):
                                 request=request, response=response,
                                 request_time=1.0, response_time=1.1, process_alive=True,
                                 origin='guest', transactions=[], transaction_count=1, errors=[], invalid_guest_frames=0))
-        return dict(modeled_responders=[], endpoints=records, nozzle_external=True, motion_qualified=True)
+        for entry in records:
+            if entry['role'] in ('MOTOR', 'EXTRUDER'):
+                entry['motion_evidence'] = dict(rising=10, falling=10, enabled_forward=9,
+                    enabled_reverse=1, source_virtual_ns=5000, motor_virtual_ns=6000,
+                    encoder_reads=4, encoder_changes=3, timer_reads=3)
+        return dict(modeled_responders=[], endpoints=records, nozzle_external=True,
+                    main_step_external=True, motion_qualified=True)
 
     def test_missing_duplicate_wrong_firmware_or_modeled_endpoint_rejected(self):
         receipt = self.evidence(self.row)
@@ -43,6 +49,10 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(controller_evidence.verified(self.row, {}))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, motion_qualified=False)))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, nozzle_external=False)))
+        self.assertFalse(controller_evidence.verified(self.row, dict(receipt, main_step_external=False)))
+        no_steps = self.evidence(self.row)
+        no_steps['endpoints'][0]['motion_evidence']['encoder_changes'] = 0
+        self.assertFalse(controller_evidence.verified(self.row, no_steps))
         self.assertFalse(controller_evidence.verified(
             self.row, dict(receipt, modeled_responders=['motor'])))
         self.assertFalse(controller_evidence.verified(
@@ -61,7 +71,7 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(controller_evidence.read(self.row))
         Path('boards').write_text('')
         Path('printer.json').write_text(json.dumps({'mcus': [{'behind': ''}]}))
-        self.assertEqual(controller_evidence.read(self.row), receipt)
+        self.assertEqual(controller_evidence.read(self.row), controller_evidence.compact(receipt))
 
     def test_aggregate_rechecks_genuine_evidence(self):
         version = {key: 'test' for key in report.VERSIONS}
@@ -88,6 +98,7 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(controller_evidence.verified(zero, receipt))
         for entry in receipt['endpoints']:
             if entry['role'] in ('MOTOR', 'EXTRUDER'):
+                entry['motion_evidence'] = dict(enabled_forward=0, enabled_reverse=0)
                 value = .15 if entry['role'] == 'MOTOR' else .06
                 entry['transactions'] = [offset_record(entry, value)]
         self.assertTrue(controller_evidence.verified(small, receipt))

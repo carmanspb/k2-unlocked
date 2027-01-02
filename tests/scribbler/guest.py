@@ -104,6 +104,8 @@ def chips(stack, firmware, host, capture_mcu=False, controllers=None):
                '-serial', 'pty' if host else f'unix:uart{i},server=on,wait=off']
         if i == 0:
             cmd += ['-qmp', 'unix:qmp,server=on,wait=off']
+        if controllers and i == 0:
+            controllers.connect_main_chip(cmd)
         if controllers and i == 1:
             controllers.connect_extruder(stack, run.start, cmd)
         if capture_mcu:
@@ -250,7 +252,7 @@ def start_guest_components(stack, row, firmware, driver, helper):
             controllers = helper.connect(stack, run.start, model=model, case=case,
                                          qemu_rv32=Path('qemu-rv32').resolve(),
                                          motor_image=images['MOTOR'], belt_image=images.get('BELT'),
-                                         rfid_image=images['RFID'], command=cmd)
+                                         rfid_image=images['RFID'], command=cmd, motion=True)
     try:
         procs = chips(stack, firmware, host, bool(driver and driver.capture_mcu), controllers)
     except Exception:

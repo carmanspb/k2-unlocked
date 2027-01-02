@@ -76,6 +76,33 @@ def offsets_verified(row, endpoints):
     return True
 
 
+def motion_verified(row, receipt, endpoints):
+    if not receipt.get('main_step_external'):
+        return False
+    no_motion = row['case'] in ('small', 'zero') or row.get('fault') in (
+        'standby-daemon-crash', 'standby-daemon-hang')
+    motors = [entry for entry in endpoints if entry['role'] in ('MOTOR', 'EXTRUDER')]
+    if not no_motion and receipt.get('motion_qualified') is not True:
+        return False
+    for entry in motors:
+        evidence = entry.get('motion_evidence', {})
+        if no_motion:
+            if evidence.get('enabled_forward') != 0 or evidence.get('enabled_reverse') != 0:
+                return False
+            continue
+        keys = ('rising', 'falling', 'enabled_forward', 'enabled_reverse',
+                'source_virtual_ns', 'motor_virtual_ns', 'encoder_reads',
+                'encoder_changes', 'timer_reads')
+        if any(type(evidence.get(key)) is not int or evidence[key] < 0 for key in keys):
+            return False
+        if (evidence['enabled_forward'] + evidence['enabled_reverse'] <= 0
+                or evidence['rising'] < evidence['enabled_forward'] + evidence['enabled_reverse']
+                or any(evidence[key] <= 0 for key in ('falling', 'source_virtual_ns',
+                        'motor_virtual_ns', 'encoder_reads', 'encoder_changes', 'timer_reads'))):
+            return False
+    return True
+
+
 def verified(row, receipt):
     if not row.get('genuine'):
         return True
@@ -86,7 +113,7 @@ def verified(row, receipt):
                   for entry in endpoints}
         return (receipt['modeled_responders'] == []
                 and receipt.get('nozzle_external') is True
-                and (row['case'] == 'zero' or receipt.get('motion_qualified') is True)
+                and motion_verified(row, receipt, endpoints)
                 and len(actual) == len(endpoints)
                 and actual == expected and all(transaction_verified(entry) for entry in endpoints)
                 and all(row['case'] == 'zero' or entry['role'] not in ('MOTOR', 'EXTRUDER')
@@ -104,11 +131,13 @@ def compact(receipt):
         selected = {key: entry[key] for key in ('bus', 'role', 'address', 'sha256',
                     'process_alive', 'request', 'response', 'origin', 'errors',
                     'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
+        selected['motion_evidence'] = entry.get('motion_evidence', {})
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
                                     if tx.get('request', '')[8:14] == '060219']
         entries.append(selected)
     return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries,
                 nozzle_external=receipt['nozzle_external'],
+                main_step_external=receipt['main_step_external'],
                 motion_qualified=receipt.get('motion_qualified', False))
 
 
