@@ -24,6 +24,12 @@ def expected_endpoints(row):
     return endpoints
 
 
+def expected_clock_slot(record):
+    role, address = record['role'], record['address']
+    return {'MOTOR': address - 0x81, 'EXTRUDER': 4,
+            'BELT': 5 + address - 0x21, 'RFID': 7}[role]
+
+
 def transaction_verified(record):
     try:
         request, response = (bytes.fromhex(record[key]) for key in ('request', 'response'))
@@ -37,6 +43,8 @@ def transaction_verified(record):
                                           'EXTRUDER': 'shift=5,align=on,sleep=on',
                                           'BELT': 'shift=6,align=on,sleep=on',
                                           'RFID': 'shift=0,align=on,sleep=on'}[record['role']]
+                and type(record['stock_clock_slot']) is int
+                and record['stock_clock_slot'] == expected_clock_slot(record)
                 and record['process_alive'] is True
                 and not record['errors'] and record['transaction_count'] > 0
                 and not record['invalid_guest_frames']
@@ -112,13 +120,17 @@ def consumed_motion_verified(row, evidence):
 
 def timeline_verified(row, entry):
     timeline = entry.get('step_timeline', {})
-    keys = ('published', 'consumed', 'source_origin_ns', 'horizon_ns', 'waits', 'max_wait_host_ns')
-    if (timeline.get('abi') != 0x54494D01 or any(timeline.get(k) != 1 for k in ('armed', 'active', 'ready'))
+    keys = ('published', 'consumed', 'source_origin_ns', 'horizon_ns',
+            'receiver_origin_ns', 'receiver_progress_ns', 'source_common_origin_ns',
+            'waits', 'max_wait_host_ns')
+    if (timeline.get('abi') != 0x54494D03 or any(timeline.get(k) != 1 for k in ('armed', 'active', 'ready'))
             or any(type(timeline.get(k)) is not int or timeline[k] < 0 for k in keys)):
         return False
     remaining = timeline['published'] - timeline['consumed']
     if (timeline['consumed'] <= 0 or not 0 <= remaining <= 65536
-            or timeline['horizon_ns'] <= 0):
+            or any(timeline[k] <= 0 for k in ('source_origin_ns', 'receiver_origin_ns',
+                                                  'source_common_origin_ns', 'horizon_ns'))
+            or timeline['receiver_progress_ns'] > timeline['horizon_ns']):
         return False
     # A successful end-to-end print must consume every chronological input.
     # A protective failure may deliberately revoke the remaining motion.
@@ -183,7 +195,7 @@ def compact(receipt):
     entries = []
     for entry in receipt.get('endpoints', []):
         selected = {key: entry[key] for key in ('bus', 'role', 'address', 'sha256',
-                    'process_alive', 'request', 'response', 'origin', 'errors', 'icount',
+                    'process_alive', 'request', 'response', 'origin', 'errors', 'icount', 'stock_clock_slot',
                     'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
         selected['motion_evidence'] = entry.get('motion_evidence', {})
         selected['step_timeline'] = entry.get('step_timeline', {})

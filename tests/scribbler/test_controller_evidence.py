@@ -40,6 +40,7 @@ class ControllerEvidence(unittest.TestCase):
             shift = {'MOTOR': 5, 'EXTRUDER': 5, 'BELT': 6, 'RFID': 0}[role]
             records.append(dict(bus=bus, role=role, address=address,
                                 icount=f'shift={shift},align=on,sleep=on', sha256=digest,
+                                stock_clock_slot=controller_evidence.expected_clock_slot(dict(role=role, address=address)),
                                 request=request, response=response,
                                 request_time=1.0, response_time=1.1, process_alive=True,
                                 origin='guest', transactions=[], transaction_count=1, errors=[], invalid_guest_frames=0))
@@ -47,8 +48,9 @@ class ControllerEvidence(unittest.TestCase):
             if entry['role'] in ('MOTOR', 'EXTRUDER'):
                 entry['transactions'] = [self.calibration(entry, 0x09, 282.4),
                                          self.calibration(entry, 0x19, 3.8)]
-                entry['step_timeline'] = dict(abi=0x54494D01, armed=1, active=1, ready=1,
+                entry['step_timeline'] = dict(abi=0x54494D03, armed=1, active=1, ready=1,
                     published=20, consumed=20, source_origin_ns=10000, horizon_ns=5000,
+                    receiver_origin_ns=12000, receiver_progress_ns=4999, source_common_origin_ns=20000,
                     waits=0, max_wait_host_ns=0)
                 entry['motion_evidence'] = dict(rising=10, falling=10, enabled_forward=9,
                     enabled_reverse=1, source_virtual_ns=5000, motor_virtual_ns=6000,
@@ -76,6 +78,14 @@ class ControllerEvidence(unittest.TestCase):
         no_timeline['endpoints'][0]['step_timeline']['consumed'] = 19
         self.assertFalse(controller_evidence.verified(self.row, no_timeline))
         self.assertFalse(controller_evidence.verified(self.row, dict(receipt, chronological_step_timeline=False)))
+        for key, bad in [('abi', 0x54494D01), ('source_common_origin_ns', 0),
+                         ('receiver_origin_ns', 0), ('receiver_progress_ns', 5001)]:
+            bad_timeline = self.evidence(self.row)
+            bad_timeline['endpoints'][0]['step_timeline'][key] = bad
+            self.assertFalse(controller_evidence.verified(self.row, bad_timeline))
+        wrong_slot = self.evidence(self.row)
+        wrong_slot['endpoints'][0]['stock_clock_slot'] = 4
+        self.assertFalse(controller_evidence.verified(self.row, wrong_slot))
         wrong_angle = self.evidence(self.row)
         wrong_angle['endpoints'][0]['motion_evidence']['encoder_angle'] += 1
         self.assertFalse(controller_evidence.verified(self.row, wrong_angle))
