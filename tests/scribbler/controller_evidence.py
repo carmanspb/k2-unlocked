@@ -57,7 +57,8 @@ def calibration_read(entry, register, expected):
                     and request[3:-1] == bytes((0, 6, 2, register))
                     and response[3:5] == b'\x00\x06' and len(response) == 10
                     and (response[5:-1] == struct.pack('<f', expected) if register == 0x09
-                         else math.isclose(struct.unpack('<f', response[5:-1])[0], expected,
+                         else math.isclose(struct.unpack('<f', response[5:-1])[0],
+                                           struct.unpack('<f', struct.pack('<f', expected))[0],
                                            rel_tol=0, abs_tol=1e-6))
                     and tx['response_time'] >= tx['request_time']):
                 return True
