@@ -1,4 +1,5 @@
 """Require evidence from the selected engine and summarize every planned profile."""
+import hashlib
 import json
 import os
 import re
@@ -8,6 +9,7 @@ from pathlib import Path
 import box
 from profiles import IMAGES, PANELS, scenario, unit_count
 import topology
+from guest_runtime import BUS, CLIENT
 
 CFS_TRACE = [0, 1, 0, 2, 0, 1, 0, 2]
 VERSIONS = {'config', 'klipper', 'kernel_release', 'firmware_version', 'zip_sha256'}
@@ -88,6 +90,14 @@ def verify(row, output, version):
     return missing
 
 
+def hardware_bus_record(output, bus_log):
+    if 'K2 STEP hardware bus ready' not in output:
+        return {}
+    match = re.search(r'^k2-bus event=transport_ready\b[^\n]*'
+                      r'\bbuild=([0-9a-f]{40}) abi=([1-9][0-9]*)\b', bus_log, re.M)
+    return dict(build=match[1], abi=int(match[2])) if match else {}
+
+
 def record(row):
     output = read(Path('serial.log'))
     if row['engine'] == 'host':
@@ -96,6 +106,16 @@ def record(row):
         Path('klippy.log').write_text(output.partition('K2 LOG\n')[2])
     version = versions()
     missing = verify(row, output, version) if set(version) == VERSIONS else ['package metadata']
+    hardware_bus = {}
+    if row['engine'] == 'guest' and (Path('root') / CLIENT).is_file():
+        bus_log = output.partition('K2 BUS LOG\n')[2].partition('K2 LOG\n')[0]
+        Path('hardware-bus.log').write_text(bus_log)
+        hardware_bus = hardware_bus_record(output, bus_log)
+        if not hardware_bus:
+            missing.append('packaged Hardware Bus readiness and persistent log')
+        else:
+            with (Path('root') / BUS).open('rb') as binary:
+                hardware_bus['sha256'] = hashlib.file_digest(binary, 'sha256').hexdigest()
     steps = re.findall(r'^K2 STEP (.+)$', output, re.M)
     trace = box.evidence() if row['box'] else {}
     discovered = topology_record(row, output)
@@ -106,6 +126,7 @@ def record(row):
     if row['box']:
         images.append(box.CFS[row['box']])
     result = dict(row, topology=discovered, trace=trace, versions=version, steps=steps, missing=missing, passed=passed,
+                  hardware_bus=hardware_bus,
                   panel=PANELS[row['model']] if row['engine'] == 'guest' else None,
                   images=images)
     Path(row['id'] + '.json').write_text(json.dumps(result, indent=2))
