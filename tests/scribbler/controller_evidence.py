@@ -42,7 +42,7 @@ def transaction_verified(record):
                 and record['icount'] == {'MOTOR': 'shift=5,align=on,sleep=on',
                                           'EXTRUDER': 'shift=5,align=on,sleep=on',
                                           'BELT': 'shift=6,align=on,sleep=on',
-                                          'RFID': 'shift=0,align=on,sleep=on'}[record['role']]
+                                          'RFID': 'shift=4,align=on,sleep=on'}[record['role']]
                 and type(record['stock_clock_slot']) is int
                 and record['stock_clock_slot'] == expected_clock_slot(record)
                 and record['process_alive'] is True

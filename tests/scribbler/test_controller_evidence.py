@@ -37,7 +37,7 @@ class ControllerEvidence(unittest.TestCase):
             request = frame(address, bytes([0xff if role == 'RFID' else 0, fn, 0x0b]))
             payload = {'BELT': bytes.fromhex('01020304'), 'RFID': b'010' + bytes(24)}.get(role, bytes(8))
             response = frame(address, bytes([0, fn]) + payload)
-            shift = {'MOTOR': 5, 'EXTRUDER': 5, 'BELT': 6, 'RFID': 0}[role]
+            shift = {'MOTOR': 5, 'EXTRUDER': 5, 'BELT': 6, 'RFID': 4}[role]
             records.append(dict(bus=bus, role=role, address=address,
                                 icount=f'shift={shift},align=on,sleep=on', sha256=digest,
                                 stock_clock_slot=controller_evidence.expected_clock_slot(dict(role=role, address=address)),
@@ -83,6 +83,10 @@ class ControllerEvidence(unittest.TestCase):
             bad_timeline = self.evidence(self.row)
             bad_timeline['endpoints'][0]['step_timeline'][key] = bad
             self.assertFalse(controller_evidence.verified(self.row, bad_timeline))
+        old_rfid_clock = self.evidence(self.row)
+        rfid = next(e for e in old_rfid_clock['endpoints'] if e['role'] == 'RFID')
+        rfid['icount'] = 'shift=0,align=on,sleep=on'
+        self.assertFalse(controller_evidence.verified(self.row, old_rfid_clock))
         wrong_slot = self.evidence(self.row)
         wrong_slot['endpoints'][0]['stock_clock_slot'] = 4
         self.assertFalse(controller_evidence.verified(self.row, wrong_slot))
