@@ -196,6 +196,156 @@ class LogCollectorTests(unittest.TestCase):
         self.assertEqual(archive.namelist(), [])
         self.assertTrue(any("unavailable" in note for note in notes))
 
+    def test_hardware_bus_current_and_dated_logs_only(self):
+        directory = f"{COLLECTOR['PRINTER_LOGS']}/hardware-bus"
+        expected = {
+            "k2-hardware-bus.log": b"current summary\n",
+            "k2-hardware-bus.log.2027-01-01": b"dated summary\n",
+            "k2-hardware-bus.log.2026-12-31": b"older summary\n",
+        }
+        for name, content in expected.items():
+            self.write(f"{directory}/{name}", content)
+        self.write(f"{directory}/k2-hardware-bus.log.2026-12-30.gz",
+                   gzip.compress(b"compressed dated summary\n"))
+        private = self.write(f"{directory}/k2-hardware-bus.log.private", b"private")
+        for name in ("k2-hardware-bus.log.1", "k2-hardware-bus.trace",
+                     "k2-hardware-bus.log.raw", "k2-hardware-bus.log.lock",
+                     "k2-hardware-bus.log.2026-12-28.tmp", "k2-hardware-bus.lease"):
+            self.write(f"{directory}/{name}", b"not a known summary rotation")
+        self.write(f"{COLLECTOR['PRINTER_LOGS']}/klipper/klippy.log", b"Klipper log\n")
+        self.write(f"{directory}/klippy.log", b"not a known Hardware Bus log")
+        self.write(f"{COLLECTOR['DATA']}/printer_data/k2-hardware-bus.log", b"wrong lab path")
+        self.write(f"{COLLECTOR['DATA']}/printer_data/config/recovery.conf", b"private config")
+        (private.parent / "k2-hardware-bus.log.2026-12-29").symlink_to(private)
+        (private.parent / "k2-hardware-bus.log.2026-12-27").mkdir()
+        os.mkfifo(private.parent / "k2-hardware-bus.log.2026-12-26")
+        for groups in (None, ["hardware-bus"], ["klipper"], ["camera"]):
+            with self.subTest(groups=groups):
+                archive, notes = self.capture_archive(groups)
+                found = {name: archive.read(name) for name in archive.namelist()
+                         if name.startswith("hardware-bus/")}
+                wanted = {} if groups in (["klipper"], ["camera"]) else {
+                    f"hardware-bus/{name}": content for name, content in expected.items()}
+                self.assertEqual(found, wanted)
+                self.assertFalse(any("private" in name or "recovery.conf" in name
+                                     for name in archive.namelist()))
+                if groups == ["hardware-bus"]:
+                    self.assertEqual(set(archive.namelist()), set(wanted))
+                    self.assertEqual(notes, [])
+
+    def test_hardware_bus_previous_directory_preserved_without_collision(self):
+        old = f"{COLLECTOR['PRINTER_LOGS']}/klipper"
+        new = f"{COLLECTOR['PRINTER_LOGS']}/hardware-bus"
+        sources = {}
+        for directory, label in [(old, b"previous"), (new, b"current")]:
+            for suffix in ("", ".2027-01-01"):
+                sources[(directory, suffix)] = self.write(
+                    f"{directory}/k2-hardware-bus.log{suffix}", label + suffix.encode())
+        self.write(f"{old}/k2-hardware-bus.log.2026-12-31.gz", gzip.compress(b"excluded"))
+        self.write(f"{old}/k2-hardware-bus.log.raw", b"excluded")
+        private = self.write("private/credential", b"private")
+        os.link(private, sources[(old, "")].with_name("k2-hardware-bus.log.2026-12-30"))
+        archive, notes = self.capture_archive(["hardware-bus"])
+        expected = {
+            "hardware-bus/k2-hardware-bus.log": b"current",
+            "hardware-bus/k2-hardware-bus.log.2027-01-01": b"current.2027-01-01",
+            "hardware-bus/legacy-klipper/k2-hardware-bus.log": b"previous",
+            "hardware-bus/legacy-klipper/k2-hardware-bus.log.2027-01-01": b"previous.2027-01-01",
+        }
+        self.assertEqual({name: archive.read(name) for name in archive.namelist()}, expected)
+        self.assertIn("hardware-bus/legacy-klipper/k2-hardware-bus.log.2026-12-30 unavailable or incomplete", notes)
+        for (directory, suffix), path in sources.items():
+            self.assertEqual(path.read_bytes(), (b"previous" if directory == old else b"current") + suffix.encode())
+        archive, _ = self.capture_archive(["klipper"])
+        self.assertFalse(any("k2-hardware-bus" in name for name in archive.namelist()))
+        # A printer upgraded from the previous directory can report history
+        # before the new service has ever created its current log.
+        for (directory, _), path in sources.items():
+            if directory == new:
+                path.unlink()
+        archive, _ = self.capture_archive(["hardware-bus"])
+        self.assertEqual({name: archive.read(name) for name in archive.namelist()},
+                         {name: value for name, value in expected.items() if "legacy-klipper/" in name})
+
+    def test_cli_support_zip_includes_new_and_previous_logs(self):
+        log_root = COLLECTOR["PRINTER_LOGS"]
+        self.write(f"{log_root}/hardware-bus/k2-hardware-bus.log", b"new log")
+        self.write(f"{log_root}/klipper/k2-hardware-bus.log", b"old log")
+        # Invoke the real CLI entrypoint and streaming stdout, substituting
+        # only the disposable printer filesystem and external commands.
+        original = COLLECTOR["collect"]
+        for args in ([], ["hardware-bus"]):
+            pipe = Pipe()
+            class Stdout:
+                buffer = pipe
+                def isatty(self): return False
+            out = Stdout()
+            cmd = subprocess.CompletedProcess(("dmesg",), 0, stdout=b"")
+            with patch.dict(COLLECTOR["main"].__globals__,
+                            {"collect": lambda archive, _root, groups: original(archive, self.root, groups)}), \
+                 patch("sys.argv", ["k2-logs", *args]), patch("sys.stdout", out), \
+                 patch("subprocess.run", return_value=cmd):
+                self.assertEqual(COLLECTOR["main"](), 0)
+            with zipfile.ZipFile(io.BytesIO(pipe.getvalue())) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertEqual(archive.read("hardware-bus/k2-hardware-bus.log"), b"new log")
+                self.assertEqual(archive.read("hardware-bus/legacy-klipper/k2-hardware-bus.log"), b"old log")
+                self.assertIn(("Groups: hardware-bus" if args else "Groups: all").encode(),
+                              archive.read("summary.txt"))
+
+    def test_hardware_bus_export_rejects_hardlinked_private_file(self):
+        directory = f"{COLLECTOR['PRINTER_LOGS']}/hardware-bus"
+        private = self.write("private/credential", b"private")
+        current = self.write(f"{directory}/k2-hardware-bus.log", b"real summary")
+        os.link(private, current.with_name(current.name + ".2027-01-01"))
+        archive, notes = self.capture_archive(["hardware-bus"])
+        self.assertEqual(archive.namelist(), ["hardware-bus/k2-hardware-bus.log"])
+        self.assertEqual(archive.read(archive.namelist()[0]), b"real summary")
+        self.assertIn("hardware-bus/k2-hardware-bus.log.2027-01-01 unavailable or incomplete", notes)
+
+    def test_hardware_bus_absent_without_daemon(self):
+        archive, notes = self.capture_archive(["hardware-bus"])
+        self.assertEqual(archive.namelist(), [])
+        self.assertEqual(notes, [])
+
+    def test_hardware_bus_export_does_not_follow_directory_symlink(self):
+        private = self.write("private/k2-hardware-bus.log", b"private")
+        directory = self.root / COLLECTOR["PRINTER_LOGS"] / "hardware-bus"
+        directory.parent.mkdir(parents=True)
+        directory.symlink_to(private.parent, target_is_directory=True)
+        archive, notes = self.capture_archive(["hardware-bus"])
+        self.assertEqual(archive.namelist(), [])
+        self.assertIn("hardware-bus/k2-hardware-bus.log unavailable or incomplete", notes)
+
+    def test_hardware_bus_live_rotation_missing_source_reported(self):
+        directory = f"{COLLECTOR['PRINTER_LOGS']}/hardware-bus"
+        current = self.write(f"{directory}/k2-hardware-bus.log", b"old current")
+        self.write(f"{directory}/k2-hardware-bus.log.2026-12-31", b"older rotation")
+        original = COLLECTOR["write_log"]
+        def rotate_before_open(archive, root, relative, member):
+            if relative.name == current.name:
+                current.rename(current.with_name(current.name + ".2027-01-01"))
+            return original(archive, root, relative, member)
+        with patch.dict(COLLECTOR["collect"].__globals__,
+                        {"write_log": rotate_before_open}):
+            archive, notes = self.capture_archive(["hardware-bus"])
+        self.assertIn("hardware-bus/k2-hardware-bus.log unavailable or incomplete", notes)
+        self.assertEqual(archive.read("hardware-bus/k2-hardware-bus.log.2026-12-31"),
+                         b"older rotation")
+
+    def test_hardware_bus_live_truncation_reported(self):
+        directory = f"{COLLECTOR['PRINTER_LOGS']}/hardware-bus"
+        current = self.write(f"{directory}/k2-hardware-bus.log", b"original summary")
+        original = COLLECTOR["copy_snapshot"]
+        def truncate_after_snapshot_size(source, output, remaining):
+            os.truncate(current, 3)
+            return original(source, output, remaining)
+        with patch.dict(COLLECTOR["collect"].__globals__,
+                        {"copy_snapshot": truncate_after_snapshot_size}):
+            archive, notes = self.capture_archive(["hardware-bus"])
+        self.assertIn("hardware-bus/k2-hardware-bus.log unavailable or incomplete", notes)
+        self.assertEqual(archive.read("hardware-bus/k2-hardware-bus.log"), b"ori")
+
     def test_other_log_groups_do_not_collect_print_watch_images(self):
         data = COLLECTOR["DATA"]
         self.write(f"{data}/scratch/print-watch/failed-print-threshold/failed-print-threshold-ABCD/frame-0001.nv12", b"input")

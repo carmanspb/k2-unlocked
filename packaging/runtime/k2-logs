@@ -44,6 +44,10 @@ LOG_SOURCES = (
     ("legacy/creality-bridge", "var/log/k2-unlocked/creality-bridge", ("creality-bridge.log",)),
     ("legacy/unlocked", PRINTER_LOGS, ("klippy.log", "moonraker.log", "simplyprint.log")),
     ("klipper", f"{PRINTER_LOGS}/klipper", ("klippy.log",)),
+    ("hardware-bus", f"{PRINTER_LOGS}/hardware-bus", ("k2-hardware-bus.log",)),
+    # Preserve previous local trial logs in place; separate archive names
+    # avoid collision with the new directory's current/dated summaries.
+    ("hardware-bus/legacy-klipper", f"{PRINTER_LOGS}/klipper", ("k2-hardware-bus.log",)),
     ("moonraker", f"{PRINTER_LOGS}/moonraker", ("moonraker.log",)),
     ("legacy", "mnt/UDISK/printer_data/logs", ("klippy.log", "moonraker.log", "simplyprint.log")),
     ("legacy/runtime", "tmp", ("klippy.log", "simplyprint.log")),
@@ -59,6 +63,8 @@ COMMANDS = {
 CHUNK_SIZE = 256 * 1024
 MAX_UPDATE_SUMMARY = 128 * 1024
 ROTATION = re.compile(r"(?:\.(?:\d+|\d{4}-\d{2}-\d{2}(?:_\d{2}(?:-\d{2}){0,2})?)(?:\.gz)?|\.gz)?")
+# Native Hardware Bus retains midnight-dated summary logs only.
+BUS_ROTATION = re.compile(r"(?:\.\d{4}-\d{2}-\d{2})?")
 PRINT_WATCH_CONFIG = Path(DATA) / "printer_data/config/k2-unlocked-services/print-watch.cfg"
 DEFAULT_THRESHOLD_CAPTURE = f"/{DATA}/scratch/print-watch/failed-print-threshold"
 CAPTURE_MODES = (
@@ -94,7 +100,7 @@ SERVICE_GROUPS = {
     "ssh": ("dropbear",),
     "network": ("wpa_supplicant", "wpa_cli", "udhcpc", "dhcpcd", "networking", "ifup", "ifdown"),
 }
-GROUPS = tuple(sorted({"boot", "update", "klipper", "moonraker", *SERVICE_GROUPS}))
+GROUPS = tuple(sorted({"boot", "update", "klipper", "moonraker", "hardware-bus", *SERVICE_GROUPS}))
 SYSLOG_PREFIX = rb"[A-Z][a-z]{2}\s+\d{1,2}\s+\S+\s+\S+\s+(?:\S+\.\S+\s+)?"
 
 
@@ -125,7 +131,8 @@ def log_files(root):
                 if "*" in name:
                     match = re.fullmatch(r"(?:dmesg|console|pmsg)-(?:ramoops|erst|efi)-\d+", path.name)
                 else:
-                    match = ROTATION.fullmatch(path.name[len(name):])
+                    rotation = BUS_ROTATION if section.partition("/")[0] == "hardware-bus" else ROTATION
+                    match = rotation.fullmatch(path.name[len(name):])
                 if match and not path.is_symlink() and path.is_file():
                     yield section, path.relative_to(root)
     for index, path in enumerate(sorted(root.glob("mnt/UDISK/.k2-developer-report.*/startup.txt")), 1):
@@ -136,7 +143,7 @@ def copy_snapshot(source, output, remaining):
     while remaining:
         chunk = source.read(min(CHUNK_SIZE, remaining))
         if not chunk:
-            break
+            raise OSError("Log truncated during collection")
         output.write(chunk)
         remaining -= len(chunk)
 
@@ -144,7 +151,10 @@ def copy_snapshot(source, output, remaining):
 def write_log(archive, root, relative, member):
     with open_regular(root, relative) as source:
         # Stop at the size observed on open, even while a service appends.
-        size = os.fstat(source.fileno()).st_size
+        info = os.fstat(source.fileno())
+        if member.startswith("hardware-bus/") and info.st_nlink != 1:
+            raise OSError("Hardware Bus log is not singly linked")
+        size = info.st_size
         with archive.open(member, "w", force_zip64=True) as output:
             if relative.name.endswith(".gz"):
                 with gzip.GzipFile(fileobj=source) as expanded:

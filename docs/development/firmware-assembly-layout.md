@@ -33,6 +33,7 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   │   ├── k2-data-layout
 │   │   ├── k2-network
 │   │   ├── k2-ssh-prepare
+│   │   ├── k2-hardware-bus
 │   │   ├── k2-klipper
 │   │   ├── k2-moonraker
 │   │   ├── k2-touchscreen
@@ -47,10 +48,14 @@ identity and calibration stored outside the firmware slots are preserved in plac
 │   ├── group                        # Service group membership set during assembly
 │   ├── nginx/                       # Web roots and API and camera proxy rules
 │   └── k2-unlocked/                 # Immutable defaults and image metadata
+│       └── hardware-bus/
+│           ├── recovery-v1.conf     # Native recovery policy
+│           └── readiness-v1.conf    # Native readiness policy
 ├── usr/
 │   ├── bin/                         # Python, FFmpeg and administration tools
 │   │   └── k2-logs                  # SSH log collector
 │   ├── sbin/                        # Dropbear, nginx and system daemons
+│   │   └── k2-hardware-bus           # Native RS-485 transport
 │   ├── lib/
 │   │   ├── [packaged shared libraries]
 │   │   └── k2-unlocked/
@@ -82,6 +87,15 @@ Platform supplies Alpine and board support. The firmware assembler selects
 the K2 services, including the splash and one-time boot cleanup, from the
 Platform Services package. Developer Boot has its own local assembler and
 startup services.
+
+For APK-managed firmware, the signed Package Feed supplies the
+`k2-unlocked-hardware-bus` native executable and the `k2-hardware-bus`
+Platform Services package (OpenRC definition and recovery policy).
+The assembler verifies that both are present in the signed package
+inventory, the ARM executable and Klipper adapter files are installed,
+and Klipper requires the Hardware Bus service. The Data Layout service
+provisions the persistent log directory. Historical feeds without the
+pair remain supported; incomplete pairs are rejected.
 
 Assembly installs application runtimes under `/usr/lib/k2-unlocked/` and
 static websites under `/var/www/`. These files update and roll back with the
@@ -133,6 +147,7 @@ Use `~/printer_data/` for files that must survive a firmware upgrade.
     │   ├── gcodes -> /mnt/UDISK/printer_data/gcodes
     │   ├── timelapse -> /mnt/UDISK/printer_data/timelapse
     │   └── logs/
+    │       ├── hardware-bus/k2-hardware-bus.log
     │       ├── klipper/klippy.log
     │       └── moonraker/moonraker.log
     ├── cache/
@@ -246,6 +261,11 @@ Bridge reuses the issued credentials in
 ├── ssh/                             # Temporary SSH preparation files
 └── web/current -> /var/www/fluidd or /var/www/mainsail
 
+/run/k2-hardware-bus/                # Private native service runtime
+├── control.sock                     # Klipper–Hardware Bus local IPC
+├── control.sock.lease               # Wire uncertainty journal
+└── daemon.pid
+
 /var/log/                            # Bounded RAM-backed logs
 ├── messages                        # System and tagged application logs
 ├── nginx-access.log                # HTTP access records
@@ -296,11 +316,15 @@ for provisioning and the
 [Bridge configuration](https://github.com/carmanspb/k2-unlocked-creality-bridge/blob/develop/docs/configuration.md)
 for storage settings.
 
-Platform owns the top-level runtime and log directories. Klipper and
-Moonraker write to their service-owned directories under
-`/mnt/UDISK/.k2-unlocked/printer_data/logs/`. Both rotate at midnight.
-Klipper keeps five backups and Moonraker keeps two. Moonraker exposes these
-logs for browsing and download. Camera, Creality Bridge, Print Watch,
+Platform owns the top-level runtime and log directories. Klipper,
+Hardware Bus, and Moonraker write to their service-owned directories under
+`/mnt/UDISK/.k2-unlocked/printer_data/logs/` and rotate at midnight.
+Klipper and Hardware Bus keep five backups; Moonraker keeps two. Hardware
+Bus caps each summary file at 1 MiB and does not write raw frame traces by
+default. The support collector includes the dedicated Hardware Bus log group
+and its retained rotations. Moonraker exposes Klipper, Hardware Bus, and Moonraker summary logs
+for browsing and download. The Hardware Bus summary is readable by the
+Klipper group (mode `0640`); Moonraker belongs to that group. Camera, Creality Bridge, Print Watch,
 Timelapse, K2 System, and both touchscreen processes send tagged output to
 the RAM-backed system log. BusyBox rotates `messages` and
 `nginx-access.log` at 128 KiB with two backups per file. Use the bundled
@@ -318,8 +342,13 @@ the packaged launcher in managed mode. OpenRC passes
 to both processes. Managed startup uses that exact path and exits if the
 file cannot be loaded. The assembled touchscreen receives its live settings
 from UDISK and ships the generic defaults under `/etc/k2-unlocked/defaults/`.
-Klipper and Moonraker can start independently. Preferences are stored alongside the selected
-config. Provision framebuffer and input access for the touchscreen account.
+OpenRC starts Hardware Bus before Klipper through its `need` dependency.
+Hardware Bus runs under the Klipper account, owns `/dev/ttyS5`, and exposes
+a private Unix socket at `/run/k2-hardware-bus/control.sock`. Klipper and
+Hardware Bus use the normal Linux scheduling class at nice −5 and are not
+pinned to one core. Moonraker starts independently and uses the existing
+service control API for coordinated idle restarts. Preferences are stored
+alongside the selected config. Provision framebuffer and input access for the touchscreen account.
 
 The backend records initial setup in
 `/mnt/UDISK/.k2-unlocked/system/platform/touchscreen/setup.json`.
@@ -457,7 +486,7 @@ tree first. Split files by APK ownership during packing. Put the K2 payloads,
 APK database and world file in the slot's writable layer. Leave Alpine,
 kernel modules and shared dependencies in SquashFS. Package upgrades replace
 the writable files in that slot. Keep system logs on tmpfs and persistent
-Klipper and Moonraker logs on UDISK.
+Klipper, Hardware Bus, and Moonraker logs on UDISK.
 
 ### Signed maintenance updates and rollback
 

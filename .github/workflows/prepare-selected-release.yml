@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Release channel (stable full firmware stays a draft; alpha and beta full firmware are prereleases)
+        description: Release channel (alpha and beta remain drafts)
         type: choice
         options: [alpha, beta, stable]
         default: alpha
@@ -43,6 +43,10 @@ on:
         default: false
       fluidd:
         description: Check Fluidd for release changes
+        type: boolean
+        default: false
+      hardware-bus:
+        description: Check Hardware Bus for release changes
         type: boolean
         default: false
       klipper:

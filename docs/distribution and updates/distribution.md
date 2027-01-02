@@ -25,10 +25,11 @@ definitions, if applicable. Package names below define the intended boundaries.
 
 | Repository | Packages |
 | --- | --- |
-| Platform Services | `k2-bootsplash`, `k2-system`, `k2-data-layout`, `k2-network`, `k2-application-settings`, `k2-boot-cleanup`, `k2-unlocked-ngnix-config` |
+| Platform Services | `k2-bootsplash`, `k2-system`, `k2-data-layout`, `k2-network`, `k2-application-settings`, `k2-boot-cleanup`, `k2-unlocked-ngnix-config`, `k2-hardware-bus` (OpenRC service and recovery policy) |
 | Mainsail | `k2-unlocked-mainsail` |
 | Fluidd | `k2-unlocked-fluidd` |
 | Klipper | `k2-unlocked-klipper` |
+| Hardware Bus | `k2-unlocked-hardware-bus` (native transport executable) |
 | Moonraker | `k2-unlocked-moonraker` |
 | Camera | `k2-unlocked-camera` |
 | Touchscreen | `k2-unlocked-touchscreen` |

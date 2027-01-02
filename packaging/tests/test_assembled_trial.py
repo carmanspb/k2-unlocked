@@ -77,7 +77,7 @@ def export_licenses(rootfs, destination):
 """
 
 
-def archive(output, files):
+def archive(output, files, modes=None):
     with tarfile.open(output, "w") as tar:
         for name, data in files.items():
             entry = tarfile.TarInfo(name)
@@ -87,7 +87,7 @@ def archive(output, files):
                 tar.addfile(entry)
                 continue
             entry.size = len(data)
-            entry.mode = 0o755
+            entry.mode = (modes or {}).get(name, 0o755)
             tar.addfile(entry, io.BytesIO(data))
 
 
@@ -283,7 +283,7 @@ class AssembledTrial(unittest.TestCase):
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
-            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-hardware-bus,k2-klipper,k2-moonraker,k2-print-watch\n", system)
             for setting in (
                 b"apk_stable_base_url=https://k2unlocked.org/apk",
                 b"apk_alpha_base_url=https://dev.k2unlocked.org/alpha",
@@ -490,7 +490,7 @@ class AssembledTrial(unittest.TestCase):
             system = staged.extractfile("etc/conf.d/k2-system").read()
             self.assertIn(b"service_socket_gid=", system)
             self.assertIn(b"approved_services=k2-klipper,k2-creality-bridge,dropbear\n", system)
-            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-klipper,k2-moonraker,k2-print-watch\n", system)
+            self.assertIn(b"moonraker_services=k2-camera,k2-creality-bridge,k2-hardware-bus,k2-klipper,k2-moonraker,k2-print-watch\n", system)
             for setting in (
                 b"apk_stable_base_url=https://k2unlocked.org/apk",
                 b"apk_alpha_base_url=https://dev.k2unlocked.org/alpha",
@@ -502,6 +502,59 @@ class AssembledTrial(unittest.TestCase):
                 self.assertEqual(system.splitlines().count(setting), 1)
             self.assertEqual(staged.extractfile("etc/nginx/http.d/k2-unlocked.conf").read(),
                              b"# package-owned nginx config")
+
+        # Modern signed feed includes a native binary and noarch OpenRC
+        # service package together; OpenRC pulls it through Klipper's need.
+        files[model_dir + "bed-debris.bin"] = model_files["bed-debris.bin"]
+        packages.update(apk_feed.HARDWARE_BUS_PACKAGES)
+        files["lib/apk/db/installed"] = "".join(
+            f"P:{name}\nV:1.0.0-r0\n\n" for name in sorted(packages)).encode()
+        files["etc/apk/world"] = ("\n".join(sorted(packages)) + "\n").encode()
+        bus = {
+            "usr/sbin/k2-hardware-bus": ARM_ELF,
+            "etc/init.d/k2-hardware-bus": SERVICE,
+            "etc/k2-unlocked/hardware-bus/recovery-v1.conf": b"schema=1\n",
+            "etc/k2-unlocked/hardware-bus/readiness-v1.conf": b"version=1\n",
+            "usr/share/licenses/k2-unlocked-hardware-bus/LICENSE": b"GPL-3.0\n",
+        }
+        for module in ("k2_hardware_bus_client.py", "k2_hardware_bus_cfs.py",
+                       "k2_hardware_bus_codec.py", "k2_hardware_bus_context.py"):
+            bus["usr/lib/k2-unlocked/klipper/klippy/extras/" + module] = b"# fixture\n"
+        modes = {path: 0o644 for path in bus if path.endswith((".conf", ".py", "LICENSE"))}
+        files.update(bus)
+        files["etc/init.d/k2-klipper"] = SERVICE + b"depend() {\n    need k2-application-settings k2-hardware-bus\n}\n"
+        layout = json.loads(original_layout)
+        layout["directories"].append({"path": ".k2-unlocked/printer_data/logs/hardware-bus",
+                                      "user": "klipper", "group": "klipper", "mode": "0750"})
+        files[layout_path] = json.dumps(layout).encode()
+        def bus_install(platform, feed, destination, scratch):
+            archive(destination, files, modes)
+            return ({"packages": {name: {"version": "1.0.0-r0"} for name in packages}},
+                    repository, {"release_tag": "platform-1.0.0-feed-1", "sha256": artifact_digest(bundle)})
+        native_rootfs = self.root / "native-bus-rootfs.tar"
+        with patch.object(apk_feed, "install", side_effect=bus_install):
+            assemble(manifest, self.root, native_rootfs)
+        validate_trial_rootfs.validate(native_rootfs)
+        with tarfile.open(native_rootfs) as staged:
+            self.assertIn("etc/init.d/k2-hardware-bus", staged.getnames())
+            self.assertNotIn("etc/runlevels/default/k2-hardware-bus", staged.getnames())
+            self.assertEqual(staged.extractfile("usr/sbin/k2-hardware-bus").read(), ARM_ELF)
+        # Incomplete files/dependency/layout cannot pass staged-root validation.
+        for i, (path, bad, message) in enumerate((
+                ("usr/sbin/k2-hardware-bus", b"not an ELF", "Expected ARM ELF32 for Hardware Bus"),
+                ("etc/init.d/k2-klipper", SERVICE, "Klipper must require"),
+                (layout_path, original_layout, "Invalid Hardware Bus log directory ownership"),
+                ("etc/k2-unlocked/hardware-bus/recovery-v1.conf", b"", "Missing or invalid Hardware Bus package file"),
+                ("etc/k2-unlocked/hardware-bus/readiness-v1.conf", b"", "Missing or invalid Hardware Bus package file"),
+        )):
+            original = files[path]
+            files[path] = bad
+            damaged = self.root / f"invalid-native-bus-{i}.tar"
+            with patch.object(apk_feed, "install", side_effect=bus_install):
+                assemble(manifest, self.root, damaged)
+            with self.assertRaisesRegex(ValueError, message):
+                validate_trial_rootfs.validate(damaged)
+            files[path] = original
 
     def test_ssh_startup_report_does_not_enable_the_general_report(self):
         _, rootfs = self.stage("--ssh-startup-report")
