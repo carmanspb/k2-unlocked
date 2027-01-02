@@ -1,5 +1,6 @@
 """Reject missing, uncorrelated or invented fault evidence."""
 import unittest
+from unittest.mock import MagicMock, patch
 
 import bus_faults as faults
 
@@ -136,3 +137,31 @@ class BusFaults(unittest.TestCase):
         self.assertFalse(faults.motor_terminal(duplicate, 132, 'motor-duplicate'))
         self.assertTrue(faults.motor_terminal(duplicate.replace('duplicate=0', 'duplicate=1'),
                                               132, 'motor-duplicate'))
+
+    def test_proxy_does_not_fabricate_motor_responses(self):
+        request = frame('f78404000c0b')
+        response = frame('f7840b000c0000000000000000')
+        late = frame('f7840b000c0100000000000000')
+        for kind in faults.MOTOR_FAULTS:
+            with self.subTest(kind=kind):
+                row = {'model': 'K2Plus', 'fault': 'active-' + kind}
+                driver = faults.Driver(row)
+                driver.request = request
+                client = MagicMock()
+                with patch('mcu_wire.capture_offsets', return_value={'0': {}, '1': {}}), \
+                     patch.object(faults.Path, 'stat', return_value=MagicMock(st_size=100)), \
+                     patch.object(driver, 'record') as record:
+                    # Unrelated unhealthy or differently scoped response must
+                    # be faithfully forwarded, not treated as the armed stimulus.
+                    driver.motor_response(client, late)
+                    client.sendall.assert_called_once_with(late)
+                    self.assertFalse(driver.sent)
+                    client.reset_mock()
+                    driver.motor_response(client, response)
+                    self.assertTrue(driver.sent)
+                    self.assertEqual(driver.actual_motor_reply, response)
+                    self.assertEqual(record.call_args.kwargs['response'], response.hex())
+                    if kind == 'motor-duplicate':
+                        client.sendall.assert_called_once_with(response * 2)
+                    else:
+                        client.sendall.assert_not_called()
