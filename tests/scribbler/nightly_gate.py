@@ -109,7 +109,9 @@ def record_valid(record, run, artifact, now):
     if (fingerprint(provenance['relevant_blobs']) != record['fingerprint']
             or set(provenance['sources']) != {BUS, POLICY, KLIPPER}
             or any(not SHA.fullmatch(sha) for sha in provenance['sources'].values())
-            or not SHA.fullmatch(provenance['assembly_commit'])):
+            or not SHA.fullmatch(provenance['assembly_commit'])
+            or type(provenance.get('candidate')) is not int or provenance['candidate'] <= 0
+            or type(provenance.get('candidate_artifact')) is not int or provenance['candidate_artifact'] <= 0):
         raise ValueError('Nightly record does not match exact relevant source provenance')
     when = timestamp(record['timestamp'])
     if not timestamp(run['created_at']) <= when <= now:
@@ -118,7 +120,9 @@ def record_valid(record, run, artifact, now):
                                   or run.get('conclusion') != 'success'
                                   or record.get('validate_result') != 'success'
                                   or record.get('validated_rows') != record['row_count']
-                                  or not SHA.fullmatch(record.get('scribbler_revision', ''))):
+                                  or not SHA.fullmatch(record.get('scribbler_revision', ''))
+                                  or not DIGEST.fullmatch(record.get('candidate_zip_sha256', ''))
+                                  or not DIGEST.fullmatch(record.get('hardware_bus_sha256', ''))):
         raise ValueError('Qualified record lacks successful completed workflow')
     return record
 
@@ -240,7 +244,7 @@ def write_outputs(values):
             print(f'{key}={value}', file=output)
 
 
-def select(candidate_id, assembly_sha, revision, candidate_file):
+def select(candidate_id, artifact_id, assembly_sha, revision, candidate_file):
     from profiles import matrix
     candidate = json.loads(Path(candidate_file).read_text())
     native = component_source(candidate, 'k2-unlocked-hardware-bus', BUS)
@@ -264,7 +268,7 @@ def select(candidate_id, assembly_sha, revision, candidate_file):
     run, reason = decide(force, current, attempted, qualified, now, problem)
     row_ids = [r['id'] for r in matrix('all', 'guest', 'nightly')]
     row_count = len(row_ids)
-    provenance = dict(candidate=int(candidate_id), assembly_commit=assembly_sha,
+    provenance = dict(candidate=int(candidate_id), candidate_artifact=int(artifact_id), assembly_commit=assembly_sha,
                       sources=sources, relevant_blobs=groups,
                       versions=candidate['version_inputs'], harness=os.environ['HARNESS'])
     record = dict(schema=SCHEMA, mode=MODE, run_id=run_id, run_attempt=attempt,
@@ -282,7 +286,8 @@ def select(candidate_id, assembly_sha, revision, candidate_file):
                              and (not attempted or timestamp(qualified['timestamp']) >= timestamp(attempted['timestamp'])))
     write_outputs(dict(run=str(run).lower(), qualified=str(current_qualified).lower(),
                        reason=reason, fingerprint=current,
-                       revision=revision, candidate=candidate_id, artifact=artifact))
+                       revision=revision, candidate=candidate_id, candidate_artifact=artifact_id,
+                       assembly_commit=assembly_sha, artifact=artifact))
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
         print(f"**Genuine nightly:** {'run' if run else 'skip'} — {reason}.", file=summary)
         print(f"Relevant source fingerprint: `{current}` · candidate `{candidate_id}`.", file=summary)
@@ -306,7 +311,7 @@ def complete_proof(record, reports):
     files = {path.stem: path for path in Path(reports).glob('*.json')}
     if set(files) != set(expected):
         raise ValueError('Missing or unexpected full-nightly verdicts')
-    revisions = set()
+    revisions, archives, daemons = set(), set(), set()
     for key, row in expected.items():
         verdict = json.loads(files[key].read_text())
         if (verdict.get('passed') is not True or verdict.get('emulation_mode') != MODE
@@ -317,9 +322,16 @@ def complete_proof(record, reports):
         if not SHA.fullmatch(revision):
             raise ValueError(f'Missing exact emulator revision: {key}')
         revisions.add(revision)
-    if len(revisions) != 1:
-        raise ValueError('Full-nightly verdicts mix emulator source revisions')
-    return dict(validated_rows=len(rows), scribbler_revision=revisions.pop())
+        archive = verdict.get('versions', {}).get('zip_sha256', '')
+        daemon = verdict.get('hardware_bus', {}).get('sha256', '')
+        if not DIGEST.fullmatch(archive) or not DIGEST.fullmatch(daemon):
+            raise ValueError(f'Missing exact candidate/daemon digest: {key}')
+        archives.add(archive)
+        daemons.add(daemon)
+    if len(revisions) != 1 or len(archives) != 1 or len(daemons) != 1:
+        raise ValueError('Full-nightly verdicts mix emulator, assembly or native daemon inputs')
+    return dict(validated_rows=len(rows), scribbler_revision=revisions.pop(),
+                candidate_zip_sha256=archives.pop(), hardware_bus_sha256=daemons.pop())
 
 
 def finish(path, result, reports):

@@ -7,6 +7,8 @@ on:
       emulation-mode: {type: string, default: protocol-model}
       package-only: {type: boolean, default: false}
       candidate: {type: string, required: true}
+      candidate-artifact-id: {type: string, default: ''}
+      candidate-assembly-sha: {type: string, default: ''}
       model: {type: string, default: all}
       engine: {type: string, default: guest}
       suite: {type: string, default: all}
@@ -93,6 +95,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ inputs.candidate }}
+          CANDIDATE_ARTIFACT: ${{ inputs.candidate-artifact-id }}
+          ASSEMBLY_SHA: ${{ inputs.candidate-assembly-sha }}
+          MODE: ${{ inputs.emulation-mode || 'protocol-model' }}
         run: |
           [[ "$CANDIDATE" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE" > candidate-run.json
@@ -101,6 +106,16 @@ jobs:
             (.head_branch == "develop" or .head_branch == "main") and
             .head_repository.id == .repository.id and
             ((.id | tostring) == $current or .conclusion == "success")' candidate-run.json
+          if [[ "$MODE" == genuine-stock ]]; then
+            [[ "$CANDIDATE_ARTIFACT" =~ ^[0-9]+$ && "$ASSEMBLY_SHA" =~ ^[0-9a-f]{40}$ ]]
+            jq -e --arg sha "$ASSEMBLY_SHA" '.head_sha == $sha' candidate-run.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT" \
+              | jq -e --arg candidate "$CANDIDATE" '
+                .name == "firmware-candidate" and .expired == false and
+                (.workflow_run.id | tostring) == $candidate'
+          else
+            [[ -z "$CANDIDATE_ARTIFACT" && -z "$ASSEMBLY_SHA" ]]
+          fi
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         if: ${{ !inputs.nightly }}
         with:
@@ -233,7 +248,8 @@ jobs:
           path: work
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: ${{ inputs.package-only && 'klipper-guest' || 'firmware-candidate' }}
+          name: ${{ !inputs.candidate-artifact-id && (inputs.package-only && 'klipper-guest' || 'firmware-candidate') || '' }}
+          artifact-ids: ${{ inputs.candidate-artifact-id }}
           run-id: ${{ inputs.candidate }}
           github-token: ${{ github.token }}
           path: candidate

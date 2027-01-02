@@ -22,6 +22,8 @@ jobs:
     outputs:
       revision: ${{ steps.pick.outputs.revision }}
       candidate: ${{ steps.pick.outputs.candidate }}
+      candidate-artifact: ${{ steps.pick.outputs.candidate_artifact }}
+      assembly-commit: ${{ steps.pick.outputs.assembly_commit }}
       fingerprint: ${{ steps.pick.outputs.fingerprint }}
       run: ${{ steps.pick.outputs.run }}
       qualified: ${{ steps.pick.outputs.qualified }}
@@ -39,8 +41,9 @@ jobs:
           revision=$(gh api 'repos/carmanspb/k2-unlocked-klipper/commits?sha=develop&path=klippy&per_page=1' --jq '.[0].sha')
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           api="repos/$GITHUB_REPOSITORY/actions"
-          candidates=$(gh api --paginate "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | .workflow_run.id')
-          for id in $(echo "$candidates" | sort -rnu); do
+          candidates=$(gh api --paginate "$api/artifacts?name=firmware-candidate&per_page=100" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop") | [.workflow_run.id, .id] | @tsv')
+          while IFS=$'\t' read -r id artifact; do
+            [[ "$id" =~ ^[0-9]+$ && "$artifact" =~ ^[0-9]+$ ]] || continue
             if gh api "$api/runs/$id" --jq 'select(.conclusion == "success" and .path == ".github/workflows/assemble-candidate.yml") | .id' | grep -qx "$id"; then
               # Package-only runs upload the same artifact name without a firmware ZIP.
               # The assembly step may belong to an earlier successful job attempt.
@@ -53,10 +56,10 @@ jobs:
               [[ "$sha" =~ ^[a-f0-9]{40}$ && "$HARNESS" =~ ^[a-f0-9]{64}$ ]]
               gh api "repos/$GITHUB_REPOSITORY/contents/config/release-candidate.json?ref=$sha" \
                 -H 'Accept: application/vnd.github.raw+json' > selected-candidate.json
-              python3 tests/scribbler/nightly_gate.py select "$id" "$sha" "$revision" selected-candidate.json
+              python3 tests/scribbler/nightly_gate.py select "$id" "$artifact" "$sha" "$revision" selected-candidate.json
               exit 0
             fi
-          done
+          done <<< "$(printf '%s\n' "$candidates" | sort -t$'\t' -k1,1nr -k2,2nr)"
           echo "::error::No retained full firmware artifact from a successful develop assembly."
           exit 1
 
@@ -74,6 +77,8 @@ jobs:
     uses: ./.github/workflows/scribbler-klipper.yml
     with:
       candidate: ${{ needs.select.outputs.candidate }}
+      candidate-artifact-id: ${{ needs.select.outputs.candidate-artifact }}
+      candidate-assembly-sha: ${{ needs.select.outputs.assembly-commit }}
       nightly: ${{ needs.select.outputs.revision }}
       suite: nightly
       emulation-mode: genuine-stock

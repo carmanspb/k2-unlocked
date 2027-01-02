@@ -24,7 +24,7 @@ case "$*" in
     *commits*) echo "$REVISION" ;;
     *head_sha*) echo "$ASSEMBLY" ;;
     *release-candidate.json*) echo '{"selected":"candidate"}' ;;
-    *firmware-candidate*) printf '21\\n22\\n' ;;
+    *firmware-candidate*) printf '21\\t123\\n22\\t456\\n' ;;
     *runs/22/jobs*) ;;
     *runs/21/jobs*) if [[ "$FULL" == yes ]]; then echo 'Assemble and validate firmware'; fi ;;
     *runs/22*) echo 22 ;;
@@ -36,10 +36,10 @@ esac
         python = directory / 'python3'
         python.write_text("""#!/bin/bash
 [[ "$1" == tests/scribbler/nightly_gate.py && "$2" == select ]]
-[[ "$3" == 21 && "$4" == "$ASSEMBLY" && "$5" == "$REVISION" ]]
-[[ "$(cat "$6")" == '{"selected":"candidate"}' ]]
+[[ "$3" == 21 && "$4" == 123 && "$5" == "$ASSEMBLY" && "$6" == "$REVISION" ]]
+[[ "$(cat "$7")" == '{"selected":"candidate"}' ]]
 echo "candidate=$3" >> "$GITHUB_OUTPUT"
-echo "revision=$5" >> "$GITHUB_OUTPUT"
+echo "revision=$6" >> "$GITHUB_OUTPUT"
 """)
         python.chmod(0o700)
         env = dict(os.environ, REVISION='a' * 40, ASSEMBLY='b' * 40, HARNESS='c' * 64,
@@ -67,6 +67,8 @@ class EmulationWorkflowSeparation(unittest.TestCase):
         self.assertIn('emulation-mode: {type: string, default: protocol-model}', workflow)
         self.assertIn('emulation-mode: genuine-stock', nightly)
         self.assertIn("if: needs.select.outputs.run == 'true'", nightly)
+        self.assertIn('candidate-artifact-id: ${{ needs.select.outputs.candidate-artifact }}', nightly)
+        self.assertIn('artifact-ids: ${{ inputs.candidate-artifact-id }}', workflow)
         self.assertIn('genuine-nightly-selection', nightly)
         self.assertIn('report-unqualified:', nightly)
         self.assertIn('emulation-mode: protocol-model', release)

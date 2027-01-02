@@ -131,10 +131,11 @@ class HistoryIdentity(unittest.TestCase):
                       timestamp=(NOW - timedelta(days=1)).isoformat(),
                       fingerprint=gate.fingerprint(groups), status='qualified', row_count=42, suite='nightly', model='all',
                       row_ids=[f'row-{i}' for i in range(42)], validate_result='success',
-                      validated_rows=42, scribbler_revision='b' * 40,
+                      validated_rows=42, scribbler_revision='b' * 40, candidate_zip_sha256='a' * 64,
+                      hardware_bus_sha256='b' * 64,
                       provenance=dict(relevant_blobs=groups,
                                       sources={repo: 'a' * 40 for repo in groups},
-                                      assembly_commit='a' * 40))
+                                      assembly_commit='a' * 40, candidate=23, candidate_artifact=123))
         return record, run, artifact
 
     def test_qualified_record_binds_full_completed_workflow(self):
@@ -165,13 +166,17 @@ class FullQualification(unittest.TestCase):
             folder = Path(name)
             for row in rows:
                 (folder / (row['id'] + '.json')).write_text(json.dumps(
-                    dict(row, passed=True, emulation_mode=gate.MODE, scribbler_revision='a' * 40)))
+                    dict(row, passed=True, emulation_mode=gate.MODE, scribbler_revision='a' * 40,
+                         versions={'zip_sha256': 'a' * 64}, hardware_bus={'sha256': 'b' * 64})))
             self.assertEqual(gate.complete_proof(record, folder),
-                             dict(validated_rows=42, scribbler_revision='a' * 40))
+                             dict(validated_rows=42, scribbler_revision='a' * 40,
+                                  candidate_zip_sha256='a' * 64, hardware_bus_sha256='b' * 64))
             last = folder / (rows[-1]['id'] + '.json')
             previous = json.loads(last.read_text())
             for change in (dict(passed=False), dict(emulation_mode='protocol-model'),
-                           dict(scribbler_revision='b' * 40), dict(genuine=False)):
+                           dict(scribbler_revision='b' * 40), dict(genuine=False),
+                           dict(versions={'zip_sha256': 'c' * 64}),
+                           dict(hardware_bus={'sha256': 'd' * 64})):
                 last.write_text(json.dumps(dict(previous, **change)))
                 with self.assertRaises(ValueError):
                     gate.complete_proof(record, folder)
