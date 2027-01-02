@@ -1,6 +1,7 @@
 """Production Macro/Virtual SD lifecycle exercised through Klipper webhooks."""
 import json
 import math
+import re
 import shutil
 import socket
 import sys
@@ -14,6 +15,24 @@ import smoke
 FILE = 'real-print.gcode'
 BED_PHASES = {'heating_bed', 'cooling_bed', 'stabilizing_bed', 'soaking_bed'}
 SENSOR = 'filament_switch_sensor filament_sensor'
+
+
+def terminal_motor_failure(log=None):
+    # Native Hardware Bus startup does not retry a terminal failed step.
+    # Report the actual Klipper reason instead of waiting a full timeout.
+    if not Path('/genuine-controller').is_file():
+        return
+    if log is None:
+        path = Path('klippy.log')
+        if not path.is_file():
+            return
+        log = path.read_text(errors='replace')
+    failures = re.findall(r'^.*motor control startup failed while ([^\n]+)', log, re.M)
+    if failures:
+        raise RuntimeError('Genuine motor startup: ' + failures[-1])
+    steps = re.findall(r'^.*startup step failed: ([a-z_]+)', log, re.M)
+    if steps:
+        raise RuntimeError('Genuine motor startup failed: ' + steps[-1])
 
 
 def startup(case, units=0):
@@ -38,6 +57,9 @@ def startup(case, units=0):
                     and 'Motor calibration could not be verified' in log):
                 print('K2 STEP rejected zero')
                 return
+            terminal_motor_failure(log)
+        elif not state['motor_control']['motor_ready']:
+            terminal_motor_failure()
         elif state['motor_control']['motor_ready']:
             require(not state['toolhead']['homed_axes'], 'Expected cold startup')
             # Older candidates expose only driver_ready and data_ready.

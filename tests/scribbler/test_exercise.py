@@ -176,6 +176,16 @@ class Startup(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, 'CFS 2 disconnected'):
                 exercise.startup('cfs')
 
+    def test_genuine_terminal_motor_failure_is_not_a_generic_timeout(self):
+        with patch.object(Path, 'is_file', return_value=True):
+            with self.assertRaisesRegex(RuntimeError, 'applying motor calibration'):
+                exercise.terminal_motor_failure('!! motor control startup failed while applying motor calibration')
+            with self.assertRaisesRegex(RuntimeError, 'apply_overrides'):
+                exercise.terminal_motor_failure('startup step failed: apply_overrides')
+            exercise.terminal_motor_failure('startup step 5/7 apply_overrides')
+        with patch.object(Path, 'is_file', return_value=False):
+            exercise.terminal_motor_failure('startup step failed: apply_overrides')
+
     def test_socket_not_yet_listening(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(chdir(directory))

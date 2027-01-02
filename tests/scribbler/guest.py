@@ -30,7 +30,7 @@ import profile
 import run
 
 
-def initramfs(model, case, scenario, units, fault=None):
+def initramfs(model, case, scenario, units, fault=None, genuine=False):
     if scenario == 'smoke':
         Path('root/saved-mesh.cfg').write_text(smoke.profile(model))
     Path('root/model').write_text(model)
@@ -39,6 +39,8 @@ def initramfs(model, case, scenario, units, fault=None):
     Path('root/units').write_text(str(units))
     if fault:
         Path('root/fault-case').write_text(fault)
+    if genuine:
+        Path('root/genuine-controller').touch()
     paths = [str(p.relative_to('root')) for p in Path('root').rglob('*')
              if not any(part in ('scipy', 'moonraker', 'gstreamer-1.0') for part in p.parts)]
     with open('init.cpio', 'wb') as dest:
@@ -295,7 +297,8 @@ def launch(row):
     if host:
         os.environ.pop('SCRIBBLER_CLOCK_FILE', None)
     else:
-        initramfs(model, case, profiles.scenario(row), profiles.unit_count(row), row.get('fault'))
+        initramfs(model, case, profiles.scenario(row), profiles.unit_count(row), row.get('fault'),
+                  genuine=bool(helper))
         Path('z').write_bytes(check.payload(Path('boot.img').read_bytes()))
         os.environ['SCRIBBLER_CLOCK_FILE'] = str(Path('clock').resolve())
     fault_driver = bus_faults.Driver(row) if row.get('fault') else None
