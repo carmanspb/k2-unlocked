@@ -1,6 +1,5 @@
 """Gate genuine-controller qualification on direct, correlated wire evidence."""
 import json
-import math
 import struct
 from pathlib import Path
 
@@ -47,17 +46,16 @@ def transaction_verified(record):
         return False
 
 
-def offset_read(entry, expected):
+def calibration_read(entry, register, expected):
     """Verify actual guest readback, not a modeled fixture declaration."""
     for tx in entry.get('transactions', []):
         try:
             request, response = (bytes.fromhex(tx[key]) for key in ('request', 'response'))
             if (tx.get('origin') == 'guest' and bus_faults.valid(request) and bus_faults.valid(response)
                     and request[1] == response[1] == entry['address']
-                    and request[3:-1] == b'\x00\x06\x02\x19'
+                    and request[3:-1] == bytes((0, 6, 2, register))
                     and response[3:5] == b'\x00\x06' and len(response) == 10
-                    and math.isclose(struct.unpack('<f', response[5:-1])[0], expected,
-                                     rel_tol=0, abs_tol=1e-6)
+                    and response[5:-1] == struct.pack('<f', expected)
                     and tx['response_time'] >= tx['request_time']):
                 return True
         except (ValueError, TypeError, KeyError, IndexError):
@@ -69,11 +67,15 @@ def offsets_verified(row, endpoints):
     if row['case'] == 'zero':
         # The startup guard can reject the first actual invalid motor read
         # before accessing the remaining genuine endpoints.
-        return any(entry['role'] == 'MOTOR' and offset_read(entry, 0.0) for entry in endpoints)
-    if row['case'] == 'small':
-        motor = [entry for entry in endpoints if entry['role'] in ('MOTOR', 'EXTRUDER')]
-        return all(offset_read(entry, .15 if entry['role'] == 'MOTOR' else .06) for entry in motor)
-    return True
+        return any(entry['role'] == 'MOTOR' and calibration_read(entry, 0x09, 282.4)
+                   and calibration_read(entry, 0x19, 0.0) for entry in endpoints)
+    motors = [entry for entry in endpoints if entry['role'] in ('MOTOR', 'EXTRUDER')]
+    # Frozen normal fixture uses exactly these captured calibration bytes.
+    # A blank/garbage register can be nonzero and still be invalid.
+    return all(calibration_read(entry, 0x09, 282.4)
+               and calibration_read(entry, 0x19, (
+                   .15 if entry['role'] == 'MOTOR' else .06) if row['case'] == 'small' else 3.8)
+               for entry in motors)
 
 
 def motion_verified(row, receipt, endpoints):
@@ -133,7 +135,7 @@ def compact(receipt):
                     'transaction_count', 'invalid_guest_frames', 'request_time', 'response_time')}
         selected['motion_evidence'] = entry.get('motion_evidence', {})
         selected['transactions'] = [tx for tx in entry.get('transactions', [])
-                                    if tx.get('request', '')[8:14] == '060219']
+                                    if tx.get('request', '')[8:14] in ('060209', '060219')]
         entries.append(selected)
     return dict(modeled_responders=receipt['modeled_responders'], endpoints=entries,
                 nozzle_external=receipt['nozzle_external'],

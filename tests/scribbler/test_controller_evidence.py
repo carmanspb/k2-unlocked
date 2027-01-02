@@ -22,6 +22,12 @@ class ControllerEvidence(unittest.TestCase):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(chdir(self.directory))
 
+    def calibration(self, entry, register, value):
+        address = entry['address']
+        return dict(origin='guest', request=frame(address, bytes((0, 6, 2, register))),
+                    response=frame(address, bytes.fromhex('0006') + struct.pack('<f', value)),
+                    request_time=2, response_time=3)
+
     def evidence(self, row):
         # Synthetic data only tests the validator, not the firmware qualification.
         expected = controller_evidence.expected_endpoints(row)
@@ -37,6 +43,8 @@ class ControllerEvidence(unittest.TestCase):
                                 origin='guest', transactions=[], transaction_count=1, errors=[], invalid_guest_frames=0))
         for entry in records:
             if entry['role'] in ('MOTOR', 'EXTRUDER'):
+                entry['transactions'] = [self.calibration(entry, 0x09, 282.4),
+                                         self.calibration(entry, 0x19, 3.8)]
                 entry['motion_evidence'] = dict(rising=10, falling=10, enabled_forward=9,
                     enabled_reverse=1, source_virtual_ns=5000, motor_virtual_ns=6000,
                     encoder_reads=4, encoder_changes=3, timer_reads=3)
@@ -53,6 +61,10 @@ class ControllerEvidence(unittest.TestCase):
         no_steps = self.evidence(self.row)
         no_steps['endpoints'][0]['motion_evidence']['encoder_changes'] = 0
         self.assertFalse(controller_evidence.verified(self.row, no_steps))
+        blank = self.evidence(self.row)
+        blank['endpoints'][0]['transactions'][0] = self.calibration(
+            blank['endpoints'][0], 0x09, -3.429020771556549e21)
+        self.assertFalse(controller_evidence.verified(self.row, blank))
         self.assertFalse(controller_evidence.verified(
             self.row, dict(receipt, modeled_responders=['motor'])))
         self.assertFalse(controller_evidence.verified(
@@ -87,11 +99,6 @@ class ControllerEvidence(unittest.TestCase):
         self.assertFalse(report.summarize_row(self.row, self.directory)[0])
 
     def test_small_zero_require_actual_calibration_reads(self):
-        def offset_record(entry, value):
-            address = entry['address']
-            return dict(origin='guest', request=frame(address, bytes.fromhex('00060219')),
-                        response=frame(address, bytes.fromhex('0006') + struct.pack('<f', value)),
-                        request_time=2, response_time=3)
         receipt = self.evidence(self.row)
         small, zero = dict(self.row, case='small'), dict(self.row, case='zero')
         self.assertFalse(controller_evidence.verified(small, receipt))
@@ -100,12 +107,14 @@ class ControllerEvidence(unittest.TestCase):
             if entry['role'] in ('MOTOR', 'EXTRUDER'):
                 entry['motion_evidence'] = dict(enabled_forward=0, enabled_reverse=0)
                 value = .15 if entry['role'] == 'MOTOR' else .06
-                entry['transactions'] = [offset_record(entry, value)]
+                entry['transactions'] = [self.calibration(entry, 0x09, 282.4),
+                                         self.calibration(entry, 0x19, value)]
         self.assertTrue(controller_evidence.verified(small, receipt))
         self.assertFalse(controller_evidence.verified(zero, receipt))
         motor = receipt['endpoints'][0]
-        motor['transactions'] = [offset_record(motor, 0)]
+        motor['transactions'] = [self.calibration(motor, 0x09, 282.4),
+                                 self.calibration(motor, 0x19, 0)]
         self.assertFalse(controller_evidence.verified(small, receipt))
         self.assertTrue(controller_evidence.verified(zero, receipt))
-        motor['transactions'][0]['origin'] = 'preflight'
+        motor['transactions'][1]['origin'] = 'preflight'
         self.assertFalse(controller_evidence.verified(zero, receipt))
